@@ -333,9 +333,23 @@ namespace Birko.Data.SQL.Connectors
                 yield break;
             }
 
-            await using var db = CreateConnection(_settings);
-            await db.OpenAsync(ct);
-            await foreach (var row in ReadOnAsync(db, null, createCommand, transformFunction, missingTableIsEmpty, ct))
+            var missingTable = new System.Runtime.CompilerServices.StrongBox<bool>();
+            await using (var db = CreateConnection(_settings))
+            {
+                await db.OpenAsync(ct);
+                await foreach (var row in ReadOnAsync(db, null, createCommand, transformFunction, missingTableIsEmpty, ct, missingTable))
+                {
+                    yield return row;
+                }
+            }
+            if (!missingTable.Value) yield break;
+
+            // TASK-942: a missing table may be a stale schema image on a pooled handle, so the read runs once more on a
+            // connection that reads the schema afresh; empty only when the table is missing there too. See the sync twin.
+            await using var fresh = CreateSchemaFreshConnection(_settings);
+            if (fresh == null) yield break;
+            await fresh.OpenAsync(ct);
+            await foreach (var row in ReadOnAsync(fresh, null, createCommand, transformFunction, missingTableIsEmpty, ct))
             {
                 yield return row;
             }
@@ -348,7 +362,7 @@ namespace Birko.Data.SQL.Connectors
         /// Disposes the command and the reader but never the connection — when the connection belongs to
         /// an ambient boundary, closing it here would end the caller's transaction mid-operation.
         /// </remarks>
-        private async IAsyncEnumerable<IEnumerable<object>> ReadOnAsync(DbConnection db, DbTransaction? transaction, Func<DbCommand, Task> createCommand, Func<DbDataReader, Task<IEnumerable<object>>> transformFunction, bool missingTableIsEmpty, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+        private async IAsyncEnumerable<IEnumerable<object>> ReadOnAsync(DbConnection db, DbTransaction? transaction, Func<DbCommand, Task> createCommand, Func<DbDataReader, Task<IEnumerable<object>>> transformFunction, bool missingTableIsEmpty, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default, System.Runtime.CompilerServices.StrongBox<bool>? missingTable = null)
         {
             string? commandText = null;
             await using (var command = db.CreateCommand())
@@ -371,6 +385,7 @@ namespace Birko.Data.SQL.Connectors
                 }
                 catch (Exception ex) when (missingTableIsEmpty && IsMissingTableException(ex))
                 {
+                    if (missingTable != null) missingTable.Value = true;
                     yield break;
                 }
                 catch (Exception ex)

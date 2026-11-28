@@ -128,9 +128,41 @@ namespace Birko.Data.SQL.Connectors
                 // whose table vanished stops trusting its remembered initialization. Recording here as
                 // well would have been unreachable in practice: the annotation only exists because
                 // that handler ran, so anything this call could record it had already recorded.
-                return 0;
+                //
+                // TASK-942 — but on SQLite off WAL "no such table" can come from a stale schema image on a pooled
+                // handle while the table holds rows (measured). The count is retried once on a connection that reads
+                // the schema afresh, and is 0 only when the table is missing there too.
+                return CountOnFreshSchema(tableNames, joinconditions, conditions) ?? 0;
             }
             return count;
+        }
+
+        /// <summary>
+        /// TASK-942: the count, run once on <see cref="AbstractConnectorBase.CreateSchemaFreshConnection"/>'s connection.
+        /// Null when the table is missing there too, when the provider offers no such connection, or inside a transaction,
+        /// where the count must stay on the boundary's connection. Any other error is reported with its statement.
+        /// </summary>
+        private long? CountOnFreshSchema(IEnumerable<string> tableNames, IEnumerable<Conditions.Join>? joinconditions, IEnumerable<Conditions.Condition>? conditions)
+        {
+            if (AmbientTransaction != null) return null;
+            using var fresh = CreateSchemaFreshConnection(_settings);
+            if (fresh == null) return null;
+            fresh.Open();
+            using var command = CreateCountCommand(fresh.CreateCommand(), tableNames, joinconditions, conditions);
+            try
+            {
+                var data = command.ExecuteScalar();
+                return data != null ? Convert.ToInt64(data) : 0;
+            }
+            catch (Exception ex) when (IsMissingTableException(ex))
+            {
+                return null;
+            }
+            catch (Exception ex)
+            {
+                InitException(ex, command.CommandText);
+                return null;
+            }
         }
     }
 }

@@ -1315,7 +1315,7 @@ namespace Birko.Data.SQL.Connectors
         /// read and the view count reports the missing relation, so the read reports it too, through
         /// <see cref="InitException"/> (rule 26).
         /// </param>
-        private IEnumerable<IEnumerable<object>> RunReaderCommandOn(DbConnection connection, DbTransaction? transaction, Action<DbCommand> createCommand, Func<DbDataReader, IEnumerable<object>> transformFunction, bool missingTableIsEmpty)
+        private IEnumerable<IEnumerable<object>> RunReaderCommandOn(DbConnection connection, DbTransaction? transaction, Action<DbCommand> createCommand, Func<DbDataReader, IEnumerable<object>> transformFunction, bool missingTableIsEmpty, System.Runtime.CompilerServices.StrongBox<bool>? missingTable = null)
         {
             string? commandText = null;
             using (var command = connection.CreateCommand())
@@ -1329,7 +1329,11 @@ namespace Birko.Data.SQL.Connectors
                 catch (Exception ex) { InitException(ex, commandText); } // never returns (TASK-894; CR-M134's flag removed, rule 53)
                 DbDataReader reader;
                 try { reader = command.ExecuteReader(); }
-                catch (Exception ex) when (missingTableIsEmpty && IsMissingTableException(ex)) { yield break; }
+                catch (Exception ex) when (missingTableIsEmpty && IsMissingTableException(ex))
+                {
+                    if (missingTable != null) missingTable.Value = true;
+                    yield break;
+                }
                 // TASK-875: any other ExecuteReader error takes the path a Read() error takes, so it is reported as itself
                 // with the statement on Exception.Data (measured: it reached the caller without it, on all four providers).
                 catch (Exception ex) { InitException(ex, commandText); yield break; }
@@ -1461,9 +1465,23 @@ namespace Birko.Data.SQL.Connectors
 
             // TASK-880 — the owned connection runs the same loop as the ambient one. There used to be a second copy
             // here, so a fix to one loop could miss the other.
-            using var db = CreateConnection(_settings);
-            db.Open();
-            foreach (var item in RunReaderCommandOn(db, null, createCommand, transformFunction, missingTableIsEmpty))
+            var missingTable = new System.Runtime.CompilerServices.StrongBox<bool>();
+            using (var db = CreateConnection(_settings))
+            {
+                db.Open();
+                foreach (var item in RunReaderCommandOn(db, null, createCommand, transformFunction, missingTableIsEmpty, missingTable))
+                    yield return item;
+            }
+            if (!missingTable.Value) yield break;
+
+            // TASK-942: on SQLite off WAL, a pooled handle's stale schema image reports "no such table" for a table with
+            // rows (measured). So a missing table is checked once more on a connection that reads the schema afresh, and
+            // answers empty only when it is missing there too. Outside a transaction only: inside one, the read must stay
+            // on the boundary's connection. A provider with no such case returns no connection (null) and nothing changes.
+            using var fresh = CreateSchemaFreshConnection(_settings);
+            if (fresh == null) yield break;
+            fresh.Open();
+            foreach (var item in RunReaderCommandOn(fresh, null, createCommand, transformFunction, missingTableIsEmpty))
                 yield return item;
         }
     }

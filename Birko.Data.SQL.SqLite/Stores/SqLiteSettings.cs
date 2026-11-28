@@ -39,6 +39,12 @@ namespace Birko.Data.SQL.SqLite.Stores
         /// <b>0 of 5</b>.
         /// </para>
         /// <para>
+        /// Since TASK-942 a read or count outside a transaction that meets "no such table" is run once more on an
+        /// unpooled connection, which loads the schema from the file, so off WAL it answers the rows (or waits on the
+        /// lock and fails loudly) instead of answering empty. Inside a transaction it cannot change connection, so WAL
+        /// is still the setting that removes the cause.
+        /// </para>
+        /// <para>
         /// It is also faster on every axis measured, which is not why it was chosen but is worth knowing:
         /// <b>5×</b> in the warm sequential case (351 ms against 1,801 ms for 200 write+count+read cycles)
         /// and <b>20-40×</b> under the storm. The other configuration that fixes the defect,

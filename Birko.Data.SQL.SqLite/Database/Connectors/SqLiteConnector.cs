@@ -264,6 +264,22 @@ namespace Birko.Data.SQL.Connectors
         }
 
         /// <summary>
+        /// TASK-942: the connection <see cref="CreateConnection"/> makes, unpooled. A new <c>sqlite3</c> handle loads the
+        /// schema from the file, so it sees a table a pooled handle's stale image misses. That miss happens off WAL: on the
+        /// rollback journal a pooled handle cannot re-read the schema while another connection holds the lock, and
+        /// reported "no such table" for a table with rows (measured, <c>StaleSchemaReadTests</c>).
+        /// </summary>
+        public override DbConnection? CreateSchemaFreshConnection(PasswordSettings settings)
+        {
+            var connection = CreateConnection(settings);
+            connection.ConnectionString = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(connection.ConnectionString)
+            {
+                Pooling = false,
+            }.ConnectionString;
+            return connection;
+        }
+
+        /// <summary>
         /// The one producer of a SQLite connection string (TASK-653): <see cref="SqLiteSettings.GetConnectionString"/> and
         /// this connector's plain-settings path compose through it.
         /// </summary>

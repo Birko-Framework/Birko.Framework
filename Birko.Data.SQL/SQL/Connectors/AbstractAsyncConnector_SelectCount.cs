@@ -100,9 +100,35 @@ namespace Birko.Data.SQL.Connectors
                 // whose table vanished stops trusting its remembered initialization. Recording here as
                 // well would have been unreachable in practice: the annotation only exists because
                 // that handler ran, so anything this call could record it had already recorded.
-                return 0;
+                //
+                // TASK-942: retried once on a connection that reads the schema afresh; see the sync overload.
+                return await CountOnFreshSchemaAsync(tableNames, joinconditions, conditions, ct).ConfigureAwait(false) ?? 0;
             }
             return count;
+        }
+
+        /// <summary>TASK-942: the async twin of the sync connector's <c>CountOnFreshSchema</c>.</summary>
+        private async Task<long?> CountOnFreshSchemaAsync(IEnumerable<string> tableNames, IEnumerable<Conditions.Join>? joinconditions, IEnumerable<Conditions.Condition>? conditions, CancellationToken ct)
+        {
+            if (AmbientTransaction != null) return null;
+            await using var fresh = CreateSchemaFreshConnection(_settings);
+            if (fresh == null) return null;
+            await fresh.OpenAsync(ct).ConfigureAwait(false);
+            await using var command = CreateCountCommand(fresh.CreateCommand(), tableNames, joinconditions, conditions);
+            try
+            {
+                var data = await command.ExecuteScalarAsync(ct).ConfigureAwait(false);
+                return data != null ? Convert.ToInt64(data) : 0;
+            }
+            catch (Exception ex) when (IsMissingTableException(ex))
+            {
+                return null;
+            }
+            catch (Exception ex)
+            {
+                InitException(ex, command.CommandText);
+                return null;
+            }
         }
     }
 }

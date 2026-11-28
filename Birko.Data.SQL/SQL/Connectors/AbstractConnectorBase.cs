@@ -594,6 +594,13 @@ namespace Birko.Data.SQL.Connectors
         public abstract DbConnection CreateConnection(PasswordSettings settings);
 
         /// <summary>
+        /// TASK-942: an unopened connection that reads the schema from the database afresh, for one retry of a read that
+        /// met a missing table outside a transaction. Null, the default, for a provider whose missing table is never a
+        /// stale view of the schema (the server-side catalogues: TASK-296 measured PostgreSQL clean).
+        /// </summary>
+        public virtual DbConnection? CreateSchemaFreshConnection(PasswordSettings settings) => null;
+
+        /// <summary>
         /// Converts a DbType to database-specific type string.
         /// </summary>
         public abstract string ConvertType(DbType type, Fields.AbstractField field);

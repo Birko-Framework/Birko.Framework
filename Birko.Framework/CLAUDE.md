@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A SQLite read off WAL no longer answers empty for a table with rows (2026-11-28)
+[[TASK-942]], from DraCode's report. On the rollback journal (`JournalMode = "DELETE"` or null, or where WAL does not
+engage), a pooled handle with a stale schema image reported "no such table" for a table with rows while another
+connection held the lock, and reads and counts answered empty / 0 (measured, sync and async). Outside a transaction
+they now run once more on an unpooled connection (`CreateSchemaFreshConnection`, SQLite only) and answer empty only
+when the table is missing there too. WAL, the default, was never affected.
 ### OAuth server stores over any store factory, with a one-winner update on every backend (2026-11-28)
 [[TASK-1013]], asked for by DraCode. `services.AddOAuthServerStores(factory)` builds the five OAuth stores over any
 `IStoreFactory` backend; the SQLite OAuth package is deleted (DraCode switched; its databases are read as is). Code redemption and refresh-token
@@ -370,12 +376,6 @@ repositories (`AsyncSqlModelRepository<T>`), the connector and `CreateSchemaAsyn
 PostgreSQL (MySQL, SQL Server too). `Birko.Data.SQL` references no provider and no DI; each provider registers itself and
 parses its own connection string, refusing any key its settings cannot carry. SQLite paths are made absolute (one file,
 one connector) and keep WAL. SQL only; the per-provider factories stay.
-### Streamed OpenAI-compatible calls record their token usage (2026-11-25)
-[[TASK-987]], found by DraCode. Streaming requests on `OpenAiCompatibleProviderBase` (vLLM, SGLang, llama.cpp, LM Studio,
-Groq, DeepSeek, Mistral) and `OpenAiProvider` never asked for `stream_options.include_usage`, so the server sent no
-usage chunk and every streamed call was missing from cost tracking and token rate limits. They now ask; Groq's
-`x_groq.usage` is read too; OpenRouter (deprecated option, always sends usage) opts out via `RequestStreamUsage`. Azure
-stays off: its pinned api-version predates the option.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

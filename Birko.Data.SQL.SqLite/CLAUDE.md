@@ -215,6 +215,12 @@ SQLite works best with a single long-lived connection:
 // Use connection pooling if multiple connections needed
 ```
 
+### Stale schema off WAL (TASK-942)
+Off WAL (`SqLiteSettings.JournalMode = "DELETE"` or null, or a file where WAL does not engage), a pooled handle can
+report "no such table" for a table that has rows while another connection holds the lock. A read or count outside a
+transaction then runs once more on an unpooled connection (`SqLiteConnector.CreateSchemaFreshConnection`) and answers
+empty only when the table is missing there too. Covered by `StaleSchemaReadTests`.
+
 ### PRAGMA Settings
 Configure SQLite for your use case:
 ```sql

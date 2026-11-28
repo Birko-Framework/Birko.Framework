@@ -4,6 +4,16 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-25 — Streamed OpenAI-compatible calls record their token usage
+
+[[TASK-987]], found by DraCode. Streaming requests on `OpenAiCompatibleProviderBase` (vLLM, SGLang, llama.cpp, LM Studio,
+Groq, DeepSeek, Mistral) and `OpenAiProvider` never asked for `stream_options.include_usage`, so the server sent no
+usage chunk and every streamed call was missing from cost tracking and token rate limits. They now ask; Groq's
+`x_groq.usage` is read too; OpenRouter (deprecated option, always sends usage) opts out via `RequestStreamUsage`. Azure
+stays off: its pinned api-version predates the option.
+
+---
+
 ## 2026-11-25 — Tracked LLM providers can key usage and rate limits on a configured name
 
 [[TASK-984]], asked for by DraCode. `TrackedLlmProvider` keyed usage records, pricing and every rate-limiter call on the
