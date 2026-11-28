@@ -3,7 +3,7 @@ id: TASK-602
 parent: STORY-038
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: verify
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P2
 assignee: unassigned
@@ -71,16 +71,16 @@ A shared dirty-check, not twelve of them. Sketch, deliberately not a design:
 
 ## Acceptance criteria
 
-- [ ] Typing into any edit form and then navigating away (bottom nav, `Back`, or an in-app link) prompts once, and
+- [x] Typing into any edit form and then navigating away (bottom nav, `Back`, or an in-app link) prompts once, and
       staying keeps the typed values intact.
-- [ ] A form the user has *not* touched navigates away with no prompt — including one where a value was typed and
+- [x] A form the user has *not* touched navigates away with no prompt — including one where a value was typed and
       then reverted by hand.
-- [ ] Saving, then navigating, never prompts (the save clears the baseline).
-- [ ] The prompt is the app's own dialog, not `window.confirm` (TASK-062 removed those on purpose).
-- [ ] Delete-and-leave still works: the confirm-delete flow must not stack two dialogs.
-- [ ] Every one of the twelve edit pages is covered by the shared mechanism, or its exemption is recorded — a guard
-      on some forms and not others is worse than none, because the user learns to trust it.
-- [ ] E2E: one case per mechanism (in-app navigation, and reload if it is in scope). Verified red first.
+- [x] Saving, then navigating, never prompts (the save clears the baseline).
+- [x] The prompt is the app's own dialog, not `window.confirm` (TASK-062 removed those on purpose).
+- [ ] *(Reps TASK-151)* Delete-and-leave still works: the confirm-delete flow must not stack two dialogs.
+- [ ] *(Reps TASK-151)* Every one of the twelve edit pages is covered by the shared mechanism, or its exemption is
+      recorded — a guard on some forms and not others is worse than none, because the user learns to trust it.
+- [x] E2E: one case per mechanism (in-app navigation, and reload if it is in scope). Verified red first.
 
 ## Human test plan
 
@@ -89,3 +89,45 @@ A shared dirty-check, not twelve of them. Sketch, deliberately not a design:
 - [ ] Repeat with the iOS back-swipe, which is the gesture most likely to bypass an in-app guard.
 - [ ] Save an exercise, then leave — no prompt.
 - [ ] Delete an exercise from its editor — one dialog, not two.
+
+## Implementation plan
+
+Decisions (the user, 2026-11-28): the dialog is "Discard changes?" with **Keep editing** (cancel, also Escape) and a
+danger **Discard**; `beforeunload` (tab close / reload) is **in scope**.
+
+In Birko.Web, worktree `C:\Source\Birko\Web-TASK-602` on `task/TASK-602`:
+1. **Core `Router`:** a leave guard (`setLeaveGuard(fn)`, `fn` returns `boolean | Promise<boolean>`, true = may leave).
+   On `hashchange` with a guard answering "stay", put the previous hash back with `history.replaceState` (no
+   re-render, no second hashchange), keep the page; "leave" re-runs the navigation. `navigate()` goes through the same
+   check. One pending prompt at a time (a second change while asking is ignored).
+2. **Core form baseline:** a helper that snapshots a form model and answers `isDirty(current)` by value (typed then
+   reverted = clean), `reset(model)` after a save; plus `beforeunload` wiring while dirty.
+3. **Components:** `confirmDiscard()` on the themed `confirm` (danger, "Discard" / "Keep editing"), `bwc.dialog.*`
+   keys in every shipped locale.
+4. **Mobile shell:** its bottom-nav highlight follows the router's navigation, not raw `hashchange`, so a cancelled
+   navigation does not flash the other tab.
+5. **Tests:** unit tests for the router guard and the baseline; a Playground page and an e2e case per mechanism
+   (in-app navigation, reload), red first. Gate the Playground on "✓ Built".
+6. Reps' twelve edit pages opt in under Reps TASK-151 (its repo); this task ships the mechanism.
+
+## Evidence (2026-11-28)
+
+Birko.Web `task/TASK-602` @ `44c2ebb` (worktree `C:\Source\Birko\Web-TASK-602`), v0.5.11 in its CHANGELOG; not merged
+or tagged until sign-off. Playground `a9cab0b` adds `leave-guard-check.mjs`.
+
+- **Built as planned, with one deviation in step 4:** the mobile shell keeps listening to `hashchange` but reads the hash
+  in a microtask, after the router has put a refused change back (a cancelled leave no longer flashes the other tab).
+  A confirmed leave is re-dispatched as a `hashchange`, so the shell and any other listener see it as before.
+- **Step 5's unit tests are the Playground check:** Birko.Web has no unit-test runner; its checks are Playwright over
+  the real modules. `leave-guard-check.mjs` 16/16 on the worktree: dirty + link asks, Keep editing keeps the hash, the
+  value and the page (1 render), asks again, Discard leaves; untouched, typed-then-reverted and saved leave with no
+  prompt; dirty + back and dirty + `navigate()` ask; a dirty page leaving the document gets the browser's
+  `beforeunload` warning, a clean one none; no page errors.
+- **Red:** on main the check does not build (`FormBaseline`, `guardUnsavedChanges`, `confirmDiscard` do not exist).
+  With the router's put-back removed, exactly "Keep editing: still on the form" and "asks again" fail.
+  `page.close({ runBeforeUnload })` raises no dialog event in this Playwright (measured), so the reload case navigates.
+- **Regression:** Playground locale-keys 23, i18n-gaps 10, entry-points 433, subpath, escape-in-modal 27,
+  split-transition 26, device-fix 301, rerender-leak, testing-smoke 4 pass; Core, Components, Shell `tsc --noEmit`
+  clean; Playground builds ("✓ Built").
+- **Left to Reps TASK-151:** wiring the twelve edit pages (or recording an exemption) and the delete-and-leave check (a
+  page clears its guard before it deletes and navigates). The human test plan runs on the device there.
