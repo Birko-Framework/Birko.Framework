@@ -2,7 +2,7 @@
 id: TASK-988
 parent: EPIC-019
 feature: null
-status: verify
+status: done
 priority: P2
 assignee: ai
 created: 2026-11-25
@@ -94,5 +94,15 @@ job failed only on an unrelated Cosmos DB test, failing since an earlier run. Dr
 
 ## Human test plan
 
-- [ ] In DraCode, with its configuration switched to PostgreSQL (a local PostgreSQL in Docker), its stores create their
+- [x] In DraCode, with its configuration switched to PostgreSQL (a local PostgreSQL in Docker), its stores create their
       schema and read and write; switched back to SQLite, the same; the SQLite file is in WAL mode.
+
+**Run 2026-11-27 by DraCode (its TASK-229): PASS** (TASK-988 and TASK-990 together) on SQLite, PostgreSQL 16 (birko-live-pg), MongoDB 7
+(birko-live-mongo-standalone) and InMemory.
+- Automated in DraCode: every DraCode store writes through one unified-factory instance and reads back through a second on
+  the same database, as a restart would; fresh database per run. 4 of 4 green under `BIRKO_REQUIRE_LIVE=1`.
+- By hand, a throwaway KoboldLair server per backend: created a project, saved a layout and budgets, sent a Dragon message,
+  restarted, read everything back. Passed on SQLite, PostgreSQL and MongoDB; on PostgreSQL the model calls wrote 3 usage rows.
+- Observation, not a failure: MongoDB names collections by class, SQL by `[Table]`. Filed as [[TASK-1024]].
+
+**Signed off 2026-11-28 by the user**, on DraCode's report.

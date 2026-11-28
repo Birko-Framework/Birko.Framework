@@ -2,7 +2,7 @@
 id: TASK-995
 parent: EPIC-019
 feature: null
-status: verify
+status: done
 priority: P2
 assignee: ai
 created: 2026-11-26
@@ -295,5 +295,12 @@ single-process) and a Recent Updates entry, then tell DraCode how to call it.
 
 ## Human test plan
 
-- [ ] In DraCode on MongoDB: two writers change one specification at once; both land, on distinct versions, and the history
+- [x] In DraCode on MongoDB: two writers change one specification at once; both land, on distinct versions, and the history
       reads back in order.
+
+**Run by DraCode (2026-11-27/28): PASS.** DraCode builds its event store with `GetEventStore(o => o.AddSql().AddMongoDB())`.
+On birko-live-mongo-standalone, two factories on one database ran ten concurrent appends to one aggregate; they landed on
+distinct consecutive versions (1..11, `MongoDBEventStore`), 5 of 5 runs, and each taken version was refused with
+`EventStoreConcurrencyException`. The one failure was DraCode's own retry limit, fixed on its side; nothing for Birko.
+
+**Signed off 2026-11-28 by the user**, on DraCode's report.

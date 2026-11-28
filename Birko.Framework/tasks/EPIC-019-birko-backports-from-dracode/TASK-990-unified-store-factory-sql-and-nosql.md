@@ -2,7 +2,7 @@
 id: TASK-990
 parent: EPIC-019
 feature: null
-status: verify
+status: done
 priority: P2
 assignee: ai
 created: 2026-11-25
@@ -110,9 +110,19 @@ Built 2026-11-25 (one commit with this file).
 
 ## Human test plan
 
-- [ ] In a consumer (DraCode or the Sandbox), switch one store set between SQLite, PostgreSQL and MongoDB by
+- [x] In a consumer (DraCode or the Sandbox), switch one store set between SQLite, PostgreSQL and MongoDB by
       configuration alone; reads and writes work on each.
 
 **2026-11-26:** DraCode acknowledged; the switch test is its TASK-200, not yet picked by its user. It will report pass/fail
 for TASK-988 and TASK-990 then (PostgreSQL via Docker, MongoDB if it can start one). Symbio was told about the factory the
 same day (FYI, optional adoption; a first-hand switch test there would also count).
+
+**Run 2026-11-27 by DraCode (its TASK-229): PASS** (TASK-988 and TASK-990 together) on SQLite, PostgreSQL 16 (birko-live-pg), MongoDB 7
+(birko-live-mongo-standalone) and InMemory.
+- Automated in DraCode: every DraCode store writes through one unified-factory instance and reads back through a second on
+  the same database, as a restart would; fresh database per run. 4 of 4 green under `BIRKO_REQUIRE_LIVE=1`.
+- By hand, a throwaway KoboldLair server per backend: created a project, saved a layout and budgets, sent a Dragon message,
+  restarted, read everything back. Passed on SQLite, PostgreSQL and MongoDB; on PostgreSQL the model calls wrote 3 usage rows.
+- Observation, not a failure: MongoDB names collections by class, SQL by `[Table]`. Filed as [[TASK-1024]].
+
+**Signed off 2026-11-28 by the user**, on DraCode's report.
