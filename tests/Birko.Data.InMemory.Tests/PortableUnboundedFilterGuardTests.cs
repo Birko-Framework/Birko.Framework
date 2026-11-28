@@ -66,7 +66,7 @@ public class PortableUnboundedFilterGuardTests
     }
 
     private static async Task<IEnumerable<Row>> RowsAsync(AsyncInMemoryStore<Row> store)
-        => await store.ReadAsync(CancellationToken.None);
+        => await store.ReadAsync();
 
     // ── the defect: InMemory's own overrides ──────────────────────────────────────────────────────────
 

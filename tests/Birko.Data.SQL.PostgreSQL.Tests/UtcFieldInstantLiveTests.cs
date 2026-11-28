@@ -170,7 +170,7 @@ public class UtcFieldInstantLiveTests : IDisposable
         var store = AsyncStore();
 
         await store.CreateAsync(Row(), null, CancellationToken.None);
-        var read = (await store.ReadAsync(CancellationToken.None)).Single();
+        var read = (await store.ReadAsync()).Single();
 
         read.ObservedAt.Should().Be(Utc, "the instant must survive exactly");
         read.ObservedAt.Kind.Should().Be(DateTimeKind.Utc,
@@ -186,7 +186,7 @@ public class UtcFieldInstantLiveTests : IDisposable
         var store = AsyncStore();
 
         await store.CreateAsync(Row(), null, CancellationToken.None);
-        var read = (await store.ReadAsync(CancellationToken.None)).Single();
+        var read = (await store.ReadAsync()).Single();
 
         read.NoticeDate.Kind.Should().Be(DateTimeKind.Unspecified,
             "TASK-256's contract is unchanged for an unmarked property — if this starts returning Utc, the "
@@ -244,7 +244,7 @@ public class UtcFieldInstantLiveTests : IDisposable
             _output.WriteLine($"TZ=Europe/Bratislava  stored={stored}");
 
             // Rendered in the session zone, so 11:30+01 -- which IS 10:30Z. The instant is what matters.
-            var read = (await store.ReadAsync(CancellationToken.None)).Single();
+            var read = (await store.ReadAsync()).Single();
             read.ObservedAt.Should().Be(Utc,
                 "the stored instant must be independent of the session time zone; if Write stopped binding a "
               + "DateTimeOffset, TASK-256's Kind-stripper would make this an hour out with no error");

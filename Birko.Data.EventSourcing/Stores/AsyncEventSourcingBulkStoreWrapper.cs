@@ -77,7 +77,7 @@ namespace Birko.Data.EventSourcing.Stores
         /// <summary>
         /// Reads multiple items.
         /// </summary>
-        public virtual async Task<IEnumerable<T>> ReadAsync(Expression<Func<T, bool>>? filter = null, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null, CancellationToken cancellationToken = default)
+        public virtual async Task<IEnumerable<T>> ReadAsync(Expression<Func<T, bool>>? filter, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null, CancellationToken cancellationToken = default)
         {
             return await (_innerStore as IAsyncBulkStore<T>)!.ReadAsync(filter, orderBy, limit, offset, cancellationToken);
         }

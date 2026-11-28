@@ -182,7 +182,7 @@ public class BulkTransactionBoundaryLiveTests : IDisposable
         var store = AsyncStore();
         await store.CreateAsync(Rows("a", "b"), null, CancellationToken.None);
 
-        var loaded = (await store.ReadAsync(CancellationToken.None)).ToList();
+        var loaded = (await store.ReadAsync()).ToList();
         foreach (var row in loaded) row.Amount = 999;
 
         await using (var uow = SqlUnitOfWork.FromStore(store))
@@ -204,7 +204,7 @@ public class BulkTransactionBoundaryLiveTests : IDisposable
         var store = AsyncStore();
         await store.CreateAsync(Rows("a", "b", "c"), null, CancellationToken.None);
 
-        var loaded = (await store.ReadAsync(CancellationToken.None)).ToList();
+        var loaded = (await store.ReadAsync()).ToList();
 
         await using (var uow = SqlUnitOfWork.FromStore(store))
         {
@@ -272,7 +272,7 @@ public class BulkTransactionBoundaryLiveTests : IDisposable
         await store.CreateAsync(Rows("a", "b", "c"), null, CancellationToken.None);
         CommittedCount().Should().Be(3);
 
-        var loaded = (await store.ReadAsync(CancellationToken.None)).ToList();
+        var loaded = (await store.ReadAsync()).ToList();
         foreach (var row in loaded) row.Amount = 42;
         await store.UpdateAsync(loaded, null, CancellationToken.None);
         CommittedCount("Amount = 42").Should().Be(3);

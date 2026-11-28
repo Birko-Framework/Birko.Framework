@@ -29,7 +29,7 @@ public class AsyncInstrumentedBulkStoreWrapper<TStore, T> : AsyncInstrumentedSto
     public Task<IEnumerable<T>> ReadAsync(CancellationToken ct = default)
         => StoreInstrumentation.ExecuteAsync(_storeType, _entityType, "Read", true, () => _innerStore.ReadAsync(ct));
 
-    public Task<IEnumerable<T>> ReadAsync(Expression<Func<T, bool>>? filter = null, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null, CancellationToken ct = default)
+    public Task<IEnumerable<T>> ReadAsync(Expression<Func<T, bool>>? filter, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null, CancellationToken ct = default)
         => StoreInstrumentation.ExecuteAsync(_storeType, _entityType, "Read", true, () => _innerStore.ReadAsync(filter, orderBy, limit, offset, ct));
 
     // CR-M252: delegate to the inner store's ReadFirstAsync (native single-row path) rather than the

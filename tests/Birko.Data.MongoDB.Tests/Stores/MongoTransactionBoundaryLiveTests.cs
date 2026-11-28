@@ -83,7 +83,7 @@ public class MongoTransactionBoundaryLiveTests
     private static string NewDb() => "birko_task240_" + Guid.NewGuid().ToString("N");
 
     private static async Task<int> CountAsync(AsyncMongoDBStore<TxDoc> store)
-        => (await store.ReadAsync(CancellationToken.None)).Count();
+        => (await store.ReadAsync()).Count();
 
     /// <summary>
     /// Proves the server really is a replica set, so nothing below can be a vacuous pass.
@@ -138,7 +138,7 @@ public class MongoTransactionBoundaryLiveTests
             }
             store.SetTransactionContext(null);
 
-            var rows = (await store.ReadAsync(CancellationToken.None)).ToList();
+            var rows = (await store.ReadAsync()).ToList();
             rows.Should().ContainSingle("only the seed may survive a rolled-back boundary");
             rows[0].Name.Should().Be("seed");
         }

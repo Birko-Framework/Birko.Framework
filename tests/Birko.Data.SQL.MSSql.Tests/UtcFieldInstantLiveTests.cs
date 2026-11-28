@@ -143,7 +143,7 @@ public class UtcFieldInstantLiveTests : IDisposable
         var store = AsyncStore();
 
         await store.CreateAsync(Row(), null, CancellationToken.None);
-        var read = (await store.ReadAsync(CancellationToken.None)).Single();
+        var read = (await store.ReadAsync()).Single();
 
         read.ObservedAt.Should().Be(Utc, "the instant must survive exactly");
         read.ObservedAt.Kind.Should().Be(DateTimeKind.Utc,
@@ -160,7 +160,7 @@ public class UtcFieldInstantLiveTests : IDisposable
         var store = AsyncStore();
 
         await store.CreateAsync(Row(), null, CancellationToken.None);
-        var read = (await store.ReadAsync(CancellationToken.None)).Single();
+        var read = (await store.ReadAsync()).Single();
 
         read.NoticeDate.Kind.Should().Be(DateTimeKind.Unspecified,
             "the two rules coexist per property — if this returns Utc, one has absorbed the other");

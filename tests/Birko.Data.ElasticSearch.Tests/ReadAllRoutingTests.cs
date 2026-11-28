@@ -52,7 +52,7 @@ public class ReadAllRoutingTests
     {
         var store = new TrackingStore();
 
-        var result = await store.ReadAsync(CancellationToken.None);
+        var result = await store.ReadAsync();
 
         store.InitCount.Should().Be(1, "the base wrapper runs EnsureInitializedAsync");
         store.BulkReadCount.Should().Be(1, "it delegates to the scrolling bulk ReadCoreAsync");

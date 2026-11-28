@@ -63,7 +63,7 @@ public class InMemoryAsyncBulkStore<T> : IAsyncBulkStore<T> where T : AbstractMo
     public Task<T?> ReadAsync(Guid guid, CancellationToken ct = default)
         => Task.FromResult(_data.TryGetValue(guid, out var item) ? item : null);
 
-    public Task<T?> ReadAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default)
+    public Task<T?> ReadAsync(Expression<Func<T, bool>>? filter, CancellationToken ct = default) // TASK-138: as the bulk wrapper
     {
         SeenFilters.Add(filter);
         var items = _data.Values.AsQueryable();
@@ -74,7 +74,7 @@ public class InMemoryAsyncBulkStore<T> : IAsyncBulkStore<T> where T : AbstractMo
     public Task<IEnumerable<T>> ReadAsync(CancellationToken ct = default)
         => Task.FromResult<IEnumerable<T>>(_data.Values.ToList());
 
-    public Task<IEnumerable<T>> ReadAsync(Expression<Func<T, bool>>? filter = null, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null, CancellationToken ct = default)
+    public Task<IEnumerable<T>> ReadAsync(Expression<Func<T, bool>>? filter, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null, CancellationToken ct = default)
     {
         SeenFilters.Add(filter);
         FilteredReadCalls++;

@@ -204,7 +204,7 @@ public class UtcDateTimeBindingLiveTests : IDisposable
         var store = AsyncStore();
 
         await store.CreateAsync(new List<StampRow> { Row("roundtrip") }, null, CancellationToken.None);
-        var read = (await store.ReadAsync(CancellationToken.None)).Single();
+        var read = (await store.ReadAsync()).Single();
 
         read.Ts.Should().Be(ExpectedWallClock, "the wall clock must survive the round trip unshifted");
         read.Ts.Kind.Should().Be(DateTimeKind.Unspecified,
@@ -360,7 +360,7 @@ public class UtcDateTimeBindingLiveTests : IDisposable
             seed.Ts = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
             await store.CreateAsync(new List<StampRow> { seed }, null, CancellationToken.None);
 
-            var loaded = (await store.ReadAsync(CancellationToken.None)).Single();
+            var loaded = (await store.ReadAsync()).Single();
             loaded.Ts = Utc;
             await store.UpdateAsync(new List<StampRow> { loaded }, null, CancellationToken.None);
 

@@ -221,7 +221,7 @@ public class LazyInitInsideBoundaryLiveTests : IDisposable
         if (!RequireServer()) return;
         FreshTable();
         var warm = AsyncStore();
-        _ = (await warm.ReadAsync(CancellationToken.None)).ToList();   // this one IS initialised
+        _ = (await warm.ReadAsync()).ToList();   // this one IS initialised
         var cold = AsyncStore();                                        // this one is not
 
         await using (var uow = SqlUnitOfWork.FromStore(warm))

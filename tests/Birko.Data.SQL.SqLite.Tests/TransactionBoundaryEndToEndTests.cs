@@ -86,7 +86,7 @@ public class TransactionBoundaryEndToEndTests : IDisposable
         => SqlUnitOfWork.FromStore(store);
 
     private static async Task<int> CountAsync(AsyncSQLiteStore<Row> store)
-        => (await store.ReadAsync(CancellationToken.None)).Count();
+        => (await store.ReadAsync()).Count();
 
     // ---------------------------------------------------------------- (a) atomicity
 
@@ -131,7 +131,7 @@ public class TransactionBoundaryEndToEndTests : IDisposable
             await uow.RollbackAsync();
         }
 
-        var rows = (await store.ReadAsync(CancellationToken.None)).ToList();
+        var rows = (await store.ReadAsync()).ToList();
         rows.Should().ContainSingle("only the pre-existing row may remain");
         rows[0].Name.Should().Be("pre-existing");
     }
@@ -230,7 +230,7 @@ public class TransactionBoundaryEndToEndTests : IDisposable
 
         await Task.WhenAll(insideTask, outsideTask).WaitAsync(TimeSpan.FromSeconds(60));
 
-        var rows = (await outsider.ReadAsync(CancellationToken.None)).ToList();
+        var rows = (await outsider.ReadAsync()).ToList();
         rows.Should().ContainSingle("the outsider's write must survive the insider's rollback");
         rows[0].Name.Should().Be("outside");
     }
@@ -422,7 +422,7 @@ public class TransactionBoundaryEndToEndTests : IDisposable
         AmbientSqlTransaction.Current.Should().BeNull();
         await other.CreateAsync(new Row { Guid = Guid.NewGuid(), Name = "other-flow", Amount = 2 });
 
-        var rows = (await other.ReadAsync(CancellationToken.None)).ToList();
+        var rows = (await other.ReadAsync()).ToList();
         rows.Should().ContainSingle("the rolled-back boundary must leave nothing behind");
         rows[0].Name.Should().Be("other-flow");
     }

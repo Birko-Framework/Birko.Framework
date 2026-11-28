@@ -97,7 +97,7 @@ public class AsyncLocalizedStoreWrapperTests
         var product = new TestLocalizableModel { Name = "Gerät", Description = "Beschreibung", Code = "W001" };
         await _wrapper.CreateAsync(product);
 
-        var translations = (await _translationStore.ReadAsync(CancellationToken.None)).ToList();
+        var translations = (await _translationStore.ReadAsync()).ToList();
         translations.Should().HaveCount(2);
         translations.Should().Contain(t => t.FieldName == "Name" && t.Value == "Gerät" && t.Culture == "de");
         translations.Should().Contain(t => t.FieldName == "Description" && t.Value == "Beschreibung" && t.Culture == "de");
@@ -109,7 +109,7 @@ public class AsyncLocalizedStoreWrapperTests
         var product = new TestLocalizableModel { Name = "Widget", Description = "A widget", Code = "W001" };
         await _wrapper.CreateAsync(product);
 
-        var translations = await _translationStore.ReadAsync(CancellationToken.None);
+        var translations = await _translationStore.ReadAsync();
         translations.Should().BeEmpty();
     }
 
@@ -124,13 +124,13 @@ public class AsyncLocalizedStoreWrapperTests
         product.Description = "Popis";
         await _wrapper.UpdateAsync(product);
 
-        var translations = (await _translationStore.ReadAsync(CancellationToken.None)).ToList();
+        var translations = (await _translationStore.ReadAsync()).ToList();
         translations.Should().HaveCount(2);
 
         product.Name = "Komponent v2";
         await _wrapper.UpdateAsync(product);
 
-        translations = (await _translationStore.ReadAsync(CancellationToken.None)).ToList();
+        translations = (await _translationStore.ReadAsync()).ToList();
         translations.Should().HaveCount(2);
         translations.Should().Contain(t => t.FieldName == "Name" && t.Value == "Komponent v2");
     }
@@ -146,11 +146,11 @@ public class AsyncLocalizedStoreWrapperTests
         product.Description = "Popis";
         await _wrapper.UpdateAsync(product);
 
-        (await _translationStore.ReadAsync(CancellationToken.None)).Should().HaveCount(2);
+        (await _translationStore.ReadAsync()).Should().HaveCount(2);
 
         await _wrapper.DeleteAsync(product);
 
-        (await _translationStore.ReadAsync(CancellationToken.None)).Should().BeEmpty();
+        (await _translationStore.ReadAsync()).Should().BeEmpty();
     }
 
     [Fact]
@@ -174,7 +174,7 @@ public class AsyncLocalizedStoreWrapperTests
 
         _context.CurrentCulture = new CultureInfo("sk");
 
-        var results = (await _wrapper.ReadAsync(CancellationToken.None)).ToList();
+        var results = (await _wrapper.ReadAsync()).ToList();
         results.Should().HaveCount(2);
         results.Should().Contain(p => p.Name == "Komponent");
         results.Should().Contain(p => p.Name == "Zariadenie");

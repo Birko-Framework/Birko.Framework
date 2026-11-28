@@ -55,7 +55,9 @@ public class AsyncLocalizedBulkStoreWrapper<TStore, T, TTranslation> : IAsyncBul
         return entity == null ? null : await LocalizeAsync(entity, ct);
     }
 
-    public async Task<T?> ReadAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default)
+    // TASK-138: no default on the filter. This bulk wrapper also declares the read-all ReadAsync(ct), so with a default
+    // here `ReadAsync()` would be ambiguous again; with none it is read-all.
+    public async Task<T?> ReadAsync(Expression<Func<T, bool>>? filter, CancellationToken ct = default)
     {
         if (!IsNonDefaultCulture())
         {
@@ -73,7 +75,7 @@ public class AsyncLocalizedBulkStoreWrapper<TStore, T, TTranslation> : IAsyncBul
         return IsNonDefaultCulture() ? await LocalizeAllAsync(entities, ct) : entities;
     }
 
-    public async Task<IEnumerable<T>> ReadAsync(Expression<Func<T, bool>>? filter = null, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null, CancellationToken ct = default)
+    public async Task<IEnumerable<T>> ReadAsync(Expression<Func<T, bool>>? filter, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null, CancellationToken ct = default)
     {
         if (!IsNonDefaultCulture())
         {

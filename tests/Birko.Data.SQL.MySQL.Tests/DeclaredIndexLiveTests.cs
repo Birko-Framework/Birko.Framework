@@ -466,7 +466,7 @@ public class DeclaredIndexLiveTests : IDisposable
             "one index per statement — a failure must not hide the buildable indexes behind it");
 
         var store = AsyncStore();
-        (await store.ReadAsync(CancellationToken.None)).Should().HaveCount(2,
+        (await store.ReadAsync()).Should().HaveCount(2,
             "the read surface stays reachable — that is what TASK-204 exists to protect, and the rows needed "
           + "to repair the duplicate must be readable through the very store whose index failed");
     }

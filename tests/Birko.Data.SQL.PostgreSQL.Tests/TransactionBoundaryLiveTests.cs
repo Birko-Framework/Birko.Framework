@@ -131,7 +131,7 @@ public class TransactionBoundaryLiveTests : IDisposable
     }
 
     private static async Task<int> CountAsync(AsyncPostgreSQLStore<TxRow> store)
-        => (await store.ReadAsync(CancellationToken.None)).Count();
+        => (await store.ReadAsync()).Count();
 
     // ---------------------------------------------------------------- (a) atomicity
 
@@ -174,7 +174,7 @@ public class TransactionBoundaryLiveTests : IDisposable
             await uow.RollbackAsync();
         }
 
-        var rows = (await store.ReadAsync(CancellationToken.None)).ToList();
+        var rows = (await store.ReadAsync()).ToList();
         rows.Should().ContainSingle();
         rows[0].Name.Should().Be("pre-existing");
     }
@@ -266,7 +266,7 @@ public class TransactionBoundaryLiveTests : IDisposable
 
         await Task.WhenAll(insideTask, outsideTask).WaitAsync(TimeSpan.FromSeconds(120));
 
-        var rows = (await outsider.ReadAsync(CancellationToken.None)).ToList();
+        var rows = (await outsider.ReadAsync()).ToList();
         rows.Should().ContainSingle("the outsider's write must survive the insider's rollback");
         rows[0].Name.Should().Be("outside");
     }
@@ -304,7 +304,7 @@ public class TransactionBoundaryLiveTests : IDisposable
             try
             {
                 await aWrote.Task.WaitAsync(TimeSpan.FromSeconds(60));
-                bSawWhileAOpen = (await b.ReadAsync(CancellationToken.None)).Count();
+                bSawWhileAOpen = (await b.ReadAsync()).Count();
             }
             finally
             {

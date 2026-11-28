@@ -110,7 +110,7 @@ public class UtcFieldFallbackTests : IDisposable
         var store = AsyncStore(settings);
 
         await store.CreateAsync(Row(), null, CancellationToken.None);
-        var read = (await store.ReadAsync(CancellationToken.None)).Single();
+        var read = (await store.ReadAsync()).Single();
 
         read.ObservedAt.Should().Be(Utc,
             "the instant is the promise, and it must hold on the provider with no tz-aware column type — this "
@@ -126,7 +126,7 @@ public class UtcFieldFallbackTests : IDisposable
         var store = AsyncStore(settings);
 
         await store.CreateAsync(Row(), null, CancellationToken.None);
-        var read = (await store.ReadAsync(CancellationToken.None)).Single();
+        var read = (await store.ReadAsync()).Single();
 
         read.NoticeDate.Kind.Should().Be(DateTimeKind.Unspecified,
             "TASK-256's rule is untouched for an unmarked property, here as everywhere");
@@ -143,7 +143,7 @@ public class UtcFieldFallbackTests : IDisposable
         row.ObservedAt = DateTime.SpecifyKind(new DateTime(2026, 3, 15, 10, 30, 0), kind);
 
         await store.CreateAsync(row, null, CancellationToken.None);
-        var read = (await store.ReadAsync(CancellationToken.None)).Single();
+        var read = (await store.ReadAsync()).Single();
 
         read.ObservedAt.Should().Be(Utc,
             "[UtcField] declares the property holds UTC, so an Unspecified value is taken at its word rather "
@@ -167,7 +167,7 @@ public class UtcFieldFallbackTests : IDisposable
         row.ObservedAt = local;
 
         await store.CreateAsync(row, null, CancellationToken.None);
-        var read = (await store.ReadAsync(CancellationToken.None)).Single();
+        var read = (await store.ReadAsync()).Single();
 
         read.ObservedAt.Should().Be(local.ToUniversalTime(), "the instant is preserved");
         read.ObservedAt.Kind.Should().Be(DateTimeKind.Utc,

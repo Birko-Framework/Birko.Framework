@@ -47,14 +47,14 @@ public sealed class Task908InfluxReadTimeoutLiveTests
         {
             using var shortStore = Store(url, bucket, token, TimeSpan.FromMilliseconds(300));
             var watch = Stopwatch.StartNew();
-            var shortRead = async () => await shortStore.ReadAsync(CancellationToken.None);
+            var shortRead = async () => await shortStore.ReadAsync();
             await shortRead.Should().ThrowAsync<OperationCanceledException>();
             _output.WriteLine($"300 ms timeout: failed after {watch.ElapsedMilliseconds} ms");
             watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
 
             using var longStore = Store(url, bucket, token, TimeSpan.FromMinutes(2));
             watch.Restart();
-            (await longStore.ReadAsync(CancellationToken.None)).Should().HaveCount(10_000);
+            (await longStore.ReadAsync()).Should().HaveCount(10_000);
             _output.WriteLine($"2 min timeout: read 10k in {watch.ElapsedMilliseconds} ms");
         });
     }
@@ -71,14 +71,14 @@ public sealed class Task908InfluxReadTimeoutLiveTests
         {
             using var defaultStore = Store(url, bucket, token, null);
             var watch = Stopwatch.StartNew();
-            var defaultRead = async () => await defaultStore.ReadAsync(CancellationToken.None);
+            var defaultRead = async () => await defaultStore.ReadAsync();
             await defaultRead.Should().ThrowAsync<OperationCanceledException>();
             _output.WriteLine($"default timeout: read failed after {watch.ElapsedMilliseconds} ms");
             watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(20));
 
             using var longStore = Store(url, bucket, token, TimeSpan.FromMinutes(3));
             watch.Restart();
-            (await longStore.ReadAsync(CancellationToken.None)).Should().HaveCount(100_000);
+            (await longStore.ReadAsync()).Should().HaveCount(100_000);
             _output.WriteLine($"3 min timeout: read 100k in {watch.ElapsedMilliseconds} ms");
             watch.Restart();
             var groups = await longStore.AggregateAsync(CountAndSumByKind);

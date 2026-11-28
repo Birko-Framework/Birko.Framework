@@ -74,12 +74,12 @@ public class DestructiveFilterEndToEndTests : IDisposable
         {
             await store.CreateAsync(new Row { Guid = Guid.NewGuid(), Name = $"r{i}", Amount = i * 10 });
         }
-        (await store.ReadAsync(CancellationToken.None)).Should().HaveCount(3, "seed");
+        (await store.ReadAsync()).Should().HaveCount(3, "seed");
         return store;
     }
 
     private static async Task<int> CountAsync(AsyncSQLiteStore<Row> store)
-        => (await store.ReadAsync(CancellationToken.None)).Count();
+        => (await store.ReadAsync()).Count();
 
     // ---- the defect: rows must SURVIVE a refused delete ----
 
@@ -125,7 +125,7 @@ public class DestructiveFilterEndToEndTests : IDisposable
 
         // TASK-308: refused by the parser now rather than by AddRequiredWhere — see the delete twin above.
         await act.Should().ThrowAsync<NotSupportedException>();
-        (await store.ReadAsync(CancellationToken.None)).Select(r => r.Name)
+        (await store.ReadAsync()).Select(r => r.Name)
             .Should().BeEquivalentTo(new[] { "r1", "r2", "r3" });
     }
 
@@ -139,7 +139,7 @@ public class DestructiveFilterEndToEndTests : IDisposable
         var act = async () => await store.UpdateAsync((Expression<Func<Row, bool>>)null!, r => r.Name = "clobbered");
 
         await act.Should().ThrowAsync<ArgumentNullException>();
-        (await store.ReadAsync(CancellationToken.None)).Select(r => r.Name)
+        (await store.ReadAsync()).Select(r => r.Name)
             .Should().BeEquivalentTo(new[] { "r1", "r2", "r3" });
     }
 
@@ -174,7 +174,7 @@ public class DestructiveFilterEndToEndTests : IDisposable
 
         await store.DeleteAsync(x => x.Amount > 10);
 
-        (await store.ReadAsync(CancellationToken.None)).Select(r => r.Name)
+        (await store.ReadAsync()).Select(r => r.Name)
             .Should().BeEquivalentTo(new[] { "r1" }, "the guard must not disturb a filter that translates");
     }
 
@@ -231,7 +231,7 @@ public class DestructiveFilterEndToEndTests : IDisposable
 
         await store.UpdateAllAsync(new Birko.Data.Stores.PropertyUpdate<Row>().Set(r => r.Name, "migrated"));
 
-        (await store.ReadAsync(CancellationToken.None)).Select(r => r.Name)
+        (await store.ReadAsync()).Select(r => r.Name)
             .Should().AllBe("migrated");
     }
 
@@ -242,7 +242,7 @@ public class DestructiveFilterEndToEndTests : IDisposable
 
         await store.UpdateAsync(x => true, new Birko.Data.Stores.PropertyUpdate<Row>().Set(r => r.Name, "migrated"));
 
-        (await store.ReadAsync(CancellationToken.None)).Select(r => r.Name).Should().AllBe("migrated");
+        (await store.ReadAsync()).Select(r => r.Name).Should().AllBe("migrated");
     }
 
     [Fact]

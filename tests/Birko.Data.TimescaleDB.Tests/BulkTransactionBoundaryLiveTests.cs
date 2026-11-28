@@ -249,7 +249,7 @@ public class BulkTransactionBoundaryLiveTests : IDisposable
         var store = AsyncStore();
         await store.CreateAsync(Rows("a", "b"), null, CancellationToken.None);
 
-        var loaded = (await store.ReadAsync(CancellationToken.None)).ToList();
+        var loaded = (await store.ReadAsync()).ToList();
         foreach (var row in loaded) row.Amount = 999;
 
         await using (var uow = SqlUnitOfWork.FromStore(store))
@@ -271,7 +271,7 @@ public class BulkTransactionBoundaryLiveTests : IDisposable
         var store = AsyncStore();
         await store.CreateAsync(Rows("a", "b", "c"), null, CancellationToken.None);
 
-        var loaded = (await store.ReadAsync(CancellationToken.None)).ToList();
+        var loaded = (await store.ReadAsync()).ToList();
 
         await using (var uow = SqlUnitOfWork.FromStore(store))
         {
@@ -377,7 +377,7 @@ public class BulkTransactionBoundaryLiveTests : IDisposable
         await store.CreateAsync(Rows("a", "b", "c"), null, CancellationToken.None);
         Committed().Should().Be(3);
 
-        var loaded = (await store.ReadAsync(CancellationToken.None)).ToList();
+        var loaded = (await store.ReadAsync()).ToList();
         foreach (var row in loaded) row.Amount = 42;
         await store.UpdateAsync(loaded, null, CancellationToken.None);
         Committed("Amount = 42").Should().Be(3);
@@ -400,7 +400,7 @@ public class BulkTransactionBoundaryLiveTests : IDisposable
         if (!RequireServer()) return;
         FreshHypertable();
         var store = AsyncStore();
-        _ = await store.ReadAsync(CancellationToken.None);
+        _ = await store.ReadAsync();
 
         await using (var connection = new NpgsqlConnection(Settings().GetConnectionString()))
         {
@@ -664,7 +664,7 @@ public class BulkTransactionBoundaryLiveTests : IDisposable
         var store = AsyncStore();
 
         await store.CreateAsync(Rows("utc"), null, CancellationToken.None);
-        var read = (await store.ReadAsync(CancellationToken.None)).OrderBy(x => x.Ts).First();
+        var read = (await store.ReadAsync()).OrderBy(x => x.Ts).First();
 
         read.Ts.Should().Be(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Unspecified));
         read.Ts.Kind.Should().Be(DateTimeKind.Unspecified,

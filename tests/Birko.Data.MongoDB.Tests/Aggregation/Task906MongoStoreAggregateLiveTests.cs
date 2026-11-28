@@ -117,7 +117,7 @@ public sealed class Task906MongoStoreAggregateLiveTests : IDisposable
             var store = new AsyncMongoDBStore<T906Doc>();
             store.SetSettings(_live.NewSettings());
             foreach (var doc in Seed()) await store.CreateAsync(doc);
-            rows = (await store.ReadAsync(CancellationToken.None)).ToList();
+            rows = (await store.ReadAsync()).ToList();
             try { got = await store.AggregateAsync(query); } catch (Exception ex) { thrown = ex; }
         }
         else

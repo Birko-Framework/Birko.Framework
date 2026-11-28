@@ -97,12 +97,12 @@ public class PredicateMistranslationEndToEndTests : IDisposable
             await store.CreateAsync(new Row { Guid = Guid.NewGuid(), Name = $"r{i}", Amount = i * 10 });
         }
 
-        (await store.ReadAsync(CancellationToken.None)).Should().HaveCount(3, "seed");
+        (await store.ReadAsync()).Should().HaveCount(3, "seed");
         return store;
     }
 
     private static async Task<List<Row>> Rows(AsyncSQLiteStore<Row> store)
-        => (await store.ReadAsync(CancellationToken.None)).ToList();
+        => (await store.ReadAsync()).ToList();
 
     private static async Task<List<Row>> Rows(AsyncSQLiteStore<Row> store, Expression<Func<Row, bool>> f)
         => (await store.ReadAsync(f, null, null, null, CancellationToken.None)).ToList();

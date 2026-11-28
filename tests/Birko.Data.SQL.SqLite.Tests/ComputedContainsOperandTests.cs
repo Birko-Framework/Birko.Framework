@@ -101,7 +101,7 @@ public class ComputedContainsOperandTests : IDisposable
         // does. The expectations below are unchanged (they were always C#'s); what changed is that this row's
         // witness power for TASK-213 now rests on the empty-NOT-IN reduction, not on three-valued logic.
         await store.CreateAsync(new Row { Guid = Guid.NewGuid(), Name = "r4", Amount = 40, Score = null });
-        (await store.ReadAsync(CancellationToken.None)).Should().HaveCount(4, "seed");
+        (await store.ReadAsync()).Should().HaveCount(4, "seed");
         return store;
     }
 
@@ -236,7 +236,7 @@ public class ComputedContainsOperandTests : IDisposable
             x => !NoIds.Contains(x.Score ?? 0), CancellationToken.None);
 
         await act.Should().ThrowAsync<Birko.Data.Exceptions.WholeTableWriteException>();
-        (await store.ReadAsync(CancellationToken.None)).Should().HaveCount(4, "no row may be deleted");
+        (await store.ReadAsync()).Should().HaveCount(4, "no row may be deleted");
     }
 
     [Fact]
@@ -249,7 +249,7 @@ public class ComputedContainsOperandTests : IDisposable
 
         await store.DeleteAsync(x => target.Contains(x.Amount + 1), CancellationToken.None);
 
-        var remaining = await store.ReadAsync(CancellationToken.None);
+        var remaining = await store.ReadAsync();
         remaining.Should().HaveCount(3);
         remaining.Should().NotContain(r => r.Amount == 20);
     }
@@ -265,7 +265,7 @@ public class ComputedContainsOperandTests : IDisposable
             new PropertyUpdate<Row>().Set(x => x.Name, "hit"),
             CancellationToken.None);
 
-        var rows = (await store.ReadAsync(CancellationToken.None)).ToList();
+        var rows = (await store.ReadAsync()).ToList();
         rows.Where(r => r.Name == "hit").Should().HaveCount(1);
         rows.Single(r => r.Name == "hit").Amount.Should().Be(20);
     }

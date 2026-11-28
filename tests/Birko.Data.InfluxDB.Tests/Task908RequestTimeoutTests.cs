@@ -184,7 +184,7 @@ public sealed class Task908RequestTimeoutTests
         store.SetSettings(new Settings(server.Url, "b", "t", "o") { RequestTimeout = TimeSpan.FromMilliseconds(500) });
 
         var watch = Stopwatch.StartNew();
-        var act = async () => await store.ReadAsync(CancellationToken.None);
+        var act = async () => await store.ReadAsync();
 
         await act.Should().ThrowAsync<Exception>();
         watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));

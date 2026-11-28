@@ -83,7 +83,7 @@ public class EmptyNotInEndToEndTests : IDisposable
         {
             await store.CreateAsync(new Row { Guid = Guid.NewGuid(), Name = $"r{i}", Amount = i * 10 });
         }
-        (await store.ReadAsync(CancellationToken.None)).Should().HaveCount(3, "seed");
+        (await store.ReadAsync()).Should().HaveCount(3, "seed");
         return store;
     }
 
@@ -99,7 +99,7 @@ public class EmptyNotInEndToEndTests : IDisposable
         var act = async () => await store.DeleteAsync(x => !Empty.Contains(x.Amount), CancellationToken.None);
 
         await act.Should().ThrowAsync<Birko.Data.Exceptions.WholeTableWriteException>();
-        (await store.ReadAsync(CancellationToken.None)).Should().HaveCount(3,
+        (await store.ReadAsync()).Should().HaveCount(3,
             "the rows are the proof — before the fix this call left none of them and threw nothing");
     }
 
@@ -114,7 +114,7 @@ public class EmptyNotInEndToEndTests : IDisposable
             CancellationToken.None);
 
         await act.Should().ThrowAsync<Birko.Data.Exceptions.WholeTableWriteException>();
-        (await store.ReadAsync(CancellationToken.None)).Should().NotContain(r => r.Name == "WIPED",
+        (await store.ReadAsync()).Should().NotContain(r => r.Name == "WIPED",
             "before the fix this rewrote 3 of 3 rows");
     }
 
@@ -128,7 +128,7 @@ public class EmptyNotInEndToEndTests : IDisposable
             x => x.Amount > 20 || !Empty.Contains(x.Amount), CancellationToken.None);
 
         await act.Should().ThrowAsync<Birko.Data.Exceptions.WholeTableWriteException>();
-        (await store.ReadAsync(CancellationToken.None)).Should().HaveCount(3);
+        (await store.ReadAsync()).Should().HaveCount(3);
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public class EmptyNotInEndToEndTests : IDisposable
 
         await store.DeleteAllAsync(CancellationToken.None);
 
-        (await store.ReadAsync(CancellationToken.None)).Should().BeEmpty();
+        (await store.ReadAsync()).Should().BeEmpty();
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public class EmptyNotInEndToEndTests : IDisposable
 
         await store.DeleteAsync(x => true, CancellationToken.None);
 
-        (await store.ReadAsync(CancellationToken.None)).Should().BeEmpty(
+        (await store.ReadAsync()).Should().BeEmpty(
             "the one-node explicit constant is the documented DeleteAll synonym and is unaffected");
     }
 
@@ -181,7 +181,7 @@ public class EmptyNotInEndToEndTests : IDisposable
 
         await store.DeleteAsync(x => x.Amount > 20 && !Empty.Contains(x.Amount), CancellationToken.None);
 
-        var remaining = await store.ReadAsync(CancellationToken.None);
+        var remaining = await store.ReadAsync();
         remaining.Should().HaveCount(2);
         remaining.Should().OnlyContain(r => r.Amount <= 20);
     }
@@ -195,7 +195,7 @@ public class EmptyNotInEndToEndTests : IDisposable
 
         await store.DeleteAsync(x => !(x.Amount > 20 || !Empty.Contains(x.Amount)), CancellationToken.None);
 
-        (await store.ReadAsync(CancellationToken.None)).Should().HaveCount(3,
+        (await store.ReadAsync()).Should().HaveCount(3,
             "an always-false filter deletes nothing");
     }
 

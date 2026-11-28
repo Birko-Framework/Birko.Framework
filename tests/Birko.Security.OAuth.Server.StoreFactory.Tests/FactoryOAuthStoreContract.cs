@@ -67,7 +67,7 @@ public abstract class FactoryOAuthStoreContract : OAuthStoreContract
     {
         var store = factory.GetAsyncStore<T>();
         SettleAsync().GetAwaiter().GetResult();
-        var all = store.ReadAsync(CancellationToken.None).GetAwaiter().GetResult().ToList();
+        var all = store.ReadAsync().GetAwaiter().GetResult().ToList();
         if (all.Count > 0) store.DeleteAsync(all).GetAwaiter().GetResult();
     }
 

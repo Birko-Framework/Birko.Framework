@@ -127,7 +127,7 @@ public class AsyncValidatingBulkStoreWrapperTests
         await wrapper.CreateAsync(new TestModel { Name = "A" });
         await wrapper.CreateAsync(new TestModel { Name = "B" });
 
-        var result = await wrapper.ReadAsync(CancellationToken.None);
+        var result = await wrapper.ReadAsync();
 
         result.Should().HaveCount(2);
     }

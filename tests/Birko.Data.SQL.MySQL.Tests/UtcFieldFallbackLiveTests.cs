@@ -155,7 +155,7 @@ public class UtcFieldFallbackLiveTests : IDisposable
         var store = AsyncStore();
 
         await store.CreateAsync(Row(), null, CancellationToken.None);
-        var read = (await store.ReadAsync(CancellationToken.None)).Single();
+        var read = (await store.ReadAsync()).Single();
 
         read.ObservedAt.Should().Be(Utc, "the instant is the promise, on every provider");
         read.ObservedAt.Kind.Should().Be(DateTimeKind.Utc,
@@ -171,7 +171,7 @@ public class UtcFieldFallbackLiveTests : IDisposable
         var store = AsyncStore();
 
         await store.CreateAsync(Row(), null, CancellationToken.None);
-        var read = (await store.ReadAsync(CancellationToken.None)).Single();
+        var read = (await store.ReadAsync()).Single();
 
         read.NoticeDate.Kind.Should().Be(DateTimeKind.Unspecified,
             "TASK-256's rule is untouched for an unmarked property");
@@ -190,7 +190,7 @@ public class UtcFieldFallbackLiveTests : IDisposable
         row.ObservedAt = local;
 
         await store.CreateAsync(row, null, CancellationToken.None);
-        var read = (await store.ReadAsync(CancellationToken.None)).Single();
+        var read = (await store.ReadAsync()).Single();
 
         read.ObservedAt.Should().Be(local.ToUniversalTime(), "the instant is preserved");
         read.ObservedAt.Kind.Should().Be(DateTimeKind.Utc,
@@ -284,7 +284,7 @@ public class UtcFieldFallbackLiveTests : IDisposable
                 "if the session is not actually non-UTC this test cannot observe what it exists for");
 
             await AsyncStore().CreateAsync(Row(), null, CancellationToken.None);
-            var read = (await AsyncStore().ReadAsync(CancellationToken.None)).Single();
+            var read = (await AsyncStore().ReadAsync()).Single();
 
             read.ObservedAt.Should().Be(Utc, "the instant must not depend on the server's time zone");
             Scalar($"SELECT CAST(ObservedAt AS CHAR(40)) FROM `{TableName}` LIMIT 1")

@@ -107,7 +107,7 @@ public class MongoStoreRoundTripLiveTests
             await store.CreateAsync(entity);
             entity.Guid.Should().NotBeNull();
 
-            var read = (await store.ReadAsync(CancellationToken.None)).ToList();
+            var read = (await store.ReadAsync()).ToList();
             read.Should().ContainSingle();
             read[0].Guid.Should().Be(entity.Guid);
             read[0].Name.Should().Be("beta");

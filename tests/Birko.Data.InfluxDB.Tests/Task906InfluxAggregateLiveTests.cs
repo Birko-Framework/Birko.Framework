@@ -107,7 +107,7 @@ public sealed class Task906InfluxAggregateLiveTests
             using var store = new AsyncInfluxDBStore<T906Point>();
             store.SetSettings(new Settings(url, bucket.Name, token.Token, Org));
             foreach (var row in Seed(seed)) await store.CreateAsync(row);
-            var rows = (await store.ReadAsync(CancellationToken.None)).ToList();
+            var rows = (await store.ReadAsync()).ToList();
             var query = Queries[name];
 
             Exception? thrown = null;

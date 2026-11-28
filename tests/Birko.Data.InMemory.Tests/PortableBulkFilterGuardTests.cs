@@ -55,7 +55,7 @@ public class PortableBulkFilterGuardTests
     }
 
     private static async Task<int> CountAsync(AsyncInMemoryStore<Row> store)
-        => (await store.ReadAsync(CancellationToken.None)).Count();
+        => (await store.ReadAsync()).Count();
 
     // ---- the defect: a null filter must not mean "every row" ----
 
@@ -78,7 +78,7 @@ public class PortableBulkFilterGuardTests
         var act = async () => await store.UpdateAsync((Expression<Func<Row, bool>>)null!, r => r.Name = "clobbered");
 
         await act.Should().ThrowAsync<ArgumentNullException>();
-        (await store.ReadAsync(CancellationToken.None)).Select(r => r.Name)
+        (await store.ReadAsync()).Select(r => r.Name)
             .Should().BeEquivalentTo(new[] { "r1", "r2", "r3" });
     }
 
@@ -91,7 +91,7 @@ public class PortableBulkFilterGuardTests
             (Expression<Func<Row, bool>>)null!, new PropertyUpdate<Row>().Set(r => r.Name, "clobbered"));
 
         await act.Should().ThrowAsync<ArgumentNullException>();
-        (await store.ReadAsync(CancellationToken.None)).Select(r => r.Name)
+        (await store.ReadAsync()).Select(r => r.Name)
             .Should().BeEquivalentTo(new[] { "r1", "r2", "r3" });
     }
 
@@ -146,7 +146,7 @@ public class PortableBulkFilterGuardTests
 
         await store.UpdateAllAsync(new PropertyUpdate<Row>().Set(r => r.Name, "migrated"));
 
-        (await store.ReadAsync(CancellationToken.None)).Select(r => r.Name).Should().AllBe("migrated");
+        (await store.ReadAsync()).Select(r => r.Name).Should().AllBe("migrated");
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public class PortableBulkFilterGuardTests
 
         await store.DeleteAsync(x => x.Amount > 10);
 
-        (await store.ReadAsync(CancellationToken.None)).Select(r => r.Name).Should().BeEquivalentTo(new[] { "r1" });
+        (await store.ReadAsync()).Select(r => r.Name).Should().BeEquivalentTo(new[] { "r1" });
     }
 
     [Fact]

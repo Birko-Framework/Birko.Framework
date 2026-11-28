@@ -129,12 +129,12 @@ public class RavenDocumentIdLiveTests
             var id = Guid.NewGuid();
             await store.CreateAsync(new Doc { Guid = id, Name = "doomed" });
             await Settle();
-            (await store.ReadAsync(CancellationToken.None)).Should().ContainSingle("seed");
+            (await store.ReadAsync()).Should().ContainSingle("seed");
 
             await store.DeleteAsync(new Doc { Guid = id, Name = "doomed" });
             await Settle();
 
-            (await store.ReadAsync(CancellationToken.None)).Should().BeEmpty(
+            (await store.ReadAsync()).Should().BeEmpty(
                 "a delete that removes nothing while reporting success is the worst of the three symptoms");
             (await store.ReadAsync(id, CancellationToken.None)).Should().BeNull();
         }
@@ -157,7 +157,7 @@ public class RavenDocumentIdLiveTests
             await store.DeleteAsync(new Doc { Guid = drop, Name = "drop" });
             await Settle();
 
-            var rows = (await store.ReadAsync(CancellationToken.None)).ToList();
+            var rows = (await store.ReadAsync()).ToList();
             rows.Should().ContainSingle();
             rows[0].Guid.Should().Be(keep);
         }
@@ -180,7 +180,7 @@ public class RavenDocumentIdLiveTests
             await store.UpdateAsync(new Doc { Guid = id, Name = "after", Amount = 2 });
             await Settle();
 
-            var rows = (await store.ReadAsync(CancellationToken.None)).ToList();
+            var rows = (await store.ReadAsync()).ToList();
             rows.Should().ContainSingle("an update must not leave the old document behind");
             rows[0].Name.Should().Be("after");
             rows[0].Amount.Should().Be(2);
@@ -203,7 +203,7 @@ public class RavenDocumentIdLiveTests
             await store.SaveAsync(new Doc { Guid = id, Name = "second" });
             await Settle();
 
-            var rows = (await store.ReadAsync(CancellationToken.None)).ToList();
+            var rows = (await store.ReadAsync()).ToList();
             rows.Should().ContainSingle();
             rows[0].Name.Should().Be("second");
         }
@@ -231,7 +231,7 @@ public class RavenDocumentIdLiveTests
             });
             await Settle();
 
-            var rows = (await store.ReadAsync(CancellationToken.None)).ToList();
+            var rows = (await store.ReadAsync()).ToList();
             rows.Should().HaveCount(3);
 
             // Every bulk-inserted document must be reachable by the Guid it was given.
@@ -245,12 +245,12 @@ public class RavenDocumentIdLiveTests
             target.Amount = 20;
             await store.UpdateAsync(new[] { target });
             await Settle();
-            (await store.ReadAsync(CancellationToken.None)).Should().HaveCount(3, "bulk update must not duplicate");
+            (await store.ReadAsync()).Should().HaveCount(3, "bulk update must not duplicate");
             (await store.ReadAsync(target.Guid!.Value, CancellationToken.None))!.Amount.Should().Be(20);
 
             await store.DeleteAsync(new[] { target });
             await Settle();
-            (await store.ReadAsync(CancellationToken.None)).Should().HaveCount(2, "bulk delete must remove");
+            (await store.ReadAsync()).Should().HaveCount(2, "bulk delete must remove");
         }
         finally { try { await store.DestroyAsync(); } catch { } }
     }

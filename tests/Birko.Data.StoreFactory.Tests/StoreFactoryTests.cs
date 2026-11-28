@@ -52,7 +52,7 @@ public class StoreFactoryTests
         settle ??= () => Task.CompletedTask;
         if (factory is ISchemaStoreFactory schema) await schema.CreateSchemaAsync(new[] { typeof(Gadget) });
         var store = factory.GetAsyncStore<Gadget>();
-        var leftovers = (await store.ReadAsync(CancellationToken.None)).ToList();
+        var leftovers = (await store.ReadAsync()).ToList();
         if (leftovers.Count > 0) await store.DeleteAsync(leftovers);
         await settle();
 
@@ -80,7 +80,7 @@ public class StoreFactoryTests
             Convert.ToInt64(sum.Single().Values["total"]).Should().Be(15);
         }
 
-        await store.DeleteAsync((await store.ReadAsync(CancellationToken.None)).ToList());
+        await store.DeleteAsync((await store.ReadAsync()).ToList());
         await settle();
         (await store.CountAsync()).Should().Be(0);
     }
@@ -229,7 +229,7 @@ public class StoreFactoryTests
             File.Exists(Path.Combine(dir, typeof(Gadget).FullName!.Replace('+', '.') + extension)).Should().BeTrue();
 
             var reopened = Birko.Data.Stores.StoreFactory.Create(backend, dir, All);
-            (await reopened.GetAsyncStore<Gadget>().ReadAsync(CancellationToken.None)).Select(g => g.Name).Should().Equal("persisted");
+            (await reopened.GetAsyncStore<Gadget>().ReadAsync()).Select(g => g.Name).Should().Equal("persisted");
         }
         finally
         {

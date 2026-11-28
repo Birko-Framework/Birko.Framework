@@ -4,6 +4,16 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-27 — One store factory per SQL provider
+
+[[TASK-1001]], the user's decision. Each SQL provider had two factories: the TASK-988 `{Provider}SqlStoreFactory` (an
+`ISqlStoreFactory`) and an older `{Provider}StoreFactory` with its own options class and `Add*Stores` DI extension,
+outside the factory pattern. No consumer used the older ones (measured); they are deleted. Gone with them: SQLite's
+`BaseDirectory` option (combine the path yourself), the sync `GetStore<T>()` (construct `SQLiteStore<T>`) and the DI
+extensions (register the factory yourself). Folder creation is kept: `SqLiteSqlStoreFactory` does it.
+
+---
+
 ## 2026-11-27 — A batch of events cut short by a crash is never read
 
 [[TASK-1000]], the user's ask after TASK-995. The default event store (Elasticsearch, standalone MongoDB, InMemory) writes

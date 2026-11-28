@@ -55,7 +55,7 @@ namespace Birko.Data.Repositories
         }
 
         /// <inheritdoc />
-        public virtual async Task<IEnumerable<T>> ReadAsync(Expression<Func<T, bool>>? filter = null, Stores.OrderBy<T>? orderBy = null, int? limit = null, int? offset = null, CancellationToken ct = default)
+        public virtual async Task<IEnumerable<T>> ReadAsync(Expression<Func<T, bool>>? filter, Stores.OrderBy<T>? orderBy = null, int? limit = null, int? offset = null, CancellationToken ct = default)
         {
             if (BulkStore == null) throw NotBulk(); // SH-M209 (TASK-162): the sync twin throws for this
             return await BulkStore.ReadAsync(filter, orderBy, limit, offset, ct);

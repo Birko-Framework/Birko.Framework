@@ -51,7 +51,7 @@ public class AsyncTenantBulkStoreWrapper<TStore, T> : AsyncTenantStoreWrapper<TS
         return await ReadAsync(null, null, null, null, cancellationToken);
     }
 
-    public async Task<IEnumerable<T>> ReadAsync(Expression<Func<T, bool>>? filter = null, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null, CancellationToken cancellationToken = default)
+    public async Task<IEnumerable<T>> ReadAsync(Expression<Func<T, bool>>? filter, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null, CancellationToken cancellationToken = default)
     {
         return await _innerStore.ReadAsync(TenantFilter(filter).Filter(), orderBy, limit, offset, cancellationToken);
     }

@@ -98,7 +98,7 @@ public class BulkStoreActionUpdateBoundedFilterTests : IDisposable
             await store.CreateAsync(new Row { Guid = Guid.NewGuid(), Name = $"r{i}", Amount = i * 10 });
         }
 
-        (await store.ReadAsync(CancellationToken.None)).Should().HaveCount(3, "seed");
+        (await store.ReadAsync()).Should().HaveCount(3, "seed");
         return store;
     }
 
@@ -122,7 +122,7 @@ public class BulkStoreActionUpdateBoundedFilterTests : IDisposable
     private static List<Row> SyncRows(SQLiteStore<Row> store) => store.Read(null, null, null, null).ToList();
 
     private static async Task<List<Row>> AsyncRows(AsyncSQLiteStore<Row> store)
-        => (await store.ReadAsync(CancellationToken.None)).ToList();
+        => (await store.ReadAsync()).ToList();
 
     // ── the defect: Update(filter, Action<T>) ───────────────────────────────────────────────────────────
 

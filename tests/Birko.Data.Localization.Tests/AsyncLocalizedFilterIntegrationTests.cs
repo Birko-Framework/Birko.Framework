@@ -101,7 +101,7 @@ public class AsyncLocalizedFilterIntegrationTests
         _context.CurrentCulture = new CultureInfo("sk");
 
         var orderBy = OrderBy<TestLocalizableModel>.By(x => x.Name);
-        var results = (await _wrapper.ReadAsync(orderBy: orderBy, ct: CancellationToken.None)).ToList();
+        var results = (await _wrapper.ReadAsync(filter: null, orderBy: orderBy, ct: CancellationToken.None)).ToList();
 
         results.Should().HaveCount(3);
         results[0].Name.Should().Be("Komponent");
@@ -116,7 +116,7 @@ public class AsyncLocalizedFilterIntegrationTests
         _context.CurrentCulture = new CultureInfo("sk");
 
         var orderBy = OrderBy<TestLocalizableModel>.By(x => x.Name);
-        var results = (await _wrapper.ReadAsync(orderBy: orderBy, limit: 2, offset: 1, ct: CancellationToken.None)).ToList();
+        var results = (await _wrapper.ReadAsync(filter: null, orderBy: orderBy, limit: 2, offset: 1, ct: CancellationToken.None)).ToList();
 
         results.Should().HaveCount(2);
         results[0].Name.Should().Be("Nástroj");

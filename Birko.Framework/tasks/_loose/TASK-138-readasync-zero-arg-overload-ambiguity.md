@@ -2,7 +2,7 @@
 id: TASK-138
 parent: null
 feature: null
-status: todo
+status: done
 priority: P2
 assignee: ai
 created: 2026-08-03
@@ -79,19 +79,19 @@ strictly the best answer and options 1 and 3 are unnecessary.
 
 ## Acceptance criteria
 
-- [ ] `await store.ReadAsync()` either compiles and reads everything, or the chosen alternative is documented
+- [x] `await store.ReadAsync()` either compiles and reads everything, or the chosen alternative is documented
       on both overloads' XML docs so the next caller does not rediscover CS0121
-- [ ] Option 2's blast radius is **measured and recorded as a number** — how many call sites across the
+- [x] Option 2's blast radius is **measured and recorded as a number** — how many call sites across the
       framework, the 8 inheriting backends and the consumer solutions rely on the `filter` default — before
       the option is chosen or dismissed
-- [ ] Whichever option lands, the sync/async read-all pair stays consistent in *naming*, and the
+- [x] Whichever option lands, the sync/async read-all pair stays consistent in *naming*, and the
       read-vs-destructive naming asymmetry recorded by [[TASK-109]] is preserved (this task must not
       re-introduce a `*All` read alias as a symmetry play)
-- [ ] No behaviour change to what a read-all returns, on any backend
-- [ ] The six `ReadAsync(CancellationToken.None)` workarounds in
+- [x] No behaviour change to what a read-all returns, on any backend
+- [x] The six `ReadAsync(CancellationToken.None)` workarounds in
       `Birko.Data.Sync.Tenant.Tests/TenantSyncScopeTests.cs` are simplified if the fix allows it — they are
       the motivating call sites
-- [ ] Tests covering the chosen form on at least the InMemory backend (the canonical test double)
+- [x] Tests covering the chosen form on at least the InMemory backend (the canonical test double)
 
 ## Out of scope
 
@@ -104,3 +104,26 @@ strictly the best answer and options 1 and 3 are unnecessary.
 
 N/A — covered by automated tests, and the compiler is the primary oracle: if `ReadAsync()` compiles, the
 ambiguity is gone.
+
+## Evidence 2026-11-28
+
+- **Measured first (option 2's blast radius):** 2 call sites relied on the `filter` default, both framework tests
+  (`AsyncLocalizedFilterIntegrationTests`, `ReadAsync(orderBy: …)`); none in the 8 backends or any consumer. 137 call
+  sites used the `ReadAsync(CancellationToken.None)` workaround: 133 in the framework's tests, 4 in DraCode.
+- **Chosen (the user, 2026-11-28): option 2, and clean every framework workaround.** The `= null` default is removed
+  from the filter of the 15 async multi-row `ReadAsync(filter, orderBy, limit, offset, ct)` declarations (the
+  `IAsyncBulkReadStore` / `IAsyncBulkStore` / `IAsyncBulkRepository` interfaces, the store and repository bases, SQL's
+  `AsyncDataBaseBulkStore`, and the bulk decorators: Audit, Default, Sluggable, SoftDelete, Timestamp, Tenant,
+  Localization, EventSourcing, Telemetry, Validation). `AsyncLocalizedBulkStoreWrapper` also declares the single-row
+  `ReadAsync(filter, ct)` publicly beside read-all, so its filter default went too (else `ReadAsync()` was ambiguous
+  again); every other single-row declaration is in a class without read-all and is unchanged. The sync pair was never
+  ambiguous and is unchanged, so the read-all name is `ReadAsync()` / `Read()` on both sides (no `*All` alias).
+- **Call sites:** the 2 named-argument calls pass `filter: null`; 133 workarounds in 42 test files are `ReadAsync()`,
+  the six in `TenantSyncScopeTests` among them. DraCode's 4 are its own to simplify.
+- **Red:** `Task138ReadAllTests` did not compile (CS0121 on the class and through `IAsyncBulkReadStore`). **Green:** 3/3;
+  a null filter still reads everything.
+- **No behaviour change:** the solution builds (0 errors); InMemory 469, Localization 304, Patterns 166, Repositories 27,
+  Sync.Tenant 41, Data 335, Tenant 94, Telemetry 64, Validation 139, EventSourcing 54, SQLite 3254, StoreFactory 26,
+  OAuth StoreFactory 264, live CosmosDB 613, MongoDB 545, MongoDB.Views 42, RavenDB 478, InfluxDB 88, TimescaleDB 251,
+  PostgreSQL 2654, MySQL 2676, SQL Server 2710, Elasticsearch 746 (its reindex timing test failed once and passed 3
+  reruns; the file is untouched). DraCode.Birko and Symbio.Birko build.

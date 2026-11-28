@@ -34,7 +34,7 @@ namespace Birko.Data.SQL.Stores
 
         /// <inheritdoc />
         public async Task<IEnumerable<T>> ReadAsync(
-            Expression<Func<T, bool>>? filter = null,
+            Expression<Func<T, bool>>? filter,
             OrderBy<T>? orderBy = null,
             int? limit = null,
             int? offset = null,

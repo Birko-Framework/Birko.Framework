@@ -156,7 +156,7 @@ public class BulkTransactionBoundaryEndToEndTests : IDisposable
         var store = AsyncStore(settings);
         await store.CreateAsync(Rows("a", "b"), null, CancellationToken.None);
 
-        var loaded = (await store.ReadAsync(CancellationToken.None)).ToList();
+        var loaded = (await store.ReadAsync()).ToList();
         foreach (var row in loaded) row.Amount = 999;
 
         await using (var uow = SqlUnitOfWork.FromStore(store))
@@ -166,7 +166,7 @@ public class BulkTransactionBoundaryEndToEndTests : IDisposable
             await uow.RollbackAsync();
         }
 
-        var after = (await store.ReadAsync(CancellationToken.None)).ToList();
+        var after = (await store.ReadAsync()).ToList();
         after.Should().HaveCount(2);
         after.Should().OnlyContain(r => r.Amount != 999,
             "a bulk update issued inside a boundary must be undone by that boundary's rollback");
@@ -179,7 +179,7 @@ public class BulkTransactionBoundaryEndToEndTests : IDisposable
         var store = AsyncStore(settings);
         await store.CreateAsync(Rows("a", "b", "c"), null, CancellationToken.None);
 
-        var loaded = (await store.ReadAsync(CancellationToken.None)).ToList();
+        var loaded = (await store.ReadAsync()).ToList();
 
         await using (var uow = SqlUnitOfWork.FromStore(store))
         {
@@ -219,10 +219,10 @@ public class BulkTransactionBoundaryEndToEndTests : IDisposable
         await store.CreateAsync(Rows("a", "b", "c"), null, CancellationToken.None);
         CommittedCount(settings).Should().Be(3);
 
-        var loaded = (await store.ReadAsync(CancellationToken.None)).ToList();
+        var loaded = (await store.ReadAsync()).ToList();
         foreach (var row in loaded) row.Amount = 42;
         await store.UpdateAsync(loaded, null, CancellationToken.None);
-        (await store.ReadAsync(CancellationToken.None)).Should().OnlyContain(r => r.Amount == 42);
+        (await store.ReadAsync()).Should().OnlyContain(r => r.Amount == 42);
 
         await store.DeleteAsync(loaded, CancellationToken.None);
         CommittedCount(settings).Should().Be(0);

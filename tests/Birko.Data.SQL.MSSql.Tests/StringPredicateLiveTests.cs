@@ -244,7 +244,7 @@ WHERE c.object_id = OBJECT_ID(@t) AND c.name = @c";
         await store.DeleteAsync(x => x.Label == "beta", CancellationToken.None);
 
         RowCount().Should().Be(3, "counted on a separate connection, not through the store under test");
-        var survivors = (await store.ReadAsync(CancellationToken.None)).Select(r => r.Label).ToList();
+        var survivors = (await store.ReadAsync()).Select(r => r.Label).ToList();
         survivors.Should().BeEquivalentTo(new[] { "alpha", "gamma", "delta" });
     }
 

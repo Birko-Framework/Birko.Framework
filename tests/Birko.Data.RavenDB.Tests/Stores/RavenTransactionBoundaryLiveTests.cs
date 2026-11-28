@@ -102,7 +102,7 @@ public class RavenTransactionBoundaryLiveTests
 
             // A Raven session is a unit of work: nothing is sent until SaveChanges, so a discarded
             // session leaves no trace at all.
-            var rows = (await store.ReadAsync(CancellationToken.None)).ToList();
+            var rows = (await store.ReadAsync()).ToList();
             rows.Should().ContainSingle();
             rows[0].Name.Should().Be("seed");
         }
@@ -172,7 +172,7 @@ public class RavenTransactionBoundaryLiveTests
             }
             store.SetTransactionContext(null);
 
-            (await store.ReadAsync(CancellationToken.None)).Count().Should().Be(2);
+            (await store.ReadAsync()).Count().Should().Be(2);
         }
         finally
         {
@@ -248,13 +248,13 @@ public class RavenTransactionBoundaryLiveTests
             inside.SetTransactionContext(uow.Context);
             await inside.CreateAsync(new TxDoc { Guid = Guid.NewGuid(), Name = "pending" });
 
-            (await outside.ReadAsync(CancellationToken.None)).Count().Should().Be(1,
+            (await outside.ReadAsync()).Count().Should().Be(1,
                 "a store with no session must see only saved data");
 
             await uow.RollbackAsync();
             inside.SetTransactionContext(null);
 
-            (await outside.ReadAsync(CancellationToken.None)).Count().Should().Be(1,
+            (await outside.ReadAsync()).Count().Should().Be(1,
                 "the discarded session must leave no trace");
         }
         finally

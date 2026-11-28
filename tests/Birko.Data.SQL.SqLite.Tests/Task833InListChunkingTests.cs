@@ -417,7 +417,7 @@ public sealed class Task833InListChunkingTests : IDisposable
         // Chunked, a row the first chunk moved into the second chunk's values was rewritten by it too.
         f.Executed.Where(s => s.StartsWith("UPDATE")).Should().ContainSingle();
 
-        var stored = (await f.Oracle.ReadAsync(ct: CancellationToken.None)).OrderBy(r => r.Score).Select(r => r.Amount).ToList();
+        var stored = (await f.Oracle.ReadAsync()).OrderBy(r => r.Score).Select(r => r.Amount).ToList();
         stored.Take(30).Should().Equal(Enumerable.Range(1, 30).Select(i => (decimal)i));
         stored.Skip(30).Should().Equal(Enumerable.Range(30, 30).Select(i => (decimal)i));
     }

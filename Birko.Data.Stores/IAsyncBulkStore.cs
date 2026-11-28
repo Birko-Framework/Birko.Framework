@@ -30,7 +30,7 @@ namespace Birko.Data.Stores
         /// <param name="offset">Number of entities to skip.</param>
         /// <param name="ct">A cancellation token to cancel the operation.</param>
         /// <returns>A collection of matching entities.</returns>
-        Task<IEnumerable<T>> ReadAsync(Expression<Func<T, bool>>? filter = null, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null, CancellationToken ct = default);
+        Task<IEnumerable<T>> ReadAsync(Expression<Func<T, bool>>? filter, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null, CancellationToken ct = default);
 
         /// <summary>
         /// Asynchronously reads the first entity matching the specified filter, or null if none match.

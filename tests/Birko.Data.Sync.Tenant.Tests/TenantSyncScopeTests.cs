@@ -158,7 +158,7 @@ public class TenantSyncScopeTests
         var result = await provider.SyncAsync(DownloadOptions());
 
         result.Success.Should().BeTrue();
-        var landed = (await local.ReadAsync(CancellationToken.None)).ToList();
+        var landed = (await local.ReadAsync()).ToList();
         landed.Select(i => i.TenantGuid).Should().AllBeEquivalentTo(TenantA);
         landed.Should().HaveCount(1);
     }
@@ -231,7 +231,7 @@ public class TenantSyncScopeTests
         var result = await provider.SyncAsync(DownloadOptions());
 
         result.Deleted.Should().Be(0, "SH-H051: a run scoped to tenant A must not delete tenant B's row");
-        (await local.ReadAsync(CancellationToken.None)).Should().HaveCount(1, "the victim row must still be there");
+        (await local.ReadAsync()).Should().HaveCount(1, "the victim row must still be there");
     }
 
     [Fact]
@@ -266,7 +266,7 @@ public class TenantSyncScopeTests
 
         result.Deleted.Should().Be(0);
         result.Skipped.Should().Be(1, "a blocked delete is skipped, exactly as a blocked create is");
-        (await local.ReadAsync(CancellationToken.None)).Should().HaveCount(1);
+        (await local.ReadAsync()).Should().HaveCount(1);
     }
 
     [Fact]
@@ -296,7 +296,7 @@ public class TenantSyncScopeTests
         var result = await provider.SyncAsync(DownloadOptions());
 
         result.Deleted.Should().Be(1);
-        (await local.ReadAsync(CancellationToken.None)).Should().BeEmpty();
+        (await local.ReadAsync()).Should().BeEmpty();
     }
 
     // ---- SH-H050: one tenant answer for the whole run ----
@@ -319,7 +319,7 @@ public class TenantSyncScopeTests
         var result = await provider.SyncAsync(DownloadOptions(TenantA));
 
         result.Success.Should().BeTrue();
-        var landed = (await local.ReadAsync(CancellationToken.None)).ToList();
+        var landed = (await local.ReadAsync()).ToList();
         landed.Should().HaveCount(1, "SH-H050: with no ambient tenant there was no save predicate at all");
         landed[0].TenantGuid.Should().Be(TenantA);
     }
@@ -388,7 +388,7 @@ public class TenantSyncScopeTests
         var result = await provider.SyncAsync(DownloadOptions(TenantA));
 
         result.Success.Should().BeTrue();
-        (await local.ReadAsync(CancellationToken.None)).Should().HaveCount(1);
+        (await local.ReadAsync()).Should().HaveCount(1);
     }
 
     [Fact]
@@ -405,7 +405,7 @@ public class TenantSyncScopeTests
         Func<Task> act = () => provider.SyncAsync(DownloadOptions());
 
         await act.Should().ThrowAsync<TenantScopeRequiredException>();
-        (await local.ReadAsync(CancellationToken.None)).Should().BeEmpty("nothing may be written by a run that has no tenant");
+        (await local.ReadAsync()).Should().BeEmpty("nothing may be written by a run that has no tenant");
     }
 
     [Fact]
@@ -423,7 +423,7 @@ public class TenantSyncScopeTests
         var result = await context.WithAllTenantsAsync(() => provider.SyncAsync(DownloadOptions()));
 
         result!.Success.Should().BeTrue();
-        (await local.ReadAsync(CancellationToken.None)).Should().HaveCount(2, "an explicit all-tenants scope asks for every tenant");
+        (await local.ReadAsync()).Should().HaveCount(2, "an explicit all-tenants scope asks for every tenant");
     }
 
     [Fact]
@@ -441,7 +441,7 @@ public class TenantSyncScopeTests
 
         await context.WithAllTenantsAsync(() => provider.SyncAsync(DownloadOptions(TenantB)));
 
-        var landed = (await local.ReadAsync(CancellationToken.None)).ToList();
+        var landed = (await local.ReadAsync()).ToList();
         landed.Should().HaveCount(1);
         landed[0].TenantGuid.Should().Be(TenantB);
     }
@@ -463,7 +463,7 @@ public class TenantSyncScopeTests
         var result = await provider.SyncAsync(DownloadOptions());
 
         result.Success.Should().BeTrue();
-        (await local.ReadAsync(CancellationToken.None)).Should().HaveCount(1);
+        (await local.ReadAsync()).Should().HaveCount(1);
     }
 
     [Fact]
@@ -508,12 +508,12 @@ public class TenantSyncScopeTests
         // what the pre-fix code did, so an end-state-only assertion passes for the wrong reason and pins
         // nothing.
         await provider.SyncAsync(DownloadOptions(TenantA), shared);
-        (await local.ReadAsync(CancellationToken.None)).Select(i => i.TenantGuid)
+        (await local.ReadAsync()).Select(i => i.TenantGuid)
             .Should().BeEquivalentTo(new Guid?[] { TenantA },
                 "iteration one is scoped to A alone — B must not be dragged along");
 
         await provider.SyncAsync(DownloadOptions(TenantB), shared);
-        (await local.ReadAsync(CancellationToken.None)).Select(i => i.TenantGuid)
+        (await local.ReadAsync()).Select(i => i.TenantGuid)
             .Should().BeEquivalentTo(new Guid?[] { TenantA, TenantB },
                 "iteration two must be scoped to B, not to `A && B` — a mutated shared instance matches nothing");
 
@@ -538,6 +538,6 @@ public class TenantSyncScopeTests
             new SyncFilterOptions<TenantItem> { CanSaveToLocal = _ => false });
 
         result.Created.Should().Be(0);
-        (await local.ReadAsync(CancellationToken.None)).Should().BeEmpty();
+        (await local.ReadAsync()).Should().BeEmpty();
     }
 }

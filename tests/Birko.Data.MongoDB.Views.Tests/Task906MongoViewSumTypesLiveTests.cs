@@ -124,7 +124,7 @@ public class Task906MongoViewSumTypesLiveTests
             store.SetSettings(settings);
             await store.InitAsync();
             foreach (var row in Seed(seed)) await store.CreateAsync(row);
-            var rows = (await store.ReadAsync(CancellationToken.None)).ToList();
+            var rows = (await store.ReadAsync()).ToList();
 
             var definition = grouped ? Grouped(mode) : Whole(mode);
             if (mode == ViewQueryMode.Persistent) await new MongoViewManager(client).EnsureAsync(definition);

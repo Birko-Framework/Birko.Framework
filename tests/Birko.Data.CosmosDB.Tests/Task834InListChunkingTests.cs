@@ -311,7 +311,7 @@ public sealed class Task834InListChunkingLiveTests : IDisposable
         if (f == null) return;
         var ids = MixedIds(f);
         await f.Async().DeleteAsync(x => ids.Contains(x.Guid));
-        Sorted(await f.Single().ReadAsync(CancellationToken.None)).Should().Equal(Sorted(f.Seed.Skip(20)));
+        Sorted(await f.Single().ReadAsync()).Should().Equal(Sorted(f.Seed.Skip(20)));
     }
 
     [Fact]
@@ -321,7 +321,7 @@ public sealed class Task834InListChunkingLiveTests : IDisposable
         if (f == null) return;
         var ids = MixedIds(f);
         f.Sync().Delete(x => ids.Contains(x.Guid) && x.N < 15);
-        Sorted(await f.Single().ReadAsync(CancellationToken.None)).Should().Equal(Sorted(f.Seed.Skip(15)));
+        Sorted(await f.Single().ReadAsync()).Should().Equal(Sorted(f.Seed.Skip(15)));
     }
 
     [Fact]
@@ -334,7 +334,7 @@ public sealed class Task834InListChunkingLiveTests : IDisposable
         await f.Async().UpdateAsync(x => ids.Contains(x.Guid), new PropertyUpdate<InListDoc>().Increment(x => x.N, 1000));
         f.Sync().Update(x => ids.Contains(x.Guid) && x.N >= 1010, d => d.Name = "sync");
 
-        var all = (await f.Single().ReadAsync(CancellationToken.None)).ToDictionary(d => d.Guid!.Value);
+        var all = (await f.Single().ReadAsync()).ToDictionary(d => d.Guid!.Value);
         foreach (var seed in f.Seed)
         {
             var stored = all[seed.Guid!.Value];
@@ -362,7 +362,7 @@ public sealed class Task834InListChunkingLiveTests : IDisposable
         ex.ChunkCount.Should().Be(3);
         ex.InnerException.Should().BeOfType<InvalidOperationException>();
 
-        var all = (await f.Single().ReadAsync(CancellationToken.None)).ToDictionary(d => d.Guid!.Value);
+        var all = (await f.Single().ReadAsync()).ToDictionary(d => d.Guid!.Value);
         ids.Take(14).Should().OnlyContain(g => all[g!.Value].Name == "done", "applied chunks are not rolled back (the user's decision)");
 
         // A failure in the first chunk is reported as itself: nothing past an unchunked write's damage was applied.

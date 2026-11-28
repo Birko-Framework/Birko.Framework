@@ -108,7 +108,7 @@ public class StaleSchemaReadTests : IDisposable
         store.SetSettings(settings);
 
         var locker = await MakeStaleAsync(settings, store);
-        var reading = Task.Run(async () => (await store.CountAsync(), (await store.ReadAsync(ct: CancellationToken.None)).ToArray()));
+        var reading = Task.Run(async () => (await store.CountAsync(), (await store.ReadAsync()).ToArray()));
         await Task.Delay(500);
         locker.Dispose(); // released after the read has met it
         var (count, rows) = await reading.WaitAsync(TimeSpan.FromSeconds(60));
@@ -151,7 +151,7 @@ public class StaleSchemaReadTests : IDisposable
         using (var db = Unpooled(settings)) Exec(db, "DROP TABLE StaleRows");
 
         (await store.CountAsync()).Should().Be(0);
-        (await store.ReadAsync(ct: CancellationToken.None)).Should().BeEmpty();
+        (await store.ReadAsync()).Should().BeEmpty();
     }
 
     [Fact]

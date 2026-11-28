@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### `await store.ReadAsync()` reads everything (2026-11-28)
+[[TASK-138]], the user's choice. It did not compile (CS0121): the read-all `ReadAsync(ct)` and the filtered
+`ReadAsync(filter = null, orderBy, limit, offset, ct)` both took no arguments. The filtered overload's `filter` has no
+default now, on the 15 async bulk declarations (interfaces, store and repository bases, SQL, the decorators). Breaking
+only for a call that skipped `filter` by name (`ReadAsync(orderBy: …)`): 2 in the framework's tests, none in a
+consumer; pass `filter: null`. The 133 `ReadAsync(CancellationToken.None)` workarounds in the tests are `ReadAsync()`.
 ### TimeOnly columns are 8 characters, and a CharField refuses a null length (2026-11-28)
 [[TASK-268]]. A `TimeOnly` column (fixed `HH:mm:ss` text) is declared `VARCHAR(8)` / SQL Server `NVARCHAR(8)` instead of
 unbounded text (SQLite keeps `TEXT`), so it can be indexed and orders as time, live on all four providers; providers
@@ -368,12 +374,6 @@ assigned `.Value` to placeholders, skipping `ConvertParameterValue`, as SQL Serv
 bulk delete with an enum in its key threw (measured); MySQL and SQLite gave no wrong result. All three now bind through
 `AddParameter`; PostgreSQL stopped preparing those statements, because a parameter replaced after `Prepare()` matched no
 row (measured). A shared `BulkBindingContract` runs on all four providers.
-### One store factory per SQL provider (2026-11-27)
-[[TASK-1001]], the user's decision. Each SQL provider had two factories: the TASK-988 `{Provider}SqlStoreFactory` (an
-`ISqlStoreFactory`) and an older `{Provider}StoreFactory` with its own options class and `Add*Stores` DI extension,
-outside the factory pattern. No consumer used the older ones (measured); they are deleted. Gone with them: SQLite's
-`BaseDirectory` option (combine the path yourself), the sync `GetStore<T>()` (construct `SQLiteStore<T>`) and the DI
-extensions (register the factory yourself). Folder creation is kept: `SqLiteSqlStoreFactory` does it.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh
