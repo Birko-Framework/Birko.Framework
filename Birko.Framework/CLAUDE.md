@@ -296,6 +296,13 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### TimeOnly columns are 8 characters, and a CharField refuses a null length (2026-11-28)
+[[TASK-268]]. A `TimeOnly` column (fixed `HH:mm:ss` text) is declared `VARCHAR(8)` / SQL Server `NVARCHAR(8)` instead of
+unbounded text (SQLite keeps `TEXT`), so it can be indexed and orders as time, live on all four providers; providers
+read the length from the new `AbstractField.TextLength`. A table created before keeps its column: the drift check
+reports it as a type mismatch with no generated ALTER, so Symbio's two `DeviceAutomations` TimeOnly columns need one
+`ALTER COLUMN … TYPE VARCHAR(8)` each (the user's decision; Symbio told). `new CharField(…, lenght: null)` rendered
+`VARCHAR()`; it is refused at construction now.
 ### SQL stores map TimeSpan and char? (2026-11-28)
 [[TASK-150]], the user's decisions. A `TimeSpan` / `TimeSpan?` property is a BIGINT column of ticks on every provider
 (`TimeSpanField`): exact for every value, ordered and compared as the `TimeSpan`, and filter values and `PropertyUpdate`
@@ -367,13 +374,6 @@ row (measured). A shared `BulkBindingContract` runs on all four providers.
 outside the factory pattern. No consumer used the older ones (measured); they are deleted. Gone with them: SQLite's
 `BaseDirectory` option (combine the path yourself), the sync `GetStore<T>()` (construct `SQLiteStore<T>`) and the DI
 extensions (register the factory yourself). Folder creation is kept: `SqLiteSqlStoreFactory` does it.
-### A batch of events cut short by a crash is never read (2026-11-27)
-[[TASK-1000]], the user's ask after TASK-995. The default event store (Elasticsearch, standalone MongoDB, InMemory) writes
-a batch one event at a time, so a process that died partway left the batch's first events readable (measured on all
-three). Each record of a batch of two or more now carries its batch id and size; reads show a batch only when it is
-whole, and the next append clears an incomplete one older than `AbandonedBatchLease` (30 s), behind an abort marker
-that excludes the writer's own last event. A single event is still one write; a 5-event batch on Elasticsearch costs
-about 16 ms more (one refresh, one check).
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

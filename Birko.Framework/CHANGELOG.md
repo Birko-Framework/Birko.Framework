@@ -4,6 +4,17 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-27 — A batch of events cut short by a crash is never read
+
+[[TASK-1000]], the user's ask after TASK-995. The default event store (Elasticsearch, standalone MongoDB, InMemory) writes
+a batch one event at a time, so a process that died partway left the batch's first events readable (measured on all
+three). Each record of a batch of two or more now carries its batch id and size; reads show a batch only when it is
+whole, and the next append clears an incomplete one older than `AbandonedBatchLease` (30 s), behind an abort marker
+that excludes the writer's own last event. A single event is still one write; a 5-event batch on Elasticsearch costs
+about 16 ms more (one refresh, one check).
+
+---
+
 ## 2026-11-27 — One event store for every backend, from the store factory
 
 [[TASK-995]], asked for by DraCode. `factory.GetEventStore(o => o.AddSql().AddMongoDB())` returns an `IAsyncEventStore`

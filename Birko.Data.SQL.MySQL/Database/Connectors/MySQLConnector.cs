@@ -359,9 +359,9 @@ namespace Birko.Data.SQL.Connectors
                 case DbType.AnsiString:
                 case DbType.AnsiStringFixedLength:
                 default:
-                    if (field is CharField charField)
+                    if (field is { TextLength: int textLength }) // TASK-268: a CharField's length, a TimeOnly's 8
                     {
-                        return string.Format("VARCHAR({0})", charField.Lenght);
+                        return string.Format("VARCHAR({0})", textLength);
                     }
                     // TASK-248: an INDEXED unbounded string must be bounded on MySQL, because MySQL cannot
                     // index a BLOB/TEXT column without a key length -- measured on 8.4 as

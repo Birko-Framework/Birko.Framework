@@ -2,7 +2,7 @@
 id: TASK-268
 parent: EPIC-014
 feature: FEATURE-014
-status: todo
+status: done
 priority: P2
 assignee: ai
 created: 2026-08-21
@@ -56,17 +56,44 @@ something refuses rather than emitting something broken) and keeps the connector
 
 ## Acceptance criteria
 
-- [ ] `TimeOnly` columns declare a bounded 8-character type on all four providers, and a test asserts the
+- [x] `TimeOnly` columns declare a bounded 8-character type on all four providers, and a test asserts the
       declared type per provider (SQLite will still report `TEXT`/affinity — pin what it actually does
       rather than what it ought to, as TASK-263 did for its `INTEGER`/ISO-text mismatch).
-- [ ] `TimeOnly` ordering asserted against a **real** server for at least one provider, since the ordering
+- [x] `TimeOnly` ordering asserted against a **real** server for at least one provider, since the ordering
       guarantee is the reason the change is worth making.
-- [ ] `CharField` with a null length either cannot be constructed, or produces valid DDL — decided, with
+- [x] `CharField` with a null length either cannot be constructed, or produces valid DDL — decided, with
       the reason recorded, and covered by a test on the chosen behaviour.
-- [ ] Confirm no existing entity's column type changes in a way that breaks stored data. A `TimeOnly`
+- [x] Confirm no existing entity's column type changes in a way that breaks stored data. A `TimeOnly`
       column narrowing from an unbounded type to 8 characters only affects **new** tables (nothing
       reconciles an existing one — see TASK-257), so state that explicitly.
-- [ ] Proven able to fail.
+- [x] Proven able to fail.
+
+## Evidence 2026-11-28
+
+- **How:** `AbstractField.TextLength` (null by default): a `CharField` answers its length, `TimeOnlyField` answers 8,
+  and the SQL Server, MySQL and PostgreSQL `ConvertType` render `NVARCHAR(n)` / `VARCHAR(n)` from it instead of
+  testing for `CharField`. `TimeOnlyField` was not made a `CharField`: a view's MIN / MAX over a `CharField` source
+  becomes a text `CharFunction` (`FunctionField`), which would read text into a `TimeOnly` property.
+- **`CharField` null length: refused at construction** (`ArgumentOutOfRangeException`, also for 0 and negative),
+  once, rather than a guard in each connector (SH-H037); a length set to null afterwards falls back to the provider's
+  unbounded text, which is valid DDL.
+- **Declared types** (`Birko.Data.SQL.Providers.Tests/Task268FieldTypeMappingTests`): `NVARCHAR(8)` SQL Server,
+  `VARCHAR(8)` MySQL and PostgreSQL, `TEXT` SQLite (pinned). **Red** with `TextLength` present but unused: 7 of 8
+  failed; the SQLite pin passed both ways.
+- **Live ordering** (`TimeOnlyOrderContract`, new, on SQLite and live PostgreSQL, MySQL, SQL Server): an ORDER BY,
+  `<` and `>` on `TimeOnly` / `TimeOnly?` answer what C# answers, and values round-trip. EnsureColumns tests (which add
+  TimeOnly columns) pass on all four.
+- **Existing tables (the user's decision, 2026-11-28):** a table created before keeps its unbounded column, so stored
+  data is untouched. The sweep caught two things, both fixed: SQL Server's TASK-257 pin
+  (`A_TimeOnly_column_declares_nvarchar_max_not_text`) asserted `NVARCHAR(MAX)` and is updated to `NVARCHAR(8)`; and a
+  null field passed to the public `ConvertType` threw after the providers read `field.TextLength` (a pin asserts it
+  yields the unbounded type), so the check is the pattern `field is { TextLength: int n }`. Then SQL.Tests 1280,
+  Providers 73, SQLite 3254, Views 4051, the other SQL suites, live PostgreSQL 2654, MySQL 2676, SQL Server 2710 pass.
+  The criterion's "nothing reconciles an existing one" is no longer true: the drift check
+  (TASK-269 and later) reports it as a TypeMismatch, and Symbio's `deploy.sh` stops a release on drift. The repair plan
+  does not print an ALTER for a type change (left to the operator). Affected consumer columns: Symbio
+  `DeviceAutomations.ActiveTimeFrom` / `ActiveTimeTo` (PostgreSQL in production). The user chose to narrow and tell
+  Symbio before it lands.
 
 ## Out of scope
 

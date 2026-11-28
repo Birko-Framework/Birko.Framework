@@ -53,6 +53,13 @@ namespace Birko.Data.SQL.Fields
         {
         }
 
+        /// <summary>
+        /// TASK-268: the column is declared 8 characters (<c>VARCHAR(8)</c> / <c>NVARCHAR(8)</c>; SQLite keeps <c>TEXT</c>),
+        /// the width of <see cref="Format"/>. It was the providers' unbounded text, which SQL Server and MySQL cannot index.
+        /// A table created before keeps its column (the drift check reports it, with the ALTER).
+        /// </summary>
+        public override int? TextLength => 8;
+
         protected override object? ToStorage(object? raw)
         {
             return raw is TimeOnly time

@@ -393,9 +393,9 @@ namespace Birko.Data.SQL.Connectors
                 case DbType.AnsiString:
                 case DbType.AnsiStringFixedLength:
                 default:
-                    if (field is CharField charField)
+                    if (field is { TextLength: int textLength }) // TASK-268: a CharField's length, a TimeOnly's 8
                     {
-                        return string.Format("VARCHAR({0})", charField.Lenght);
+                        return string.Format("VARCHAR({0})", textLength);
                     }
                     else
                     {

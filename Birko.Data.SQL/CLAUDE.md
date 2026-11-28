@@ -649,6 +649,14 @@ bare-metal call whose failure is already wrapped in `IndexManagementException` a
 ### Enum Support
 Enum properties are automatically mapped to `INTEGER` fields. `IntegerField` handles read/write conversion via `Enum.ToObject()` and `(int)` cast. Both non-nullable and nullable enums are supported.
 
+### Bounded text columns: `TextLength` (TASK-268)
+`AbstractField.TextLength` is a text column's bounded length, null for unbounded; the SQL Server, MySQL and PostgreSQL
+`ConvertType` render `NVARCHAR(n)` / `VARCHAR(n)` from it (SQLite: `TEXT`). A `CharField` answers its length and refuses
+a null or non-positive one at construction (it rendered `VARCHAR()`); `TimeOnlyField` answers 8, its fixed `HH:mm:ss`
+width, so the column can be indexed and orders as time (`TimeOnlyOrderContract`, live). `TimeOnlyField` is not a
+`CharField` on purpose: a view's MIN / MAX over a `CharField` reads text. A table created before keeps its unbounded
+TimeOnly column, which the drift check reports as a TypeMismatch with no generated ALTER.
+
 ### TimeSpan, char? and DateTimeOffset (TASK-150)
 - `TimeSpan` / `TimeSpan?` → `TimeSpanField`: BIGINT ticks (SQLite `INTEGER`) on every provider, the user's decision over
   native interval types (SQL Server `TIME` stops at 24 h, MySQL's at about 838 h). Exact for every value, ordered and

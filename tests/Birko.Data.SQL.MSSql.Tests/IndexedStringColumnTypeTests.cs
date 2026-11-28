@@ -131,13 +131,12 @@ public class IndexedStringColumnTypeTests
             .Should().Be("NVARCHAR(64)", "[MaxLengthField] is unaffected by this change");
 
     [Fact]
-    public void A_TimeOnly_column_declares_nvarchar_max_not_text()
-        // TimeOnlyField is an AbstractField with DbType.String, NOT a CharField, so it fell into the same
-        // else-branch. Its own doc claims fixed-width HH:mm:ss text "compares correctly with <, > and
-        // BETWEEN" — which was false on this provider while the column was TEXT (Msg 306 on ORDER BY).
+    public void A_TimeOnly_column_declares_its_fixed_width_not_text()
+        // TimeOnlyField is an AbstractField with DbType.String, NOT a CharField. It fell into the unbounded branch:
+        // TEXT (Msg 306 on ORDER BY, so its documented ordering did not hold), then NVARCHAR(MAX) since TASK-257.
+        // TASK-268: it declares its fixed HH:mm:ss width through TextLength, so it is bounded and can be indexed.
         => TypeOf(typeof(PlainEntity), nameof(PlainEntity.OpensAt))
-            .Should().Be("NVARCHAR(MAX)",
-                "a TimeOnly column was TEXT here too, so its documented ordering guarantee did not hold");
+            .Should().Be("NVARCHAR(8)", "a TimeOnly value is always 8 characters (TASK-268)");
 
     // ---- the index-key branch, one entity per marking site
 

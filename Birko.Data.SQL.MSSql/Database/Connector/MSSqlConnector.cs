@@ -422,9 +422,9 @@ namespace Birko.Data.SQL.Connectors
                 case DbType.AnsiString:
                 case DbType.AnsiStringFixedLength:
                 default:
-                    if (field is CharField charField)
+                    if (field is { TextLength: int textLength }) // TASK-268: a CharField's length, a TimeOnly's 8
                     {
-                        return string.Format("NVARCHAR({0})", charField.Lenght);
+                        return string.Format("NVARCHAR({0})", textLength);
                     }
                     // TASK-257: an unlengthed string used to become TEXT here, and TEXT is unusable in a
                     // predicate on SQL Server -- parameters bind as nvarchar, so every comparison is a type

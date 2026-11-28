@@ -189,6 +189,13 @@ namespace Birko.Data.SQL.Fields
                 Name,
                 string.Join(",", ((this as Fields.FunctionField)?.Parameters?.Select(x => string.Format("{0}{1}", prefix, x))) ?? new string[0]));
 
+        /// <summary>
+        /// TASK-268 — the bounded length of a text column, or null for an unbounded one. The providers render a bounded
+        /// string type from it (<c>VARCHAR(n)</c> / <c>NVARCHAR(n)</c>): a <see cref="CharField"/> answers its length, a
+        /// <see cref="TimeOnlyField"/> its fixed 8 characters, without either having to be the other's type.
+        /// </summary>
+        public virtual int? TextLength => null;
+
         public virtual object? Write(object value)
         {
             return ToStorage(Property.GetValue(value, null));
