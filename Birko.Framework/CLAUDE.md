@@ -296,6 +296,11 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A NOT around a constant comparison is kept by the SQL parser (2026-11-28)
+[[TASK-1014]], found at TASK-1008's spec pass. `DataBase.ParseConditionExpression` given an expression that is not a
+lambda (so the normalizer does not fold it) parsed `!(1 == 1)`, which matches no row, as "no condition": every row, and
+a whole-table write to the guard. The constant comparison's `true` now goes through `AlwaysTrue(parent)`, as TASK-1012
+did for the other constant branches. The stores always pass a lambda and were not affected.
 ### `Update(Table, values)` sets only the columns it is given (2026-11-28)
 [[TASK-217]]. The connector overload `Update(Tables.Table, values, conditions)` and its async twin built the SET list from
 every column of the table while binding only the caller's values, so a partial update threw on an unbound placeholder
@@ -370,10 +375,6 @@ the default `AsyncStoreEventStore` over any store, and native versions in `Birko
 RavenDB, CosmosDB, ElasticSearch}`. A record id derived from (aggregate, version) makes every backend refuse a second
 writer (measured); SQL, RavenDB, MongoDB (replica set) and Cosmos DB (container partitioned by aggregate) write a batch
 atomically. JSON and XML are refused. One shared contract suite, live on every backend. Found: [[TASK-998]].
-### RavenDB and Elasticsearch stores starting together on a new database all start (2026-11-27)
-[[TASK-996]], [[TASK-997]], found at TASK-995. Two app instances starting at once on a fresh RavenDB database or
-Elasticsearch index failed: the second create threw, and a store that found the other's half-created database or index
-failed its first query. Init now retries a refused database create and waits until the database or index answers (30 s).
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

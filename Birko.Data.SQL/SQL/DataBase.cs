@@ -789,7 +789,10 @@ namespace Birko.Data.SQL
                     {
                         // If neither side references a lambda parameter, the whole comparison
                         // is a constant expression (e.g. `status == null`, `hasConfig == true`).
-                        // Evaluate it at parse time and return a constant bool condition.
+                        // Evaluate it at parse time and return a constant bool condition. TASK-1014: reached when the public
+                        // entry is given an expression that is not a lambda (a lambda's body is folded by the normalizer
+                        // first); `true` goes through AlwaysTrue(parent), so an enclosing NOT is kept, as TASK-1012 did for
+                        // the other constant branches. It was "no condition", so `!(1 == 1)` read every row.
                         if (!ContainsParameter(binaryExpression.Left) && !ContainsParameter(binaryExpression.Right))
                         {
                             try
@@ -798,7 +801,7 @@ namespace Birko.Data.SQL
                                 if (constVal is bool boolVal)
                                 {
                                     if (boolVal)
-                                        return Array.Empty<Conditions.Condition>();
+                                        return AlwaysTrue(parent);
                                     else
                                         return new[] { MakeFalseCondition(parent) };
                                 }

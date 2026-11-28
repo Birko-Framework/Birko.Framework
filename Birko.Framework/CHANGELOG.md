@@ -4,6 +4,14 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-27 — RavenDB and Elasticsearch stores starting together on a new database all start
+
+[[TASK-996]], [[TASK-997]], found at TASK-995. Two app instances starting at once on a fresh RavenDB database or
+Elasticsearch index failed: the second create threw, and a store that found the other's half-created database or index
+failed its first query. Init now retries a refused database create and waits until the database or index answers (30 s).
+
+---
+
 ## 2026-11-25 — One store factory for SQL and NoSQL backends, chosen by configuration
 
 [[TASK-990]], the user's widening of TASK-988. `StoreFactory.Create(backend, connectionString, p => p.AddInMemory().AddSqLite().AddMongoDB())`
