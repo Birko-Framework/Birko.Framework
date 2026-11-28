@@ -1,7 +1,7 @@
 ---
 area: schema-index-and-ddl
-generated-at: 22cd73f3630d64bfb02524fa2b85dc025bf59474
-generated-on: 2026-11-07
+generated-at: e8913b4b196922f56bc3dbff9e1ddc7f061d1264
+generated-on: 2026-11-28
 sources:
   - ../Birko.Data.CosmosDB/IndexManagement/CosmosDBIndexManager.cs
   - ../Birko.Data.ElasticSearch/IndexManagement/ElasticSearchIndexManagerAdapter.cs
@@ -47,6 +47,7 @@ sources:
   - ../Birko.Data.SQL/SQL/DataBase_Field.cs
   - ../Birko.Data.SQL/SQL/DataBase_Table.cs
   - ../Birko.Data.SQL/SQL/Fields/AbstractField.cs
+  - ../Birko.Data.SQL/SQL/Fields/AggregateValue.cs
   - ../Birko.Data.SQL/SQL/Fields/BinaryField.cs
   - ../Birko.Data.SQL/SQL/Fields/BooleanField.cs
   - ../Birko.Data.SQL/SQL/Fields/CharField.cs
@@ -60,6 +61,7 @@ sources:
   - ../Birko.Data.SQL/SQL/Fields/ShortField.cs
   - ../Birko.Data.SQL/SQL/Fields/StringField.cs
   - ../Birko.Data.SQL/SQL/Fields/TimeOnlyField.cs
+  - ../Birko.Data.SQL/SQL/Fields/TimeSpanField.cs
   - ../Birko.Data.SQL/SQL/Fields/UtcDateTimeField.cs
   - ../Birko.Data.SQL/SQL/IndexManagement/SqlIndexManager.cs
   - ../Birko.Data.SQL/SQL/SchemaDrift/ColumnDrift.cs
@@ -74,11 +76,11 @@ sources:
   - ../Birko.Models.SQL/Mapping/ModelMapRegistry.cs
 # source-commits: omitted — every source is inside this repo, so `generated-at` covers them (regen step 5c).
 shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-10-21 (TASK-696) over 376 feature-linked tasks: 117 resolved, 259 did not —
+# Evidence pass ran 2026-11-28 over 439 feature-linked tasks: 190 resolved, 249 did not -
 # polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
 # task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 259
+shaped-by-unresolved: 249
 ---
 # Schema descriptors, index management and attribute-driven DDL
 
@@ -960,7 +962,8 @@ The system SHALL map property CLR types to field classes as: `bool`/`bool?` → 
 `NullableBooleanField`; `DateTime`/`DateTime?` → `DateTimeField` / `NullableDateTimeField`, or — when the
 property carries `[UtcField]` — `UtcDateTimeField` / `NullableUtcDateTimeField` carrying
 `DbType.DateTimeOffset`; `TimeOnly`/`TimeOnly?` → `TimeOnlyField` / `NullableTimeOnlyField` carrying
-`DbType.String`;
+`DbType.String` and a `TextLength` of 8 (TASK-268); `TimeSpan`/`TimeSpan?` → `TimeSpanField` /
+`NullableTimeSpanField` carrying `DbType.Int64`, stored as `Ticks` (TASK-150, the user's decision);
 `decimal`/`decimal?` → `DecimalField` / `NullableDecimalField` (carrying precision and scale);
 `Guid`/`Guid?` → `GuidField` / `NullableGuidField`; `int`/`int?` → `IntegerField` /
 `NullableIntegerField`; `long`/`long?` → `LongField` / `NullableLongField`; `short`/`short?` →
@@ -968,12 +971,13 @@ property carries `[UtcField]` — `UtcDateTimeField` / `NullableUtcDateTimeField
 `float`/`float?` → `FloatField` / `NullableFloatField`; `byte[]` → `BinaryField`, whose `MaxLength` is the
 `[MaxLengthField]` width when greater than zero, else the `[PrecisionField]` value when greater than zero,
 else `null`; `char` → `CharField` of
-length 1; `string` → `CharField` when an effective length greater than zero is known else `StringField`;
+length 1; `char?` → `CharField` of length 1 that is not NOT NULL (TASK-150); `string` → `CharField` when an effective length greater than zero is known else `StringField`;
 any enum or `Nullable<enum>` whose underlying type is not `long`, `ulong` or `uint` → `IntegerField` /
 `NullableIntegerField`, an enum backed by one of those three raising `Exceptions.FieldAttributeException`
 because its values may not fit the 32-bit column; and SHALL throw
 `Exceptions.FieldAttributeException` naming the declaring type, the property and its CLR type — rather
-than returning `null` and silently skipping the property — for every other type. A `[UtcField]` on any
+than returning `null` and silently skipping the property — for every other type, `DateTimeOffset` included
+(left unmapped by the user's decision, TASK-150: no consumer persists one). A `[UtcField]` on any
 property whose type is not `DateTime` / `DateTime?` SHALL raise `FieldAttributeException` instead of being
 ignored.
 
@@ -1026,13 +1030,28 @@ ignored.
   convention rather than the value-type `Nullable*` pairing, and `[RequiredField]` / `[Required]` sets
   `IsNotNull` to true
 
-#### Scenario: Nullable char raises the unmapped-type failure
+#### Scenario: Nullable char maps to a nullable one-character column
 
 - **Given** `public char? Flag { get; set; }`
 - **When** the field is created
-- **Then** the `property.PropertyType == typeof(char)` test fails (the type is `Nullable<char>`), the
-  underlying type is not an enum, and `FieldAttributeException` is thrown — where the property was
-  previously skipped in silence, its absence from the table is now reported
+- **Then** a `CharField` of length 1 with `IsNotNull == false` is produced, and a null reads back as null. Before
+  TASK-150 the `typeof(char)` test failed for `Nullable<char>` and `FieldAttributeException` was thrown (and before
+  TASK-112 the property was skipped in silence)
+
+#### Scenario: TimeSpan is stored as its ticks
+
+- **Given** `public TimeSpan Span { get; set; }` and `public TimeSpan? OptSpan { get; set; }`
+- **When** the fields are created and a value is written
+- **Then** a `TimeSpanField` (NOT NULL) and a `NullableTimeSpanField` with `DbType.Int64` are produced and the stored
+  value is `Ticks` (`TimeSpan.FromTicks(-42)` stores `-42`); negative, past-24-hour, sub-millisecond, `MaxValue` and
+  `MinValue` values round-trip, and a filter or `PropertyUpdate` set binds ticks
+  (`tests/Shared/StoreContract/TimeSpanCharContract.cs`, live on the four providers)
+
+#### Scenario: A DateTimeOffset property is still refused
+
+- **Given** `public DateTimeOffset At { get; set; }`
+- **When** the table is loaded
+- **Then** `FieldAttributeException` names the property and `NotMapped`; with `[NotMapped]` it is left out
 
 #### Scenario: UtcField makes a DateTime column an instant
 
@@ -1055,7 +1074,7 @@ ignored.
 - **Given** `public TimeOnly OpensAt { get; set; }` holding `08:05:00`
 - **When** the field writes it
 - **Then** a `TimeOnlyField` with `DbType.String` stores the invariant-culture text `"08:05:00"` (format
-  `HH:mm:ss`)
+  `HH:mm:ss`), in a column declared `VARCHAR(8)` (SQL Server `NVARCHAR(8)`, SQLite `TEXT`) since TASK-268
 
 #### Scenario: A byte[] column carries a declared width
 
@@ -1106,7 +1125,8 @@ instant fields — where the nullable variants first test
 and `AbstractField.Read` SHALL by default assign `reader.GetValue(index)` unconverted. `TimeOnlyField` SHALL
 instead parse whatever the provider returns (`TimeOnly`, `DateTime`, `TimeSpan`, or text in `HH:mm:ss` or
 any invariant time format), its non-nullable variant assigning `default(TimeOnly)` for a NULL or unparseable
-value rather than throwing.
+value rather than throwing. `TimeSpanField` SHALL read the column as an `Int64` and assign `TimeSpan.FromTicks`, its
+nullable variant assigning `null` for NULL (TASK-150).
 
 #### Scenario: Nullable field reads a database NULL
 
@@ -1270,7 +1290,17 @@ non-generic `GetFieldFromLambda`, accepting a `MemberExpression` body or a `Unar
 resolving a property declared on an **interface** to the property of that name on the lambda's parameter type
 (most-derived first, keeping the interface property when none is found by name), remapping properties
 reflected on `AbstractLogModel`/`AbstractModel` to their `AbstractDatabaseLogModel`/`AbstractDatabaseModel`
-counterparts, and throwing `ArgumentException` when no property can be resolved.
+counterparts, and throwing `ArgumentException` when no property can be resolved. The field SHALL be the one the
+lambda parameter type's table holds for that property (`TryLoadTable(type).GetFieldByPropertyName`), so a fluent
+`HasColumnName` is honoured, built from the property alone only when the type maps to no table or the table has no
+such column (TASK-855).
+
+#### Scenario: A column renamed with HasColumnName is the column a lambda resolves to
+
+- **Given** a fluent map `Property(x => x.Score).HasColumnName("Points")`
+- **When** `GetField` resolves `x => x.Score`, as a `PropertyUpdate` Set, Increment or Compute does
+- **Then** the field's name is `Points`. Before TASK-855 it was built from the property and named `Score`, so the
+  write failed (`no such column: Score`) while a filter on the same property read `Points`
 
 #### Scenario: Boxed/converted member access is unwrapped
 
@@ -1747,6 +1777,30 @@ to `pragma_index_xinfo`, keeping only `CREATE INDEX` indexes (`origin = 'c'`) an
 - **And** `byte[]` (`LONGBLOB`) is still unindexable on MySQL for the same 1170 reason; no bound is applied
   there because nothing declares such an index
 
+### Requirement: A bounded text column is declared from the field's TextLength
+
+`AbstractField.TextLength` SHALL be a text column's bounded length, null for an unbounded one: a `CharField` SHALL
+answer its length and a `TimeOnlyField` 8, the width of `HH:mm:ss`. The SQL Server, MySQL and PostgreSQL
+`ConvertType` SHALL declare a string-typed field with a `TextLength` as `NVARCHAR(n)` / `VARCHAR(n)` (SQLite: `TEXT`),
+and a null field passed to the public `ConvertType` SHALL still yield the unbounded type. A `CharField` SHALL refuse
+a null or non-positive length at construction (`ArgumentOutOfRangeException`); one set to null afterwards SHALL fall
+back to the unbounded type (TASK-268).
+
+#### Scenario: A TimeOnly column is 8 characters
+
+- **Given** `public TimeOnly OpensAt { get; set; }`
+- **When** each provider declares the column
+- **Then** SQL Server `NVARCHAR(8)`, MySQL and PostgreSQL `VARCHAR(8)`, SQLite `TEXT`; it was the unbounded text
+  (`NVARCHAR(MAX)` / `LONGTEXT` / `TEXT`), which SQL Server and MySQL cannot index. A table created before keeps its
+  column, which `DetectDrift` reports as a `TypeMismatch` (`tests/Birko.Data.SQL.Providers.Tests/Task268FieldTypeMappingTests.cs`)
+
+#### Scenario: A CharField without a length cannot be built
+
+- **Given** `new CharField(property, "Name", lenght: null)` (or 0, or -1)
+- **When** it is constructed
+- **Then** `ArgumentOutOfRangeException` is thrown; before, it rendered `NVARCHAR()` / `VARCHAR()`, a syntax error on
+  every server provider
+
 ### Requirement: A declared index marks its columns, so a provider can type them accordingly
 
 The system SHALL set `AbstractField.IsIndexed` on every field a declared index names, at **both** points
@@ -1991,7 +2045,9 @@ connector's `QuoteIdentifier` for identifiers; no index-management statement SHA
 ### Requirement: Index management opens its own connection
 
 The system SHALL execute every SQL index-management statement on a connection newly created from
-`Connector.CreateConnection(Connector.Settings)`, opened, used and disposed within the call.
+`Connector.CreateConnection(Connector.Settings)`, opened, used and disposed within the call, and SHALL announce each
+statement to the connector's `OnExecute` subscribers as the connector's own runners do (TASK-875; before, these
+statements reached `OnExecute` on no provider).
 
 #### Scenario: No participation in an ambient transaction
 
@@ -2623,7 +2679,11 @@ then the overridable `CreateTableCore` — by default `CREATE TABLE IF NOT EXIST
 definitions joined by ", ">)` — and only after that statement returns SHALL record the table as created
 (`RecordTableCreated`), so a create that threw is not recorded and one rolled back by a caller's transaction stays
 recorded. The type and table overloads SHALL load the tables (`DataBase.LoadTables`) and dispatch per table whose field
-list is non-empty, building the definitions with each provider's `FieldDefinition`.
+list is non-empty, building the definitions with each provider's `FieldDefinition`. Before the first table is
+created, every table's columns SHALL pass `RequireUsableColumnNames`: a column named like a word the provider rejects
+(column identifiers are bare, rule 17) SHALL be refused with `NotSupportedException` naming the table and column, so no
+SQL is sent; `AlterTableAdd` SHALL check the same before any ALTER (TASK-862, the user's decision over quoting
+columns).
 
 #### Scenario: A provider override cannot skip the bookkeeping
 
@@ -2631,6 +2691,12 @@ list is non-empty, building the definitions with each provider's `FieldDefinitio
 - **When** a store's schema-ensure calls `CreateTable`
 - **Then** the override's statement runs and the table is still recorded in `TablesCreated`, because the recording
   lives in the non-virtual wrapper (TASK-295)
+
+#### Scenario: A reserved-word column name is refused before any table is created
+
+- **Given** two entities to create, the second mapping a property to the column `User`
+- **When** `CreateTable` runs over both on PostgreSQL (or another provider that rejects the name)
+- **Then** `NotSupportedException` names the table and the column, and neither table is created
 
 #### Scenario: A schema-qualified table gets its schema first
 
@@ -2817,7 +2883,8 @@ The system SHALL provide the explicit `AbstractConnector.PlanRepair(type)`, whic
 throw `ArgumentNullException` for a null type and `NotSupportedException` when drift detection is unsupported, return
 an empty plan when the table does not exist, and otherwise emit — in drift order — `AddColumnSql` for a `Missing` column
 that `EnsureColumns` would add (listing a refused one as not actioned with the reason and "add it with a migration that
-supplies the value"), and `RenameColumnSql(table, storedSpelling, StoredColumnName(column))` (both names quoted;
+supplies the value", and a column whose name the provider rejects as not actioned with "its name is a reserved word on
+this provider; map the property to another column name", TASK-862), and `RenameColumnSql(table, storedSpelling, StoredColumnName(column))` (both names quoted;
 `sp_rename` on SQL Server) for a `CaseMismatch`; every `TypeMismatch`, `NullabilityMismatch`, `KeyMismatch` and
 `Unexpected` drift and every index drift SHALL be listed in `NotActioned` with its reason. `Requirements` SHALL carry
 the distinct non-null `StatementRequirement` answers for the statements (SQLite: a decimal column needs a registered

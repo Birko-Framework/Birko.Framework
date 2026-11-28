@@ -1,6 +1,6 @@
 ---
 area: filter-expression-translation
-generated-at: 3ac6468af83a9f91ee9c0613ee9bd6fccda9840a
+generated-at: e8913b4b196922f56bc3dbff9e1ddc7f061d1264
 generated-on: 2026-11-28
 sources:
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
@@ -57,11 +57,11 @@ sources:
   - ../Birko.Data.TimescaleDB/Database/Connectors/TimescaleDBConnector.cs
 # source-commits: omitted — every source is inside this repo, so `generated-at` covers them (regen step 5c).
 shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-11-28 over 439 feature-linked tasks: 187 resolved, 252 did not -
+# Evidence pass ran 2026-11-28 over 439 feature-linked tasks: 190 resolved, 249 did not -
 # polyrepo-era `pr:` values that are not commits of this repo, or no reachable commit whose subject leads with the
-# task id; 2 tasks the state gate refuses have commits leading with their id. Earlier entries kept append-only.
+# task id; 1 task the state gate refuses has commits leading with its id. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 252
+shaped-by-unresolved: 249
 # 2026-11-15 (TASK-917): SqlValueFragmentDialect gained SqlValueFragmentDialect_View.cs (CreateOrReplaceViewSql,
 # ViewExistsSql) and each provider dialect overrides them. Their behaviour is specified in views-and-aggregation
 # ("Provider view DDL and existence"). TASK-1008 moved that file and SqlValueFragmentDialect_Aggregate.cs to
@@ -421,9 +421,11 @@ comparisons and not AND/OR, or an AND/OR whose operands are not `bool`, SHALL be
 ### Requirement: SQL parse-time evaluation of parameter-free comparisons
 
 When neither side of a non-AND/OR binary comparison references a lambda parameter,
-`DataBase.ParseConditionExpression` SHALL evaluate the whole comparison at parse time and return the
-empty sequence for `true` or `MakeFalseCondition` for `false`; if evaluation throws, it SHALL fall
-through to normal parsing.
+`DataBase.ParseConditionExpression` SHALL evaluate the whole comparison at parse time and return
+`AlwaysTrue(parent)` for `true` (the empty sequence, or the always-false condition when the parent carries a
+`NOT`) or `MakeFalseCondition` for `false`; if evaluation throws, it SHALL fall through to normal parsing. A
+lambda's body is funcletized first, so this branch is reached through the public entry given an expression
+that is not a lambda (TASK-1014).
 
 #### Scenario: A closure-only comparison folds away
 
@@ -436,6 +438,14 @@ through to normal parsing.
 - **Given** a parameter-free comparison whose evaluation throws
 - **When** the `try` block catches the exception
 - **Then** parsing continues into the value-expression / operand branches instead of propagating
+
+#### Scenario: A negated true constant comparison matches no row
+
+- **Given** `Expression.Not(Expression.Equal(Constant(1), Constant(1)))` passed to `ParseConditionExpression` (not a lambda)
+- **When** it is parsed
+- **Then** the result is the always-false condition, not an empty sequence, and `WouldTargetEveryRow` does not call it
+  a whole-table write. Before TASK-1014 the `true` was "no condition" whatever the parent carried, so the `NOT` was
+  dropped and the filter read every row (`tests/Birko.Data.SQL.Tests/Task1014ConstantComparisonNotTests.cs`)
 
 ### Requirement: SQL null and HasValue translation
 
@@ -1016,13 +1026,46 @@ typed `StringComparison`, `CultureInfo`, non-generic `IEqualityComparer`/`ICompa
 - **When** the arguments are iterated
 - **Then** the `IEqualityComparer<T>` argument is skipped, so it cannot flip the condition to `IsNull` and the `IN` predicate keeps its operand
 
-#### Scenario: A non-null comparer is skipped too
+#### Scenario: A non-null comparer is skipped as an operand, and read as the comparison
 
 - **Given** `set.Contains(x.Name, StringComparer.OrdinalIgnoreCase)`
 - **When** the arguments are iterated
-- **Then** the comparer is skipped, and the string list compares ordinally like any other the parser builds
-  (§ *SQL string equality and IN compare ordinally*, TASK-873), so the comparer's case-insensitivity is not
-  honoured (`tests/Birko.Data.SQL.Tests/Connectors/EnumParameterBindingTests.cs` pins only that the `In` is kept)
+- **Then** the comparer is skipped as an operand, so the `In` keeps its column and values, and its meaning is read
+  onto the condition (§ *SQL list Contains with a comparer*, TASK-1017): `Comparison` is `OrdinalIgnoreCase`
+  (`tests/Birko.Data.SQL.Tests/Connectors/EnumParameterBindingTests.cs`)
+
+### Requirement: SQL list Contains with a comparer
+
+`DataBase.ApplyContainsComparer` SHALL read the comparer of a value list's `Contains(column, comparer)` onto the
+condition before the ordinal default is applied: `StringComparer.Ordinal` SHALL be the exact `IN` (§ *SQL string
+equality and IN compare ordinally*); `StringComparer.OrdinalIgnoreCase` SHALL set `Comparison =
+OrdinalIgnoreCase`, which `InConditionStrategy` SHALL render as one `StringMatch(TextEqual, …, OrdinalIgnoreCase)`
+per value, OR-ed as a balanced tree (a flat chain of 1503 terms passed SQLite's expression depth of 1000), and
+negated as `NOT (…)`; a null or default comparer SHALL change nothing; any other comparer (a culture comparer, a
+custom one) SHALL be refused with `NotSupportedException` naming it, before anything runs (TASK-1017). A null
+value is moved out of the list and a NULL operand handled by the NULL legs, as for any `IN`.
+
+#### Scenario: A case-insensitive list matches what C# matches
+
+- **Given** `x => names.Contains(x.Text, StringComparer.OrdinalIgnoreCase)`
+- **When** a read, count, filtered update or filtered delete runs on SQLite, PostgreSQL, MySQL or SQL Server
+- **Then** it touches the rows C# matches. Before, the comparer was skipped and the list matched exactly: too few
+  rows on all four providers, with no exception (`tests/Shared/StoreContract/StringEqualityContract.cs`)
+
+#### Scenario: A culture or custom comparer is refused
+
+- **Given** `names.Contains(x.Text, StringComparer.InvariantCultureIgnoreCase)`, `StringComparer.CurrentCulture`, or a
+  custom `IEqualityComparer<string>`
+- **When** a read or a delete is issued
+- **Then** `NotSupportedException` is thrown before anything runs, naming the comparer
+
+#### Scenario: A case-insensitive list past the parameter limit is split once per row
+
+- **Given** a list past the provider's parameter limit holding `abc`, `ABC` and `aBC` in different positions, with
+  `StringComparer.OrdinalIgnoreCase`
+- **When** a filtered increment runs
+- **Then** each matching row is incremented once: the planner de-duplicates ignoring case, so the chunks stay
+  disjoint (without it, rows were read up to 4 times; `tests/Shared/StoreContract/StringEqualityLeftoversContract.cs`)
 
 ### Requirement: SQL IN translation and empty sets
 
@@ -1213,9 +1256,9 @@ on both sides, the terminator defeating its padding of trailing spaces, with two
 SHALL keep the plain comparison, which follows the column's collation.
 
 A marked string `IN` list past the provider's parameter limit SHALL be split into chunks like any other
-splittable list (`InListChunkPlanner`, TASK-895): the chunks are disjoint, values are de-duplicated ordinally,
-and the NULL leg goes in the first chunk only. A hand-built string list, a `char` list and a `NOT IN` past the
-limit SHALL still be refused.
+splittable list (`InListChunkPlanner`, TASK-895): the chunks are disjoint, values are de-duplicated ordinally (an
+`OrdinalIgnoreCase` list ignoring case, TASK-1017), and the NULL leg goes in the first chunk only. A hand-built
+string list, a `char` list and a `NOT IN` past the limit SHALL still be refused.
 
 #### Scenario: String equality is exact where the collation is not
 
@@ -1972,7 +2015,9 @@ returning, so a write against a missing table does not report success (TASK-277)
 rethrown as itself, its type and stack trace preserved and the statement text carried on `Exception.Data`.
 
 An error answered with an empty result is a wrong answer rather than a degraded one, so the width of this
-seam bounds what any read can silently misreport.
+seam bounds what any read can silently misreport. Outside a transaction, a read or count that meets a missing table
+SHALL run once more on `CreateSchemaFreshConnection` (null by default; SQLite's connection unpooled, which loads
+the schema from the file) and answer empty only when the table is missing there too (TASK-942).
 
 #### Scenario: An undefined column is not a missing table
 
@@ -1996,6 +2041,15 @@ seam bounds what any read can silently misreport.
 - **Then** it yields an empty sequence and no exception, and the write path's `ReportCommandException` runs `DoInit()`
   and then throws, so the failed write is reported rather than discarded — the lazy create-on-first-use and
   view-existence probing that this seam exists for
+
+#### Scenario: A stale schema image off WAL is checked on a fresh connection
+
+- **Given** a SQLite database on the rollback journal, a pooled handle whose schema image predates the table, the
+  table holding a row, and another connection holding the lock
+- **When** a read or a count runs through the store, sync or async
+- **Then** it answers the row (once the lock is released) instead of empty. Before TASK-942 "no such table" from the
+  stale image answered 0 for a table with 1 row; on WAL the same recipe always read it
+  (`tests/Birko.Data.SQL.SqLite.Tests/StaleSchemaReadTests.cs`)
 
 #### Scenario: The positive case does not depend on the server's language
 

@@ -3,7 +3,7 @@ id: TASK-150
 parent: EPIC-014
 feature: FEATURE-014
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: in-progress
+status: done
 priority: P2
 assignee: ai
 created: 2026-08-08
@@ -77,7 +77,7 @@ The criteria below that concern plain `char` are met.
       and justified) or record them as permanently `[NotMapped]`-only, with the reasoning
 - [x] Whatever stays unmapped still throws, and the message still names the opt-out
 - [x] Regression tests, with the step-6 revert split recorded by name
-- [ ] `/specs regen` for `schema-index-and-ddl` — the *Nullable char raises the unmapped-type failure*
+- [x] `/specs regen` for `schema-index-and-ddl` — the *Nullable char raises the unmapped-type failure*
       scenario and the `CharField` read scenario both change
 
 ## Out of scope
@@ -114,6 +114,9 @@ N/A — covered by automated tests; there is no visual surface.
   `NullableChar_IsMappedNow_NeitherDroppedNorRefused`.
 - **Found:** a filter comparing a char column with a char is refused (the compiler widens both to `int`; TASK-860
   refuses that conversion), for `char` as for `char?`: filed as [[TASK-1025]].
-- **Not done here:** the `/specs regen` of `schema-index-and-ddl` (last criterion); this task stays in progress until
-  it runs. Symbio's ticks shadow properties can now become plain `TimeSpan` properties (a column change on its side;
-  migrating consumer tables is out of scope).
+- **Spec regen (2026-11-28, accepted by the user):** `schema-index-and-ddl` stamped at `e8913b4b`. "CLR-type to SQL field
+  mapping" maps `TimeSpan` and `char?`, keeps `DateTimeOffset` refused, and its scenario *Nullable char raises the
+  unmapped-type failure* became *Nullable char maps to a nullable one-character column*; "Reader materialisation per
+  field type" reads `TimeSpanField` ticks. The `CharField` read scenario (a `char` property gets the first character)
+  still holds and is unchanged. Symbio's ticks shadow properties can now become plain `TimeSpan` properties (a column
+  change on its side, which Symbio declined for now; migrating consumer tables is out of scope).
