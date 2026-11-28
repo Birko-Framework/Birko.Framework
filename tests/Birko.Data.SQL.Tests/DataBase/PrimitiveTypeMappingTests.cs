@@ -222,16 +222,16 @@ namespace Birko.Data.SQL.Tests.DataBase
         }
 
         [Fact]
-        public void NullableChar_NowReportsItselfInsteadOfVanishing()
+        public void NullableChar_IsMappedNow_NeitherDroppedNorRefused()
         {
-            // Not one of the types this task set out to map, and deliberately still unmapped: `char?`
-            // fails the `PropertyType == typeof(char)` test and is not an enum. Recorded because the
-            // fail-fast CHANGES its behaviour — it used to be dropped in silence, which is the same
-            // data-loss shape as SH-H037 itself. A consumer with a `char?` column now finds out.
-            var act = () => Birko.Data.SQL.DataBase.LoadTable(typeof(NullableCharModel));
+            // Inverted by TASK-150 (rule 56). This used to pin the gap: `char?` failed the `typeof(char)` test, was
+            // dropped in silence before the fail-fast, then refused at table load. It maps to a nullable
+            // one-character column now; the round trip is TimeSpanCharContract, live on the four providers.
+            var field = Birko.Data.SQL.DataBase.LoadTable(typeof(NullableCharModel)).Fields.Values
+                .Single(f => f.Property?.Name == nameof(NullableCharModel.Flag));
 
-            act.Should().Throw<Birko.Data.Exceptions.FieldAttributeException>()
-               .WithMessage($"*{nameof(NullableCharModel.Flag)}*");
+            field.Should().BeOfType<CharField>();
+            field.IsNotNull.Should().BeFalse();
         }
 
         [Table("OptedOut")]

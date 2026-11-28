@@ -649,8 +649,18 @@ bare-metal call whose failure is already wrapped in `IndexManagementException` a
 ### Enum Support
 Enum properties are automatically mapped to `INTEGER` fields. `IntegerField` handles read/write conversion via `Enum.ToObject()` and `(int)` cast. Both non-nullable and nullable enums are supported.
 
+### TimeSpan, char? and DateTimeOffset (TASK-150)
+- `TimeSpan` / `TimeSpan?` → `TimeSpanField`: BIGINT ticks (SQLite `INTEGER`) on every provider, the user's decision over
+  native interval types (SQL Server `TIME` stops at 24 h, MySQL's at about 838 h). Exact for every value, ordered and
+  compared as the `TimeSpan`; filter values and `PropertyUpdate` sets bind as ticks through `ToStoredValue`.
+- `char?` → `CharField` (one character, nullable). A filter comparing a char column with a char is still refused
+  (the compiler widens both to `int`): [[TASK-1025]].
+- `DateTimeOffset` stays unmapped (the user's decision; no consumer persists one): refused at table load, opt out with
+  `[NotMapped]` / `[IgnoreField]`, or use a `[UtcField]` `DateTime` for an instant.
+- `TimeSpanCharContract` runs all of it live on the four providers.
+
 ### IgnoreField Attribute
-Properties decorated with `[IgnoreField]` are skipped by `AbstractField.CreateAbstractField()` — they won't be included in table creation or any CRUD operations. Unsupported property types also return `null` instead of throwing `FieldAttributeException`.
+Properties decorated with `[IgnoreField]` (or `[NotMapped]`) are skipped by `AbstractField.CreateAbstractField()` — they won't be included in table creation or any CRUD operations. An unsupported property type throws `FieldAttributeException` at table load, naming the property and the opt-out (SH-H037, TASK-112: it used to be dropped in silence).
 
 ### A bulk collection write is one transaction (TASK-629)
 `Create` / `Update` / `Delete(IEnumerable<T>)` on `DataBaseBulkStore` / `AsyncDataBaseBulkStore` run inside

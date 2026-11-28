@@ -4,6 +4,17 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-27 — One event store for every backend, from the store factory
+
+[[TASK-995]], asked for by DraCode. `factory.GetEventStore(o => o.AddSql().AddMongoDB())` returns an `IAsyncEventStore`
+for the configured backend. It follows the store pattern: `AbstractAsyncEventStore` (the contract over `*Core` seams),
+the default `AsyncStoreEventStore` over any store, and native versions in `Birko.Data.EventSourcing.{SQL, MongoDB,
+RavenDB, CosmosDB, ElasticSearch}`. A record id derived from (aggregate, version) makes every backend refuse a second
+writer (measured); SQL, RavenDB, MongoDB (replica set) and Cosmos DB (container partitioned by aggregate) write a batch
+atomically. JSON and XML are refused. One shared contract suite, live on every backend. Found: [[TASK-998]].
+
+---
+
 ## 2026-11-27 — RavenDB and Elasticsearch stores starting together on a new database all start
 
 [[TASK-996]], [[TASK-997]], found at TASK-995. Two app instances starting at once on a fresh RavenDB database or

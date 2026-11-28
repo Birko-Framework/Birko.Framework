@@ -399,7 +399,10 @@ namespace Birko.Data.SQL.Fields
             //                   property, never from a DateTimeOffset CLR property. There is no DateTimeOffset
             //                   arm and that is deliberate: the offset cannot survive on MySQL or SQLite, so a
             //                   DateTimeOffset property would advertise something two of four providers cannot
-            //                   honour. See Attributes.UtcField.
+            //                   honour. See Attributes.UtcField. TASK-150 (the user's decision, 2026-11-28): it stays
+            //                   unmapped until a consumer needs one (none persists one); a DateTimeOffset property is
+            //                   refused at table load and [NotMapped] / [IgnoreField] is the way out, or a [UtcField]
+            //                   DateTime for an instant.
             //
             // ConvertType keeps answering all three because it is public surface a consumer may call directly.
             // ---------------------------------------------------------------------------------------------
@@ -449,6 +452,14 @@ namespace Birko.Data.SQL.Fields
                 return (effectiveNotNull)
                         ? (AbstractField)new TimeOnlyField(property, name, primary, unique)
                         : (AbstractField)new NullableTimeOnlyField(property, name, primary, unique);
+            }
+
+            // TASK-150 (the user's decision): TimeSpan as BIGINT ticks on every provider; see TimeSpanField.
+            if (property.PropertyType == typeof(TimeSpan) || property.PropertyType == typeof(TimeSpan?))
+            {
+                return (effectiveNotNull)
+                        ? (AbstractField)new TimeSpanField(property, name, primary, unique)
+                        : (AbstractField)new NullableTimeSpanField(property, name, primary, unique);
             }
 
             if (property.PropertyType == typeof(decimal) || property.PropertyType == typeof(decimal?))
@@ -509,6 +520,13 @@ namespace Birko.Data.SQL.Fields
             if (property.PropertyType == typeof(char))
             {
                 return new CharField(property, name, primary, unique, 1);
+            }
+            // TASK-150: char? was matched by nothing (it was silently dropped before TASK-112, then refused at table load).
+            // CharField.Read already sets a nullable char target, and NULL reads back as null.
+            if (property.PropertyType == typeof(char?))
+            {
+                var nullableChar = new CharField(property, name, primary, unique, 1) { IsNotNull = effectiveNotNull };
+                return nullableChar;
             }
 
             if (property.PropertyType == typeof(string))

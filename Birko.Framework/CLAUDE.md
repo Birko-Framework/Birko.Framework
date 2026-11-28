@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### SQL stores map TimeSpan and char? (2026-11-28)
+[[TASK-150]], the user's decisions. A `TimeSpan` / `TimeSpan?` property is a BIGINT column of ticks on every provider
+(`TimeSpanField`): exact for every value, ordered and compared as the `TimeSpan`, and filter values and `PropertyUpdate`
+sets bind as ticks. A `char?` is a nullable one-character column. Both failed table load before; Symbio kept a ticks
+shadow property beside a `[NotMapped]` `TimeSpan?`, which can now go. `DateTimeOffset` stays unmapped (no consumer
+persists one; opt out with `[NotMapped]`). A filter comparing a char column with a char is still refused: [[TASK-1025]].
 ### A NOT around a constant comparison is kept by the SQL parser (2026-11-28)
 [[TASK-1014]], found at TASK-1008's spec pass. `DataBase.ParseConditionExpression` given an expression that is not a
 lambda (so the normalizer does not fold it) parsed `!(1 == 1)`, which matches no row, as "no condition": every row, and
@@ -368,13 +374,6 @@ three). Each record of a batch of two or more now carries its batch id and size;
 whole, and the next append clears an incomplete one older than `AbandonedBatchLease` (30 s), behind an abort marker
 that excludes the writer's own last event. A single event is still one write; a 5-event batch on Elasticsearch costs
 about 16 ms more (one refresh, one check).
-### One event store for every backend, from the store factory (2026-11-27)
-[[TASK-995]], asked for by DraCode. `factory.GetEventStore(o => o.AddSql().AddMongoDB())` returns an `IAsyncEventStore`
-for the configured backend. It follows the store pattern: `AbstractAsyncEventStore` (the contract over `*Core` seams),
-the default `AsyncStoreEventStore` over any store, and native versions in `Birko.Data.EventSourcing.{SQL, MongoDB,
-RavenDB, CosmosDB, ElasticSearch}`. A record id derived from (aggregate, version) makes every backend refuse a second
-writer (measured); SQL, RavenDB, MongoDB (replica set) and Cosmos DB (container partitioned by aggregate) write a batch
-atomically. JSON and XML are refused. One shared contract suite, live on every backend. Found: [[TASK-998]].
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

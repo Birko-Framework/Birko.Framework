@@ -3,7 +3,7 @@ id: TASK-150
 parent: EPIC-014
 feature: FEATURE-014
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: in-progress
 priority: P2
 assignee: ai
 created: 2026-08-08
@@ -70,13 +70,13 @@ The criteria below that concern plain `char` are met.
 
 ## Acceptance criteria
 
-- [ ] `char`'s existing read path is verified by hand and fixed if the `GetString` → `char` mismatch is
-      real — a `char` property round-trips through `Write()` / `Read()` end-to-end
-- [ ] `char?` maps to a column and round-trips, including a null
-- [ ] **Decide** `TimeSpan` and `DateTimeOffset` explicitly — map (with the SQLite storage choice named
+- [x] `char`'s existing read path is verified by hand and fixed if the `GetString` → `char` mismatch is
+      real — a `char` property round-trips through `Write()` / `Read()` end-to-end (TASK-154, per the rescope)
+- [x] `char?` maps to a column and round-trips, including a null
+- [x] **Decide** `TimeSpan` and `DateTimeOffset` explicitly — map (with the SQLite storage choice named
       and justified) or record them as permanently `[NotMapped]`-only, with the reasoning
-- [ ] Whatever stays unmapped still throws, and the message still names the opt-out
-- [ ] Regression tests, with the step-6 revert split recorded by name
+- [x] Whatever stays unmapped still throws, and the message still names the opt-out
+- [x] Regression tests, with the step-6 revert split recorded by name
 - [ ] `/specs regen` for `schema-index-and-ddl` — the *Nullable char raises the unmapped-type failure*
       scenario and the `CharField` read scenario both change
 
@@ -91,4 +91,29 @@ N/A — covered by automated tests; there is no visual surface.
 
 ## Implementation plan
 
-_Populated by `/tasks plan TASK-150` — leave empty until then._
+1. Inventory what consumer models declare (the task's own warning): Symbio's `AlarmRule` and `DeviceAutomation` keep
+   `[NotMapped] TimeSpan?` beside a ticks shadow property (string in one, long in the other); no persisted entity
+   declares `DateTimeOffset` or `char?`.
+2. Decisions (the user, 2026-11-28): `TimeSpan` as BIGINT ticks on every provider (over native interval types);
+   `DateTimeOffset` stays unmapped until a consumer needs one.
+3. `TimeSpanField` / `NullableTimeSpanField`; a `char?` arm onto `CharField`; the dispatch comment records the
+   `DateTimeOffset` decision.
+4. Tests: dispatch unit tests, a live contract on the four providers, the old `char?` refusal pin inverted (rule 56).
+
+## Evidence 2026-11-28
+
+- **`TimeSpanCharContract`** (new, shared), 11/11 on SQLite and live on PostgreSQL, MySQL and SQL Server: round trip
+  of zero, negative, sub-millisecond, 40 days + 7 ticks, `MaxValue` / `MinValue`, null, and `char?` values incl. `ž`
+  and null; filters (`>`, `<=`, `==`, `!=`, `== null`, a list `Contains`) count and read what C# does; ordering by a
+  `TimeSpan`; a `PropertyUpdate` set of a `TimeSpan`, a null and a `char`, then a filter on the set value.
+- **Red, split by name** (step 6): with the dispatch arms removed, every contract test failed at table load
+  ("type 'System.TimeSpan' has no SQL column mapping"), and in `Task150TypeMappingTests` the three
+  `The_type_maps_to_its_field` cases and `A_TimeSpan_is_stored_as_its_ticks` failed; the two `DateTimeOffset` tests
+  (refused naming `[NotMapped]`; a `[NotMapped]` one left out) passed both ways, as decisions should.
+- **Inverted pin:** `PrimitiveTypeMappingTests.NullableChar_NowReportsItselfInsteadOfVanishing` →
+  `NullableChar_IsMappedNow_NeitherDroppedNorRefused`.
+- **Found:** a filter comparing a char column with a char is refused (the compiler widens both to `int`; TASK-860
+  refuses that conversion), for `char` as for `char?`: filed as [[TASK-1025]].
+- **Not done here:** the `/specs regen` of `schema-index-and-ddl` (last criterion); this task stays in progress until
+  it runs. Symbio's ticks shadow properties can now become plain `TimeSpan` properties (a column change on its side;
+  migrating consumer tables is out of scope).
