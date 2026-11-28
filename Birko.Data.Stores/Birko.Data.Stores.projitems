@@ -30,6 +30,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)PropertyAssignment.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ComputedValue.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)PropertyUpdate.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)AuditSuppression.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)StoreExtensions.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)StoreLocator.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)StoreSave.cs" />

@@ -163,6 +163,34 @@ var store = new AsyncVersionedStoreWrapper<Order>(
             auditContext)));
 ```
 
+### Writes that are not edits (TASK-677)
+
+A hit counter, a last-seen time or a job's progress should not overwrite "who last edited this, and when". Three ways
+to say so; the Audit and Timestamp decorators honour all three, async and sync, and tenant scoping and soft delete
+still apply (do not bypass the chain for this):
+
+```csharp
+// 1. A column whose writes are never edits: a filtered update touching only such columns is not stamped.
+public class Redirect : AbstractModel, IAuditable, ITimestamped
+{
+    [NotAuditedField] public int HitCount { get; set; }
+    // ...
+}
+await store.UpdateAsync(x => x.Slug == slug, new PropertyUpdate<Redirect>().Increment(x => x.HitCount, 1));
+
+// 2. One update that is not an edit:
+await store.UpdateAsync(x => x.Guid == id, new PropertyUpdate<Job>().Set(x => x.Progress, 40).NotAnEdit());
+
+// 3. A scope: no update inside it is stamped (entity, Action<T> and PropertyUpdate updates); creates still are.
+using (AuditSuppression.Begin())
+{
+    await store.UpdateAsync(job);
+}
+```
+
+An update that also sets an ordinary column is stamped. The scope reaches every update inside it, an edit included,
+so keep it around the non-edit write; prefer the attribute or the flag.
+
 ## Default Constraint
 
 Enforces that only one entity in a store can have `IsDefault = true` at a time.

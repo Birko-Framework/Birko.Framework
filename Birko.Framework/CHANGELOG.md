@@ -4,6 +4,16 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-27 — SQL bulk updates and deletes bind like every other write
+
+[[TASK-1007]], found at the 2026-11-27 spec regen. MySQL, PostgreSQL and SQLite's native `BulkUpdate` / `BulkDelete`
+assigned `.Value` to placeholders, skipping `ConvertParameterValue`, as SQL Server's did before TASK-854. On PostgreSQL a
+bulk delete with an enum in its key threw (measured); MySQL and SQLite gave no wrong result. All three now bind through
+`AddParameter`; PostgreSQL stopped preparing those statements, because a parameter replaced after `Prepare()` matched no
+row (measured). A shared `BulkBindingContract` runs on all four providers.
+
+---
+
 ## 2026-11-27 — One store factory per SQL provider
 
 [[TASK-1001]], the user's decision. Each SQL provider had two factories: the TASK-988 `{Provider}SqlStoreFactory` (an

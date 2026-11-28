@@ -35,7 +35,7 @@ public class AuditStoreWrapper<TStore, T> : IStore<T>, IStoreWrapper<T>
 
     public void Update(T data, StoreDataDelegate<T>? storeDelegate = null)
     {
-        data.UpdatedBy = _auditContext.CurrentUserGuid;
+        if (!AuditSuppression.IsActive) data.UpdatedBy = _auditContext.CurrentUserGuid; // TASK-677
         _innerStore.Update(data, storeDelegate);
     }
 

@@ -38,8 +38,11 @@ public class TimestampStoreWrapper<TStore, T> : IStore<T>, IStoreWrapper<T>
 
     public void Update(T data, StoreDataDelegate<T>? storeDelegate = null)
     {
-        data.PrevUpdatedAt = data.UpdatedAt;
-        data.UpdatedAt = _clock.UtcNow;
+        if (!AuditSuppression.IsActive) // TASK-677
+        {
+            data.PrevUpdatedAt = data.UpdatedAt;
+            data.UpdatedAt = _clock.UtcNow;
+        }
         _innerStore.Update(data, storeDelegate);
     }
 

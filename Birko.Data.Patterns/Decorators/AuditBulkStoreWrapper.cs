@@ -37,6 +37,7 @@ public class AuditBulkStoreWrapper<TStore, T> : AuditStoreWrapper<TStore, T>, IB
 
     public void Update(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null)
     {
+        if (AuditSuppression.IsActive) { _innerStore.Update(data, storeDelegate); return; } // TASK-677
         var userId = _auditContext.CurrentUserGuid;
         _innerStore.Update(data.Select(item =>
         {
@@ -47,6 +48,7 @@ public class AuditBulkStoreWrapper<TStore, T> : AuditStoreWrapper<TStore, T>, IB
 
     public void Update(Expression<Func<T, bool>> filter, Action<T> updateAction)
     {
+        if (AuditSuppression.IsActive) { _innerStore.Update(filter, updateAction); return; } // TASK-677
         var userId = _auditContext.CurrentUserGuid;
         _innerStore.Update(filter, item =>
         {
@@ -57,6 +59,8 @@ public class AuditBulkStoreWrapper<TStore, T> : AuditStoreWrapper<TStore, T>, IB
 
     public void Update(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates)
     {
+        // TASK-677: a write that is not an edit (NotAnEdit, [NotAuditedField] columns only, a suppression scope).
+        if (updates.IsExemptFromStamping) { _innerStore.Update(filter, updates); return; }
         // SH-M322 (TASK-159): stamp a copy; the caller's update is theirs.
         updates = updates.Clone().Set(x => x.UpdatedBy, _auditContext.CurrentUserGuid);
         _innerStore.Update(filter, updates);

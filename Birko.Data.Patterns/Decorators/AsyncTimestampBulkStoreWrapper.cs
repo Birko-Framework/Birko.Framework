@@ -45,6 +45,7 @@ public class AsyncTimestampBulkStoreWrapper<TStore, T> : AsyncTimestampStoreWrap
 
     public Task UpdateAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
+        if (AuditSuppression.IsActive) return _innerStore.UpdateAsync(data, storeDelegate, ct); // TASK-677
         var now = _clock.UtcNow;
         return _innerStore.UpdateAsync(data.Select(item =>
         {
@@ -56,6 +57,7 @@ public class AsyncTimestampBulkStoreWrapper<TStore, T> : AsyncTimestampStoreWrap
 
     public Task UpdateAsync(Expression<Func<T, bool>> filter, Action<T> updateAction, CancellationToken ct = default)
     {
+        if (AuditSuppression.IsActive) return _innerStore.UpdateAsync(filter, updateAction, ct); // TASK-677
         var now = _clock.UtcNow;
         return _innerStore.UpdateAsync(filter, item =>
         {
@@ -67,6 +69,8 @@ public class AsyncTimestampBulkStoreWrapper<TStore, T> : AsyncTimestampStoreWrap
 
     public Task UpdateAsync(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates, CancellationToken ct = default)
     {
+        // TASK-677: a write that is not an edit (NotAnEdit, [NotAuditedField] columns only, a suppression scope).
+        if (updates.IsExemptFromStamping) return _innerStore.UpdateAsync(filter, updates, ct);
         // SH-M322 (TASK-159): stamp a copy; the caller's update is theirs.
         updates = updates.Clone().Set(x => x.UpdatedAt, _clock.UtcNow);
         return _innerStore.UpdateAsync(filter, updates, ct);

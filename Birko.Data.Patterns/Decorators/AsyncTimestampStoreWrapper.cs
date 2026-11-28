@@ -40,8 +40,11 @@ public class AsyncTimestampStoreWrapper<TStore, T> : IAsyncStore<T>, IStoreWrapp
 
     public Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
     {
-        data.PrevUpdatedAt = data.UpdatedAt;
-        data.UpdatedAt = _clock.UtcNow;
+        if (!AuditSuppression.IsActive) // TASK-677
+        {
+            data.PrevUpdatedAt = data.UpdatedAt;
+            data.UpdatedAt = _clock.UtcNow;
+        }
         return _innerStore.UpdateAsync(data, processDelegate, ct);
     }
 

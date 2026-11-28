@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A write that is not an edit leaves UpdatedBy / UpdatedAt alone (2026-11-28)
+[[TASK-677]], from Symbio TASK-814 (a redirect hit counter overwrote who last edited the redirect). The Audit and
+Timestamp decorators, sync and async, now skip their stamp for: a filtered `PropertyUpdate` touching only
+`[NotAuditedField]` properties; an update marked `PropertyUpdate<T>.NotAnEdit()`; and every update inside an
+`AuditSuppression.Begin()` scope (creates are still stamped). The update still goes through tenant scoping and soft
+delete. An update that also sets an ordinary column is stamped. Symbio TASK-814 can mark `HitCount` `[NotAuditedField]`.
 ### `await store.ReadAsync()` reads everything (2026-11-28)
 [[TASK-138]], the user's choice. It did not compile (CS0121): the read-all `ReadAsync(ct)` and the filtered
 `ReadAsync(filter = null, orderBy, limit, offset, ct)` both took no arguments. The filtered overload's `filter` has no
@@ -368,12 +374,6 @@ async walk and returns at once. The caller's token still does not stop init, by 
 `Aggregate` / `AggregateAsync` on InfluxDB and MongoDB, and the async JSON and XML stores, still answered an empty list
 (measured). They now pass the same gate and throw `InvalidOperationException`. The shared `UnconfiguredContract` calls
 an aggregate too, so every backend that runs it is checked.
-### SQL bulk updates and deletes bind like every other write (2026-11-27)
-[[TASK-1007]], found at the 2026-11-27 spec regen. MySQL, PostgreSQL and SQLite's native `BulkUpdate` / `BulkDelete`
-assigned `.Value` to placeholders, skipping `ConvertParameterValue`, as SQL Server's did before TASK-854. On PostgreSQL a
-bulk delete with an enum in its key threw (measured); MySQL and SQLite gave no wrong result. All three now bind through
-`AddParameter`; PostgreSQL stopped preparing those statements, because a parameter replaced after `Prepare()` matched no
-row (measured). A shared `BulkBindingContract` runs on all four providers.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

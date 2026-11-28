@@ -37,7 +37,7 @@ public class AsyncAuditStoreWrapper<TStore, T> : IAsyncStore<T>, IStoreWrapper<T
 
     public Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
     {
-        data.UpdatedBy = _auditContext.CurrentUserGuid;
+        if (!AuditSuppression.IsActive) data.UpdatedBy = _auditContext.CurrentUserGuid; // TASK-677
         return _innerStore.UpdateAsync(data, processDelegate, ct);
     }
 

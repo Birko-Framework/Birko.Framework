@@ -39,8 +39,34 @@ namespace Birko.Data.Stores
         {
             var copy = new PropertyUpdate<T>();
             copy._assignments.AddRange(_assignments);
+            copy.IsNotAnEdit = IsNotAnEdit;
             return copy;
         }
+
+        /// <summary>TASK-677: whether <see cref="NotAnEdit"/> marked this update.</summary>
+        public bool IsNotAnEdit { get; private set; }
+
+        /// <summary>
+        /// TASK-677 — marks this update as not an edit (a counter, a progress column): the Audit and Timestamp decorators
+        /// leave <c>UpdatedBy</c> / <c>UpdatedAt</c> as they are. The update itself, tenant scoping and soft delete are
+        /// unchanged. For a column whose writes are never edits, <see cref="NotAuditedFieldAttribute"/> says it once.
+        /// </summary>
+        /// <returns>This instance for fluent chaining.</returns>
+        public PropertyUpdate<T> NotAnEdit()
+        {
+            IsNotAnEdit = true;
+            return this;
+        }
+
+        /// <summary>
+        /// TASK-677 — whether a stamping decorator (Audit, Timestamp) leaves this update unstamped: it is marked
+        /// <see cref="NotAnEdit"/>, or an <see cref="AuditSuppression"/> scope is active, or every assignment it holds
+        /// touches a <see cref="NotAuditedFieldAttribute"/> property. The one producer of that answer, so the four
+        /// decorators cannot disagree. An update with no assignment is not exempt.
+        /// </summary>
+        public bool IsExemptFromStamping
+            => IsNotAnEdit || AuditSuppression.IsActive
+               || (_assignments.Count > 0 && _assignments.All(a => a.PropertyInfo?.IsDefined(typeof(NotAuditedFieldAttribute), true) == true));
 
         /// <summary>
         /// Sets a property to the specified value.

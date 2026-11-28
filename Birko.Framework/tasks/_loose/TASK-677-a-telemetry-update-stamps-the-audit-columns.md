@@ -3,7 +3,7 @@ id: TASK-677
 parent: null
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: done
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P3
 assignee: ai
@@ -46,18 +46,18 @@ decorators, and that also skips tenant scoping and soft delete.
 
 ## Acceptance criteria
 
-- [ ] Decide the mechanism and record why. Options include:
+- [x] Decide the mechanism and record why. Options include:
       - a flag on the `PropertyUpdate<T>` (e.g. "not an edit"), honoured by the Audit and Timestamp wrappers;
       - a per-property declaration that a column is telemetry, so updates touching only such columns are not stamped;
       - a scoped ambient suppression.
       The choice must keep tenant scoping and soft delete applied. Per rule 55, a declaration the
       wrappers do not honour must be refused, never silently ignored.
-- [ ] The Audit and Timestamp bulk wrappers, async and sync, honour it on the filter-based
+- [x] The Audit and Timestamp bulk wrappers, async and sync, honour it on the filter-based
       `Update(filter, PropertyUpdate<T>)`. Measured: decide whether the entity-based `Update(T)` needs it too.
-- [ ] Tests: an exempt increment leaves `UpdatedBy` / `UpdatedAt` unchanged and still bumps the
+- [x] Tests: an exempt increment leaves `UpdatedBy` / `UpdatedAt` unchanged and still bumps the
       counter. The same update through a tenant-scoped chain still cannot touch another tenant's row.
       A normal update is still stamped. Each test goes red when its half is reverted.
-- [ ] Docs (`Birko.Data.Patterns/CLAUDE.md`, `docs/`) and a Recent Updates entry. The entry names
+- [x] Docs (`Birko.Data.Patterns/CLAUDE.md`, `docs/`) and a Recent Updates entry. The entry names
       Symbio TASK-814 as able to adopt it.
 
 ## Out of scope
@@ -72,4 +72,24 @@ N/A — covered by automated tests.
 
 ## Implementation plan
 
-_Populated by `/tasks plan TASK-677` — leave empty until then._
+1. Decide the mechanism with the user. 2. Red tests over the real chain (tenant → soft delete → timestamp → audit →
+SQLite), async and sync. 3. One answer (`PropertyUpdate.IsExemptFromStamping`) and the scope flag, read by all eight
+Audit and Timestamp wrappers. 4. Prove each mechanism's tests fail with only that mechanism disabled. 5. Docs.
+
+## Evidence 2026-11-28
+
+- **Decision (the user):** all three, after I advised the attribute and the flag (the scope reaches every update inside
+  it, an edit included): `[NotAuditedField]` on a property (an update touching only such columns is not stamped),
+  `PropertyUpdate<T>.NotAnEdit()` (that update; `Clone()` keeps it), and `AuditSuppression.Begin()` (an `AsyncLocal`
+  scope; every update inside it, entity, `Action<T>` and `PropertyUpdate`, never a create). All in Birko.Data.Stores.
+- **Entity `Update(T)`:** the attribute and the flag do not apply (an entity update writes every column, so it is an
+  edit); the scope does. Rule 55: nothing is declared that a wrapper ignores; the attribute's meaning is stated as
+  "a filtered update touching only such columns", and the entity path is documented as stamped.
+- **Wiring:** the `PropertyUpdate` overloads of the four bulk wrappers ask `IsExemptFromStamping` (the one producer:
+  the flag, the scope, or every assignment on a `[NotAuditedField]` property); the entity and `Action<T>` overloads of
+  all eight ask `AuditSuppression.IsActive`. Tenant scoping and soft delete are untouched (the exemption only skips
+  the stamping assignment). Nothing else in the framework stamps these columns (grep).
+- **Tests** (`Birko.Data.Tenant.Tests/Task677NotAnEditTests`, 9): red 4 of 9 before the wiring; green 9/9. Each half
+  reverted on its own: flag off → the NotAnEdit test and the sync chain test fail; attribute off → the attribute test
+  and the sync chain test; scope off → the scope test. Every exempt case also checks that another tenant's row and a
+  soft-deleted row did not move. An ordinary update and one that also sets an ordinary column are stamped.

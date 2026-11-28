@@ -54,6 +54,18 @@ Cross-cutting data patterns including Unit of Work, soft delete, audit tracking,
 - `AsyncTimestampStoreWrapper<T>` - Async store variant
 - `AsyncTimestampBulkStoreWrapper<T>` - Async bulk store variant
 
+### Writes that are not edits (TASK-677)
+The Audit and Timestamp wrappers (all 8: single and bulk, sync and async) leave `UpdatedBy` / `UpdatedAt` /
+`PrevUpdatedAt` alone for a write that is not an edit, declared three ways (all three, the user's decision), all in
+Birko.Data.Stores:
+- `[NotAuditedField]` on a property: a filtered `PropertyUpdate` whose assignments all touch such properties.
+- `PropertyUpdate<T>.NotAnEdit()`: that update (`Clone()` keeps it).
+- `AuditSuppression.Begin()`: an `AsyncLocal` scope; every update inside it (entity, `Action<T>`, `PropertyUpdate`),
+  never a create. It reaches edits too: keep it narrow.
+The `PropertyUpdate` overloads ask `PropertyUpdate.IsExemptFromStamping`, the one producer of the answer; the entity
+and `Action<T>` overloads ask `AuditSuppression.IsActive` (an entity update writes every column, so the attribute and
+the flag do not apply to it). Tenant scoping and soft delete are unchanged. `Task677NotAnEditTests` (Tenant.Tests).
+
 ### Paging
 - `PagedResult<T>` - Sealed class with `Items`, `TotalCount`, `Page`, `PageSize`
   - Computed: `TotalPages`, `HasNextPage`, `HasPreviousPage`
