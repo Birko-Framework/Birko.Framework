@@ -115,6 +115,15 @@ public abstract class StringEqualityContract
                 ("{\"\", \" \"}.Contains(Text)", x => Blanks.Contains(x.Text)),
                 ("long list.Contains(Text)", x => LongList.Contains(x.Text)),
                 ("long list.Contains(Code)", x => LongList.Contains(x.Code)),
+                // TASK-1017: Contains with a StringComparer (the comparer used to be ignored and the list matched exactly).
+                ("{abc, ß, café}.Contains(Text, OrdinalIgnoreCase)", x => SomeTexts.Contains(x.Text, StringComparer.OrdinalIgnoreCase)),
+                ("!{abc, ß, café}.Contains(Text, OrdinalIgnoreCase)", x => !SomeTexts.Contains(x.Text, StringComparer.OrdinalIgnoreCase)),
+                ("{abc, ß, café}.Contains(Code, OrdinalIgnoreCase)", x => SomeTexts.Contains(x.Code, StringComparer.OrdinalIgnoreCase)),
+                ("List{ABC, cafe, \"\"}.Contains(Text, OrdinalIgnoreCase)", x => SomeList.Contains(x.Text, StringComparer.OrdinalIgnoreCase)),
+                ("{abc, null}.Contains(Opt, OrdinalIgnoreCase)", x => WithNull.Contains(x.Opt, StringComparer.OrdinalIgnoreCase)),
+                ("!{abc, null}.Contains(Opt, OrdinalIgnoreCase)", x => !WithNull.Contains(x.Opt, StringComparer.OrdinalIgnoreCase)),
+                ("{abc, ß, café}.Contains(Text, Ordinal)", x => SomeTexts.Contains(x.Text, StringComparer.Ordinal)),
+                ("long list.Contains(Code, OrdinalIgnoreCase)", x => LongList.Contains(x.Code, StringComparer.OrdinalIgnoreCase)),
                 // Column against column.
                 ("Text == Opt", x => x.Text == x.Opt),
                 ("Text != Opt", x => x.Text != x.Opt),
@@ -148,7 +157,19 @@ public abstract class StringEqualityContract
             ["string.CompareOrdinal(Text, \"b\") < 0"] = x => string.CompareOrdinal(x.Text, "b") < 0,
             ["Text.CompareTo(\"b\") >= 0"] = x => x.Text.CompareTo("b") >= 0,
             ["string.Compare(Code, \"b\", Ordinal) == 0"] = x => string.Compare(x.Code, "b", StringComparison.Ordinal) == 0,
+            // TASK-1017: a culture or custom comparer has no exact SQL form.
+            ["{abc}.Contains(Text, InvariantCultureIgnoreCase)"] = x => SomeTexts.Contains(x.Text, StringComparer.InvariantCultureIgnoreCase),
+            ["{abc}.Contains(Text, CurrentCulture)"] = x => SomeTexts.Contains(x.Text, StringComparer.CurrentCulture),
+            ["{abc}.Contains(Text, custom comparer)"] = x => SomeTexts.Contains(x.Text, LengthComparer.Instance),
         };
+
+    /// <summary>A comparer no SQL can know: two strings are equal when their lengths are.</summary>
+    private sealed class LengthComparer : IEqualityComparer<string>
+    {
+        public static readonly LengthComparer Instance = new();
+        public bool Equals(string? a, string? b) => a?.Length == b?.Length;
+        public int GetHashCode(string s) => s.Length;
+    }
 
     public static IEnumerable<object[]> RefusedNames => Refused.Keys.Select(k => new object[] { k });
 

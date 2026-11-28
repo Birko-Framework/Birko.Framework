@@ -56,6 +56,12 @@ namespace Birko.Data.SQL.Connectors.Strategies
                         + "whole-table write guard with a tautology.)");
             }
 
+            // TASK-1017: Contains(column, StringComparer.OrdinalIgnoreCase), one exact match per value (the form
+            // string.Equals(column, value, OrdinalIgnoreCase) renders, TASK-869). NULL on a NULL operand, as IN is: the parser
+            // adds the NULL legs (TASK-859) and has already moved a null value out of the list.
+            if (condition.Comparison == System.StringComparison.OrdinalIgnoreCase)
+                return BuildIgnoreCase(condition, command, context);
+
             var op = condition.IsNot ? " NOT IN " : " IN ";
             var items = BuildInItems(condition, command, context);
 
@@ -76,6 +82,44 @@ namespace Birko.Data.SQL.Connectors.Strategies
             if (values == null) return false;
             foreach (var _ in values) return true;
             return false;
+        }
+
+        private static string BuildIgnoreCase(Conditions.Condition condition, DbCommand command, SqlBuilderContext context)
+        {
+            if (condition.IsField)
+                throw new NotSupportedException(
+                    "Cannot translate a Contains with StringComparer.OrdinalIgnoreCase over values read from the row to SQL: "
+                    + "compare against a list of values.");
+            var index = 0;
+            string Bind(object value)
+            {
+                var name = context.GenerateParameterName(condition.Name!, index++, command);
+                context.AddParameter(command, name, value);
+                return name;
+            }
+
+            var terms = new List<string>();
+            foreach (var value in condition.Values!)
+            {
+                if (value is not string text)
+                    throw new NotSupportedException(
+                        "Cannot translate a Contains with StringComparer.OrdinalIgnoreCase to SQL over a value that is not a string.");
+                terms.Add(context.Dialect.StringMatch(Conditions.ConditionType.TextEqual, condition.Name!, text,
+                    System.StringComparison.OrdinalIgnoreCase, Bind));
+            }
+            var sql = BalancedOr(terms, 0, terms.Count);
+            return condition.IsNot ? $"NOT ({sql})" : sql;
+        }
+
+        /// <summary>
+        /// The terms OR-ed as a balanced tree, so its depth is about log2 of the count. A flat chain of 1503 terms passed
+        /// SQLite's expression-depth limit of 1000 (measured: "Expression tree is too large").
+        /// </summary>
+        private static string BalancedOr(IReadOnlyList<string> terms, int start, int count)
+        {
+            if (count == 1) return terms[start];
+            var half = count / 2;
+            return $"({BalancedOr(terms, start, half)} OR {BalancedOr(terms, start + half, count - half)})";
         }
 
         /// <summary>Each value of the list: its bound parameter's name, or for an <c>IsField</c> condition the SQL itself.</summary>

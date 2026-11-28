@@ -1096,6 +1096,7 @@ namespace Birko.Data.SQL
                             if (operand != null)
                             {
                                 MarkNullableIn(condition, operand, exprType, fragmentResolution ?? new FragmentResolution());
+                                ApplyContainsComparer(condition, methodExpression); // TASK-1017, before the ordinal default
                                 MarkOrdinalText(condition, operand.Type);
                             }
                         }
@@ -1307,11 +1308,9 @@ namespace Birko.Data.SQL
         /// becomes the LIKE pattern). Note <see cref="IEqualityComparer{T}"/> does not implement the
         /// non-generic <see cref="IEqualityComparer"/>, so both have to be checked.
         /// <para>
-        /// A non-null comparer (e.g. <c>set.Contains(x.Name, StringComparer.OrdinalIgnoreCase)</c>) is
-        /// skipped too: its comparison SEMANTICS are delegated to the column's DB collation, exactly as
-        /// the <c>StringComparison</c> overloads of the string pattern methods already are. Honouring the
-        /// operand while ignoring the comparer is the closest correct translation available; the
-        /// alternative (parsing it as a value) produced a condition that matched the wrong rows.
+        /// A non-null comparer (e.g. <c>set.Contains(x.Name, StringComparer.OrdinalIgnoreCase)</c>) is skipped here as an
+        /// operand, never as semantics: <see cref="ApplyContainsComparer"/> reads it onto the condition, or refuses it
+        /// (TASK-1017). It used to be ignored, and since TASK-873 that made the list match exactly.
         /// </para>
         /// </summary>
         private static bool IsNonOperandArgument(Expression arg)

@@ -99,11 +99,11 @@ namespace Birko.Data.SQL.Tests.Connectors
         }
 
         [Fact]
-        public void ContainsWithExplicitComparer_StillTranslatesToInOverTheColumn()
+        public void ContainsWithExplicitComparer_TranslatesToInOverTheColumnCarryingTheComparison()
         {
-            // A NON-null comparer must be skipped as well — its semantics are delegated to the column
-            // collation (same contract as the StringComparison overloads of the string pattern methods).
-            // Parsing it as a value is what corrupted the condition.
+            // A non-null comparer is not an operand: parsing it as a value is what corrupted the condition. Its semantics
+            // ride on the condition (TASK-1017): it used to be dropped, and the list then matched exactly. Which rows each
+            // comparer matches is checked live on the four providers by StringEqualityContract.
             var names = new[] { "alpha", "beta" };
             Expression<Func<EnumModel, bool>> expr = x => names.Contains(x.Name, StringComparer.OrdinalIgnoreCase);
 
@@ -113,6 +113,7 @@ namespace Birko.Data.SQL.Tests.Connectors
 
             leaf.Type.Should().Be(ConditionType.In);
             leaf.Values!.Cast<object>().Should().Equal("alpha", "beta");
+            leaf.Comparison.Should().Be(StringComparison.OrdinalIgnoreCase);
         }
 
         [Theory]

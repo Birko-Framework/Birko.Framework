@@ -341,9 +341,12 @@ namespace Birko.Data.SQL.Connectors
             distinct = null;
             var values = leaf.Values;
             // TASK-895: an exact string list matches each row by at most one of its distinct (ordinal) values.
-            var exactText = leaf.Comparison == StringComparison.Ordinal;
+            // TASK-1017: so does an OrdinalIgnoreCase list, whose duplicates are dropped under that comparison: a row equals at
+            // most one of its distinct values ignoring case.
+            var exactText = leaf.Comparison is StringComparison.Ordinal or StringComparison.OrdinalIgnoreCase;
             var result = new List<object?>();
-            var seen = new HashSet<object?>();
+            var seen = new HashSet<object?>(leaf.Comparison == StringComparison.OrdinalIgnoreCase
+                ? new IgnoreCaseKeyComparer() : EqualityComparer<object?>.Default);
             var instants = new Dictionary<long, TimeSpan>();
             DateTimeKind? kind = null;
             Type? type = null;
@@ -397,6 +400,16 @@ namespace Birko.Data.SQL.Connectors
             }
             distinct = result;
             return null;
+        }
+
+        /// <summary>TASK-1017: object equality with strings compared <see cref="StringComparison.OrdinalIgnoreCase"/>.</summary>
+        private sealed class IgnoreCaseKeyComparer : IEqualityComparer<object?>
+        {
+            public new bool Equals(object? a, object? b)
+                => a is string sa && b is string sb ? StringComparer.OrdinalIgnoreCase.Equals(sa, sb) : object.Equals(a, b);
+
+            public int GetHashCode(object? value)
+                => value is string s ? StringComparer.OrdinalIgnoreCase.GetHashCode(s) : value?.GetHashCode() ?? 0;
         }
 
         private static bool IsSplittableType(Type type)

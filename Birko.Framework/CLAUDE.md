@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A SQL list Contains with OrdinalIgnoreCase matches what C# matches (2026-11-28)
+[[TASK-1017]], found at TASK-1008's spec pass. `list.Contains(x.Col, StringComparer.OrdinalIgnoreCase)` dropped the
+comparer and matched exactly, so reads, counts, filtered updates and deletes touched too few rows with no exception
+(measured on SQLite, PostgreSQL, MySQL and SQL Server). It now renders one exact case-insensitive match per value (the
+form `string.Equals(…, OrdinalIgnoreCase)` uses); `StringComparer.Ordinal` stays the exact `IN`, and a culture or custom
+comparer is refused by name. A list past the parameter limit is split with duplicates dropped ignoring case.
 ### A SQLite read off WAL no longer answers empty for a table with rows (2026-11-28)
 [[TASK-942]], from DraCode's report. On the rollback journal (`JournalMode = "DELETE"` or null, or where WAL does not
 engage), a pooled handle with a stale schema image reported "no such table" for a table with rows while another
@@ -369,13 +375,6 @@ Birko.Data.Repositories. Backends: InMemory, JSON, XML, the four SQL providers (
 `IStoreFactory` and an `ISchemaStoreFactory`), MongoDB, Elasticsearch, RavenDB, Cosmos DB; InfluxDB waits (TASK-910).
 Each parses its own string into its `Settings` and refuses unknown keys; `Create(settings, …)` picks by settings type.
 Non-SQL factories keep one store per type (the store holds the data or its own client).
-### One SQL store factory for any provider, chosen by configuration (2026-11-25)
-[[TASK-988]], asked for by DraCode. `SqlStoreFactory.Create(provider, connectionString, p => p.AddSqLite().AddPostgreSQL())`
-returns an `ISqlStoreFactory` handing out async stores (`IAsyncSqlBulkStore<T>`: bulk, aggregation, connector),
-repositories (`AsyncSqlModelRepository<T>`), the connector and `CreateSchemaAsync`, so the same code runs on SQLite and
-PostgreSQL (MySQL, SQL Server too). `Birko.Data.SQL` references no provider and no DI; each provider registers itself and
-parses its own connection string, refusing any key its settings cannot carry. SQLite paths are made absolute (one file,
-one connector) and keep WAL. SQL only; the per-provider factories stay.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

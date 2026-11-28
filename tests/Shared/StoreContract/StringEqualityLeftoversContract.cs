@@ -107,6 +107,9 @@ public abstract class StringEqualityLeftoversContract
         yield return new object[] { "Text in a long list" };
         yield return new object[] { "Opt in a long list holding null" };
         yield return new object[] { "Code in a long list, AND Hits >= 1" };
+        // TASK-1017: case twins of one text in different chunks; the increment shows each row is matched once.
+        yield return new object[] { "Code in a long list, OrdinalIgnoreCase" };
+        yield return new object[] { "Opt in a long list holding null, OrdinalIgnoreCase" };
     }
 
     private Expression<Func<StringLeftoverRow, bool>> LongFilter(string shape)
@@ -134,6 +137,16 @@ public abstract class StringEqualityLeftoversContract
             {
                 var list = LongList(count, "abc", "ABC", "ss", "k").Select(s => s!).ToArray();
                 return x => list.Contains(x.Code) && x.Hits >= 1;
+            }
+            case "Code in a long list, OrdinalIgnoreCase":
+            {
+                var list = LongList(count, "abc", "ABC", "aBC", "ß", "CAFÉ").Select(s => s!).ToArray();
+                return x => list.Contains(x.Code, StringComparer.OrdinalIgnoreCase);
+            }
+            case "Opt in a long list holding null, OrdinalIgnoreCase":
+            {
+                var list = LongList(count, "abc", null, "ABC", "café").ToArray();
+                return x => list.Contains(x.Opt, StringComparer.OrdinalIgnoreCase);
             }
             default:
                 throw new ArgumentOutOfRangeException(nameof(shape), shape, null);

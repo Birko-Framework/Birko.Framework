@@ -472,6 +472,76 @@ namespace Birko.Data.SQL
         }
 
         /// <summary>
+        /// TASK-1017 — a value list's <c>Contains(column, comparer)</c>: <see cref="StringComparer.Ordinal"/> is the exact
+        /// <c>IN</c> (TASK-873's default), <see cref="StringComparer.OrdinalIgnoreCase"/> is translated exactly (C#'s own case
+        /// classes, as TASK-869's <c>string.Equals(column, value, OrdinalIgnoreCase)</c>), a null or default comparer changes
+        /// nothing, and any other comparer (a culture one, a custom one) is refused by name before the statement runs. Before,
+        /// the comparer was ignored and the list matched exactly, so <c>OrdinalIgnoreCase</c> read, updated and deleted too few
+        /// rows with no exception (measured on all four providers).
+        /// </summary>
+        private static void ApplyContainsComparer(Condition condition, MethodCallExpression call)
+        {
+            var parameters = call.Method.GetParameters();
+            for (var i = 0; i < parameters.Length && i < call.Arguments.Count; i++)
+            {
+                var argument = call.Arguments[i];
+                if (!IsComparerType(argument.Type)) continue;
+                if (ContainsParameter(argument))
+                    throw new NotSupportedException(
+                        $"Cannot translate {call.Method.DeclaringType?.Name}.Contains to SQL when its comparer is read from the row.");
+                var comparer = argument is ConstantExpression constant
+                    ? constant.Value
+                    : Expression.Lambda(argument).Compile().DynamicInvoke();
+                if (comparer == null || IsDefaultComparer(comparer, call)) return;
+                if (StringComparer.Ordinal.Equals(comparer))
+                {
+                    condition.Comparison = StringComparison.Ordinal;
+                    return;
+                }
+                if (StringComparer.OrdinalIgnoreCase.Equals(comparer))
+                {
+                    condition.Comparison = StringComparison.OrdinalIgnoreCase;
+                    return;
+                }
+                throw new NotSupportedException(
+                    $"Cannot translate {call.Method.DeclaringType?.Name}.Contains with the comparer {ComparerName(comparer)} to SQL: "
+                    + "only StringComparer.Ordinal and StringComparer.OrdinalIgnoreCase are translated, exactly, on every provider. "
+                    + "A culture comparer uses .NET's culture data, which no SQL collation reproduces, and a custom one has no SQL "
+                    + "form. Before this was refused the comparer was ignored and the list matched exactly.");
+            }
+        }
+
+        private static bool IsComparerType(Type type)
+        {
+            if (typeof(System.Collections.IEqualityComparer).IsAssignableFrom(type)) return true;
+            return type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEqualityComparer<>)
+                || type.GetInterfaces().Any(t => t.IsGenericType && t.GetGenericTypeDefinition() == typeof(IEqualityComparer<>));
+        }
+
+        /// <summary><see cref="EqualityComparer{T}.Default"/> for the call's element type: the overload without a comparer.</summary>
+        private static bool IsDefaultComparer(object comparer, MethodCallExpression call)
+        {
+            if (!call.Method.IsGenericMethod) return false;
+            var element = call.Method.GetGenericArguments()[0];
+            var defaultComparer = typeof(EqualityComparer<>).MakeGenericType(element).GetProperty("Default")!.GetValue(null);
+            return ReferenceEquals(comparer, defaultComparer);
+        }
+
+        private static string ComparerName(object comparer)
+        {
+            var known = new (StringComparer Comparer, string Name)[]
+            {
+                (StringComparer.InvariantCulture, "StringComparer.InvariantCulture"),
+                (StringComparer.InvariantCultureIgnoreCase, "StringComparer.InvariantCultureIgnoreCase"),
+                (StringComparer.CurrentCulture, "StringComparer.CurrentCulture"),
+                (StringComparer.CurrentCultureIgnoreCase, "StringComparer.CurrentCultureIgnoreCase"),
+            };
+            foreach (var (candidate, name) in known)
+                if (candidate.Equals(comparer)) return name;
+            return comparer.GetType().Name;
+        }
+
+        /// <summary>
         /// TASK-869 — the <see cref="StringComparison"/> a string call over the row compares with: null for an overload
         /// without one (the collation-following LIKE / <c>=</c>), <see cref="StringComparison.Ordinal"/> or
         /// <see cref="StringComparison.OrdinalIgnoreCase"/>, which translate exactly. Anything else is refused by name before

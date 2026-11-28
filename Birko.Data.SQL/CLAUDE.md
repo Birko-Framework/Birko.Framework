@@ -815,6 +815,13 @@ calls C# through `SqLiteStringMatch.Function`, registered by `SqLiteDecimal.Regi
   `ConditionType.TextEqual`, rendered by the same `StringMatch` (a `LIKE` without wildcards, so trailing spaces count as
   in C#); as in C#, a NULL column is not equal, so the negation includes NULL rows (TASK-859's leg), a null value is
   `IS NULL`, and column-vs-column is refused by name.
+- **A list with a comparer** (TASK-1017): `list.Contains(x.Col, comparer)` reads the comparer in
+  `DataBase.ApplyContainsComparer`. `StringComparer.Ordinal` is TASK-873's exact `IN`; `StringComparer.OrdinalIgnoreCase`
+  sets `Comparison = OrdinalIgnoreCase` and `InConditionStrategy` renders one `StringMatch(TextEqual, …)` per value, OR-ed
+  as a balanced tree (a flat chain of 1503 passed SQLite's expression depth of 1000); a default or null comparer changes
+  nothing; a culture or custom comparer is refused by name. Before, the comparer was skipped and the list matched
+  exactly: too few rows on all four providers (measured). `InListChunkPlanner` splits such a list past the parameter
+  limit, dropping duplicates ignoring case so a row is matched by one chunk only (without it, rows read up to 4 times).
 - **Limits:** SQL Server's LIKE takes at most 4000 pattern characters (measured: 4001 is Msg 8152, also bound as
   `nvarchar(max)`), so `MSSqlValueFragmentDialect` refuses a longer pattern by name before anything runs — an
   `OrdinalIgnoreCase` term of ~1000 cased letters. TASK-874: the no-argument forms go through the same check

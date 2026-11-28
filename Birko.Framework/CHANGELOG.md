@@ -4,6 +4,17 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-25 — One SQL store factory for any provider, chosen by configuration
+
+[[TASK-988]], asked for by DraCode. `SqlStoreFactory.Create(provider, connectionString, p => p.AddSqLite().AddPostgreSQL())`
+returns an `ISqlStoreFactory` handing out async stores (`IAsyncSqlBulkStore<T>`: bulk, aggregation, connector),
+repositories (`AsyncSqlModelRepository<T>`), the connector and `CreateSchemaAsync`, so the same code runs on SQLite and
+PostgreSQL (MySQL, SQL Server too). `Birko.Data.SQL` references no provider and no DI; each provider registers itself and
+parses its own connection string, refusing any key its settings cannot carry. SQLite paths are made absolute (one file,
+one connector) and keep WAL. SQL only; the per-provider factories stay.
+
+---
+
 ## 2026-11-25 — Streamed OpenAI-compatible calls record their token usage
 
 [[TASK-987]], found by DraCode. Streaming requests on `OpenAiCompatibleProviderBase` (vLLM, SGLang, llama.cpp, LM Studio,

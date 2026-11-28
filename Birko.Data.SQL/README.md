@@ -364,7 +364,8 @@ await store.UpdateAsync(x => x.Price > 100, item => { item.Price *= 0.9m; });
   column to `NVARCHAR(MAX)` for every list made SQL Server's `IN` a per-row LOB scan (1000 values over 20,000 rows: 18 s,
   was 37 ms); without it 67 ms, `NOT IN` 931 ms against 883 ms (`Contract_A_long_list_…_stays_fast`). A `Condition` built
   by hand keeps `=` and the collation. For a case-insensitive match, say so: `string.Equals(x.Code, v,
-  StringComparison.OrdinalIgnoreCase)`. Orderings of strings (`string.Compare`, `CompareTo`, `CompareOrdinal`) stay
+  StringComparison.OrdinalIgnoreCase)`, or for a list `codes.Contains(x.Code, StringComparer.OrdinalIgnoreCase)`
+  (TASK-1017; a culture or custom comparer is refused). Orderings of strings (`string.Compare`, `CompareTo`, `CompareOrdinal`) stay
   refused. A string list past the provider's parameter limit is still refused rather than split (TASK-833's decision).
 rameter limit is
   still refused rather than split (TASK-833's decision).
