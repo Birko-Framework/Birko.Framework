@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### `Update(Table, values)` sets only the columns it is given (2026-11-28)
+[[TASK-217]]. The connector overload `Update(Tables.Table, values, conditions)` and its async twin built the SET list from
+every column of the table while binding only the caller's values, so a partial update threw on an unbound placeholder
+(measured: SQLite; PostgreSQL `42703`). Both now build the SET list and its parameters from `values` alone, each key (a
+property or column name) resolved against the table's metadata; an unknown key, or two keys for one column, is refused
+by name before anything runs. No caller in the framework or the consumers used it.
 ### A SQL list Contains with OrdinalIgnoreCase matches what C# matches (2026-11-28)
 [[TASK-1017]], found at TASK-1008's spec pass. `list.Contains(x.Col, StringComparer.OrdinalIgnoreCase)` dropped the
 comparer and matched exactly, so reads, counts, filtered updates and deletes touched too few rows with no exception
@@ -368,13 +374,6 @@ atomically. JSON and XML are refused. One shared contract suite, live on every b
 [[TASK-996]], [[TASK-997]], found at TASK-995. Two app instances starting at once on a fresh RavenDB database or
 Elasticsearch index failed: the second create threw, and a store that found the other's half-created database or index
 failed its first query. Init now retries a refused database create and waits until the database or index answers (30 s).
-### One store factory for SQL and NoSQL backends, chosen by configuration (2026-11-25)
-[[TASK-990]], the user's widening of TASK-988. `StoreFactory.Create(backend, connectionString, p => p.AddInMemory().AddSqLite().AddMongoDB())`
-returns an `IStoreFactory` (Birko.Data.Stores) handing out `IAsyncBulkStore<T>`; `GetAsyncRepository<T>()` comes from
-Birko.Data.Repositories. Backends: InMemory, JSON, XML, the four SQL providers (an `ISqlStoreFactory` is now an
-`IStoreFactory` and an `ISchemaStoreFactory`), MongoDB, Elasticsearch, RavenDB, Cosmos DB; InfluxDB waits (TASK-910).
-Each parses its own string into its `Settings` and refuses unknown keys; `Create(settings, …)` picks by settings type.
-Non-SQL factories keep one store per type (the store holds the data or its own client).
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

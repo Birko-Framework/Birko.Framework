@@ -4,6 +4,17 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-25 — One store factory for SQL and NoSQL backends, chosen by configuration
+
+[[TASK-990]], the user's widening of TASK-988. `StoreFactory.Create(backend, connectionString, p => p.AddInMemory().AddSqLite().AddMongoDB())`
+returns an `IStoreFactory` (Birko.Data.Stores) handing out `IAsyncBulkStore<T>`; `GetAsyncRepository<T>()` comes from
+Birko.Data.Repositories. Backends: InMemory, JSON, XML, the four SQL providers (an `ISqlStoreFactory` is now an
+`IStoreFactory` and an `ISchemaStoreFactory`), MongoDB, Elasticsearch, RavenDB, Cosmos DB; InfluxDB waits (TASK-910).
+Each parses its own string into its `Settings` and refuses unknown keys; `Create(settings, …)` picks by settings type.
+Non-SQL factories keep one store per type (the store holds the data or its own client).
+
+---
+
 ## 2026-11-25 — One SQL store factory for any provider, chosen by configuration
 
 [[TASK-988]], asked for by DraCode. `SqlStoreFactory.Create(provider, connectionString, p => p.AddSqLite().AddPostgreSQL())`

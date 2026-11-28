@@ -3,7 +3,7 @@ id: TASK-217
 parent: EPIC-014
 feature: FEATURE-014
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P2
 assignee: ai
 created: 2026-08-15
@@ -76,12 +76,12 @@ all-columns behaviour before changing it.
 
 ## Acceptance criteria
 
-- [ ] A partial `values` dictionary updates exactly those columns and leaves the rest untouched, verified
+- [x] A partial `values` dictionary updates exactly those columns and leaves the rest untouched, verified
       end-to-end on SQLite **and** on live PostgreSQL (the recipe is in TASK-211's § Measured)
-- [ ] An unmapped key in `values` is refused with a message naming the key and the entity, rather than
+- [x] An unmapped key in `values` is refused with a message naming the key and the entity, rather than
       reaching the statement — the identifier rule in `CLAUDE.md` § Conventions
-- [ ] The async twin is fixed with the same change and has its own test
-- [ ] Red-verified; split as numbers, contract pins named as pins
+- [x] The async twin is fixed with the same change and has its own test
+- [x] Red-verified; split as numbers, contract pins named as pins
 - [ ] Full SQL suite sweep
 
 ## Out of scope
@@ -96,4 +96,24 @@ automated test observes directly on both providers.
 
 ## Implementation plan
 
-_Populated by `/tasks plan TASK-217` — leave empty until then._
+1. Red tests: `tests/Birko.Data.SQL.SqLite.Tests/TableValuesUpdateTests` (partial update, property or column key, an
+   unmapped key, two keys for one column; sync and async) and a live twin in `PostgreSqlFilteredWriteTests` (TASK-216's
+   recipe).
+2. Option 1 of § Approach: `SetListFromValues` on `AbstractConnector`, the one producer of both halves, resolving keys
+   through `DataBase.ResolveFieldNameIn` (the shared lookup the identifier rule names); both overloads call it.
+3. Check callers; docs; full SQL sweep.
+
+## Evidence 2026-11-28
+
+- **Red** (contract pins, no numbers to split): SQLite 8 of 8 failed (the partial update threw on the unbound
+  placeholder; no refusal by name); live PostgreSQL 4 of 4 (`42703: column "setname" does not exist`, as measured at
+  filing).
+- **Green:** SQLite 8/8; live PostgreSQL `PostgreSqlFilteredWriteTests` 10/10, TASK-216's filtered-write pins included.
+  A partial update changes only `Score` of the matching row; an unknown key, or two keys for one column, is refused
+  naming the key and the table, and nothing is written.
+- **Callers:** none in the framework, the consumers or FlowerFurStudio (grep), so nothing relied on the every-column
+  SET list.
+- **Sweep:** SQL.Tests 1268, SQLite 3242, Views 4051, PostgreSQL.View 26 and the other SQL suites pass; live PostgreSQL
+  2642, MySQL 2664, SQL Server 2698. BackgroundJobs.SQL failed once in the sweep and passed 10 reruns in a row; it does
+  not call this overload, and the runner kept only the summary, so the failing test is not named (not filed: nothing
+  to reproduce).

@@ -111,12 +111,42 @@ namespace Birko.Data.SQL.Connectors
             Update(tableName, fields, values, conditions);
         }
 
+        /// <summary>Sets the columns <paramref name="values"/> names, by property or column name, and leaves the others as they are.</summary>
+        /// <exception cref="ArgumentException">A key names no column of <paramref name="table"/>, or two keys name one column.</exception>
         public void Update(Tables.Table table, IDictionary<string, object> values, IEnumerable<Conditions.Condition>? conditions = null)
         {
             RequireUsableTable(table); // TASK-891
-            var tableName = table.Name;
-            IDictionary<int, string> fields = table.GetSelectFields();
-            Update(tableName, fields, values, conditions);
+            var (fields, resolved) = SetListFromValues(table, values);
+            Update(table.Name, fields, resolved, conditions);
+        }
+
+        /// <summary>
+        /// TASK-217 — the SET list and its values from ONE source, the caller's <paramref name="values"/>. Each key is
+        /// resolved against the table's metadata (<see cref="DataBase.ResolveFieldNameIn"/>: a property name, then a
+        /// column name), so a key that names no column is refused by name before anything runs and never reaches the
+        /// statement (§ Conventions, the identifier rules). Before, the SET list was every column while only the caller's
+        /// values were bound, so a partial update threw on an unbound placeholder (measured: SQLite, PostgreSQL).
+        /// </summary>
+        protected static (IDictionary<int, string> Fields, IDictionary<string, object> Values) SetListFromValues(Tables.Table table, IDictionary<string, object> values)
+        {
+            if (values == null) throw new ArgumentNullException(nameof(values));
+            var fields = new Dictionary<int, string>();
+            var resolved = new Dictionary<string, object>(StringComparer.Ordinal);
+            var tables = new[] { table };
+            foreach (var kvp in values)
+            {
+                var column = DataBase.ResolveFieldNameIn(tables, kvp.Key, withTableName: false)
+                    ?? throw new ArgumentException(
+                        $"Cannot update '{kvp.Key}' on table '{table.Name}': it names no property or column of the table. "
+                        + "Nothing was written.", nameof(values));
+                if (resolved.ContainsKey(column))
+                    throw new ArgumentException(
+                        $"Two keys of the update name the column '{column}' on table '{table.Name}' ('{kvp.Key}' is the second). "
+                        + "Nothing was written.", nameof(values));
+                fields.Add(fields.Count, column);
+                resolved.Add(column, kvp.Value);
+            }
+            return (fields, resolved);
         }
 
         /// <summary>

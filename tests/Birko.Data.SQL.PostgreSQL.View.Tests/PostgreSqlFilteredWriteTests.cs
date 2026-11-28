@@ -169,6 +169,53 @@ public class PostgreSqlFilteredWriteTests : IDisposable
         scores.Should().Equal(99, 2, 3);
     }
 
+    // ── TASK-217: Update(Table, values) sets the columns in values, not every column ──
+
+    private static List<(string Name, int Score, DateTime? Seen)> Rows(PostgreSQLConnector connector)
+        => connector.Select(typeof(FwPerson), (IEnumerable<Conditions.Condition>?)null)
+            .Cast<FwPerson>().OrderBy(p => p.Name).Select(p => (p.Name!, p.Score, p.Seen)).ToList();
+
+    [SkippableTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async System.Threading.Tasks.Task TASK_217_a_partial_update_through_the_table_overload_sets_only_its_columns(bool async)
+    {
+        Skip.IfNot(Server, "Set BIRKO_PG_HOST to run against a live PostgreSQL.");
+
+        var connector = Seed();
+        var before = Rows(connector);
+        Expression<Func<FwPerson, bool>> filter = p => p.Name == "a";
+        var table = DataBase.LoadTable(typeof(FwPerson));
+        var values = new Dictionary<string, object> { { "Score", 99 } };
+
+        if (async) await connector.UpdateAsync(table, values, DataBase.ParseConditionExpression(filter));
+        else connector.Update(table, values, DataBase.ParseConditionExpression(filter));
+
+        Rows(connector).Should().Equal(new[] { ("a", 99, before[0].Seen), before[1], before[2] },
+            "only Score of the matching row changes; Name, Seen and the other rows stay as they were");
+    }
+
+    [SkippableTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async System.Threading.Tasks.Task TASK_217_an_unmapped_key_is_refused_by_name_and_nothing_is_written(bool async)
+    {
+        Skip.IfNot(Server, "Set BIRKO_PG_HOST to run against a live PostgreSQL.");
+
+        var connector = Seed();
+        var before = Rows(connector);
+        Expression<Func<FwPerson, bool>> filter = p => p.Name == "a";
+        var table = DataBase.LoadTable(typeof(FwPerson));
+        var values = new Dictionary<string, object> { { "Score", 99 }, { "Score; DROP TABLE x", 1 } };
+
+        Func<System.Threading.Tasks.Task> act = async
+            ? () => connector.UpdateAsync(table, values, DataBase.ParseConditionExpression(filter))
+            : () => { connector.Update(table, values, DataBase.ParseConditionExpression(filter)); return System.Threading.Tasks.Task.CompletedTask; };
+
+        (await act.Should().ThrowAsync<ArgumentException>()).Which.Message.Should().Contain("Score; DROP TABLE x").And.Contain("FwPeople");
+        Rows(connector).Should().Equal(before);
+    }
+
     // ── the shape a partial fix misses: the qualifier arrives function-wrapped ──
 
     [SkippableFact]

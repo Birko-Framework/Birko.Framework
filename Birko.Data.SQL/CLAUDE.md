@@ -123,6 +123,11 @@ entity, table and provider, **before any SQL is sent**. The caller maps the prop
   qualifier). Both not virtual; `InsertAsync(string, …)` stopped being virtual (rule 12; no override existed). Measured
   live before: `Delete(DataBase.LoadTable(t), filter)` deleted 2 of 2 rows and every `Update(table or name, …)`
   rewrote 2 of 2 on all four providers. A name qualified by another table and a value fragment pass.
+- **`Update(Table, values, conditions)` sets only the columns `values` names (TASK-217):** sync and async build the SET
+  list and its parameters from one source, `SetListFromValues`, which resolves each key (property, then column name)
+  through `DataBase.ResolveFieldNameIn` and refuses an unknown key, or two keys for one column, by name before anything
+  runs. Before, the SET list was every column while only the caller's values were bound, so a partial update threw on
+  an unbound placeholder (measured: SQLite and PostgreSQL; nothing in the framework or the consumers called it).
 - **The providers' type-keyed bulk writes (TASK-901):** `BulkInsert` / `BulkUpdate` / `BulkDelete(Type, …)`, sync and
   async, on PostgreSQL, MySQL, SQL Server and SQLite, resolve through `LoadUsableTable` too (they had `DataBase.LoadTable`
   and a null test it can never need, rule 53). A store reaches them after its init checked the entity; a direct call did

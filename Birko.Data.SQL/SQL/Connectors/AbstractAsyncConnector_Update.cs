@@ -115,12 +115,13 @@ namespace Birko.Data.SQL.Connectors
             return UpdateAsync(tableName, fields, values, conditions, false, ct);
         }
 
+        /// <summary>The async twin of the sync <c>Update(Table, values, conditions)</c>: sets only the columns <paramref name="values"/> names (TASK-217).</summary>
+        /// <exception cref="ArgumentException">A key names no column of <paramref name="table"/>, or two keys name one column.</exception>
         public Task UpdateAsync(Tables.Table table, IDictionary<string, object> values, IEnumerable<Conditions.Condition>? conditions = null, CancellationToken ct = default)
         {
             RequireUsableTable(table); // TASK-891
-            var tableName = table.Name;
-            IDictionary<int, string> fields = table.GetSelectFields();
-            return UpdateAsync(tableName, fields, values, conditions, false, ct);
+            var (fields, resolved) = SetListFromValues(table, values);
+            return UpdateAsync(table.Name, fields, resolved, conditions, false, ct);
         }
 
         /// <returns>Rows the statement matched, as the driver reports them (TASK-555); -1 when nothing was sent.</returns>
