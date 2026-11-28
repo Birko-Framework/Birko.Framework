@@ -7,6 +7,7 @@ using Birko.Data.Stores;
 using FluentAssertions;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
+using MongoDB.Driver;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -62,6 +63,51 @@ public class PropertyUpdateIncrementLiveTests
         /// <summary>Opted into string storage — the only way a decimal reaches the $inc refusal.</summary>
         [BsonRepresentation(BsonType.String)]
         public decimal PriceAsText { get; set; }
+
+        /// <summary>TASK-503: stored under another element name.</summary>
+        [BsonElement("lbl")]
+        public string? Label { get; set; }
+
+        [BsonElement("cnt")]
+        public int Counted { get; set; }
+    }
+
+    /// <summary>
+    /// TASK-503 — a Set and an Increment on <c>[BsonElement]</c>-renamed members land on the mapped element: read back
+    /// through the store, and in the raw document no field under the C# name appears. The sync store renders through the
+    /// same <c>MongoPropertyUpdateTranslator</c>.
+    /// </summary>
+    [Fact]
+    public async Task TASK_503_a_set_and_an_increment_on_renamed_members_update_the_mapped_elements()
+    {
+        var host = ResolveHost();
+        if (host == null) return;
+
+        var settings = new Settings(host, "birko_task503_" + Guid.NewGuid().ToString("N"));
+        var store = new AsyncMongoDBStore<CounterDoc>();
+        store.SetSettings(settings);
+        try
+        {
+            var doc = new CounterDoc { Name = "target", Label = "old", Counted = 5 };
+            await store.CreateAsync(doc);
+            var guid = doc.Guid!.Value;
+            await store.UpdateAsync(x => x.Guid == guid,
+                new PropertyUpdate<CounterDoc>().Set(x => x.Label, "new").Increment(x => x.Counted, 2));
+
+            var after = await ReadAsync(store, guid);
+            after.Label.Should().Be("new");
+            after.Counted.Should().Be(7);
+
+            var raw = new global::MongoDB.Driver.MongoClient(settings.GetConnectionString()).GetDatabase(settings.Name)
+                .GetCollection<BsonDocument>(nameof(CounterDoc)).Find(new BsonDocument()).Single();
+            raw["lbl"].AsString.Should().Be("new");
+            raw["cnt"].AsInt32.Should().Be(7);
+            raw.Names.Should().NotContain(new[] { "Label", "Counted" }, "a write under the C# name would leave the mapped element untouched");
+        }
+        finally
+        {
+            await store.DestroyAsync();
+        }
     }
 
     private static AsyncMongoDBStore<CounterDoc> NewStore(string host)

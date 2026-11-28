@@ -27,6 +27,9 @@ namespace Birko.Data.MongoDB.Stores
                 var name = assignment.PropertyInfo?.Name
                     ?? throw new ArgumentException($"Unable to resolve property from expression: {assignment.Property}");
 
+                // The C# name is right here: the driver renders a string field through the class map, so a [BsonElement]
+                // member and the id are written to their mapped elements (TASK-503, measured). The pipeline below writes a
+                // raw document, which the driver does not resolve, so it maps with ElementName itself.
                 updateDefs.Add(assignment.Match(
                     set => Builders<T>.Update.Set(name, ToBsonValue<T>(name, set.Value)),
                     increment =>

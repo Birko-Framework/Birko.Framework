@@ -39,6 +39,17 @@ public class MongoPropertyUpdateTranslatorTests
 
         public Guid Owner { get; set; }
         public Guid? Claim { get; set; }
+
+        // TASK-503: stored under another element name.
+        [BsonElement("n")]
+        public string? Renamed { get; set; }
+
+        [BsonElement("c")]
+        public int Counted { get; set; }
+
+        [BsonElement("t")]
+        [BsonRepresentation(BsonType.String)]
+        public decimal RenamedText { get; set; }
         public int? Budget { get; set; }
     }
 
@@ -94,5 +105,36 @@ public class MongoPropertyUpdateTranslatorTests
         set["Owner"].Should().Be(written["Owner"], "the same representation the document is written with");
         set["Claim"].Should().Be(written["Claim"]);
         set["Budget"].IsBsonNull.Should().BeTrue();
+    }
+
+    // TASK-503: $set and $inc used the C# name, so a renamed member got a new field and its element was never updated.
+    [Fact]
+    public void TASK_503_a_set_and_an_increment_write_the_element_the_class_map_names()
+    {
+        var rendered = Render(MongoPropertyUpdateTranslator.Build(
+            new PropertyUpdate<Doc>().Set(x => x.Renamed, "a").Increment(x => x.Counted, 2)));
+
+        rendered["$set"].AsBsonDocument.Names.Should().Equal("n");
+        rendered["$set"].AsBsonDocument["n"].AsString.Should().Be("a");
+        rendered["$inc"].AsBsonDocument.Names.Should().Equal("c");
+        rendered["$inc"].AsBsonDocument["c"].AsInt32.Should().Be(2);
+    }
+
+    [Fact]
+    public void TASK_503_the_id_is_set_as_its_mapped_element()
+    {
+        var guid = Guid.NewGuid();
+        var rendered = Render(MongoPropertyUpdateTranslator.Build(new PropertyUpdate<Doc>().Set(x => x.Guid, guid)));
+
+        var idElement = BsonClassMap.LookupClassMap(typeof(Doc)).IdMemberMap?.ElementName ?? "_id";
+        rendered["$set"].AsBsonDocument.Names.Should().Equal(idElement);
+    }
+
+    [Fact]
+    public void TASK_503_an_increment_on_a_renamed_string_stored_field_is_still_refused()
+    {
+        var act = () => MongoPropertyUpdateTranslator.Build(new PropertyUpdate<Doc>().Increment(x => x.RenamedText, 1m));
+
+        act.Should().Throw<NotSupportedException>().WithMessage("*RenamedText*Decimal128*");
     }
 }
