@@ -84,11 +84,11 @@ A shared dirty-check, not twelve of them. Sketch, deliberately not a design:
 
 ## Human test plan
 
-- [ ] On the device, start a new exercise, type a name, tap `Dnes` — confirm the prompt appears and that staying
+- [x] On the device, start a new exercise, type a name, tap `Dnes` — confirm the prompt appears and that staying
       keeps the name.
-- [ ] Repeat with the iOS back-swipe, which is the gesture most likely to bypass an in-app guard.
-- [ ] Save an exercise, then leave — no prompt.
-- [ ] Delete an exercise from its editor — one dialog, not two.
+- [x] Repeat with the iOS back-swipe, which is the gesture most likely to bypass an in-app guard.
+- [x] Save an exercise, then leave — no prompt.
+- [ ] *(Reps TASK-151, with its delete-and-leave wiring; not yet run)* Delete an exercise from its editor — one dialog, not two.
 
 ## Implementation plan
 
@@ -179,3 +179,5 @@ the page wiring removed.
   choice), so it is merged and tagged when those two are signed off; it closes at that merge.
 - **Status (superseded by the line above):** the human test plan is complete on Android and iOS; ready for the user's sign-off; then merge and tag as v0.5.11 with TASK-605 and TASK-782. Reps wires its
   other 11 pages after the tag.
+- **v0.5.11 widened (the user, 2026-11-29):** all five of TASK-602, 605, 782, 974 and 954 in one tag, after the Slovak
+  read (782), the keyboard test (974) and the screen-reader test (954).

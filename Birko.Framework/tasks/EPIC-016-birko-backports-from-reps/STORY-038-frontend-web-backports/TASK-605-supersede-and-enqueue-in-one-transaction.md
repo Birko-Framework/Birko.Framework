@@ -82,7 +82,7 @@ Framework-side, so it lands in `Birko.Web.Core` with its frontend tests in `Birk
 
 ## Human test plan
 
-- [ ] On the phone, in real airplane mode: re-pick the week, reconnect, and immediately re-pick again while the
+- [x] On the phone, in real airplane mode: re-pick the week, reconnect, and immediately re-pick again while the
       sync chip is still draining. The plan must land on the last week chosen, never on the abandoned one.
 
 ## Implementation plan
@@ -163,3 +163,5 @@ iPhone 13 mini, Safari, over the tailnet (`tailscale serve`), Reps task/TASK-173
 - The server ended on offset 10 (week 11) and was still there 10 s later. Nothing older landed after it.
 - The human test plan is complete. Every acceptance criterion is met; 4 and 5 on Reps' branch task/TASK-173, which
   merges after the tag.
+- **Signed off by the user, 2026-11-29.** Held for one v0.5.11 tag with TASK-602, TASK-782, TASK-974 and TASK-954 (the
+  user's choice: all five together); it closes at that merge.
