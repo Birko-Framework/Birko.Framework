@@ -115,3 +115,5 @@ TASK-602 and TASK-605. All three are merged and tagged as one v0.5.11, the CHANG
 - `fileUpload.drop` is "Pustením ich nahráte" (the user, 2026-11-29; Birko.Web on task/TASK-782).
 
 **Signed off by the user, 2026-11-29.** Ships in v0.5.11 with TASK-602, 605, 954, 974.
+
+**Merged 2026-11-29:** Birko.Web `1cfaa11`, tag v0.5.11 (local, not pushed).

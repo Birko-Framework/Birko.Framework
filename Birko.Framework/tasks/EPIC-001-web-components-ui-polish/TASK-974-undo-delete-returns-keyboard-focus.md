@@ -96,3 +96,5 @@ each step:
 Both plan steps pass on the page that matches them. Sign-off is the user's.
 
 **Signed off by the user, 2026-11-29.** Ships in v0.5.11 with TASK-602, 605, 782.
+
+**Merged 2026-11-29:** Birko.Web `1cfaa11`, tag v0.5.11 (local, not pushed).

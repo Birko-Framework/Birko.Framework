@@ -165,3 +165,5 @@ iPhone 13 mini, Safari, over the tailnet (`tailscale serve`), Reps task/TASK-173
   merges after the tag.
 - **Signed off by the user, 2026-11-29.** Held for one v0.5.11 tag with TASK-602, TASK-782, TASK-974 and TASK-954 (the
   user's choice: all five together); it closes at that merge.
+
+**Merged 2026-11-29:** Birko.Web `1cfaa11`, tag v0.5.11 (local, not pushed).

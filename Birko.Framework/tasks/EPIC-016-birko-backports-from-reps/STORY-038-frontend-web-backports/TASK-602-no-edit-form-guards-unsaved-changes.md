@@ -181,3 +181,5 @@ the page wiring removed.
   other 11 pages after the tag.
 - **v0.5.11 widened (the user, 2026-11-29):** all five of TASK-602, 605, 782, 974 and 954 in one tag, after the Slovak
   read (782), the keyboard test (974) and the screen-reader test (954).
+
+**Merged 2026-11-29:** Birko.Web `1cfaa11`, tag v0.5.11 (local, not pushed).
