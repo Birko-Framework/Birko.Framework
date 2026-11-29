@@ -75,3 +75,10 @@ On the Playground built from `task/TASK-954`, real key presses on card Task A, w
 So each step reaches the live region. **Not covered:** whether a screen reader speaks it; that part needs NVDA or
 Narrator. A nit seen here: the in-column and cross-column texts use different shapes ("To do, High, position 1." against
 "Column: In progress, position: 1").
+
+**Narrator (the user, 2026-11-29): all four steps were read out.** Narrator reads the focused card as "Task A Retry".
+To get there, Narrator's scan mode had to be turned off by hand (Caps Lock+Space): in scan mode Narrator keeps Space for
+itself and the card is never picked up. That is a separate defect, the card's non-interactive `role="listitem"`, filed
+as [[TASK-1029]]. In plain Chrome, Tab from the card goes to its Retry and then out of the board (TASK-958, re-measured
+2026-11-29). In the Narrator run the user heard the next Tab land on the demo controls; whether Narrator just did not
+announce Retry is not established.
