@@ -303,7 +303,8 @@ from `DateTime.UtcNow` but were wall clocks, so they read back `Unspecified`, an
 user's decision). A table created before keeps its old column type until the consumer runs `PlanRepair`'s new type change
 (PostgreSQL `TIMESTAMPTZ USING … AT TIME ZONE 'UTC'`, SQL Server `DATETIMEOFFSET`; MySQL and SQLite need none), and reads
 correctly meanwhile (it threw on PostgreSQL and SQL Server, measured). On a non-UTC PostgreSQL run the change before
-writing. Symbio (237 tables), DraCode (13) and BardStudio (8) told.
+writing (the user's choice of a deployment rule over a guard; the guard is [[TASK-1028]]). Symbio (237 tables, its
+production measured UTC) and DraCode (13) have their scripts; BardStudio (8, SQLite) needs none.
 ### A write that is not an edit leaves UpdatedBy / UpdatedAt alone (2026-11-28)
 [[TASK-677]], from Symbio TASK-814 (a redirect hit counter overwrote who last edited the redirect). The Audit and
 Timestamp decorators, sync and async, now skip their stamp for: a filtered `PropertyUpdate` touching only

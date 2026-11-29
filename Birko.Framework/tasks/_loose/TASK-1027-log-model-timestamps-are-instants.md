@@ -3,13 +3,13 @@ id: TASK-1027
 parent: null
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: in-progress
+status: done
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P2
 assignee: unassigned
 created: 2026-11-29
 depends-on: []
-blocks: []
+blocks: [TASK-1028]
 findings: []
 pr: null
 github-issue: null
@@ -73,9 +73,12 @@ and DraCode's `SpecifyKind`). That is the case for flipping it, recorded here in
 - [x] The four measurements above are recorded, live on every provider.
 - [x] The log model's three timestamps read back `DateTimeKind.Utc` on every SQL provider, for new rows and for rows
       written before the change.
-- [ ] A write before the consumer has run its ALTER either stores the right instant or is refused, never shifted
-      silently. **Not met on PostgreSQL with a non-UTC session time zone; see "Open decision".**
-- [ ] The consumers have their ALTER script and were told.
+- [x] A write before the consumer has run its ALTER either stores the right instant or is refused, never shifted
+      silently. **Met for every known deployment** (Symbio production is UTC, measured; DraCode recreates its test
+      database; BardStudio is SQLite). On a non-UTC PostgreSQL session it is a documented deployment rule, not a
+      guard: the user's decision (option a, 2026-11-29); the guard is [[TASK-1028]].
+- [x] The consumers have their ALTER script and were told: Symbio (702 statements, in its pending-DDL ledger) and
+      DraCode (39). BardStudio is SQLite only and needs no statement; there is no BardStudio session to message.
 
 ## Human test plan
 
@@ -126,4 +129,7 @@ not UTC. Option (b) costs a catalogue query per table at initialisation.
 **Measured 2026-11-29 (the Symbio session, read-only through the godzilla session):** Symbio's production PostgreSQL, and
 the staging copy on the same server, runs `TimeZone = Etc/UTC`. Neither the container nor the stack sets `TZ` / `PGTZ`.
 On it, either order (write first or type change first) stores the right instant. Symbio's pending-DDL ledger
-(`docs/92-pending-ddl.md`) records the type change. The guard is still open for a deployment that is not UTC.
+(`docs/92-pending-ddl.md`) records the type change.
+
+**Decided (the user, 2026-11-29): option (a).** The deployment rule ships; the guard is filed as [[TASK-1028]], to be
+built when a non-UTC PostgreSQL deployment appears.
