@@ -151,5 +151,15 @@ Reps branch task/TASK-173 @ `3442bb9`, built against `1faeb3b`.
 - **Android (Mi A2 Lite):** passed on a dead network, not true airplane mode. Airplane mode does not cut `adb reverse`,
   and `onLine` stayed true. A failed queued pick was replaced by a re-pick at the reconnect, and the server ended on the
   last week.
-- **Open:** the human test plan's real airplane-mode run. Next, on the iPhone over the tailnet, where airplane mode cuts
-  the link.
+- **Done since:** the human test plan's real airplane-mode run, below.
+
+## iPhone airplane-mode run (2026-11-29), run by the user
+
+iPhone 13 mini, Safari, over the tailnet (`tailscale serve`), Reps task/TASK-173 built against `1faeb3b`.
+
+- The plan started on week 9. In airplane mode the user picked week 5, then week 3. The sync chip showed one unsynced
+  change, so the second pick replaced the first in the outbox.
+- With airplane mode off, the user picked week 11 at once.
+- The server ended on offset 10 (week 11) and was still there 10 s later. Nothing older landed after it.
+- The human test plan is complete. Every acceptance criterion is met; 4 and 5 on Reps' branch task/TASK-173, which
+  merges after the tag.
