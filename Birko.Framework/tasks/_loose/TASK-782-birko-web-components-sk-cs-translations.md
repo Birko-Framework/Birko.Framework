@@ -2,7 +2,7 @@
 id: TASK-782
 parent: null
 feature: null
-status: todo
+status: verify
 priority: P2
 assignee: ai
 created: 2026-10-29
@@ -28,17 +28,17 @@ UI in Slovak.
 
 ## Acceptance criteria
 
-- [ ] `Birko.Web.Components/locales/sk.json` and `cs.json` translate every key in `en.json` (200 today), same structure,
+- [x] `Birko.Web.Components/locales/sk.json` and `cs.json` translate every key in `en.json` (200 today), same structure,
       the `{placeholder}` names kept exactly
 - [ ] Wording reviewed by the user (Slovak) before merge; Czech reviewed too, or marked as a draft in the task
-- [ ] `locale-keys-check.mjs` (Playground) also fails when a key in `en.json` is missing from `sk.json` / `cs.json`, or a
+- [x] `locale-keys-check.mjs` (Playground) also fails when a key in `en.json` is missing from `sk.json` / `cs.json`, or a
       `{placeholder}` differs — so a new English string cannot ship untranslated silently
-- [ ] The Playground copies the library's `sk.json` / `cs.json` and drops its own partial bundles (or keeps only
+- [x] The Playground copies the library's `sk.json` / `cs.json` and drops its own partial bundles (or keeps only
       Playground-specific keys, merged on top)
-- [ ] Check what is NOT driven by `bwc.*`: date / time pickers' month and day names (Intl, or `BDatePicker.setLocale`),
+- [x] Check what is NOT driven by `bwc.*`: date / time pickers' month and day names (Intl, or `BDatePicker.setLocale`),
       the Playground's own copy (ribbon commands, card lines — English by design unless decided otherwise); record each
       as covered, out of scope, or a follow-up task
-- [ ] README of Birko.Web.Components lists the shipped locales and how a consumer serves them (`setBasePath`)
+- [x] README of Birko.Web.Components lists the shipped locales and how a consumer serves them (`setBasePath`)
 
 ## Human test plan
 
@@ -56,3 +56,36 @@ On the published Playground, after the push:
 
 - The Playground's `subpath-check.mjs` already proves a switch loads the bundle under the Pages subpath (TASK-781).
 - Birko.Web is a separate repository (`Birko\Web`); the translations land there, the check change in Playground.
+
+## Evidence (2026-11-29)
+
+Birko.Web `task/TASK-782` @ `dc5ae46` (worktree `C:\Source\Birko\Web-TASK-782`), v0.5.11 in its CHANGELOG with
+TASK-602 and TASK-605. All three are merged and tagged as one v0.5.11, the CHANGELOG entries joined. Playground
+`8c86b8d`.
+
+- **Source of the wording:** Symbio's production `sk.json` / `cs.json`, which already translated all 281 en.json keys
+  (three of them as plural forms where English has one string). Its own `common.*` keys and the stale
+  `bwc.datePicker.*` (an old key shape for month arrays) are left out. Language-neutral values stay as English: OK,
+  `{index} / {count}`, `HH:mm`, `#RRGGBB`, A/B, and EU in Czech.
+- **One wording change, the user's decision:** 17 announcements per language that agree with `{label}` start with the
+  noun, "Položka {label} zdvihnutá / položená / presunutá / je už prvá…". `{label}` is the user's own item name, so a
+  bare feminine ending did not agree with "Squat" or "Dôležité". Three Slovak validation messages gain their final
+  period (English and Czech have it).
+- **Criterion 2 is open:** the Slovak needs your read on the human test. The Czech is Symbio's production wording plus
+  the same noun change, unreviewed by a Czech speaker: **mark it a draft** unless someone reviews it.
+- **Check:** locale-keys-check section 3 is 26/26 on the branch and fails on main (no translations). Mutated, it names
+  each break: a key a translation lacks, a stale key, `{idx}` for `{index}`, and plural forms without `other`.
+- **Playground:** `build.js` serves each locale as the library's bundle with the Playground's own file merged on top.
+  `locales/sk.json` keeps only `pg.*` and `bws.common.new`; `locales/cs.json` is deleted, since all its keys were the
+  library's. Its Slovak had a neuter wording for the tree-menu messages, replaced by the library's. Results:
+  i18n-gaps 10/10, locale-switch 47/47, subpath, and a full verify clean except TASK-605's suite, which is absent from
+  this branch.
+- **Not driven by `bwc.*`:**
+  - The date pickers' month and day names: filed as TASK-1026.
+  - `bws.*` (Birko.Web.Shell ships no bundle by design; a consumer translates its keys): out of scope.
+  - The Playground's own copy (ribbon commands, card lines): English by design, out of scope.
+- **At the v0.5.11 merge:** TASK-602 adds four `bwc.dialog` keys (`discardTitle`, `discardMessage`, `discard`,
+  `keepEditing`), which sk / cs must gain then. The check fails until they do. Reps already uses
+  "Zahodiť zmeny?" for the title.
+- **Push order:** the Playground commit needs Birko.Web with the bundles. Pushed first, its published page would lose
+  the Czech it served before.
