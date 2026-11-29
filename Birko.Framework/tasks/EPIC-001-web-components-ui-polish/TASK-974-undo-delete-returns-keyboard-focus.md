@@ -2,7 +2,7 @@
 id: TASK-974
 parent: EPIC-001
 feature: null
-status: todo
+status: verify
 priority: P2
 assignee: ai
 created: 2026-11-24
@@ -31,14 +31,14 @@ table by default. So the restored row's controls are new elements, and focus can
 
 ## Acceptance criteria
 
-- [ ] After a keyboard Undo, focus lands on the restored row (its row menu or the row itself, whichever the table
+- [x] After a keyboard Undo, focus lands on the restored row (its row menu or the row itself, whichever the table
       makes focusable), once the table has redrawn it.
-- [ ] If the restored row is not on screen after the reload (another page, filtered out), focus goes to the table, not
+- [x] If the restored row is not on screen after the reload (another page, filtered out), focus goes to the table, not
       to `<body>`.
-- [ ] When the toast closes on its own or by its × while it holds focus (no Undo), focus goes to the table, not to
+- [x] When the toast closes on its own or by its × while it holds focus (no Undo), focus goes to the table, not to
       `<body>`.
-- [ ] A pointer user's focus is left alone, as at the start of the delete.
-- [ ] Playground check with trusted keys (`keyboard-check.mjs`), proven red against the current behaviour.
+- [x] A pointer user's focus is left alone, as at the start of the delete.
+- [x] Playground check with trusted keys (`keyboard-check.mjs`), proven red against the current behaviour.
 
 ## Out of scope
 
@@ -60,3 +60,23 @@ table by default. So the restored row's controls are new elements, and focus can
 1. In a consumer page with the undo opt-in, keyboard only: delete a row from its row menu, press Enter on Undo. Focus is
    on the restored row, and one Tab continues from there.
 2. Delete again by keyboard and let the toast time out without pressing Undo. Focus is in the table.
+
+## Evidence (2026-11-29)
+
+Birko.Web  @  (worktree ), in v0.5.11 with TASK-602, 605 and 782; not
+merged until sign-off. Playground .
+
+- **Criteria 1 and 2 were already met** by TASK-989 (v0.5.5, filed after this task): a keyboard Undo puts focus on the
+  restored row, else the table's tab-stop row, else the page.  has covered it since.
+- **Criterion 3, as it really is:** a toast holding focus never times out (its timer pauses on focus, WCAG 2.2.1),
+  so the gap was its ×. Pressed from the keyboard, focus fell to  (measured on main).
+  -  options gain , called when the toast is removed while it holds keyboard focus
+    () and its action did not run, if focus would be lost.
+  -  passes  (factored out of TASK-989's fallback); new .
+- **Criterion 4:** a pointer click on × leaves focus where the browser puts it.
+- **Check:**  254/254. On main exactly the × row fails (). With the keyboard-only condition
+  removed, exactly the pointer row fails (focus pulled to the page).
+- **Regression:** toast-announce 7, escape-in-modal 27, undo-delete-smoke, toast-escape-smoke pass; Core, Components,
+  Shell tsc clean.
+- **Not covered:** a page whose rows are not focusable sends focus to the page itself, as TASK-989 decided, not into the
+  table. The human test plan is open (keyboard, a consumer page with the undo opt-in).
