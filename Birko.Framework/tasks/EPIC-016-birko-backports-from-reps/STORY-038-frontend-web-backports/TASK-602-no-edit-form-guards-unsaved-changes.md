@@ -162,4 +162,12 @@ the page wiring removed.
 - **Reps' note, not acted on:** `guardUnsavedChanges` needs the Router instance, which Reps builds in `app.ts`, where
   no page can import it, so Reps added a small router registry. A framework default (say, the last Router
   constructed) would spare each consumer that. That is a separate decision.
-- **Status:** a re-test of the reworked router on the phone is due (Reps), then sign-off, merge and tag.
+- **Re-test on `a5be120` passed (2026-11-29)**, same phone, browser and input as the first pass; Reps' full E2E 258/258 in
+  both lanes on this build (Reps never touches `history.state`).
+  - A refused tab tap keeps Plány lit: the undo fires `popstate` / `hashchange` to `#/`, then back to the form.
+  - The next back press asks at once (no dead press), and is undone the same way.
+  - Back, Keep editing, back again asks again; Discard lands on `#/library`, the previous page.
+  - Every earlier pass holds: untouched and saved leave silently; pull-to-refresh warns; Discard does not save.
+  - iOS Safari back-swipe still not run (no iPhone).
+- **Status:** ready for the user's sign-off; then merge and tag as v0.5.11 with TASK-605 and TASK-782. Reps wires its
+  other 11 pages after the tag.
