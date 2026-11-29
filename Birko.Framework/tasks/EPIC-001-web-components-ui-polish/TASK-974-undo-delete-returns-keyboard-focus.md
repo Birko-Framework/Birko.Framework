@@ -59,22 +59,23 @@ table by default. So the restored row's controls are new elements, and focus can
 
 1. In a consumer page with the undo opt-in, keyboard only: delete a row from its row menu, press Enter on Undo. Focus is
    on the restored row, and one Tab continues from there.
-2. Delete again by keyboard and let the toast time out without pressing Undo. Focus is in the table.
+2. Delete again by keyboard, Tab from Undo to the toast's × and press Enter. Focus is in the table. (A toast holding
+   focus does not time out, so the × is how it closes without Undo.)
 
 ## Evidence (2026-11-29)
 
-Birko.Web  @  (worktree ), in v0.5.11 with TASK-602, 605 and 782; not
-merged until sign-off. Playground .
+Birko.Web `task/TASK-974` @ `dac8a4c` (worktree `C:\Source\Birko\Web-TASK-974`), in v0.5.11 with TASK-602, 605 and
+782; not merged until sign-off. Playground `55c253d`.
 
 - **Criteria 1 and 2 were already met** by TASK-989 (v0.5.5, filed after this task): a keyboard Undo puts focus on the
-  restored row, else the table's tab-stop row, else the page.  has covered it since.
+  restored row, else the table's tab-stop row, else the page. `keyboard-check` has covered it since.
 - **Criterion 3, as it really is:** a toast holding focus never times out (its timer pauses on focus, WCAG 2.2.1),
-  so the gap was its ×. Pressed from the keyboard, focus fell to  (measured on main).
-  -  options gain , called when the toast is removed while it holds keyboard focus
-    () and its action did not run, if focus would be lost.
-  -  passes  (factored out of TASK-989's fallback); new .
+  so the gap was its ×. Pressed from the keyboard, focus fell to `<body>` (measured on main).
+  - `toast.show` options gain `onFocusLost`, called when the toast is removed while it holds keyboard focus
+    (`:focus-visible`) and its action did not run, if focus would be lost.
+  - `base-crud-page` passes `_focusTable` (factored out of TASK-989's fallback); new `b-data-table.focusTabStop()`.
 - **Criterion 4:** a pointer click on × leaves focus where the browser puts it.
-- **Check:**  254/254. On main exactly the × row fails (). With the keyboard-only condition
+- **Check:** `keyboard-check` 254/254. On main exactly the × row fails (`body`). With the keyboard-only condition
   removed, exactly the pointer row fails (focus pulled to the page).
 - **Regression:** toast-announce 7, escape-in-modal 27, undo-delete-smoke, toast-escape-smoke pass; Core, Components,
   Shell tsc clean.
