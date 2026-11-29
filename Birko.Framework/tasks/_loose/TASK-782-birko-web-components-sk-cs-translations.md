@@ -2,7 +2,7 @@
 id: TASK-782
 parent: null
 feature: null
-status: verify
+status: done
 priority: P2
 assignee: ai
 created: 2026-10-29
@@ -111,3 +111,7 @@ TASK-602 and TASK-605. All three are merged and tagged as one v0.5.11, the CHANG
   Birko.Web `089bf11`; Playground `43aab30` (locale-switch-check 51/51, its three Slovak rows red with the component
   edits stashed); locale-keys-check 26/26; Components tsc clean. The full verify fails only on the 954 and 605 checks,
   whose code is on their own branches.
+
+- `fileUpload.drop` is "Pustením ich nahráte" (the user, 2026-11-29; Birko.Web on task/TASK-782).
+
+**Signed off by the user, 2026-11-29.** Ships in v0.5.11 with TASK-602, 605, 954, 974.
