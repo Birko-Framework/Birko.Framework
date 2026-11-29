@@ -2,7 +2,7 @@
 id: TASK-954
 parent: EPIC-001
 feature: null
-status: todo
+status: verify
 priority: P2
 assignee: ai
 created: 2026-11-21
@@ -30,9 +30,9 @@ The board's own announcements are also hard-coded English ("Picked up card: …"
 
 ## Acceptance criteria
 
-- [ ] Every keyboard step (pick up, ↑/↓, ←/→, drop, cancel) writes its announcement to the live region at once.
-- [ ] Those announcements go through `bwc.kanban.*` keys with the current English as the fallback, in `en.json`.
-- [ ] A Playground check reads the live region after each step; it fails before the fix.
+- [x] Every keyboard step (pick up, ↑/↓, ←/→, drop, cancel) writes its announcement to the live region at once.
+- [x] Those announcements go through `bwc.kanban.*` keys with the current English as the fallback, in `en.json`.
+- [x] A Playground check reads the live region after each step; it fails before the fix.
 
 ## Out of scope
 
@@ -42,3 +42,22 @@ The board's own announcements are also hard-coded English ("Picked up card: …"
 
 1. With NVDA (or Narrator), Tab to a card on the Playground's kanban, press Space, ↓, →, Enter: each step is read
    out (picked up, the new position, the new column, dropped).
+
+## Evidence (2026-11-29)
+
+Birko.Web `task/TASK-954` @ `68aeae9` (worktree `C:\Source\Birko\Web-TASK-954`), in v0.5.11; not merged until
+sign-off. Playground `fc7615a`.
+
+- **What was still broken on v0.5.10:** ↑/↓ and ←/→ had written the region at once since TASK-947 / TASK-949 (`_say`),
+  and Escape re-rendered. Pick-up set `_liveText` only (region empty). Drop set it after the move's re-render, so the
+  region kept the last move's text.
+- **Fix:** every step goes through `_say`, the drop after the move. The four fixed English texts become
+  `bwc.kanban.pickedUp` (`{card}`), `inColumn`, `dropped` and `cancelled`, with `label-*` overrides.
+- **Check:** backport-smoke reads the region synchronously after Space, ↓, →, Enter, Escape, again after the render,
+  and with all four `label-*` set.
+  - Full verify on the branch: backport-smoke 505/505. On main exactly pick-up, drop (twice) and the label row fail.
+  - Run alone (`repeat-smoke`), backport-smoke's kanban keyboard rows fail on main and the branch alike: the page
+    does not hold focus in that mode (the focus-flake group). The full verify is the gate.
+- **At the v0.5.11 merge:** these four `en.json` keys need Slovak and Czech in TASK-782's bundles. locale-keys-check
+  fails until they have them, as for TASK-602's dialog keys.
+- **Open:** the human test (NVDA or Narrator).
