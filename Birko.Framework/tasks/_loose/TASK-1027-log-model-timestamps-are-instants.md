@@ -53,6 +53,14 @@ converters and a `SpecifyKind`), so their output does not change.
    different text formats (`2026-10-31 00:30:00` versus `…+00:00`). Measured: a range starting at the row's own
    instant found 0 rows.
 
+**The SQLite boundary defect is not fixed now (the user, 2026-11-29).** It misfires only for a row written before a
+field became `[UtcField]`, compared with a bound equal to it to the tick. DraCode, the one consumer switching a field
+today, recreates its throwaway test database. Measurement 4 decides whether this task's old log-model rows need it.
+
+**The default stays (the user chose option 2 over flipping it):** a plain `DateTime` is a wall clock, and an instant
+declares `[UtcField]`. Every consumer had patched around the default (Symbio's and Reps' JSON converters, Presenter's
+and DraCode's `SpecifyKind`). That is the case for flipping it, recorded here in case it comes back.
+
 ## Change (after the measurement)
 
 - Mark the three properties `[UtcField]` in `AbstractDatabaseLogModel`.
