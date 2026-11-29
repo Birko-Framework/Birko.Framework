@@ -131,3 +131,35 @@ or tagged until sign-off. Playground `a9cab0b` adds `leave-guard-check.mjs`.
   clean; Playground builds ("✓ Built").
 - **Left to Reps TASK-151:** wiring the twelve edit pages (or recording an exemption) and the delete-and-leave check (a
   page clears its guard before it deletes and navigates). The human test plan runs on the device there.
+
+## Device pass and rework (2026-11-29)
+
+Reps (workouttracker-53) ran the human test on Android: Mi A2 Lite, Chrome, real taps and the phone keyboard, its
+exercise form wired on branch task/TASK-151 against `44c2ebb`. Its headless `leave-guard.spec` was 5/5, and red with
+the page wiring removed.
+
+- **Passed:**
+  - an untouched form left silently;
+  - typed + bottom-nav tap asked "Zahodiť zmeny?", and Keep editing kept the page and the text;
+  - the Android system back button asked, and Discard left;
+  - a saved form left silently;
+  - pull-to-refresh showed Chrome's own warning, and its Cancel kept the text.
+- **Two framework findings, both fixed in `a5be120`:**
+  1. After a refused bottom-nav tap, `BMobileAppShell` kept the refused tab lit. The microtask read did not help,
+     because a listener registered before the router's runs its microtask before the router's listener.
+  2. After a refusal, the next back press did nothing visible: popstate to the same hash and no `hashchange`. The
+     refused tap had pushed an entry that `replaceState` turned into a duplicate of the form's.
+  - **Fix:** a refused change is undone through history, never rewritten. The router stamps each entry's position in
+    `history.state.birkoRouterIndex`. An unstamped entry (a link, a tap) is undone with `history.back()`, a back or
+    forward step with `history.go()` by the difference, and leaving redoes it. The undo is a real `hashchange`, so the
+    shell follows it (its microtask workaround is reverted). `navigate()` asks before it pushes.
+  - `leave-guard-check` has 29 checks, with a `BMobileAppShell` around the page. On `44c2ebb` exactly the 6 new rows
+    fail: the dead press after a refused link and after a refused back, the refused tab lit, and `navigate()` adding
+    an entry.
+- **Reps' own bug on the device:** the page read its baseline from the controls before the `b-*` inputs filled in. The
+  `FormBaseline` doc and the README now say to take the baseline from the model you render.
+- **Not tested:** the iOS Safari back-swipe (no iPhone connected).
+- **Reps' note, not acted on:** `guardUnsavedChanges` needs the Router instance, which Reps builds in `app.ts`, where
+  no page can import it, so Reps added a small router registry. A framework default (say, the last Router
+  constructed) would spare each consumer that. That is a separate decision.
+- **Status:** a re-test of the reworked router on the phone is due (Reps), then sign-off, merge and tag.
