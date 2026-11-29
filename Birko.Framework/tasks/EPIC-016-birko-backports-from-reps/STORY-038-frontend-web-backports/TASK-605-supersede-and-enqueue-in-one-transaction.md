@@ -132,3 +132,24 @@ CHANGELOG entries joined. Playground `33a1279` adds `sync-supersede-smoke`.
 - **Left to Reps TASK-173:** `setWeekOffset` passes `{ ...planWeekMeta(planGuid), supersedes: true }` and drops
   `queuedWeekOffsetIds` and the `navigator.onLine` branch; TASK-172's sampler guard in both lanes; the human test plan
   on the phone.
+
+## Reps run (2026-11-29)
+
+Reps branch task/TASK-173 @ `3442bb9`, built against `1faeb3b`.
+
+- **Done there:** `setWeekOffset` passes `supersedes: true`; `queuedWeekOffsetIds`, both remove loops and the
+  `navigator.onLine` branch are gone. Acceptance criterion 4 is met on that branch.
+- **Found there:** online, the superseding write is queued too, and every Reps caller re-reads Today at once, which raced
+  the send. Reps now subscribes to `onSyncComplete` before the post and awaits the next drain when `res.queued`
+  (10 s timeout). Recorded in the Core README on `80000b0`.
+- **Tests:**
+  - A new week-realign case: an offline pick starts sending and is held, the week is re-picked online, the first send is
+    released. The server ends on the last pick, outbox empty. Red before the change in both lanes: offset 4, the
+    abandoned week, instead of 2.
+  - TASK-172's sampler guard and the other week specs 22/22 in both lanes; the full Reps suite 254/254. Criterion 5 is
+    met on that branch.
+- **Android (Mi A2 Lite):** passed on a dead network, not true airplane mode. Airplane mode does not cut `adb reverse`,
+  and `onLine` stayed true. A failed queued pick was replaced by a re-pick at the reconnect, and the server ended on the
+  last week.
+- **Open:** the human test plan's real airplane-mode run. Next, on the iPhone over the tailnet, where airplane mode cuts
+  the link.
