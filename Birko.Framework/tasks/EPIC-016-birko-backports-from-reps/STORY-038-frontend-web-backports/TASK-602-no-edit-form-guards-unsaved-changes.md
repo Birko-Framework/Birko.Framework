@@ -168,6 +168,12 @@ the page wiring removed.
   - The next back press asks at once (no dead press), and is undone the same way.
   - Back, Keep editing, back again asks again; Discard lands on `#/library`, the previous page.
   - Every earlier pass holds: untouched and saved leave silently; pull-to-refresh warns; Discard does not save.
-  - iOS Safari back-swipe still not run (no iPhone).
-- **Status:** ready for the user's sign-off; then merge and tag as v0.5.11 with TASK-605 and TASK-782. Reps wires its
+- **iOS pass on `a5be120` (2026-11-29), run by the user:** iPhone 13 mini, Safari, Reps task/TASK-151 served over the
+  tailnet (`tailscale serve`, HTTPS).
+  - An untouched form leaves on a back-swipe with no dialog.
+  - Typed + back-swipe asks "Zahodiť zmeny?"; Keep editing keeps the form and the text.
+  - A second swipe asks again at once.
+  - Discard lands on the exercise list, nothing saved.
+  - After a refused Dnes tap, Plány stays lit.
+- **Status:** the human test plan is complete on Android and iOS; ready for the user's sign-off; then merge and tag as v0.5.11 with TASK-605 and TASK-782. Reps wires its
   other 11 pages after the tag.
