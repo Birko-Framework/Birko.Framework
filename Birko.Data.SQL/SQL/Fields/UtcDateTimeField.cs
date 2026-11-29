@@ -70,9 +70,32 @@ namespace Birko.Data.SQL.Fields
             return new DateTimeOffset(utc);
         }
 
+        /// <remarks>
+        /// TASK-1027: a column the provider reports as a plain <see cref="DateTime"/> (PostgreSQL <c>timestamp</c>, SQL Server
+        /// <c>datetime2</c>, MySQL <c>DATETIME</c>) is read as UTC, as <see cref="ToStorage"/> reads <c>Unspecified</c>. That is
+        /// a column created while the property was a wall clock and not altered yet: <c>GetFieldValue&lt;DateTimeOffset&gt;</c>
+        /// threw on it on PostgreSQL and SQL Server (measured), so marking an existing property <c>[UtcField]</c> broke every
+        /// read of its table until the consumer ran the type change. Everything else (a timezone-aware column, SQLite's
+        /// text) keeps the <c>DateTimeOffset</c> path, the uniform one TASK-263 measured.
+        /// </remarks>
         public override void Read(object value, DbDataReader reader, int index)
         {
-            Property.SetValue(value, reader.GetFieldValue<DateTimeOffset>(index).UtcDateTime, null);
+            DateTime utc;
+            if (reader.GetFieldType(index) == typeof(DateTime))
+            {
+                var dateTime = reader.GetDateTime(index);
+                utc = dateTime.Kind switch
+                {
+                    DateTimeKind.Utc => dateTime,
+                    DateTimeKind.Local => dateTime.ToUniversalTime(),
+                    _ => DateTime.SpecifyKind(dateTime, DateTimeKind.Utc),
+                };
+            }
+            else
+            {
+                utc = reader.GetFieldValue<DateTimeOffset>(index).UtcDateTime;
+            }
+            Property.SetValue(value, utc, null);
         }
     }
 

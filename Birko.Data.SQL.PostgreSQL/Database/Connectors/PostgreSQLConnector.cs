@@ -299,6 +299,18 @@ namespace Birko.Data.SQL.Connectors
                 RelationLiteral(tableName));
 
         /// <summary>
+        /// TASK-1027: a <c>[UtcField]</c> column still <c>TIMESTAMP</c> becomes <c>TIMESTAMPTZ</c>, its values read as UTC
+        /// (<c>AT TIME ZONE 'UTC'</c>), the instant the field already reads. Without the <c>USING</c> clause PostgreSQL would
+        /// read them in the session's time zone.
+        /// </summary>
+        protected override string? UtcInstantColumnSql(string table, string column, Birko.Data.SQL.Fields.UtcDateTimeField field, string? storedType)
+        {
+            if (storedType != "TIMESTAMP") return null;
+            var quoted = QuoteIdentifier(column);
+            return "ALTER TABLE " + TableIdentifier(table) + " ALTER COLUMN " + quoted + " TYPE TIMESTAMPTZ USING " + quoted + " AT TIME ZONE 'UTC'";
+        }
+
+        /// <summary>
         /// Canonicalises <c>format_type</c>'s spelling into <see cref="ConvertType"/>'s.
         /// </summary>
         /// <remarks>

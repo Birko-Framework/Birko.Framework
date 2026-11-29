@@ -667,6 +667,21 @@ TimeOnly column, which the drift check reports as a TypeMismatch with no generat
   `[NotMapped]` / `[IgnoreField]`, or use a `[UtcField]` `DateTime` for an instant.
 - `TimeSpanCharContract` runs all of it live on the four providers.
 
+### The log model's timestamps are instants (TASK-1027)
+- `AbstractDatabaseLogModel.CreatedAt` / `UpdatedAt` / `PrevUpdatedAt` are `[UtcField]`: stamped from `DateTime.UtcNow`,
+  they read back `DateTimeKind.Utc` on every provider. As wall clocks they read back `Unspecified`, and DraCode's stats
+  shifted them by the machine's offset with `ToUniversalTime()`. The default stays (rule 29): a plain `DateTime` is a
+  wall clock, the user's decision.
+- **Marking an existing column `[UtcField]`** (this change, or a consumer's own) leaves its table on the wall-clock type
+  until the consumer changes it. Meanwhile `UtcDateTimeField.Read` takes a column the reader reports as a plain
+  `DateTime` as UTC (before, `GetFieldValue<DateTimeOffset>` threw on PostgreSQL `timestamp` and SQL Server `datetime2`,
+  measured). `PlanRepair` emits the type change (`UtcInstantColumnSql`): PostgreSQL `TYPE TIMESTAMPTZ USING col AT TIME
+  ZONE 'UTC'`, SQL Server `DATETIMEOFFSET [NOT] NULL`. MySQL and SQLite declare the same column either way.
+- **Run the type change before writing**, on PostgreSQL with a non-UTC session time zone: a `[UtcField]` value written
+  into a `timestamp` column is converted to the session's wall clock (measured: 00:30Z stored as 01:30 in
+  Europe/Bratislava), and the `USING … 'UTC'` change then keeps that wrong hour. No binding serves both column types.
+- `Task1027LogModel*Tests` on SQLite and live PostgreSQL (UTC and non-UTC), SQL Server, MySQL.
+
 ### IgnoreField Attribute
 Properties decorated with `[IgnoreField]` (or `[NotMapped]`) are skipped by `AbstractField.CreateAbstractField()` — they won't be included in table creation or any CRUD operations. An unsupported property type throws `FieldAttributeException` at table load, naming the property and the opt-out (SH-H037, TASK-112: it used to be dropped in silence).
 

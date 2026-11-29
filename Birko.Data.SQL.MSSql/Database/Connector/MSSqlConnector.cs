@@ -492,6 +492,17 @@ namespace Birko.Data.SQL.Connectors
             => "EXEC sp_rename N'" + Birko.Data.SQL.SqlLiteral.EscapeLiteral(TableIdentifier(table) + "." + Column(from, quoteColumns))
                + "', N'" + Birko.Data.SQL.SqlLiteral.EscapeLiteral(to) + "', N'COLUMN'";
 
+        /// <summary>
+        /// TASK-1027: a <c>[UtcField]</c> column still <c>DATETIME2</c> / <c>DATETIME</c> becomes <c>DATETIMEOFFSET</c>. SQL
+        /// Server gives each value offset +00:00, which is the instant the field already reads; nullability is restated, as
+        /// <c>ALTER COLUMN</c> requires.
+        /// </summary>
+        protected override string? UtcInstantColumnSql(string table, string column, Birko.Data.SQL.Fields.UtcDateTimeField field, string? storedType)
+            => storedType is "DATETIME2" or "DATETIME"
+                ? "ALTER TABLE " + TableIdentifier(table) + " ALTER COLUMN " + QuoteIdentifier(column) + " DATETIMEOFFSET"
+                  + (field.IsNotNull ? " NOT NULL" : " NULL")
+                : null;
+
         public override string FieldDefinition(AbstractField field)
         {
             var result = new StringBuilder();

@@ -4,6 +4,25 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-27 — RavenDB start-up retries only the race, and the async store waits without a thread
+
+[[TASK-1004]], [[TASK-1005]], found at the 2026-11-27 spec regen. TASK-996's database-create retry caught every exception,
+so a create that could never succeed took 30 s to fail. It now retries only the two refusals a racing create gets
+(measured: `DatabaseDisabledException` and `ConcurrencyException`), and a refused name fails in 30 ms (was 31 s). The
+async store ran the sync walk, which slept on the caller's thread: its first call returned after 31 s. It now awaits an
+async walk and returns at once. The caller's token still does not stop init, by design (TASK-324).
+
+---
+
+## 2026-11-27 — An unconfigured store's aggregate refuses, like its other reads
+
+[[TASK-1003]], found at the 2026-11-27 spec regen. TASK-812 made every read of a store with no settings refuse, but
+`Aggregate` / `AggregateAsync` on InfluxDB and MongoDB, and the async JSON and XML stores, still answered an empty list
+(measured). They now pass the same gate and throw `InvalidOperationException`. The shared `UnconfiguredContract` calls
+an aggregate too, so every backend that runs it is checked.
+
+---
+
 ## 2026-11-27 — SQL bulk updates and deletes bind like every other write
 
 [[TASK-1007]], found at the 2026-11-27 spec regen. MySQL, PostgreSQL and SQLite's native `BulkUpdate` / `BulkDelete`

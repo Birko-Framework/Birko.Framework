@@ -94,6 +94,12 @@ public class Reading : AbstractDatabaseLogModel
   and read back as `Kind=Utc`. It does **not** preserve a caller's original offset — that is normalised away
   on every provider, deliberately, so the behaviour is identical on SQLite/MySQL/MSSql where no
   timezone-aware column type exists. If you need the offset itself, store it in its own column.
+- **Marking an existing column `[UtcField]`** (TASK-1027; the log model's `CreatedAt` / `UpdatedAt` / `PrevUpdatedAt`
+  are since then) leaves it `timestamp` until you change it. It reads correctly as UTC meanwhile, the drift check
+  reports it, and `connector.PlanRepair(typeof(T))` gives the statement:
+  `ALTER TABLE "T" ALTER COLUMN col TYPE TIMESTAMPTZ USING col AT TIME ZONE 'UTC'`. **Run it before writing** if the
+  server's time zone is not UTC: a write into the old `timestamp` column stores the session's wall clock, an hour off
+  in Europe/Bratislava.
 
 ### Recommended: run the server with `timezone = 'UTC'`
 

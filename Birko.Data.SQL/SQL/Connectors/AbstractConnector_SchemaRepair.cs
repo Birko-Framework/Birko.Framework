@@ -83,6 +83,14 @@ namespace Birko.Data.SQL.Connectors
                         statements.Add(RenameColumnSql(table.Name, drift.StoredColumn!, StoredColumnName(drift.Column)));
                         break;
 
+                    case ColumnDriftKind.TypeMismatch
+                        when table.Fields.Values.FirstOrDefault(f => f.Name == drift.Column) is Fields.UtcDateTimeField utcField
+                          && UtcInstantColumnSql(table.Name, StoredColumnName(drift.Column), utcField, drift.Stored) is string widen:
+                        // TASK-1027: a [UtcField] column still of the wall-clock type. The change keeps every value, read
+                        // as UTC, as the field reads it.
+                        statements.Add(widen);
+                        break;
+
                     default:
                         skipped.Add(new SchemaRepairSkip(drift.ToString(), WhyNotRepaired(drift.Kind)));
                         break;
@@ -98,6 +106,16 @@ namespace Birko.Data.SQL.Connectors
             var requirements = statements.Select(StatementRequirement).Where(r => r != null).Select(r => r!).Distinct().ToList();
             return new SchemaRepairPlan(report, statements, skipped, requirements);
         }
+
+        /// <summary>
+        /// The statement that turns <paramref name="column"/>, stored as the provider's wall-clock type
+        /// <paramref name="storedType"/>, into the timezone-aware type a <c>[UtcField]</c> declares, reading its values as
+        /// UTC; null when this provider has nothing to change or <paramref name="storedType"/> is not its wall-clock type.
+        /// </summary>
+        /// <remarks>TASK-1027. Safe because <c>[UtcField]</c> already reads such a column's values as UTC: the statement
+        /// changes the type, never the instant read. PostgreSQL and SQL Server override it; MySQL and SQLite declare the same
+        /// type either way.</remarks>
+        protected virtual string? UtcInstantColumnSql(string table, string column, Fields.UtcDateTimeField field, string? storedType) => null;
 
         private static string WhyNotRepaired(ColumnDriftKind kind) => kind switch
         {

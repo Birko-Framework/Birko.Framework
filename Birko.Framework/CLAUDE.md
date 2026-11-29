@@ -296,6 +296,14 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### The log model's CreatedAt / UpdatedAt read back as UTC (2026-11-29)
+[[TASK-1027]], from DraCode's report. `AbstractDatabaseLogModel.CreatedAt` / `UpdatedAt` / `PrevUpdatedAt` are stamped
+from `DateTime.UtcNow` but were wall clocks, so they read back `Unspecified`, and DraCode's stats shifted them with
+`ToUniversalTime()`. They are `[UtcField]` now: `Kind=Utc` on every provider. A plain `DateTime` stays a wall clock (the
+user's decision). A table created before keeps its old column type until the consumer runs `PlanRepair`'s new type change
+(PostgreSQL `TIMESTAMPTZ USING … AT TIME ZONE 'UTC'`, SQL Server `DATETIMEOFFSET`; MySQL and SQLite need none), and reads
+correctly meanwhile (it threw on PostgreSQL and SQL Server, measured). On a non-UTC PostgreSQL run the change before
+writing. Symbio (237 tables), DraCode (13) and BardStudio (8) told.
 ### A write that is not an edit leaves UpdatedBy / UpdatedAt alone (2026-11-28)
 [[TASK-677]], from Symbio TASK-814 (a redirect hit counter overwrote who last edited the redirect). The Audit and
 Timestamp decorators, sync and async, now skip their stamp for: a filtered `PropertyUpdate` touching only
@@ -363,17 +371,6 @@ of 6, C# 0); writes were refused. The NOT is kept now.
 failed with "unable to open database file" (measured on Windows). An in-memory SQLite database lives as long as one
 connection, and the connector opens one per operation, so `FromConnectionString` now refuses it at once, naming the
 InMemory backend and a file path instead. The SQLite README and CLAUDE.md had advertised it.
-### RavenDB start-up retries only the race, and the async store waits without a thread (2026-11-27)
-[[TASK-1004]], [[TASK-1005]], found at the 2026-11-27 spec regen. TASK-996's database-create retry caught every exception,
-so a create that could never succeed took 30 s to fail. It now retries only the two refusals a racing create gets
-(measured: `DatabaseDisabledException` and `ConcurrencyException`), and a refused name fails in 30 ms (was 31 s). The
-async store ran the sync walk, which slept on the caller's thread: its first call returned after 31 s. It now awaits an
-async walk and returns at once. The caller's token still does not stop init, by design (TASK-324).
-### An unconfigured store's aggregate refuses, like its other reads (2026-11-27)
-[[TASK-1003]], found at the 2026-11-27 spec regen. TASK-812 made every read of a store with no settings refuse, but
-`Aggregate` / `AggregateAsync` on InfluxDB and MongoDB, and the async JSON and XML stores, still answered an empty list
-(measured). They now pass the same gate and throw `InvalidOperationException`. The shared `UnconfiguredContract` calls
-an aggregate too, so every backend that runs it is checked.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

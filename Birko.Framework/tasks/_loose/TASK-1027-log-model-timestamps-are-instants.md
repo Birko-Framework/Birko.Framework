@@ -3,7 +3,7 @@ id: TASK-1027
 parent: null
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: in-progress
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P2
 assignee: unassigned
@@ -70,13 +70,56 @@ and DraCode's `SpecifyKind`). That is the case for flipping it, recorded here in
 
 ## Acceptance criteria
 
-- [ ] The four measurements above are recorded, live on every provider.
-- [ ] The log model's three timestamps read back `DateTimeKind.Utc` on every SQL provider, for new rows and for rows
+- [x] The four measurements above are recorded, live on every provider.
+- [x] The log model's three timestamps read back `DateTimeKind.Utc` on every SQL provider, for new rows and for rows
       written before the change.
 - [ ] A write before the consumer has run its ALTER either stores the right instant or is refused, never shifted
-      silently.
+      silently. **Not met on PostgreSQL with a non-UTC session time zone; see "Open decision".**
 - [ ] The consumers have their ALTER script and were told.
 
 ## Human test plan
 
 N/A at the framework level: covered by the live provider suites. Each consumer verifies its own deploy.
+
+## Measurements (2026-11-29, live)
+
+A table created by the old mapping (wall clocks), then read and written through `[UtcField]`, before and after the type
+change:
+
+| Provider | Column before → after | Write before the change | Read before the change (old code) | After the change |
+|---|---|---|---|---|
+| PostgreSQL, session UTC | `timestamp` → `timestamptz` | right | threw `InvalidCastException` | all rows exact, drift 0 |
+| PostgreSQL, Europe/Bratislava | same | **00:30Z stored as 01:30** | threw | old rows exact; that pre-change row stays an hour off |
+| SQL Server | `datetime2` → `datetimeoffset` | right (+00:00 dropped) | threw `InvalidCastException` | all exact, drift 0 |
+| MySQL | `DATETIME` both | right | exact, `Utc` | no change, no drift |
+| SQLite | same declared type | right | exact, `Utc` | no change; a filter bound equal to an old row's value to the tick misses it (measurement 4) |
+
+`DateTime?` (`PrevUpdatedAt`) under `[UtcField]`: null and values round-trip on all four. `PlanRepair` skipped the type
+change as lossy, and the drift check reported both columns.
+
+## Change (2026-11-29)
+
+- `AbstractDatabaseLogModel.CreatedAt` / `UpdatedAt` / `PrevUpdatedAt` are `[UtcField]`.
+- `UtcDateTimeField.Read`: a column the reader reports as a plain `DateTime` is read as UTC (as `ToStorage` reads
+  `Unspecified`); otherwise the `DateTimeOffset` path as before. This ends the read failure before the type change.
+- `PlanRepair` emits the type change for a `[UtcField]` column still of the wall-clock type, through the new
+  `UtcInstantColumnSql`: PostgreSQL `ALTER TABLE "T" ALTER COLUMN "c" TYPE TIMESTAMPTZ USING "c" AT TIME ZONE 'UTC'`,
+  SQL Server `ALTER TABLE [T] ALTER COLUMN [c] DATETIMEOFFSET [NOT] NULL`; null (nothing) on MySQL and SQLite. It also
+  covers a consumer's own `[UtcField]` additions, which is DraCode's TASK-235.
+- Tests: `Task1027LogModelLiveTests` (PostgreSQL, UTC and Europe/Bratislava; SQL Server; MySQL) and
+  `Task1027LogModelTests` (SQLite).
+  - Red with the change stashed: all 3 PostgreSQL rows and both SQLite rows fail.
+  - Without the tolerant read, exactly the two pre-change rows fail with `InvalidCastException`.
+  - Without the repair arm, the same two fail on an empty plan.
+- Regression: all 36 suites importing `Birko.Data.SQL` pass, live PostgreSQL 2657, SQL Server 2712, MySQL 2677,
+  TimescaleDB, SQLite 3256, Views 4051, SQL 1280. Solution builds.
+- Docs: Birko.Data.SQL CLAUDE.md, the PostgreSQL and SQL Server READMEs, Recent Updates.
+
+## Open decision
+
+The write before the type change on a non-UTC PostgreSQL session. The field cannot know its column's type at write time
+(a field holds no connector), and no binding serves `timestamp` and `timestamptz` alike on a non-UTC session, the
+TASK-263 reason. Options: (a) a deploy rule, type change first, documented, which is what ships now; (b) a guard at
+first use that reads the column type and refuses writes to a `[UtcField]` column still `timestamp` when the session is
+not UTC. Option (b) costs a catalogue query per table at initialisation. The answer depends on the production servers'
+`TimeZone`, not measured yet.

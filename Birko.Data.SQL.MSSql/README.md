@@ -59,6 +59,10 @@ preserves a caller's original offset; if you need the offset itself, store it in
 **On SQL Server `[UtcField]` maps to `DATETIMEOFFSET`**, which stores the offset in the column itself, so
 the instant is exact there natively. A plain `DateTime` maps to `DATETIME2`.
 
+A column marked `[UtcField]` after its table was created (TASK-1027; the log model's timestamps are since then) stays
+`DATETIME2` until changed. It reads correctly as UTC meanwhile, and `connector.PlanRepair(typeof(T))` gives
+`ALTER TABLE [T] ALTER COLUMN col DATETIMEOFFSET [NOT] NULL`, which gives each value offset +00:00.
+
 ## API Reference
 
 ### Stores
