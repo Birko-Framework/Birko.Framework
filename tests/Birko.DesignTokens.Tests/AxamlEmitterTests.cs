@@ -157,6 +157,28 @@ public class AxamlEmitterTests
         px.Should().Be(expected);
     }
 
+    // TASK-601: --b-control-min-height-lg is max(2.75rem, 44px), a floor that keeps rem scaling. A XAML theme has a fixed
+    // 16px root, so max() resolves to its largest part; without this the key was dropped and every Avalonia control
+    // reading BControlMinHeightLg lost its resource.
+    [Theory]
+    [InlineData("max(2.75rem, 44px)", 44)]
+    [InlineData("max(1rem, 20px)", 20)]
+    [InlineData("max(3rem, 44px)", 48)]
+    [InlineData("max(44px,2.75rem)", 44)]
+    public void TryLengthToPx_resolves_max_to_its_largest_part(string input, double expected)
+    {
+        AxamlEmitter.TryLengthToPx(input, out var px).Should().BeTrue();
+        px.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("max(1rem)")]
+    [InlineData("max(1rem, 50%)")]
+    [InlineData("min(1rem, 20px)")]
+    [InlineData("max(1rem, calc(2px + 1rem))")]
+    public void TryLengthToPx_refuses_what_it_cannot_resolve(string input) =>
+        AxamlEmitter.TryLengthToPx(input, out _).Should().BeFalse();
+
     [Theory]
     [InlineData("Light", "Tokens.Light.axaml")]
     [InlineData("Neon", "Tokens.Neon.axaml")]

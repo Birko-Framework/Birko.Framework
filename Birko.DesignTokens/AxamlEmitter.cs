@@ -291,11 +291,28 @@ public static class AxamlEmitter
     // ── Lengths ────────────────────────────────────────────────────────────
     private static readonly Regex RemPx = new(@"^(-?[\d.]+)(rem|px)$", RegexOptions.Compiled);
 
-    /// <summary>True if the value is a single rem/px length; outputs px (rem baked at 16px root).</summary>
+    /// <summary>
+    /// True if the value is a single rem/px length, or <c>max()</c> of such lengths; outputs px (rem baked at 16px
+    /// root). <c>max()</c> is a floor in the CSS (TASK-601: <c>max(2.75rem, 44px)</c> keeps rem scaling and never drops
+    /// under 44px), and at the fixed 16px root of a XAML theme it resolves to its largest part.
+    /// </summary>
     internal static bool TryLengthToPx(string value, out double px)
     {
         px = 0;
         value = value.Trim();
+        if (value.StartsWith("max(", StringComparison.Ordinal) && value.EndsWith(')'))
+        {
+            var parts = value[4..^1].Split(',');
+            if (parts.Length < 2) return false;
+            double largest = double.MinValue;
+            foreach (var part in parts)
+            {
+                if (part.Contains('(') || !TryLengthToPx(part, out double partPx)) return false;
+                largest = Math.Max(largest, partPx);
+            }
+            px = largest;
+            return true;
+        }
         // CSS allows a unitless zero for lengths (e.g. finstat's --b-radius: 0). Treat it as 0px so
         // a theme that flattens a dimension keeps the same resource keys as the others.
         if (value == "0") return true;

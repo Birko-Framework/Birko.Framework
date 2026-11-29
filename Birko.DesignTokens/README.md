@@ -46,7 +46,9 @@ generation is byte-stable regardless of a machine's checkout settings.
 ## AXAML mapping (STORY-029 first cut)
 
 - `--b-color-x` (hex / `rgb()` / `rgba()`) → `<Color x:Key="BColorX">` + `<SolidColorBrush x:Key="BColorXBrush">`. `rgba` alpha folds into Avalonia `#AARRGGBB`.
-- `rem`/`px` lengths → `<x:Double>` with **rem baked to px at 16px root**; unitless `0` → `0`.
+- `rem`/`px` lengths → `<x:Double>` with **rem baked to px at 16px root**; unitless `0` → `0`. A `max()` of such
+  lengths (a floor, e.g. `--b-control-min-height-lg: max(2.75rem, 44px)`, TASK-601) bakes to its largest part; any
+  other function is refused, so the key would be dropped rather than guessed.
 - `--b-font*` → `<FontFamily>`.
 - `var(--x)` references resolve to the active theme's value, so each theme dictionary is full and self-contained (a theme swap is a whole-dictionary replace).
 - Composite/motion tokens (shadows, focus rings, transitions, cubic-bezier easings, durations, gradients) are **deferred to STORY-030** (Avalonia theme system / `ThemeVariant` / `DynamicResource` wiring).

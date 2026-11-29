@@ -4,6 +4,15 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-27 — The SQLite store factory refuses an in-memory database
+
+[[TASK-1006]], the user's decision. `:memory:` became the path `<working directory>/:memory:`, and the first operation
+failed with "unable to open database file" (measured on Windows). An in-memory SQLite database lives as long as one
+connection, and the connector opens one per operation, so `FromConnectionString` now refuses it at once, naming the
+InMemory backend and a file path instead. The SQLite README and CLAUDE.md had advertised it.
+
+---
+
 ## 2026-11-27 — RavenDB start-up retries only the race, and the async store waits without a thread
 
 [[TASK-1004]], [[TASK-1005]], found at the 2026-11-27 spec regen. TASK-996's database-create retry caught every exception,

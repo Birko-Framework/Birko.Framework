@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### The touch-target token is 44px under the shipped reset (2026-11-29)
+[[TASK-601]], from Reps. `--b-control-min-height-lg` was `2.75rem`, documented as 44px, but `reset.css` sets a 14px root,
+so it computed 38.5px. It is `max(2.75rem, 44px)` in `Birko.DesignTokens/tokens.json` now (the user's choice: still rem,
+44px as a floor); `-sm` and the default keep their values with true comments (24.5px / 33.25px). The AXAML emitter
+resolves `max()` of lengths to its largest part, so `BControlMinHeightLg` stays 44 in the Avalonia themes instead of
+being dropped. Ships as Birko.Web v0.5.12. `b-button` is not sized from these tokens; its floor is [[TASK-139]].
 ### The log model's CreatedAt / UpdatedAt read back as UTC (2026-11-29)
 [[TASK-1027]], from DraCode's report. `AbstractDatabaseLogModel.CreatedAt` / `UpdatedAt` / `PrevUpdatedAt` are stamped
 from `DateTime.UtcNow` but were wall clocks, so they read back `Unspecified`, and DraCode's stats shifted them with
@@ -367,11 +373,6 @@ array's `Contains` to `MemoryExtensions`, where a null array is an empty span, s
 portable guard assumed null throws, and InMemory's `Delete` removed 6 of 6 rows with no exception. It now refuses.
 **TASK-1012:** the SQL parser dropped a NOT around an always-true group, so `!(x.A > 3 || true)` read every row (SQLite 6
 of 6, C# 0); writes were refused. The NOT is kept now.
-### The SQLite store factory refuses an in-memory database (2026-11-27)
-[[TASK-1006]], the user's decision. `:memory:` became the path `<working directory>/:memory:`, and the first operation
-failed with "unable to open database file" (measured on Windows). An in-memory SQLite database lives as long as one
-connection, and the connector opens one per operation, so `FromConnectionString` now refuses it at once, naming the
-InMemory backend and a file path instead. The SQLite README and CLAUDE.md had advertised it.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

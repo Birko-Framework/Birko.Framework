@@ -3,7 +3,7 @@ id: TASK-601
 parent: STORY-038
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: verify
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P2
 assignee: unassigned
@@ -106,21 +106,55 @@ radii:
 Whichever lands, the px comments in `tokens.css` need to become true or go — a comment asserting "44px" beside a
 value that computes to 38.5 is what let this survive.
 
+## Decision (the user, 2026-11-29)
+
+- **Option 2:** `--b-control-min-height-lg: max(2.75rem, 44px)`. The tokens stay rem; the 44px is only a floor, so the
+  value still grows with a larger root. `-sm` and the default keep their values and get true comments.
+- **`b-button` is TASK-139's.** It is not sized from these tokens (its height is padding: 31.9px default, 33.1px lg on
+  every pointer, measured), so this token cannot move it. Whether it floors itself under a coarse pointer is the open
+  policy-versus-knob decision in TASK-139; Reps raises it today with `--b-button-padding-y`.
+
+## Measured before the change (Playground, 14px root, 2026-11-29)
+
+| | sm | default | lg |
+|---|---|---|---|
+| token | 24.5px | 33.25px | **38.5px** |
+| b-input, fine / coarse | 24.5 / 26.5 | 33.25 / 37 | 42 / 44 |
+| b-select | 24.5 / 28.5 | 34 / 39 | 44 / 46 |
+| b-tag-input | 30 / 33 | 42.25 / 42.25 | 58 / 61 |
+| b-qty-stepper | 24.5 / 26.5 | 33.25 / 44 | 42 / 44 |
+| b-button | 22.5 | 31.9 | 33.1 (any pointer) |
+
+With the floor: fine-pointer lg b-input and b-qty-stepper 42 → 44, b-tag-input 58 → 60, b-select stays 44. No consumer
+uses a token-sized control at `size="lg"` (searched 2026-11-29). Phone floors already existed per component as
+`max(token, 44px)`.
+
 ## Acceptance criteria
 
-- [ ] `b-button` (and the other interactive controls sized from these tokens) measure **≥ 44px** at the coarse
-      pointer, in an app that adopts `reset.css` — i.e. with a 14px root.
-- [ ] The `sm` / default variants are reviewed in the same pass and their comments made true, rather than only the
-      one this was found through.
-- [ ] Nothing grows on desktop where it should not — a dense grid or toolbar using `-sm` is not silently inflated.
-- [ ] The px annotations in `tokens.css` state what the values actually compute to under the shipped reset.
-- [ ] Reps drops its local `max(...)` floor on `.side` once the token is correct, so the stopgap does not outlive
-      the defect.
-- [ ] A guard in the WebKit lane: assert the coarse-pointer height of a `b-button` and of Reps' hand-rolled
-      controls, red-verified against today's values (38.9px / 37px). This is the same shape as TASK-110's 16px
-      font-size invariant, and for the same reason — a floor nobody measures regresses silently.
-- [ ] Checked against `Birko.Web.Playground` and Symbio before landing: a global control-height change is exactly
-      the kind that looks free and moves every form on every screen.
+- [x] The controls sized from these tokens measure **≥ 44px** at `-lg` with a 14px root (device-fix-check § 9: lg
+      input and stepper 44 / 44 on a fine pointer; on main 42 / 42). `b-button` is re-scoped to TASK-139 (above).
+- [x] The `sm` / default variants reviewed and their comments made true (24.5px / 33.25px).
+- [x] Nothing grows on desktop where it should not: `-sm` and the default compute exactly as before (§ 9 asserts
+      24.5 / 33.25).
+- [x] The px annotations in `tokens.css` state what the values compute to under the shipped reset.
+- [ ] Reps drops its local `max(...)` floor on `.side` (Reps' TASK-147; Reps told).
+- [ ] The WebKit-lane guard on Reps' hand-rolled controls (Reps' TASK-147). The framework-side guard is
+      device-fix-check § 9, red on main.
+- [x] Checked against the Playground (full run on the branch) and Symbio: Symbio owns its base tokens, and its
+      parity guard compares names only, so nothing moves there until it copies the value (Symbio told).
+
+## Change (2026-11-29)
+
+- `Birko.DesignTokens/tokens.json`: the `-lg` value and the three comments, plus the paragraph above them;
+  `tokens.css` regenerated (Birko.Web `771a0ae` on `task/TASK-601`). The theme CSS is unchanged.
+- `AxamlEmitter.TryLengthToPx` resolves `max()` of rem/px lengths to its largest part (at the XAML 16px root, 44).
+  Without it the generator dropped `BControlMinHeightLg`, which the Avalonia inputs, tag input, colour picker, data
+  grid and ribbon fields read. The generated AXAML is byte-identical to before. Tests: 4 `max()` cases and 4 refusals;
+  the 4 resolving cases fail with the emitter change stashed. DesignTokens tests 67/67; `verify` reports all 5 CSS and
+  6 AXAML files matching.
+- Stale "38.5px" notes in Birko.Web.Components CLAUDE.md and `b-segmented`, and README's "= 38px", updated.
+- Playground `device-fix-check` § 9 (`9bd5ff3`): the token is 44px at the 14px root and 55px at 20px, `-sm` / default unchanged,
+  lg input and stepper reach 44px; two rows red on main (38.5px; 42 / 42).
 
 ## Human test plan
 
@@ -128,3 +162,9 @@ value that computes to 38.5 is what let this survive.
       taps.
 - [ ] The same row at 320px (Display Zoom, or the WebKit lane's viewport) — still 44px, still not wrapping.
 - [ ] One dense surface (Settings' per-exercise rows) to confirm nothing grew that should not have.
+
+## Regression (2026-11-29)
+
+Full Playground run on the branch build: every verify.mjs smoke passes (backport-smoke 505/505); every standalone check
+passes except `cross-engine-check` (the same 8 Firefox XML-parse page errors main has) and one keyboard-check row that
+passed 254/254 on three reruns.
