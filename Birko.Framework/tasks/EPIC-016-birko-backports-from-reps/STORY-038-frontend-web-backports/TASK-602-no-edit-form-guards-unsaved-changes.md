@@ -175,5 +175,7 @@ the page wiring removed.
   - A second swipe asks again at once.
   - Discard lands on the exercise list, nothing saved.
   - After a refused Dnes tap, Plány stays lit.
-- **Status:** the human test plan is complete on Android and iOS; ready for the user's sign-off; then merge and tag as v0.5.11 with TASK-605 and TASK-782. Reps wires its
+- **Signed off by the user, 2026-11-29.** Released together with TASK-605 and TASK-782 as one v0.5.11 (the user's
+  choice), so it is merged and tagged when those two are signed off; it closes at that merge.
+- **Status (superseded by the line above):** the human test plan is complete on Android and iOS; ready for the user's sign-off; then merge and tag as v0.5.11 with TASK-605 and TASK-782. Reps wires its
   other 11 pages after the tag.
