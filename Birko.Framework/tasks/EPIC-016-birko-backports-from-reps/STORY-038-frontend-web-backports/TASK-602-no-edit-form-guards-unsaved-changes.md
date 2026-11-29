@@ -88,7 +88,7 @@ A shared dirty-check, not twelve of them. Sketch, deliberately not a design:
       keeps the name.
 - [x] Repeat with the iOS back-swipe, which is the gesture most likely to bypass an in-app guard.
 - [x] Save an exercise, then leave — no prompt.
-- [ ] *(Reps TASK-151, with its delete-and-leave wiring; not yet run)* Delete an exercise from its editor — one dialog, not two.
+- [x] Delete an exercise from its editor — one dialog, not two. *(Reps TASK-151, 2026-11-29: Android, one "Vymazať tento cvik?", straight to the list; headless 7/7, red without the page's dispose() before navigate)*
 
 ## Implementation plan
 
