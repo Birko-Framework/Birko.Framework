@@ -121,5 +121,9 @@ The write before the type change on a non-UTC PostgreSQL session. The field cann
 (a field holds no connector), and no binding serves `timestamp` and `timestamptz` alike on a non-UTC session, the
 TASK-263 reason. Options: (a) a deploy rule, type change first, documented, which is what ships now; (b) a guard at
 first use that reads the column type and refuses writes to a `[UtcField]` column still `timestamp` when the session is
-not UTC. Option (b) costs a catalogue query per table at initialisation. The answer depends on the production servers'
-`TimeZone`, not measured yet.
+not UTC. Option (b) costs a catalogue query per table at initialisation.
+
+**Measured 2026-11-29 (the Symbio session, read-only through the godzilla session):** Symbio's production PostgreSQL, and
+the staging copy on the same server, runs `TimeZone = Etc/UTC`. Neither the container nor the stack sets `TZ` / `PGTZ`.
+On it, either order (write first or type change first) stores the right instant. Symbio's pending-DDL ledger
+(`docs/92-pending-ddl.md`) records the type change. The guard is still open for a deployment that is not UTC.
