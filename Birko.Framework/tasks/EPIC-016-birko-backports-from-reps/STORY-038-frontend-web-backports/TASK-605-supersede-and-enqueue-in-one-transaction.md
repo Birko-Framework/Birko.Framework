@@ -3,7 +3,7 @@ id: TASK-605
 parent: STORY-038
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: verify
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P2
 assignee: unassigned
@@ -65,13 +65,14 @@ Framework-side, so it lands in `Birko.Web.Core` with its frontend tests in `Birk
 
 ## Acceptance criteria
 
-- [ ] `ActionQueue` can supersede-and-enqueue in one transaction; no interleaving leaves the outbox holding
+- [x] `ActionQueue` can supersede-and-enqueue in one transaction; no interleaving leaves the outbox holding
       neither the old intent nor the new one, and no `update()` `put` can resurrect a superseded row
-- [ ] The `syncing` case is decided **and written down**, not left to whichever branch happens to run
-- [ ] Declared through `ApiClient` meta rather than by callers reaching into the queue
-- [ ] `setWeekOffset` uses it and the `navigator.onLine` ordering branch is deleted
-- [ ] Covered in `backport-smoke.ts`, and TASK-172's in-page sampler guard still passes in both lanes
-- [ ] Red-verified: the resurrection case fails before the change
+- [x] The `syncing` case is decided **and written down**, not left to whichever branch happens to run
+- [x] Declared through `ApiClient` meta rather than by callers reaching into the queue
+- [ ] *(Reps TASK-173)* `setWeekOffset` uses it and the `navigator.onLine` ordering branch is deleted
+- [x] Covered in the Playground (its own `sync-supersede-smoke` suite, the newer pattern of `sync-interrupt-smoke`;
+      `backport-smoke`'s fake queue updated) — *(Reps TASK-173)* TASK-172's in-page sampler guard still passes in both lanes
+- [x] Red-verified: the resurrection case fails before the change
 
 ## Out of scope
 
@@ -83,3 +84,51 @@ Framework-side, so it lands in `Birko.Web.Core` with its frontend tests in `Birk
 
 - [ ] On the phone, in real airplane mode: re-pick the week, reconnect, and immediately re-pick again while the
       sync chip is still draining. The plan must land on the last week chosen, never on the abandoned one.
+
+## Implementation plan
+
+Decisions (the user, 2026-11-29):
+- **A matching row already `syncing` is dropped**, and its write goes ahead after it: the request in flight cannot be
+  recalled and may land, but its outcome is ignored (no retry, no dead, no conflict), so the latest pick lands last.
+  Refusing while in flight was rejected: every caller would need a retry path for a reason the user cannot see.
+- **A superseding write always goes through the outbox**, online too, so it is ordered after one in flight and there
+  is never a moment holding neither. Sending directly when nothing is in flight was rejected: while that send runs the
+  outbox holds neither, which is the first criterion.
+
+1. `ActionMetadata.supersedes` / `ActionMeta.supersedes`. A match is the same `moduleId` and the same entity
+   (`entityType` + `entityId`, else `path`), in any status.
+2. `ActionQueue.enqueue`: delete the matches and add in one `readwrite` transaction, issued from request callbacks.
+3. `ActionQueue.updateIfPresent`: read and put in one transaction. `SyncManager` uses it for every write back after a
+   read (the `syncing` stamp, conflict, `_fail`, `_recover`, `retry`, `_makeFailedDue`).
+4. `SyncManager`: a superseded row's outcome neither holds its entity nor notifies; the drain loops until nothing new is
+   due; a `sync()` asked for during a drain runs after it; a superseding enqueue starts a sync when online.
+5. `ApiClient._sendWrite`: a superseding write is queued, never fetched; without `onQueueAction` it throws.
+
+## Evidence (2026-11-29)
+
+Birko.Web `task/TASK-605` @ `1faeb3b` (worktree `C:\Source\Birko\Web-TASK-605`), v0.5.11 in its CHANGELOG, as
+TASK-602's is: both wait for sign-off, and are merged and tagged as **one** v0.5.11 (one tag per push), their two
+CHANGELOG entries joined. Playground `33a1279` adds `sync-supersede-smoke`.
+
+- **`sync-supersede-smoke` 27/27** on the worktree:
+  - a concurrent sampler sees neither write in 0 of 21 samples over 10 supersedes, and only the latest is left;
+  - another plan's and another module's writes stay;
+  - a replaced write in flight that answers 500, 409 or 400 leaves the outbox at once, is not brought back, is reported
+    to nobody, and the new pick is sent after it;
+  - one that lands is followed by the last pick only;
+  - dead, backing-off and conflicted rows are replaced, and none holds the new one;
+  - online it is sent with no `sync()` call;
+  - `ApiClient` queues it without a fetch, still fetches an ordinary write, and refuses without `onQueueAction`.
+- **Red:** on main 4 of 27 pass (the declaration does not exist).
+  - With the write back made unconditional again (the resurrection), exactly the 7 resurrection rows fail
+    (outbox `1,2`, a conflict and a death reported).
+  - With delete and add as two transactions, only the sampler fails: neither write in 62 of 83 samples.
+- **Regression:** sync-interrupt 25, sync-retry 55 (3 runs each, clean); backport-smoke clean alone (its fake queue gains
+  `updateIfPresent` / `onEnqueue`, plus a check that `dispose()` drops the subscription); Core `tsc` clean.
+  - The full `verify.mjs` fails on this machine on main as well: 13 kanban, 18 sortable and 5 tree-sort focus and
+    keyboard rows, plus modal-focus, bulk-bar, toast-modal, carousel and gallery, in 2 of 2 main runs. The worktree
+    showed the same set or fewer.
+  - The three sync suites passed in every full run.
+- **Left to Reps TASK-173:** `setWeekOffset` passes `{ ...planWeekMeta(planGuid), supersedes: true }` and drops
+  `queuedWeekOffsetIds` and the `navigator.onLine` branch; TASK-172's sampler guard in both lanes; the human test plan
+  on the phone.
