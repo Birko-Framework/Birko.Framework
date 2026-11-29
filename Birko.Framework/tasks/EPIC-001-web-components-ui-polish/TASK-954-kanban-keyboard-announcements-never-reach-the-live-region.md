@@ -61,3 +61,17 @@ sign-off. Playground `fc7615a`.
 - **At the v0.5.11 merge:** these four `en.json` keys need Slovak and Czech in TASK-782's bundles. locale-keys-check
   fails until they have them, as for TASK-602's dialog keys.
 - **Open:** the human test (NVDA or Narrator).
+
+## Human test run (2026-11-29, Claude in Chrome)
+
+On the Playground built from `task/TASK-954`, real key presses on card Task A, with a MutationObserver on the board's
+`aria-live="polite"` region. It received, in order:
+
+1. Space: "Picked up card: Task A. Use arrow keys to move, Enter to drop, Escape to cancel."
+2. ↓: "To do, High, position 1."
+3. →: "Column: In progress, position: 1"
+4. Enter: "Card dropped."
+
+So each step reaches the live region. **Not covered:** whether a screen reader speaks it; that part needs NVDA or
+Narrator. A nit seen here: the in-column and cross-column texts use different shapes ("To do, High, position 1." against
+"Column: In progress, position: 1").

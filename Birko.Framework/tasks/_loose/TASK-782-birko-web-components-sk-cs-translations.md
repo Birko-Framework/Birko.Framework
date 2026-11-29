@@ -89,3 +89,15 @@ TASK-602 and TASK-605. All three are merged and tagged as one v0.5.11, the CHANG
   "Zahodiť zmeny?" for the title.
 - **Push order:** the Playground commit needs Birko.Web with the bundles. Pushed first, its published page would lose
   the Czech it served before.
+
+## Human test run (2026-11-29, Claude in Chrome, local Playground built from `task/TASK-782`)
+
+- Steps 1–2: SK and CZ switch the date picker (Dnes / Vymazať, Vyberte dátum, months' arrows), pagination (Stránkovanie,
+  "95 položiek", "10 / strana"), data table ("Žiadne dáta" / "Žádná data"), file upload ("Pustite súbory sem alebo
+  kliknite"), confirm dialog (Potvrdiť / Zrušiť), JSON diff (Strom, Vedľa seba, Len zmeny, Rozbaliť, Zbaliť, "Nie je čo
+  porovnať") and the multi-select options list. No `{placeholder}` left.
+- Step 4: the language survives a reload (`pg-locale`). Step 5: EN restores English.
+- **English left:** b-select's and b-multi-select's default placeholder "Select..." and b-inline-edit's "Click to edit"
+  are hard-coded defaults with no key, in every locale; and the date picker's month and day names ([[TASK-1026]]).
+  Neither is a key this task translates. Tag input and empty state have no library strings.
+- Step 3 (is the Slovak natural) is the user's read.

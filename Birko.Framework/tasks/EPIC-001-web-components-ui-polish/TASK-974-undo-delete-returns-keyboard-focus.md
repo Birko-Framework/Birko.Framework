@@ -81,3 +81,16 @@ Birko.Web `task/TASK-974` @ `dac8a4c` (worktree `C:\Source\Birko\Web-TASK-974`),
   Shell tsc clean.
 - **Not covered:** a page whose rows are not focusable sends focus to the page itself, as TASK-989 decided, not into the
   table. The human test plan is open (keyboard, a consumer page with the undo opt-in).
+
+## Human test run (2026-11-29, Claude in Chrome)
+
+Real key presses in desktop Chrome, on the Playground built from `task/TASK-974` (`?kb=1` fixtures), focus read after
+each step:
+
+| Step | `ud-kb-rows-page` (rows open on click) | `ud-kb-page` (rows not focusable) |
+|---|---|---|
+| Row menu → Delete by keyboard | focus on the toast's Undo | focus on Undo |
+| Enter on Undo | the restored row, ring visible; one Tab → its own ⋮ | the page (TASK-989); one Tab → New Item |
+| Tab to ×, Enter | toast gone, row stays deleted, focus on the table row | toast gone, row stays deleted, focus on the page |
+
+Both plan steps pass on the page that matches them. Sign-off is the user's.
