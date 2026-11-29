@@ -2,7 +2,7 @@
 id: TASK-954
 parent: EPIC-001
 feature: null
-status: verify
+status: done
 priority: P2
 assignee: ai
 created: 2026-11-21
@@ -82,3 +82,5 @@ itself and the card is never picked up. That is a separate defect, the card's no
 as [[TASK-1029]]. In plain Chrome, Tab from the card goes to its Retry and then out of the board (TASK-958, re-measured
 2026-11-29). In the Narrator run the user heard the next Tab land on the demo controls; whether Narrator just did not
 announce Retry is not established.
+
+**Signed off by the user, 2026-11-29.** Ships in v0.5.11 with TASK-602, 605, 782.

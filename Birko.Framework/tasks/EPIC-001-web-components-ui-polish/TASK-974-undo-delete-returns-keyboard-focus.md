@@ -2,7 +2,7 @@
 id: TASK-974
 parent: EPIC-001
 feature: null
-status: verify
+status: done
 priority: P2
 assignee: ai
 created: 2026-11-24
@@ -94,3 +94,5 @@ each step:
 | Tab to ×, Enter | toast gone, row stays deleted, focus on the table row | toast gone, row stays deleted, focus on the page |
 
 Both plan steps pass on the page that matches them. Sign-off is the user's.
+
+**Signed off by the user, 2026-11-29.** Ships in v0.5.11 with TASK-602, 605, 782.

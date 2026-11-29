@@ -101,3 +101,13 @@ TASK-602 and TASK-605. All three are merged and tagged as one v0.5.11, the CHANG
   are hard-coded defaults with no key, in every locale; and the date picker's month and day names ([[TASK-1026]]).
   Neither is a key this task translates. Tag input and empty state have no library strings.
 - Step 3 (is the Slovak natural) is the user's read.
+
+**Follow-up (2026-11-29, the user's decisions):**
+- The Slovak drop zone read wrong ("Pustite súbory sem…", a copy of "drop files here"). `dropEmpty` is now "Presuňte sem
+  súbory alebo kliknite a vyberte ich", the user's pick; `dropMore` follows the same pattern.
+- The hard-coded placeholders go into this task: `b-select` (searchable) and `b-multi-select` read
+  `bwc.select.placeholder` / `bwc.multiSelect.placeholder` ("Vyberte..." / "Vyberte..."), `b-inline-edit` reads
+  `bwc.inlineEdit.placeholder` ("Kliknutím upravíte" / "Klikněte pro úpravu"); the `placeholder` attribute still wins.
+  Birko.Web `089bf11`; Playground `43aab30` (locale-switch-check 51/51, its three Slovak rows red with the component
+  edits stashed); locale-keys-check 26/26; Components tsc clean. The full verify fails only on the 954 and 605 checks,
+  whose code is on their own branches.
