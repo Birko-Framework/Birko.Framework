@@ -3,7 +3,7 @@ id: TASK-674
 parent: EPIC-011
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: in-progress
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P2
 assignee: ai
@@ -63,25 +63,25 @@ to whichever of the two lands second.
 
 ## Acceptance criteria
 
-- [ ] A `build-and-test` workflow in the Birko.Web repo's root `.github/workflows/`. Actions reads
+- [x] A `build-and-test` workflow in the Birko.Web repo's root `.github/workflows/`. Actions reads
       only the root directory, as `token-parity.yml`'s header records. It runs on push and
       pull_request to `main` with **no path filter**, plus `workflow_dispatch`.
-- [ ] The workflow type-checks Core, Components and Shell with `tsc -p` against a **pinned**
+- [x] The workflow type-checks Core, Components and Shell with `tsc -p` against a **pinned**
       TypeScript version, and fails on any error.
-- [ ] `Birko.Web.Testing` type-checks too: the workflow installs its peer packages and
+- [x] `Birko.Web.Testing` type-checks too: the workflow installs its peer packages and
       `@types/node` (or a dev-dependency manifest does), and the `form.ts:21` implicit `any` is
       fixed. A library left out of the check is reported in the workflow file as a deliberate
       exclusion with its reason, never dropped silently.
-- [ ] The workflow checks out `Birko-Framework/Birko.Web.Playground` beside it, in the layout its
+- [x] The workflow checks out `Birko-Framework/Birko.Web.Playground` beside it, in the layout its
       `build.js` resolves (or with `BIRKO_SRC` set), and runs `npm ci && npm run build`. A failed
       bundle fails the job.
 - [ ] **Prove the gate can fail:** on a scratch branch, an introduced type error in one library and
       a broken `exports` subpath each turn the run red, and both runs are linked in the task's
       progress log. A workflow that has only ever been seen green has not been tested.
-- [ ] The Playground browser checks the step above defers (at least `verify.mjs` `?smoke=1` and
+- [x] The Playground browser checks the step above defers (at least `verify.mjs` `?smoke=1` and
       `entry-points-check.mjs`) run in the workflow under a headless browser, **or** are filed as
       their own follow-up task with the reason they did not fit here.
-- [ ] Birko.Web's `CLAUDE.md` / `README.md` say what CI runs and how to run the same checks locally.
+- [x] Birko.Web's `CLAUDE.md` / `README.md` say what CI runs and how to run the same checks locally.
 
 ## Out of scope
 
@@ -96,6 +96,27 @@ to whichever of the two lands second.
 N/A — covered by automated checks. The deliverable is a CI gate, and the acceptance criteria
 include proving it goes red on an introduced type error and on a broken subpath.
 
-## Implementation plan
+## Progress (2026-12-01)
 
-_Populated by `/tasks plan TASK-674` — leave empty until then._
+- **Workflow** `.github/workflows/build-and-test.yml` on Birko.Web `task/TASK-674` (`9efab90`): push and pull_request to
+  `main`, no path filter, plus `workflow_dispatch`.
+  - `typecheck`: `tsc -p` for Core, Components and Shell, with TypeScript pinned at 5.6.3. The latest release is 7.0.2;
+    moving to it is its own change.
+  - Testing gets its optional peers and Node types installed, pinned, types only (`@types/node@22.20.7`,
+    `puppeteer@25.19.0`, `@playwright/test@1.65.1`). With them it type-checks with 0 errors. The `form.ts:21` implicit
+    `any` was only the missing puppeteer types, so no code change.
+  - `playground`: Birko.Web.Playground checked out at `Birko/Consumers/…` beside `Birko/Web`, then `npm ci`, `node build.js`,
+    `entry-points-check.mjs` and `verify.mjs` (with `PG_SKIP_FONT_METRIC_CHECKS`, as in the Playground's `pages.yml`).
+  - Deferred, with the reason in the workflow: `device-fix-check` (no pointing device on the runner) and the
+    trusted-input checks (focus flakes). Filed as [[TASK-1030]].
+- **Every step run locally against the branch:** the four `tsc` runs exit 0; the bundle builds; `entry-points-check`
+  433/433; `verify.mjs` exits 0 in 42 s.
+- **Found on the way:** `verify.mjs` exited 1 with 0 failing checks ("SUITES THAT NEVER REPORTED: i18n-chain-smoke"),
+  and that failed the Playground's Pages deploy of `7e1cf07`. The cause was the TASK-604 console-silence row in
+  backport-smoke: it swapped `console.log` and restored a saved copy, which threw away i18n-chain-smoke's own wrapper.
+  Fixed in Playground `c130d33` (spy on warn and error only, and restore only if still ours).
+- **Red-proof branches, local:** `ci-red/type-error` (`3022279`, Core `tsc` exits 2, TS2322) and `ci-red/broken-export`
+  (`e1ab006`, `./data/*` pointed at a missing folder). On the second the bundle still builds, through the Playground's
+  alias, and `entry-points-check` exits 1 on every `data/*` component. Still to do: run both on GitHub and link the runs;
+  that needs the workflow on `main` and the scratch branches pushed. Waiting on the user's push.
+
