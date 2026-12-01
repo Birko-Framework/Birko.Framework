@@ -4,6 +4,15 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-28 — OAuth server stores over any store factory, with a one-winner update on every backend
+
+[[TASK-1013]], asked for by DraCode. `services.AddOAuthServerStores(factory)` builds the five OAuth stores over any
+`IStoreFactory` backend; the SQLite OAuth package is deleted (DraCode switched; its databases are read as is). Code redemption and refresh-token
+rotation claim through a new store capability, `IAsyncConditionalUpdateStore<T>.UpdateIfAsync` (SQL, MongoDB, RavenDB,
+Cosmos DB, Elasticsearch, InMemory; JSON and XML are refused): of 16 concurrent claims exactly one wins, live on all nine
+backends (read-check-write let up to 14 of 16 win). Elasticsearch refreshes after each OAuth write
+(`IAsyncRefreshableStore`), so a code is found the moment it is issued. Clients answer a lookup by name.
+
 ## 2026-11-27 — The two whole-table reductions are pinned to one corpus, which found two bugs
 
 [[TASK-1002]], with [[TASK-1011]] and [[TASK-1012]] it found. One corpus of 40 labelled filters is asked of both scope

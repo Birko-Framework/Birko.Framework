@@ -29,13 +29,32 @@ public static class CurrentUserOwnerAccessExtensions
     /// Whether the user may access a resource owned by <paramref name="owner"/>: it sees everything, or its
     /// <see cref="ICurrentUser.UserGuid"/> is present and equal to the owner. A null owner is never a match.
     /// </summary>
+    /// <remarks>
+    /// A user whose subject is not a Guid (<c>github:4242</c>) has no <see cref="ICurrentUser.UserGuid"/>, so it owns
+    /// nothing by this overload: record and check such owners as strings, with the overload below.
+    /// </remarks>
     public static bool CanAccess(this ICurrentUser user, Guid? owner, string? viewAllPermission = null)
-        => OwnerAccess.CanAccess(user.UserGuid, owner, user.SeesEverything(viewAllPermission));
+    {
+        if (user == null) throw new ArgumentNullException(nameof(user));
+        return OwnerAccess.CanAccess(user.UserGuid, owner, user.SeesEverything(viewAllPermission));
+    }
 
     /// <summary>
-    /// The same rule for a string owner id: the caller is <see cref="ICurrentUser.UserGuid"/> in its <c>"D"</c> form,
-    /// compared ordinally, as DraCode's <c>ApiOwnership</c> did. A null or empty owner is never a match.
+    /// The same rule for a string owner id, compared ordinally: the owner is the user's
+    /// <see cref="ICurrentUser.Subject"/> (<c>github:4242</c>, <c>service:ci</c>, or a Guid as the token wrote it), or its
+    /// <see cref="ICurrentUser.UserGuid"/> in <c>"D"</c> form. A null or empty caller or owner is never a match.
     /// </summary>
+    /// <remarks>
+    /// TASK-1035: this compared only <c>UserGuid?.ToString("D")</c>, which is null for a subject that is not a Guid, so every
+    /// GitHub sign-in and API key was refused its own resources. Both forms are read from the same claim, so accepting
+    /// either matches no one else: an owner stored raw (DraCode stores the subject) and one stored as a <c>"D"</c> Guid
+    /// both keep matching, whatever case or format the token used.
+    /// </remarks>
     public static bool CanAccess(this ICurrentUser user, string? owner, string? viewAllPermission = null)
-        => OwnerAccess.CanAccess(user.UserGuid?.ToString("D"), owner, user.SeesEverything(viewAllPermission));
+    {
+        if (user == null) throw new ArgumentNullException(nameof(user));
+        return user.SeesEverything(viewAllPermission)
+            || OwnerAccess.CanAccess(user.Subject, owner)
+            || OwnerAccess.CanAccess(user.UserGuid?.ToString("D"), owner);
+    }
 }

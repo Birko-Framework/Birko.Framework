@@ -38,6 +38,10 @@ public sealed class ClaimsCurrentUser : ICurrentUser
         }
     }
 
+    /// <inheritdoc/>
+    /// <remarks>Reads <see cref="ClaimMappingOptions.UserIdClaim"/>, the claim <see cref="UserGuid"/> parses (TASK-1035).</remarks>
+    public string? Subject => CurrentUserSubject.From(Principal?.FindFirstValue(_options.UserIdClaim), UserGuid);
+
     public string? Email => Principal?.FindFirstValue(_options.EmailClaim);
 
     public Guid? TenantGuid

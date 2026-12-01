@@ -1,11 +1,13 @@
 ---
 id: STORY-061
 parent: EPIC-019
-status: done
+status: in-progress
 created: 2026-10-08
 ---
 
 # KoboldLair server backports from DraCode
+
+> Reopened 2026-12-01 — TASK-1035 is now in-progress (/tasks new, DraCode's report)
 
 ## User story
 

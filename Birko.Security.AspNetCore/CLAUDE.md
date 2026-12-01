@@ -14,10 +14,12 @@ ASP.NET Core integration for Birko.Security — JWT Bearer authentication, curre
 ```
 Birko.Security.AspNetCore/
 ├── User/
-│   ├── ICurrentUser.cs              - Authenticated user interface (UserGuid, Email, TenantGuid, Roles, Permissions, IsAuthenticated, GetClaim)
+│   ├── ICurrentUser.cs              - Authenticated user interface (UserGuid, Email, TenantGuid, Roles, Permissions, IsAuthenticated, GetClaim, Subject)
 │   ├── ClaimMappingOptions.cs       - Configuration for mapping JWT claim types to ICurrentUser properties
 │   ├── ClaimsCurrentUser.cs         - Resolves ICurrentUser from HttpContext JWT claims
-│   └── CurrentUserOwnerAccessExtensions.cs - user.CanAccess(owner, viewAll?) / SeesEverything over OwnerAccess (TASK-541)
+│   ├── CurrentUserSubject.cs        - The claims users' Subject: the configured user-id claim, raw, else UserGuid (TASK-1035)
+│   └── CurrentUserOwnerAccessExtensions.cs - user.CanAccess(owner, viewAll?) / SeesEverything over OwnerAccess (TASK-541).
+│                                      The string form matches Subject or UserGuid "D", so `github:4242` / `service:ci` own data (TASK-1035)
 ├── Authentication/
 │   ├── JwtClaimNames.cs             - Standard claim name constants (sub, email, tenant_id, role, permission)
 │   ├── JwtAuthenticationOptions.cs  - JWT Bearer configuration (Secret, Issuer, Audience, Expiration, ClockSkew, Claims mapping)

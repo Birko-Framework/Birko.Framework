@@ -296,6 +296,13 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A string owner is matched against the user's subject, so GitHub and API-key users own their data (2026-12-01)
+[[TASK-1035]], from DraCode's report. `user.CanAccess(string owner)` compared `UserGuid?.ToString("D")`, which is null for
+a subject that is not a Guid, so every GitHub sign-in (`github:4242`) and API key (`service:ci`) was answered 404 on its
+own resources. It now matches the new `ICurrentUser.Subject` (the configured user-id claim, raw) or `UserGuid` in "D"
+form, so owners stored raw (DraCode) and as "D" Guids (Symbio) both match. `Subject`'s default body is `UserGuid` only,
+so another `ICurrentUser` compiles and guesses no claim. The Guid overload is unchanged; nothing in the framework or
+Symbio used the string one.
 ### WithAllTenants with a tenant in scope widens reads only, writes included (2026-12-01)
 [[TASK-127]], the user's decisions (2026-10-15, filtered writes 2026-12-01). Inside `WithAllTenants` with a tenant also
 set (from a request), reads span every tenant and no write leaves that tenant. `PreserveStoredTenant` skipped there, so
@@ -375,13 +382,6 @@ engage), a pooled handle with a stale schema image reported "no such table" for 
 connection held the lock, and reads and counts answered empty / 0 (measured, sync and async). Outside a transaction
 they now run once more on an unpooled connection (`CreateSchemaFreshConnection`, SQLite only) and answer empty only
 when the table is missing there too. WAL, the default, was never affected.
-### OAuth server stores over any store factory, with a one-winner update on every backend (2026-11-28)
-[[TASK-1013]], asked for by DraCode. `services.AddOAuthServerStores(factory)` builds the five OAuth stores over any
-`IStoreFactory` backend; the SQLite OAuth package is deleted (DraCode switched; its databases are read as is). Code redemption and refresh-token
-rotation claim through a new store capability, `IAsyncConditionalUpdateStore<T>.UpdateIfAsync` (SQL, MongoDB, RavenDB,
-Cosmos DB, Elasticsearch, InMemory; JSON and XML are refused): of 16 concurrent claims exactly one wins, live on all nine
-backends (read-check-write let up to 14 of 16 win). Elasticsearch refreshes after each OAuth write
-(`IAsyncRefreshableStore`), so a code is found the moment it is issued. Clients answer a lookup by name.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh
