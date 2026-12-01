@@ -168,3 +168,10 @@ uses a token-sized control at `size="lg"` (searched 2026-11-29). Phone floors al
 Full Playground run on the branch build: every verify.mjs smoke passes (backport-smoke 505/505); every standalone check
 passes except `cross-engine-check` (the same 8 Firefox XML-parse page errors main has) and one keyboard-check row that
 passed 254/254 on three reruns.
+
+## Reps (2026-12-01, against release/v0.5.12)
+
+Headless 253/253 on Chromium and WebKit-mobile. Reps dropped its `.side` `max()` (now `min-height:
+var(--b-control-min-height-lg)`) and added a WebKit-lane guard (the three session side buttons at least 44px on both
+axes). That guard fails on Birko.Web main (38.5px) and passes on v0.5.12. The iPhone pass is still to come. Reps'
+TASK-147 criterion "b-button at least 44" stays open with TASK-139.

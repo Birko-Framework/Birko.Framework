@@ -150,3 +150,9 @@ but it is not a defect a user can see.
   Shell, Core and Components tsc clean; the full verify run is clean.
 - Human test step 1 is the user's preview. Step 2 (each consumer renders unchanged) is Reps' (drop its outlet rule,
   recheck) and Symbio's (TASK-1150 adopts v0.5.12; its POS page may set `fill`).
+
+## Reps (2026-12-01, against release/v0.5.12)
+
+Reps dropped `#router-outlet { height: 100% }`. All its layout invariants and the TASK-133 pinned-row spec pass on
+WebKit and Chromium. On Birko.Web main, with the same Reps change, the pinned row fails ("Finish" moved 245.2px), so the
+shell rule is load-bearing for Reps. The iPhone pass is still to come.
