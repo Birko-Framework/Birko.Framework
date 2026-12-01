@@ -37,6 +37,13 @@ public interface ITenantContext
     /// real AsyncLocal state. A custom <see cref="ITenantContext"/> that does not override this gets
     /// safe fail-closed behavior (no admin scope), so strict operations inside it still throw.
     /// </summary>
+    /// <remarks>
+    /// <b>It widens reads, not writes, when a tenant is also in scope (TASK-127).</b> With an ambient tenant (from a
+    /// request) reads and counts span every tenant, but item writes and filtered updates and deletes stay inside the
+    /// ambient tenant. With no tenant set (a background job) writes span every tenant too. To write into another
+    /// tenant from admin code, nest <c>WithTenant(target, …)</c> inside this scope, so the write is checked and
+    /// stamped against a named tenant.
+    /// </remarks>
     void WithAllTenants(Action action) => action();
 
     /// <inheritdoc cref="WithAllTenants(Action)"/>

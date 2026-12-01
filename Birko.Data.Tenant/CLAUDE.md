@@ -99,11 +99,19 @@ Middleware/
   which is the reason both scopes exist, read **every** tenant's rows on **every** iteration. Restoring on
   exit is what keeps the next iteration from being left narrowed. Adding a new scope method means deciding
   what it does to this flag; it is not `WithAllTenants`'s private state.
-- **Still open: what `WithAllTenants` means when it is the *innermost* scope.** With an ambient tenant (from
-  `SetTenant`, i.e. middleware) or an enclosing `WithTenant`, reads widen but item writes do not —
-  `TenantFilter` tests `IsAllTenantsScope` first, `BelongsToCurrentTenant` tests `HasTenant` first. That
-  disagreement is a **decision, tracked as TASK-127**, deliberately not settled by the SH-H054 fix; the
-  suite pins it as a baseline. Don't "tidy" the two orderings into agreement without reading that task.
+- **`WithAllTenants` with a tenant also in scope widens READS only (TASK-127, the user's decision).** With an
+  ambient tenant (from `SetTenant`, i.e. middleware) or an enclosing `WithTenant`, reads and counts span all
+  tenants, but no write leaves the ambient tenant: item writes are checked against it
+  (`BelongsToCurrentTenant`), `PreserveStoredTenant` keeps a row from being re-homed, and the bulk wrappers'
+  filtered `Update(filter, …)` / `Delete(filter)` are **refused** there by `TenantWriteFilter` with
+  `AmbiguousTenantWriteException` (the user's 2026-12-01 choice over silently narrowing them, which would let
+  `Count(x)` and `Delete(x)` in one block disagree). Reason: a tenant taken from a header or claim plus an admin
+  scope must not add up to a cross-tenant write. With **no** tenant set (background jobs) writes span all tenants as
+  before. The two orderings (`TenantFilter` tests `IsAllTenantsScope` first, the write checks `HasTenant`
+  first) are deliberate; don't "tidy" them into agreement.
+  - **Writing into another tenant from admin code:** nest `WithTenant(target, …)` inside `WithAllTenants`, so
+    the write is checked and stamped against a named tenant. A `WithAllTenantsWithWrite` opt-in was
+    considered and deferred (TASK-127): no caller needs it, and the nested idiom already covers it.
 - **Filter composition:** ModelByTenant combines base filters with tenant predicate via Expression.AndAlso
 - **Typed refusals:** every tenancy refusal has its own exception type, each subclassing the one hosts already
   catch, so a host can map it to the right status instead of a generic 500/403 — `TenantScopeRequiredException`
@@ -125,8 +133,9 @@ Middleware/
   - `BelongsToCurrentTenant` stays the override seam but is now **handed the persisted row**; an override
     that consults anything caller-controlled re-opens the hole.
   - `Update` also restores the stored `TenantGuid`/`TenantName` onto the item (`PreserveStoredTenant`), so
-    an owner cannot **re-home** a row by editing the field. Skipped with no tenant set and inside
-    `WithAllTenants(...)`, matching `SetTenantGuidIfNeeded`'s behaviour on create in those scopes.
+    an owner cannot **re-home** a row by editing the field. Skipped only with no tenant set, matching
+    `SetTenantGuidIfNeeded`'s behaviour on create there; with a tenant set it applies inside
+    `WithAllTenants(...)` too (TASK-127).
   - Cost: one read per item-level write. The bulk wrappers override `ReadStoredItems` to resolve a whole
     batch in a single `ModelsByGuid` read, and authorize the entire batch before stamping any of it.
   - The **filter-based** bulk paths (`Update(filter, …)`, `Delete(filter)`) were never affected — they

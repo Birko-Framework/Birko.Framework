@@ -300,6 +300,207 @@ public class TenantWriteGuardStoredRowTests
         store.Items[rowGuid].TenantGuid.Should().Be(Victim, "and the caller owns the per-item TenantGuid there");
     }
 
+    // ── TASK-127: WithAllTenants with a tenant ALSO in scope widens reads only (the user, 2026-10-15) ────
+
+    [Fact]
+    public void WithAllTenants_with_an_ambient_tenant_reads_every_tenant()
+    {
+        var (store, victimRow) = StoreWithVictimRow();
+        store.Create(new Doc { Guid = Guid.NewGuid(), TenantGuid = Attacker, TenantName = "Attacker", Name = "ours" });
+        var ctx = CtxFor(Attacker, "Attacker");
+        var wrapper = new TenantBulkStoreWrapper<InMemoryStore<Doc>, Doc>(store, ctx);
+
+        ctx.WithAllTenants(() => wrapper.Count(x => true)).Should().Be(2, "an all-tenants scope widens reads");
+        wrapper.Count(x => true).Should().Be(1, "and outside it reads are the ambient tenant's");
+    }
+
+    [Fact]
+    public void WithAllTenants_with_an_ambient_tenant_still_refuses_a_write_to_another_tenants_row()
+    {
+        var (store, rowGuid) = StoreWithVictimRow();
+        var ctx = CtxFor(Attacker, "Attacker");
+        var wrapper = new TenantStoreWrapper<InMemoryStore<Doc>, Doc>(store, ctx);
+
+        ctx.Invoking(c => c.WithAllTenants(() => wrapper.Update(new Doc { Guid = rowGuid, TenantGuid = Victim, Name = "admin-edit" })))
+            .Should().Throw<TenantMismatchException>("with a tenant in scope, item writes stay checked against it");
+
+        store.Items[rowGuid].Name.Should().Be("victim-data");
+    }
+
+    [Fact]
+    public void WithAllTenants_with_an_ambient_tenant_cannot_re_home_a_row_we_own()
+    {
+        var store = new InMemoryStore<Doc>();
+        var rowGuid = Guid.NewGuid();
+        store.Create(new Doc { Guid = rowGuid, TenantGuid = Attacker, TenantName = "Attacker", Name = "ours" });
+        var ctx = CtxFor(Attacker, "Attacker");
+        var wrapper = new TenantStoreWrapper<InMemoryStore<Doc>, Doc>(store, ctx);
+
+        ctx.WithAllTenants(() => wrapper.Update(new Doc { Guid = rowGuid, TenantGuid = Victim, TenantName = "Victim", Name = "edited" }));
+
+        store.Items[rowGuid].TenantGuid.Should().Be(Attacker,
+            "an admin scope over an ambient tenant (a header or claim) must not become a way to move rows into another tenant");
+        store.Items[rowGuid].TenantName.Should().Be("Attacker");
+        store.Items[rowGuid].Name.Should().Be("edited");
+    }
+
+    [Fact]
+    public async Task WithAllTenants_with_an_ambient_tenant_cannot_re_home_a_row_we_own_async()
+    {
+        var store = new AsyncInMemoryStore<Doc>();
+        var rowGuid = Guid.NewGuid();
+        await store.CreateAsync(new Doc { Guid = rowGuid, TenantGuid = Attacker, TenantName = "Attacker", Name = "ours" });
+        var ctx = CtxFor(Attacker, "Attacker");
+        var wrapper = new AsyncTenantStoreWrapper<AsyncInMemoryStore<Doc>, Doc>(store, ctx);
+
+        await ctx.WithAllTenantsAsync(() => wrapper.UpdateAsync(new Doc { Guid = rowGuid, TenantGuid = Victim, Name = "edited" }));
+
+        store.Items[rowGuid].TenantGuid.Should().Be(Attacker);
+    }
+
+    [Fact]
+    public void WithAllTenants_with_an_ambient_tenant_cannot_re_home_through_the_bulk_wrappers()
+    {
+        var store = new InMemoryStore<Doc>();
+        var rowGuid = Guid.NewGuid();
+        store.Create(new Doc { Guid = rowGuid, TenantGuid = Attacker, TenantName = "Attacker", Name = "ours" });
+        var ctx = CtxFor(Attacker, "Attacker");
+        var wrapper = new TenantBulkStoreWrapper<InMemoryStore<Doc>, Doc>(store, ctx);
+
+        ctx.WithAllTenants(() => wrapper.Update(new[] { new Doc { Guid = rowGuid, TenantGuid = Victim, Name = "edited" } }));
+
+        store.Items[rowGuid].TenantGuid.Should().Be(Attacker);
+    }
+
+    [Fact]
+    public async Task WithAllTenants_with_an_ambient_tenant_cannot_re_home_through_the_async_bulk_wrapper()
+    {
+        var store = new AsyncInMemoryStore<Doc>();
+        var rowGuid = Guid.NewGuid();
+        await store.CreateAsync(new Doc { Guid = rowGuid, TenantGuid = Attacker, TenantName = "Attacker", Name = "ours" });
+        var ctx = CtxFor(Attacker, "Attacker");
+        var wrapper = new AsyncTenantBulkStoreWrapper<AsyncInMemoryStore<Doc>, Doc>(store, ctx);
+
+        await ctx.WithAllTenantsAsync(() => wrapper.UpdateAsync(new[] { new Doc { Guid = rowGuid, TenantGuid = Victim, Name = "edited" } }));
+
+        store.Items[rowGuid].TenantGuid.Should().Be(Attacker);
+    }
+
+    // Filtered writes follow item writes (the user, 2026-12-01): with a tenant in scope they stay inside it, even
+    // inside WithAllTenants; they used to share the read filter and so reached every tenant.
+
+    private static (InMemoryStore<Doc> store, Guid ours, Guid theirs) StoreWithOneRowEach()
+    {
+        var store = new InMemoryStore<Doc>();
+        var ours = Guid.NewGuid();
+        var theirs = Guid.NewGuid();
+        store.Create(new Doc { Guid = ours, TenantGuid = Attacker, TenantName = "Attacker", Name = "a" });
+        store.Create(new Doc { Guid = theirs, TenantGuid = Victim, TenantName = "Victim", Name = "a" });
+        return (store, ours, theirs);
+    }
+
+    [Theory]
+    [InlineData(TenantIsolationMode.Permissive)]
+    [InlineData(TenantIsolationMode.Strict)]
+    public void WithAllTenants_with_an_ambient_tenant_refuses_filtered_updates_and_deletes(TenantIsolationMode mode)
+    {
+        // The user's choice (2026-12-01): refuse rather than silently narrow, which would let Count(x) and Delete(x) in
+        // one block disagree (every tenant's rows counted, one tenant's deleted).
+        var (store, ours, theirs) = StoreWithOneRowEach();
+        var ctx = CtxFor(Attacker, "Attacker");
+        var wrapper = new TenantBulkStoreWrapper<InMemoryStore<Doc>, Doc>(store, ctx, mode);
+
+        ctx.Invoking(c => c.WithAllTenants(() => wrapper.Update(x => x.Name == "a", d => d.Name = "by-action")))
+            .Should().Throw<AmbiguousTenantWriteException>()
+            .Which.Should().Match<AmbiguousTenantWriteException>(e => e.Operation == "update" && e.AmbientTenantGuid == Attacker);
+        ctx.Invoking(c => c.WithAllTenants(() => wrapper.Update(x => x.Name != null, new PropertyUpdate<Doc>().Set(d => d.Name, "by-set"))))
+            .Should().Throw<AmbiguousTenantWriteException>();
+        ctx.Invoking(c => c.WithAllTenants(() => wrapper.Delete(x => x.Name != null)))
+            .Should().Throw<AmbiguousTenantWriteException>().Which.Operation.Should().Be("delete");
+
+        store.Items[ours].Name.Should().Be("a", "a refused write touches no row, ours included");
+        store.Items[theirs].Name.Should().Be("a");
+        store.Items.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task WithAllTenants_with_an_ambient_tenant_refuses_async_filtered_updates_and_deletes()
+    {
+        var store = new AsyncInMemoryStore<Doc>();
+        var ours = Guid.NewGuid();
+        var theirs = Guid.NewGuid();
+        await store.CreateAsync(new Doc { Guid = ours, TenantGuid = Attacker, TenantName = "Attacker", Name = "a" });
+        await store.CreateAsync(new Doc { Guid = theirs, TenantGuid = Victim, TenantName = "Victim", Name = "a" });
+        var ctx = CtxFor(Attacker, "Attacker");
+        var wrapper = new AsyncTenantBulkStoreWrapper<AsyncInMemoryStore<Doc>, Doc>(store, ctx);
+
+        await ctx.Awaiting(c => c.WithAllTenantsAsync(() => wrapper.UpdateAsync(x => x.Name == "a", d => d.Name = "by-action")))
+            .Should().ThrowAsync<AmbiguousTenantWriteException>();
+        await ctx.Awaiting(c => c.WithAllTenantsAsync(() => wrapper.UpdateAsync(x => x.Name != null, new PropertyUpdate<Doc>().Set(d => d.Name, "by-set"))))
+            .Should().ThrowAsync<AmbiguousTenantWriteException>();
+        await ctx.Awaiting(c => c.WithAllTenantsAsync(() => wrapper.DeleteAsync(x => x.Name != null)))
+            .Should().ThrowAsync<AmbiguousTenantWriteException>();
+
+        store.Items[ours].Name.Should().Be("a");
+        store.Items[theirs].Name.Should().Be("a");
+        store.Items.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void A_filtered_write_names_its_tenant_by_nesting_WithTenant_inside_WithAllTenants()
+    {
+        var (store, ours, theirs) = StoreWithOneRowEach();
+        var ctx = CtxFor(Attacker, "Attacker");
+        var wrapper = new TenantBulkStoreWrapper<InMemoryStore<Doc>, Doc>(store, ctx);
+
+        ctx.WithAllTenants(() => ctx.WithTenant(Victim, "Victim", () => wrapper.Delete(x => x.Name == "a")));
+
+        store.Items.Should().ContainKey(ours).And.NotContainKey(theirs, "the nested scope names the tenant the delete is for");
+    }
+
+    [Fact]
+    public void WithAllTenants_with_NO_tenant_still_runs_filtered_writes_across_every_tenant()
+    {
+        // Symbio's cleanup jobs: no tenant set, one filtered delete for every tenant. Unchanged.
+        var (store, ours, theirs) = StoreWithOneRowEach();
+        var ctx = new TenantContext();
+        var wrapper = new TenantBulkStoreWrapper<InMemoryStore<Doc>, Doc>(store, ctx, TenantIsolationMode.Strict);
+
+        ctx.WithAllTenants(() => wrapper.Delete(x => x.Name == "a"));
+
+        store.Items.Should().NotContainKey(ours).And.NotContainKey(theirs);
+    }
+
+    [Fact]
+    public void Admin_code_writes_into_another_tenant_by_nesting_WithTenant_inside_WithAllTenants()
+    {
+        // The documented idiom for a cross-tenant admin write under option 1: name the target tenant, so the
+        // write is checked and stamped against it.
+        var (store, rowGuid) = StoreWithVictimRow();
+        var ctx = CtxFor(Attacker, "Attacker");
+        var wrapper = new TenantStoreWrapper<InMemoryStore<Doc>, Doc>(store, ctx);
+
+        ctx.WithAllTenants(() => ctx.WithTenant(Victim, "Victim",
+            () => wrapper.Update(new Doc { Guid = rowGuid, TenantGuid = Victim, Name = "admin-edit" })));
+
+        store.Items[rowGuid].Name.Should().Be("admin-edit");
+        store.Items[rowGuid].TenantGuid.Should().Be(Victim);
+    }
+
+    [Fact]
+    public void WithAllTenants_with_NO_tenant_still_lets_the_caller_move_a_row_between_tenants()
+    {
+        // The other half of the decision: with no tenant in scope (a background job) writes widen as before,
+        // and the per-item TenantGuid is the caller's.
+        var (store, rowGuid) = StoreWithVictimRow();
+        var ctx = new TenantContext();
+        var wrapper = new TenantStoreWrapper<InMemoryStore<Doc>, Doc>(store, ctx, TenantIsolationMode.Strict);
+
+        ctx.WithAllTenants(() => wrapper.Update(new Doc { Guid = rowGuid, TenantGuid = Attacker, TenantName = "Attacker", Name = "moved" }));
+
+        store.Items[rowGuid].TenantGuid.Should().Be(Attacker);
+    }
+
     [Fact]
     public void Permissive_with_no_tenant_in_scope_still_writes_across_tenants()
     {

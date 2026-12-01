@@ -127,13 +127,29 @@ public class TenantStoreWrapper<TStore, T> : IStore<T>, IStoreWrapper<T>
     protected virtual IFilter<T> TenantFilter(Expression<Func<T, bool>>? filter)
     {
         EnsureTenantForStrict();
-        // Inside an explicit all-tenants (admin) scope, reads span ALL tenants even when a tenant is
-        // also set — otherwise WithAllTenants(...) would silently keep scoping reads to the ambient
-        // tenant, contradicting its documented "operate across tenants on purpose" intent. Only the
-        // read/count/filter-write path flows through here; the write-authorization guards
-        // (BelongsToCurrentTenant / SetTenantGuidIfNeeded) already special-case all-tenants scope.
+        // Inside an explicit all-tenants (admin) scope, READS span all tenants even when a tenant is also
+        // set — otherwise WithAllTenants(...) would silently keep scoping reads to the ambient tenant. Writes
+        // do not widen when a tenant is set (TASK-127, the user's decision): item writes are checked against
+        // the ambient tenant (BelongsToCurrentTenant, PreserveStoredTenant), and filtered writes go through
+        // TenantWriteFilter. Only with NO tenant in scope (a background job) do writes span all tenants.
         var effectiveTenant = _tenantContext.IsAllTenantsScope ? (Guid?)null : _tenantContext.CurrentTenantGuid;
         return new Filters.ModelByTenant<T>(effectiveTenant, filter);
+    }
+
+    /// <summary>
+    /// The tenant filter for a filtered WRITE (<c>Update(filter, …)</c>, <c>Delete(filter)</c>): <see cref="TenantFilter"/>,
+    /// except inside an all-tenants scope with a tenant also set, where the write is refused with
+    /// <see cref="AmbiguousTenantWriteException"/> (TASK-127, the user's decision). Reads there span every tenant and writes
+    /// must not, so neither widening nor silently narrowing the write is right. With no tenant set it widens, as reads do.
+    /// </summary>
+    protected IFilter<T> TenantWriteFilter(string operation, Expression<Func<T, bool>>? filter)
+    {
+        if (_tenantContext.IsAllTenantsScope && _tenantContext.HasTenant)
+        {
+            throw new AmbiguousTenantWriteException(operation, typeof(T).Name, _tenantContext.CurrentTenantGuid);
+        }
+
+        return TenantFilter(filter);
     }
 
     /// <summary>
@@ -267,13 +283,14 @@ public class TenantStoreWrapper<TStore, T> : IStore<T>, IStoreWrapper<T>
     /// into another tenant by editing <c>TenantGuid</c> in the payload.
     /// </summary>
     /// <remarks>
-    /// Skipped when no tenant is in scope and inside <c>WithAllTenants</c> — those are the documented
-    /// deliberate-cross-tenant scopes, and <see cref="SetTenantGuidIfNeeded"/> already leaves the caller's
-    /// per-item TenantGuid untouched there on create.
+    /// Skipped only when no tenant is in scope — the documented deliberate-cross-tenant case (a background job,
+    /// with or without <c>WithAllTenants</c>), where <see cref="SetTenantGuidIfNeeded"/> also leaves the caller's
+    /// per-item TenantGuid untouched on create. With a tenant set it applies inside <c>WithAllTenants</c> too
+    /// (TASK-127): that scope widens reads, not writes.
     /// </remarks>
     protected void PreserveStoredTenant(T? item, IReadOnlyDictionary<Guid, T> stored)
     {
-        if (item == null || !_tenantContext.HasTenant || _tenantContext.IsAllTenantsScope)
+        if (item == null || !_tenantContext.HasTenant)
         {
             return;
         }
@@ -290,8 +307,9 @@ public class TenantStoreWrapper<TStore, T> : IStore<T>, IStoreWrapper<T>
 
     /// <summary>
     /// Set the TenantGuid on an item. In <see cref="TenantIsolationMode.Strict"/> with no tenant in
-    /// scope this throws rather than stamping <c>Guid.Empty</c>; inside an all-tenants scope it trusts
-    /// the caller's per-item TenantGuid and leaves it untouched.
+    /// scope this throws rather than stamping <c>Guid.Empty</c>. Inside an all-tenants scope with NO tenant set it
+    /// trusts the caller's per-item TenantGuid and leaves it untouched; with a tenant set it stamps that tenant,
+    /// all-tenants scope or not (TASK-127).
     /// </summary>
     protected void SetTenantGuidIfNeeded(T item)
     {

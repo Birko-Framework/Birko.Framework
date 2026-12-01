@@ -94,19 +94,19 @@ public class TenantBulkStoreWrapper<TStore, T> : TenantStoreWrapper<TStore, T>, 
     public void Update(Expression<Func<T, bool>> filter, Action<T> updateAction)
     {
         RequireCallerFilter(filter, "update");
-        _innerStore.Update(TenantFilter(filter).Filter()!, updateAction);
+        _innerStore.Update(TenantWriteFilter("update", filter).Filter()!, updateAction);
     }
 
     public void Update(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates)
     {
         RequireCallerFilter(filter, "update");
-        _innerStore.Update(TenantFilter(filter).Filter()!, updates);
+        _innerStore.Update(TenantWriteFilter("update", filter).Filter()!, updates);
     }
 
     public void Delete(Expression<Func<T, bool>> filter)
     {
         RequireCallerFilter(filter, "delete");
-        _innerStore.Delete(TenantFilter(filter).Filter()!);
+        _innerStore.Delete(TenantWriteFilter("delete", filter).Filter()!);
     }
 
     // SH-M337 (TASK-161): the caller's filter is checked BEFORE the tenant predicate is added to it. Afterwards a null

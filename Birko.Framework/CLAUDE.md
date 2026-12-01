@@ -296,6 +296,13 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### WithAllTenants with a tenant in scope widens reads only, writes included (2026-12-01)
+[[TASK-127]], the user's decisions (2026-10-15, filtered writes 2026-12-01). Inside `WithAllTenants` with a tenant also
+set (from a request), reads span every tenant and no write leaves that tenant. `PreserveStoredTenant` skipped there, so
+an owner could re-home a row into another tenant; it no longer does. The bulk wrappers' filtered `Update` / `Delete`
+shared the read filter and reached every tenant; they now throw `AmbiguousTenantWriteException` there (the user chose
+refusing over narrowing, so `Count(x)` and `Delete(x)` in one block cannot disagree). With no tenant set (background
+jobs) nothing changes; no consumer use was found that changes. To write into a tenant, nest `WithTenant(target, …)`.
 ### The live broadcaster takes the key from the event, and can adopt an unwatched key (2026-12-01)
 [[TASK-1033]], asked for by DraCode (TASK-131 / TASK-184). `KeyedEventBroadcaster` takes an optional `keyOf` selector
 (`keyOf: e => e.RunId`) for a new `Publish(event)`, which throws `InvalidOperationException` without one. A new
@@ -375,13 +382,6 @@ rotation claim through a new store capability, `IAsyncConditionalUpdateStore<T>.
 Cosmos DB, Elasticsearch, InMemory; JSON and XML are refused): of 16 concurrent claims exactly one wins, live on all nine
 backends (read-check-write let up to 14 of 16 win). Elasticsearch refreshes after each OAuth write
 (`IAsyncRefreshableStore`), so a code is found the moment it is issued. Clients answer a lookup by name.
-### The two whole-table reductions are pinned to one corpus, which found two bugs (2026-11-27)
-[[TASK-1002]], with [[TASK-1011]] and [[TASK-1012]] it found. One corpus of 40 labelled filters is asked of both scope
-reductions (`PredicateScope` for portable stores, the parsed condition tree for SQL). **TASK-1011 (P1):** C# 14 binds an
-array's `Contains` to `MemoryExtensions`, where a null array is an empty span, so `!none.Contains(x.A)` is every row; the
-portable guard assumed null throws, and InMemory's `Delete` removed 6 of 6 rows with no exception. It now refuses.
-**TASK-1012:** the SQL parser dropped a NOT around an always-true group, so `!(x.A > 3 || true)` read every row (SQLite 6
-of 6, C# 0); writes were refused. The NOT is kept now.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

@@ -4,6 +4,15 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-27 — The two whole-table reductions are pinned to one corpus, which found two bugs
+
+[[TASK-1002]], with [[TASK-1011]] and [[TASK-1012]] it found. One corpus of 40 labelled filters is asked of both scope
+reductions (`PredicateScope` for portable stores, the parsed condition tree for SQL). **TASK-1011 (P1):** C# 14 binds an
+array's `Contains` to `MemoryExtensions`, where a null array is an empty span, so `!none.Contains(x.A)` is every row; the
+portable guard assumed null throws, and InMemory's `Delete` removed 6 of 6 rows with no exception. It now refuses.
+**TASK-1012:** the SQL parser dropped a NOT around an always-true group, so `!(x.A > 3 || true)` read every row (SQLite 6
+of 6, C# 0); writes were refused. The NOT is kept now.
+
 ## 2026-11-27 — The SQLite store factory refuses an in-memory database
 
 [[TASK-1006]], the user's decision. `:memory:` became the path `<working directory>/:memory:`, and the first operation

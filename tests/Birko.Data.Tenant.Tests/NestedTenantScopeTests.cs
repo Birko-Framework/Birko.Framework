@@ -29,9 +29,9 @@ namespace Birko.Data.Tenant.Tests;
 /// on exit, so the innermost explicit scope wins. Restoring is what keeps the next loop iteration from
 /// being left narrowed.</para>
 ///
-/// <para><b>Deliberately NOT fixed here:</b> when <c>WithAllTenants</c> is the innermost scope, reads still
-/// widen while item writes still narrow. That disagreement is TASK-127's open decision, not this defect;
-/// the tests at the bottom pin it as a <i>baseline</i> so the decision has something to move from.</para>
+/// <para><b>Not this defect:</b> when <c>WithAllTenants</c> is the innermost scope over a tenant, reads widen
+/// while writes do not. TASK-127 decided that is the contract (the user, 2026-10-15 and 2026-12-01); the tests
+/// at the bottom assert it, and <c>TenantWriteGuardStoredRowTests</c> covers the write side in full.</para>
 /// </summary>
 public class NestedTenantScopeTests
 {
@@ -206,14 +206,13 @@ public class NestedTenantScopeTests
              .Name.Should().Be("edited");
     }
 
-    // ── Baseline for TASK-127 — current behaviour, NOT asserted as desired ────────────────────
+    // ── TASK-127, decided: WithAllTenants over a tenant widens reads, never writes ─────────────
 
     [Fact]
-    public void BASELINE_with_WithAllTenants_innermost_reads_widen_while_item_writes_do_not()
+    public void With_WithAllTenants_innermost_over_a_tenant_reads_widen_while_item_writes_do_not()
     {
-        // Pins today's behaviour so TASK-127 has a baseline to move from. This asymmetry is the open
-        // DECISION, not the defect fixed here — do not read this test as endorsing it. If TASK-127
-        // resolves the other way, this test is expected to change with it.
+        // The contract TASK-127 settled (the user, 2026-10-15): this asymmetry is deliberate. A tenant from a
+        // request plus an admin scope must not add up to a cross-tenant write. Do not "tidy" it.
         var ctx = new TenantContext();
         var store = ThreeTenantStore();
         var wrapper = new TenantBulkStoreWrapper<InMemoryStore<Doc>, Doc>(store, ctx);
@@ -235,10 +234,10 @@ public class NestedTenantScopeTests
     }
 
     [Fact]
-    public void BASELINE_an_ambient_tenant_plus_WithAllTenants_still_widens_reads()
+    public void An_ambient_tenant_plus_WithAllTenants_widens_reads()
     {
         // The other half of TASK-127: the tenant arrives from middleware via SetTenant rather than
-        // WithTenant, so this fix does not touch it and must not be assumed to.
+        // WithTenant. Reads widen here by design; writes do not (TenantWriteGuardStoredRowTests).
         var ctx = new TenantContext();
         ctx.SetTenant(TenantA, "a");
         var wrapper = new TenantBulkStoreWrapper<InMemoryStore<Doc>, Doc>(ThreeTenantStore(), ctx);

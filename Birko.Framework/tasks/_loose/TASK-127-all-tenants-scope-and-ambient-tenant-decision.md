@@ -4,7 +4,7 @@ id: TASK-127
 # dashboard. Related to EPIC-017 in substance; see the body. Same convention as TASK-059 and TASK-106.
 parent: null
 feature: null
-status: todo
+status: done
 priority: P2
 assignee: human
 created: 2026-07-31
@@ -107,6 +107,49 @@ more safely: admin code that writes into another tenant nests `WithTenant(target
 each write is checked and stamped against a named tenant. It would also have to answer what option 1 avoids (may it
 re-home a row, which tenant a create is stamped with, whether it is allowed inside a request). Adding it later is not
 breaking; removing it would be. Document the nested `WithTenant` idiom where the decision is documented.
+
+## Decision, clarified (2026-12-01, the user): filtered writes follow item writes
+
+Found while implementing. The 2026-10-15 text names *item* writes, but the bulk wrappers' filtered
+`Update(filter, action)`, `Update(filter, PropertyUpdate)` and `Delete(filter)` built their scope with `TenantFilter`,
+the read filter. So inside `WithAllTenants` with a tenant set, they reached every tenant. The user first chose to scope
+them to the ambient tenant. After the close-gate review showed that `Count(x)` and `Delete(x)` in one block would then
+disagree (every tenant counted, one deleted, success reported), the user chose to **refuse** them there instead
+(2026-12-01). Not breaking, measured: every Symbio `WithAllTenants` caller outside `MediaEndpoints` is a background job
+with no tenant set (unchanged), and `MediaEndpoints` only reads.
+
+## Outcome (2026-12-01)
+
+- `PreserveStoredTenant` (both wrappers) skips only when no tenant is set, so with a tenant set an owner cannot re-home
+  a row inside `WithAllTenants`.
+- New `TenantWriteFilter(operation, filter)` (both wrappers): inside `WithAllTenants` with a tenant set it throws the
+  new `AmbiguousTenantWriteException` (`InvalidOperationException`; `Operation`, `EntityType`, `AmbientTenantGuid`; the
+  message names nesting `WithTenant`). Otherwise it is `TenantFilter`, so an override of `TenantFilter` still applies.
+  The six filtered writes in `TenantBulkStoreWrapper` / `AsyncTenantBulkStoreWrapper` use it.
+- Docs that said otherwise now match: the `TenantFilter` comment and the `SetTenantGuidIfNeeded` summary in both
+  wrappers, `NestedTenantScopeTests`' BASELINE tests (renamed as decided behaviour), and `TenantSyncProvider`'s
+  cross-tenant idiom (with tenant-wrapped stores, set the tenant with `WithTenantAsync(u, …)`).
+- The nested `WithTenant`-inside-`WithAllTenants` idiom is documented on `ITenantContext.WithAllTenants`, in
+  `Birko.Data.Tenant/CLAUDE.md`, and in `CLAUDE.md` § Recent Updates (which was over budget, so TASK-1002's entry rolled
+  into CHANGELOG.md).
+- Tests (`TenantWriteGuardStoredRowTests`):
+  - Red before the change: 4 re-home tests (sync, async, bulk, async bulk).
+  - Refusal tests (Permissive and Strict, async; every filtered operation; no row touched) proven red by removing the
+    throw.
+  - Pins of behaviour that stays: reads widen; a foreign row is still refused; the nested idiom writes into the target
+    tenant, item and filtered; with no tenant, a row can be moved and filtered writes span every tenant.
+  - `Birko.Data.Tenant.Tests` passes 116/116. The suites of every importer pass: Composition, SQL, SQL.Caching,
+    SQL.ViewModel, Sync.Tenant, Sync.RavenDB (live, after restarting a stopped RavenDB container), EventBus.Tenant,
+    Security.AspNetCore, Security.Grants.
+- Close-gate review (code-review, medium), 8 findings:
+  - Fixed: the narrowing (now a refusal, the user's call); the bypassed `TenantFilter` override (gone with the
+    narrowing); the stale sync-provider docs; the BASELINE tests; the `SetTenantGuidIfNeeded` summaries.
+  - Kept: a re-home attempt is silently undone rather than refused, as TASK-114 designed it everywhere else (its tests
+    pin the silent restore). One rule in and out of the scope.
+  - Superseded: the async filtered-write test gap, since those tests now assert refusal.
+  - Filed: the pre-existing `Operation == "read"` on a Strict filtered-write refusal, as [[TASK-1034]].
+- Still open: `/specs regen tenant-isolation`, so the spec's "does not widen item writes" scenario records this
+  decision rather than a contradiction. Batched with the other regens, as the 2026-10-15 decision said.
 
 ## Not to be picked up by `/fix-next`
 

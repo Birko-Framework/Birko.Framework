@@ -148,7 +148,10 @@ public class TenantSyncProvider<TStore, T, TKnowledge> : ISyncProvider
     /// family has already paid for guessing here once (the <c>X-Tenant-Id</c>-vs-<c>tenant_id</c> guard,
     /// SH-H048). The deliberate cross-tenant caller says so by wrapping the call in
     /// <see cref="ITenantContext.WithAllTenantsAsync(Func{Task})"/>, under which the explicit option wins —
-    /// that is the per-tenant admin loop.</para>
+    /// that is the per-tenant admin loop. ⚠ If the sync's stores are themselves tenant-wrapped
+    /// (<c>Birko.Data.Tenant</c>), that scope over an ambient tenant <i>t</i> does not let them write into <i>u</i>
+    /// (TASK-127: it widens reads only), so set the tenant instead: <c>WithTenantAsync(u, …)</c>, alone or nested
+    /// inside <c>WithAllTenantsAsync</c>, makes the ambient tenant and the option agree.</para>
     /// <para><b>No tenant from either source throws</b> for a tenant-scoped entity type, instead of syncing
     /// every tenant. An entity type with no <c>TenantGuid</c> property is not tenant-scoped and is
     /// unaffected (there is no tenant to scope it by), matching <see cref="BelongsToTenant"/>'s allow-all

@@ -104,19 +104,19 @@ public class AsyncTenantBulkStoreWrapper<TStore, T> : AsyncTenantStoreWrapper<TS
     public async Task UpdateAsync(Expression<Func<T, bool>> filter, Action<T> updateAction, CancellationToken cancellationToken = default)
     {
         RequireCallerFilter(filter, "update");
-        await _innerStore.UpdateAsync(TenantFilter(filter).Filter()!, updateAction, cancellationToken);
+        await _innerStore.UpdateAsync(TenantWriteFilter("update", filter).Filter()!, updateAction, cancellationToken);
     }
 
     public async Task UpdateAsync(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates, CancellationToken cancellationToken = default)
     {
         RequireCallerFilter(filter, "update");
-        await _innerStore.UpdateAsync(TenantFilter(filter).Filter()!, updates, cancellationToken);
+        await _innerStore.UpdateAsync(TenantWriteFilter("update", filter).Filter()!, updates, cancellationToken);
     }
 
     public async Task DeleteAsync(Expression<Func<T, bool>> filter, CancellationToken cancellationToken = default)
     {
         RequireCallerFilter(filter, "delete");
-        await _innerStore.DeleteAsync(TenantFilter(filter).Filter()!, cancellationToken);
+        await _innerStore.DeleteAsync(TenantWriteFilter("delete", filter).Filter()!, cancellationToken);
     }
 
     // SH-M337 (TASK-161): the caller's filter is checked BEFORE the tenant predicate is added to it. Afterwards a null
