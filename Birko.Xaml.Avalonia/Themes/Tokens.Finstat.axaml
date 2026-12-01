@@ -43,6 +43,8 @@
       <Color x:Key="BColorInfoLight">#D7EEF9</Color>
       <Color x:Key="BColorInfoText">#33708C</Color>
       <Color x:Key="BColorPrimary">#25BA7A</Color>
+      <Color x:Key="BColorPrimaryAlphaBg">#1425BA7A</Color>
+      <Color x:Key="BColorPrimaryAlphaBorder">#4C25BA7A</Color>
       <Color x:Key="BColorPrimaryHover">#33DB93</Color>
       <Color x:Key="BColorPrimaryLight">#D7F3E6</Color>
       <Color x:Key="BColorPrimaryText">#18794F</Color>

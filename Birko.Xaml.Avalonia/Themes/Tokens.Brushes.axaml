@@ -35,6 +35,8 @@
   <SolidColorBrush x:Key="BColorInfoLightBrush" Color="{DynamicResource BColorInfoLight}" />
   <SolidColorBrush x:Key="BColorInfoTextBrush" Color="{DynamicResource BColorInfoText}" />
   <SolidColorBrush x:Key="BColorPrimaryBrush" Color="{DynamicResource BColorPrimary}" />
+  <SolidColorBrush x:Key="BColorPrimaryAlphaBgBrush" Color="{DynamicResource BColorPrimaryAlphaBg}" />
+  <SolidColorBrush x:Key="BColorPrimaryAlphaBorderBrush" Color="{DynamicResource BColorPrimaryAlphaBorder}" />
   <SolidColorBrush x:Key="BColorPrimaryHoverBrush" Color="{DynamicResource BColorPrimaryHover}" />
   <SolidColorBrush x:Key="BColorPrimaryLightBrush" Color="{DynamicResource BColorPrimaryLight}" />
   <SolidColorBrush x:Key="BColorPrimaryTextBrush" Color="{DynamicResource BColorPrimaryText}" />
