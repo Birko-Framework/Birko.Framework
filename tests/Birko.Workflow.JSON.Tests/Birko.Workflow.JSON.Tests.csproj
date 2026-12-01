@@ -32,4 +32,10 @@
   <Import Project="..\..\Birko.Workflow\Birko.Workflow.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Workflow.JSON\Birko.Workflow.JSON.projitems" Label="Shared" />
 
+  <ItemGroup>
+    <!-- TASK-446: the workflow instance store contract every backend runs. -->
+    <Compile Include="../Shared/TestSupport/TestTempDirectory.cs" Link="Shared/TestTempDirectory.cs" />
+    <Compile Include="../Shared/WorkflowInstanceStoreContract/WorkflowInstanceStoreContract.cs" Link="Shared/WorkflowInstanceStoreContract.cs" />
+  </ItemGroup>
+
 </Project>

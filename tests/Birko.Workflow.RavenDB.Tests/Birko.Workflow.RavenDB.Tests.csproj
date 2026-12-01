@@ -32,4 +32,9 @@
   <Import Project="..\..\Birko.Workflow\Birko.Workflow.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Workflow.RavenDB\Birko.Workflow.RavenDB.projitems" Label="Shared" />
 
+  <ItemGroup>
+    <!-- TASK-446: the workflow instance store contract every backend runs. -->
+    <Compile Include="../Shared/WorkflowInstanceStoreContract/WorkflowInstanceStoreContract.cs" Link="Shared/WorkflowInstanceStoreContract.cs" />
+  </ItemGroup>
+
 </Project>

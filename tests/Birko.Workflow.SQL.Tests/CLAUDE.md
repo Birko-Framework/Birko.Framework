@@ -17,11 +17,17 @@ Unit tests for the Birko.Workflow.SQL project - SQL-based workflow engine persis
 
 ## Test Structure
 - `Models/WorkflowInstanceModelTests.cs` - WorkflowInstance model tests
+- `SqlWorkflowInstanceStoreContractTests.cs` - TASK-446: the shared store contract
+  (`tests/Shared/WorkflowInstanceStoreContract/`) on SQLite offline and on PostgreSQL, MySQL and SQL Server when
+  `BIRKO_PG_HOST` / `BIRKO_MYSQL_HOST` / `BIRKO_MSSQL_HOST` are set (`BIRKO_REQUIRE_LIVE` fails a missing one). The
+  live classes run in this process's database (`LiveDatabase.props`) and drop and recreate the table around each fact.
+  The other six workflow backends' test projects bind the same contract.
 
 ## Dependencies
 - Birko.Workflow.SQL (via .projitems) - SQL workflow stores
 - Birko.Workflow (via .projitems) - workflow engine abstractions
 - Birko.Data.SQL, Birko.Data.SQL.View (via .projitems) - SQL data access
+- Birko.Data.SQL.SqLite, .PostgreSQL, .MySQL, .MSSql, Birko.Data.ViewModel, Birko.Data.SQL.ViewModel, Birko.Helpers (via .projitems) - the providers the contract runs on
 - Birko.Data.Core, Birko.Data.Stores, Birko.Data.Repositories, Birko.Data.Patterns (via .projitems) - data layer
 - Birko.Rules, Birko.Models, Birko.Models.Contracts (via .projitems)
 - Birko.Contracts, Birko.Time, Birko.Configuration (via .projitems) - core contracts

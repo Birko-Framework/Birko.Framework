@@ -30,4 +30,9 @@
   <Import Project="..\..\Birko.Workflow\Birko.Workflow.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Workflow.MongoDB\Birko.Workflow.MongoDB.projitems" Label="Shared" />
 
+  <ItemGroup>
+    <!-- TASK-446: the workflow instance store contract every backend runs. -->
+    <Compile Include="../Shared/WorkflowInstanceStoreContract/WorkflowInstanceStoreContract.cs" Link="Shared/WorkflowInstanceStoreContract.cs" />
+  </ItemGroup>
+
 </Project>

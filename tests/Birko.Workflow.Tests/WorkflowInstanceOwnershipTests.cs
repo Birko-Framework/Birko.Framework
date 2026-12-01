@@ -25,8 +25,8 @@ namespace Birko.Workflow.Tests;
 /// the overwrite happens with default values and nothing throws. Silent cross-workflow data loss.
 /// </para>
 /// <para>
-/// This file tests the producer; <c>JsonWorkflowInstanceStoreOwnershipTests</c> proves the observed
-/// state end to end through a real store, and the source scan below proves all seven backends call it.
+/// This file tests the producer; <c>WorkflowInstanceStoreContract</c> (TASK-446) proves the observed
+/// state end to end through every backend's store, and the source scan below proves all seven call it.
 /// </para>
 /// </remarks>
 public class WorkflowInstanceOwnershipTests
@@ -114,6 +114,12 @@ public class WorkflowInstanceOwnershipTests
     /// statement and SEVEN call sites, one per backend, in seven separate repos. Nothing in the type
     /// system makes a backend call it, and six of the seven cannot be reached offline, so this scan is
     /// the only thing that fails when a backend is added or edited without the guard.
+    /// <para>
+    /// TASK-446: every backend now runs <c>WorkflowInstanceStoreContract</c> (tests/Shared), which asserts
+    /// the refused save and the scoped reads on the rows themselves, JSON, XML and SQLite offline and the
+    /// rest on live servers. The scan is KEPT anyway: the contract runs only for a backend someone bound
+    /// to it, so an eighth backend with no binding is caught here and nowhere else.
+    /// </para>
     /// </summary>
     [Fact]
     public void Every_backend_SaveAsync_calls_the_guard_and_none_reassigns_WorkflowName()
