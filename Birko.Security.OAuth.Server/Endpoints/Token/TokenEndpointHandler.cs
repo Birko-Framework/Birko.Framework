@@ -151,6 +151,55 @@ public class TokenEndpointHandler
         return await IssueTokenPairAsync(client.ClientId, subject, granted, extra, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Ends the one session a client's refresh token belongs to (TASK-678): a logout that leaves the same user's other
+    /// sessions with the client alone, unlike <see cref="IRefreshTokenStore.RevokeFamilyAsync"/>. The token is given as the
+    /// client holds it; the server hashes it as the <c>refresh_token</c> grant does, so no caller copies the stored format.
+    /// </summary>
+    /// <param name="clientId">The client the token was issued to.</param>
+    /// <param name="refreshToken">The refresh token's plaintext.</param>
+    /// <returns>
+    /// <c>true</c> when a live session was ended. <c>false</c> when nothing was: the token is unknown, empty, expired,
+    /// another client's, or already revoked, including one a refresh rotated (so the session may live on under its
+    /// successor, which this cannot find), or a refresh claimed it at the same moment. The host decides what to tell the
+    /// user; an RFC 7009 endpoint would answer the same either way (§2.2).
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// The token is claimed first (<see cref="IRefreshTokenStore.TryRevokeAsync"/>), so a logout and a refresh racing on one
+    /// token cannot both win, then its record is <b>deleted</b> (the user's decision, 2026-12-01). A later refresh with the
+    /// logged-out token, from another tab or a timer that still holds it, finds no record and is an ordinary
+    /// <c>invalid_grant</c>; a merely revoked record would read as a replay there and revoke every session of the user
+    /// (CR-L350). A logout repeated is a no-op for the same reason.
+    /// </para>
+    /// <para>
+    /// The caller is trusted, as for <see cref="IssueForSubjectAsync"/>: no client secret is checked, because the server's
+    /// own host calls it. Never expose this as an endpoint as is; an RFC 7009 <c>/revoke</c> endpoint must authenticate
+    /// the client first.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentException"><paramref name="clientId"/> is null or empty.</exception>
+    public async Task<bool> RevokeRefreshTokenAsync(string clientId, string refreshToken, CancellationToken ct = default)
+    {
+        if (string.IsNullOrEmpty(clientId)) throw new ArgumentException("A client id is required.", nameof(clientId));
+        if (string.IsNullOrEmpty(refreshToken)) return false;
+
+        var record = await _refreshes.GetByHashAsync(ClientSecretHasher.Hash(refreshToken), ct).ConfigureAwait(false);
+        if (record == null
+            || record.Revoked
+            || record.ExpiresAt <= _clock.UtcNow
+            || !string.Equals(record.ClientId, clientId, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        // Claim it first: a refresh that won the race keeps the pair it issued, and this reports false.
+        if (!await _refreshes.TryRevokeAsync(record, ct).ConfigureAwait(false)) return false;
+
+        await _refreshes.DeleteAsync(record, ct).ConfigureAwait(false);
+        return true;
+    }
+
     private async Task<OAuthClient> AuthenticateClientAsync(TokenRequest request, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(request.ClientId))

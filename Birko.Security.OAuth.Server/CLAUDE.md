@@ -107,6 +107,17 @@ var tokens = await oauthServer.Token.IssueForSubjectAsync(
   property. A registered claim (`sub`, `client_id`, `iss`, `scope`, `aud`, `exp`, `iat`, `nbf`, `jti`) is refused.
 - No client secret is checked: the host asserts the sign-in. Never expose it as an endpoint.
 
+**Logout of one session (TASK-678):** `TokenEndpointHandler.RevokeRefreshTokenAsync(clientId, refreshToken)` ends the
+session the client's refresh token belongs to, by its plaintext (the server hashes it), and leaves the user's other
+sessions with that client alone, unlike `IRefreshTokenStore.RevokeFamilyAsync`.
+- It claims the token (`TryRevokeAsync`, so a racing refresh cannot also win) and then **deletes** the record (the
+  user's decision): a stale copy refreshed later, from another tab or a timer, is a plain `invalid_grant`. A revoked
+  record would read as a replay there and sign the user out everywhere (CR-L350).
+- It returns `true` when a live session was ended and `false` otherwise: unknown, empty, expired, another client's, or
+  already revoked, which includes a token a refresh rotated, whose successor the call cannot find. An RFC 7009 endpoint
+  would answer the same either way (§2.2).
+- Trusted like `IssueForSubjectAsync`: no client secret is checked, so a `/revoke` endpoint must authenticate the client.
+
 ### Shaping a client_credentials token (TASK-520)
 
 `TokenEndpointHandler.ShapeClientCredentialsToken` sets the subject and extra claims of a `client_credentials` access

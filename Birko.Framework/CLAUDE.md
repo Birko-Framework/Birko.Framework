@@ -296,6 +296,11 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### The OAuth server can log out one session by its refresh token (2026-12-01)
+[[TASK-678]], for DraCode's `/auth/logout`. `TokenEndpointHandler.RevokeRefreshTokenAsync(clientId, refreshToken)` ends
+that one session, hashing the token itself, and leaves the user's other sessions alone (`RevokeFamilyAsync` signs out
+every device). It claims and then deletes the record (the user's choice), so a stale copy refreshed later is a plain
+invalid grant, not a replay that signs out everywhere. Returns whether a live session ended. Trusted host call.
 ### A string owner is matched against the user's subject, so GitHub and API-key users own their data (2026-12-01)
 [[TASK-1035]], from DraCode's report. `user.CanAccess(string owner)` compared `UserGuid?.ToString("D")`, which is null for
 a subject that is not a Guid, so every GitHub sign-in (`github:4242`) and API key (`service:ci`) was answered 404 on its
