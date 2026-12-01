@@ -110,7 +110,7 @@ namespace Birko.Data.MongoDB.Stores
         protected override void DestroyCore()
         {
             if (Client == null) return;
-            var collectionName = typeof(T).Name;
+            var collectionName = Birko.Data.Models.StorageName.Of(typeof(T));   // TASK-1024: the name the store writes under
             Client.DropCollection<T>(collectionName);
         }
 

@@ -55,11 +55,11 @@ namespace Birko.Data.MongoDB
         /// Gets a MongoDB collection for the specified type.
         /// </summary>
         /// <typeparam name="T">The type of document in the collection.</typeparam>
-        /// <param name="collectionName">Optional collection name. If not provided, uses the type name.</param>
+        /// <param name="collectionName">Optional collection name. If not provided, <see cref="Birko.Data.Models.StorageName.Of"/>: the type's BCL <c>[Table]</c> name, else its class name (TASK-1024).</param>
         /// <returns>A MongoDB collection.</returns>
         public IMongoCollection<T> GetCollection<T>(string? collectionName = null)
         {
-            var name = collectionName ?? typeof(T).Name;
+            var name = collectionName ?? Birko.Data.Models.StorageName.Of(typeof(T));
             return Database.GetCollection<T>(name);
         }
 
@@ -100,7 +100,7 @@ namespace Birko.Data.MongoDB
         /// <param name="collectionName">Optional collection name.</param>
         public void DropCollection<T>(string? collectionName = null)
         {
-            var name = collectionName ?? typeof(T).Name;
+            var name = collectionName ?? Birko.Data.Models.StorageName.Of(typeof(T));
             Database.DropCollection(name);
         }
 

@@ -4,6 +4,14 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-28 — A SQLite read off WAL no longer answers empty for a table with rows
+
+[[TASK-942]], from DraCode's report. On the rollback journal (`JournalMode = "DELETE"` or null, or where WAL does not
+engage), a pooled handle with a stale schema image reported "no such table" for a table with rows while another
+connection held the lock, and reads and counts answered empty / 0 (measured, sync and async). Outside a transaction
+they now run once more on an unpooled connection (`CreateSchemaFreshConnection`, SQLite only) and answer empty only
+when the table is missing there too. WAL, the default, was never affected.
+
 ## 2026-11-28 — OAuth server stores over any store factory, with a one-winner update on every backend
 
 [[TASK-1013]], asked for by DraCode. `services.AddOAuthServerStores(factory)` builds the five OAuth stores over any

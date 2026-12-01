@@ -54,6 +54,15 @@ var response = Client.Search<Product>(s => s
 );
 ```
 
+## Index names
+
+⚠ **Breaking (TASK-1024, 2026-12-01).** A type's index is `{Settings.Name}_{name}`, sanitized, where `name` is an
+explicit `IndexSettings` entry for the type if there is one, else its BCL `[Table("name")]`
+(`System.ComponentModel.DataAnnotations.Schema`) as on SQL, else its class name (`Birko.Data.Models.StorageName.Of`).
+Before, the fallback was always the class name, so documents a `[Table]` type wrote earlier sit in the class-named index
+and read as empty now: reindex them, or add an `IndexSettings` entry with the old name. A `[Table]` that names a schema gives `schema.name`. Only the BCL attribute is read: Birko.Data.SQL's own `Table` attribute and fluent table registrations are not, so a model named only through them keeps its class name here. On-the-fly views
+resolve their source index without the `Settings.Name` prefix or `IndexSettings`, a known mismatch (TASK-1036).
+
 ## API Reference
 
 ### Stores

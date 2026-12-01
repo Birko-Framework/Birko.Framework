@@ -368,7 +368,7 @@ namespace Birko.Data.MongoDB.Stores
         {
             if (Client != null)
             {
-                var collectionName = typeof(T).Name;
+                var collectionName = Birko.Data.Models.StorageName.Of(typeof(T));   // TASK-1024: the name the store writes under
                 await Task.Run(() => Client.DropCollection<T>(collectionName), ct);
             }
         }

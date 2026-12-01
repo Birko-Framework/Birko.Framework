@@ -68,10 +68,10 @@ public static class LocalizationMongoIndexes
     {
         ArgumentNullException.ThrowIfNull(store);
         await store.InitAsync(ct).ConfigureAwait(false);
-        await EnsureOnAsync(store.Client, typeof(TTranslation).Name, ct).ConfigureAwait(false);
+        await EnsureOnAsync(store.Client, Birko.Data.Models.StorageName.Of(typeof(TTranslation)), ct).ConfigureAwait(false);
     }
 
-    // The stores name a collection after the model type (MongoDBClient.GetCollection<T>()).
+    // The stores name a collection by StorageName.Of: the model's [Table] name, else its type name (TASK-1024).
     private static async Task EnsureOnAsync(Birko.Data.MongoDB.MongoDBClient? client, string collection, CancellationToken ct)
     {
         if (client == null)

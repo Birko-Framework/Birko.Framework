@@ -83,7 +83,8 @@ public class MongoSyncKnowledgeItem : AbstractModel, ISyncKnowledgeItem
 
     // CR-L215: the decorative `CollectionName => "SyncKnowledge"` property was removed. It never
     // affected where documents live — the base store resolves the collection via
-    // MongoDBClient.GetCollection<T>() → `collectionName ?? typeof(T).Name`, so these documents live in
+    // MongoDBClient.GetCollection<T>() → `collectionName ?? StorageName.Of(typeof(T))` ([Table] name, else the class
+    // name; TASK-1024), and this model has no [Table], so these documents live in
     // a collection named "MongoSyncKnowledgeItem". The property was purely misleading (and the CLAUDE.md
     // claim that it targets the collection was wrong). Wiring it through was deliberately not done: that
     // would silently relocate existing data from "MongoSyncKnowledgeItem" to "SyncKnowledge". Contrast

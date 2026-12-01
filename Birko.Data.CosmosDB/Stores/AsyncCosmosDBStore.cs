@@ -121,7 +121,7 @@ public class AsyncCosmosDBStore<T>
         _settings = settings ?? new Settings();
         _settings.RequireAddressablePartitionKeyPath();
         _databaseName = databaseName;
-        _containerName = containerName ?? typeof(T).Name;
+        _containerName = containerName ?? Birko.Data.Models.StorageName.Of(typeof(T));   // TASK-1024
 
         _cosmosClient = new CosmosClient(connectionString, _settings.GetCosmosClientOptions());
     }
@@ -172,7 +172,7 @@ public class AsyncCosmosDBStore<T>
 
         _settings.RequireAddressablePartitionKeyPath();
         _databaseName = _settings.Name;
-        _containerName = !string.IsNullOrWhiteSpace(_settings.UserName) ? _settings.UserName : typeof(T).Name;
+        _containerName = !string.IsNullOrWhiteSpace(_settings.UserName) ? _settings.UserName : Birko.Data.Models.StorageName.Of(typeof(T));   // TASK-1024
 
         if (!string.IsNullOrWhiteSpace(_settings.Password))
         {
@@ -805,7 +805,7 @@ public class AsyncCosmosDBStore<T>
         _database = dbResponse.Database;
 
         var containerResponse = await _database.CreateContainerIfNotExistsAsync(
-            _containerName ?? typeof(T).Name,
+            _containerName ?? Birko.Data.Models.StorageName.Of(typeof(T)),
             _settings?.EffectivePartitionKeyPath ?? "/id",
             cancellationToken: ct
         );

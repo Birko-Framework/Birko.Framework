@@ -22,6 +22,6 @@ internal static class ElasticSearchViewIndexResolver
             return definition.Name!.ToLowerInvariant();
         }
 
-        return definition.PrimarySource.Name.ToLowerInvariant();
+        return Birko.Data.Models.StorageName.Of(definition.PrimarySource).ToLowerInvariant();   // TASK-1024
     }
 }

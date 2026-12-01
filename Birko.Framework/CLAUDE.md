@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### MongoDB, Cosmos DB and Elasticsearch name a [Table] type by its table name, as SQL does — breaking (2026-12-01)
+[[TASK-1024]], the user's choice: on by default. A type carrying the BCL `[Table("name")]` is stored under that name on
+MongoDB, Cosmos DB and Elasticsearch (`{prefix}_name`), not its class name, so a model has one name on every backend (the
+OAuth stores: `oauth_clients`). One resolver, `Birko.Data.Models.StorageName.Of`, serves the stores, views and index
+helpers; a schema gives `schema.name`; an explicit name (Mongo collection, Cosmos container, ES `IndexSettings`) wins. **Breaking:** data a
+`[Table]` type wrote earlier under its class name reads as empty; no consumer has such data (checked). RavenDB unchanged.
 ### The OAuth server can log out one session by its refresh token (2026-12-01)
 [[TASK-678]], for DraCode's `/auth/logout`. `TokenEndpointHandler.RevokeRefreshTokenAsync(clientId, refreshToken)` ends
 that one session, hashing the token itself, and leaves the user's other sessions alone (`RevokeFamilyAsync` signs out
@@ -381,12 +387,6 @@ comparer and matched exactly, so reads, counts, filtered updates and deletes tou
 (measured on SQLite, PostgreSQL, MySQL and SQL Server). It now renders one exact case-insensitive match per value (the
 form `string.Equals(…, OrdinalIgnoreCase)` uses); `StringComparer.Ordinal` stays the exact `IN`, and a culture or custom
 comparer is refused by name. A list past the parameter limit is split with duplicates dropped ignoring case.
-### A SQLite read off WAL no longer answers empty for a table with rows (2026-11-28)
-[[TASK-942]], from DraCode's report. On the rollback journal (`JournalMode = "DELETE"` or null, or where WAL does not
-engage), a pooled handle with a stale schema image reported "no such table" for a table with rows while another
-connection held the lock, and reads and counts answered empty / 0 (measured, sync and async). Outside a transaction
-they now run once more on an unpooled connection (`CreateSchemaFreshConnection`, SQLite only) and answer empty only
-when the table is missing there too. WAL, the default, was never affected.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

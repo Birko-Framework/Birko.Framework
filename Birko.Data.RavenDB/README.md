@@ -49,6 +49,12 @@ using (var session = Store.OpenSession())
 }
 ```
 
+## Collection names
+
+RavenDB names a type's collection by its own convention (the pluralized class name), and does **not** read the BCL
+`[Table]` attribute, unlike MongoDB, Cosmos DB and Elasticsearch since TASK-1024. A known difference, kept on purpose:
+the collection name is part of every document id, so renaming it would orphan every existing document.
+
 ## API Reference
 
 ### Stores

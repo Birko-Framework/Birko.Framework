@@ -95,7 +95,8 @@ namespace Birko.Data.ElasticSearch.Stores
                 throw new InvalidOperationException("Settings.Name cannot be empty");
             }
 
-            string indexName = settings.IndexSettings?.FirstOrDefault(x => x.TypeName == type.FullName)?.Name ?? type.Name;
+            // TASK-1024: explicit IndexSettings win; otherwise the type's [Table] name, else its class name (StorageName.Of).
+            string indexName = settings.IndexSettings?.FirstOrDefault(x => x.TypeName == type.FullName)?.Name ?? Birko.Data.Models.StorageName.Of(type);
             return SanitizeIndexName($"{settings.Name}_{indexName}");
         }
 

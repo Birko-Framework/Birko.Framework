@@ -59,7 +59,8 @@ public class ElasticJobDescriptorModel : AbstractModel, ILoadable<JobDescriptor>
     public string? MetadataJson { get; set; }
 
     // CR-L023: removed the unused, misleading `IndexName = "background-jobs"` const — the real index is
-    // derived by AsyncElasticSearchStore.GetIndexName() from Settings.IndexSettings / typeof(T).Name,
+    // derived by AsyncElasticSearchStore.GetIndexName() from Settings.IndexSettings, else StorageName.Of(typeof(T))
+    // ([Table] name, else the class name; TASK-1024),
     // never from a model constant.
 
     public JobDescriptor ToDescriptor()

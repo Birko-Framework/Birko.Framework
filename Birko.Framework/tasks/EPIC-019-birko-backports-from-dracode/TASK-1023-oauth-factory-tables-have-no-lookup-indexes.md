@@ -41,3 +41,10 @@ table on SQL (and on MongoDB, which also creates indexes from declarations where
 ## Human test plan
 
 N/A — fully covered by automated tests.
+
+## Decision (2026-12-01, the user): a store-factory index capability
+
+Chosen over a backend-neutral `[Indexed]` attribute read by SQL alone. A new store-factory capability ensures
+`IndexDefinition`s through each backend's existing `IIndexManager`, resolving the type's table, collection or index name
+itself. The OAuth stores declare their indexes and ensure them, so SQL, MongoDB, Cosmos DB and Elasticsearch all get
+them. Done after [[TASK-1024]], whose one name resolver this capability uses for the NoSQL scope.

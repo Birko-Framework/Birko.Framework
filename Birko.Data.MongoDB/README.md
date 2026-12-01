@@ -44,6 +44,16 @@ var filter = Builders<Customer>.Filter.Eq(x => x.Email, "john@example.com");
 var results = collection.Find(filter).ToList();
 ```
 
+## Collection names
+
+⚠ **Breaking (TASK-1024, 2026-12-01).** A type's collection is named by its BCL `[Table("name")]`
+(`System.ComponentModel.DataAnnotations.Schema`) when it carries one, as on SQL, and by its class name otherwise; an
+explicit `collectionName` passed to `MongoDBClient` still wins. Before, it was always the class name, so data a type with
+`[Table]` wrote earlier sits in the class-named collection and reads as empty now: rename the collection
+(`db.<ClassName>.renameCollection("<name>")`) or configure the old name explicitly. The stores, `Destroy`, the view
+translator and the localization index helper all use the one resolver, `Birko.Data.Models.StorageName.Of(type)`.
+A `[Table]` that names a schema gives `schema.name`. Only the BCL attribute is read: Birko.Data.SQL's own `Table` attribute and fluent table registrations are not, so a model named only through them keeps its class name here.
+
 ## API Reference
 
 ### Stores

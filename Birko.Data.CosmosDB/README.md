@@ -27,9 +27,16 @@ var settings = new Birko.Data.CosmosDB.Stores.Settings
 {
     Location = "AccountEndpoint=https://myaccount.documents.azure.com:443/;AccountKey=...",
     Name = "MyDatabase",       // database name
-    UserName = "MyContainer"   // container name (optional, defaults to type name)
+    UserName = "MyContainer"   // container name (optional, defaults to the type's [Table] name, else its class name)
 };
+```
 
+⚠ **Breaking (TASK-1024, 2026-12-01).** With no container name configured, a type's container is named by its BCL
+`[Table("name")]` when it carries one, as on SQL, else by its class name (`Birko.Data.Models.StorageName.Of`). Before, it
+was always the class name, so documents a `[Table]` type wrote earlier sit in the class-named container and read as
+empty now: move them, or configure the old name as the container name. A `[Table]` that names a schema gives `schema.name`. Only the BCL attribute is read: Birko.Data.SQL's own `Table` attribute and fluent table registrations are not, so a model named only through them keeps its class name here.
+
+```csharp
 var store = new AsyncCosmosDBStore<Customer>();
 store.SetSettings(settings);
 await store.InitAsync();

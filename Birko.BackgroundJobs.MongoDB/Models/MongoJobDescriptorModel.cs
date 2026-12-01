@@ -59,7 +59,8 @@ public class MongoJobDescriptorModel : AbstractModel, ILoadable<JobDescriptor>
     public Guid? ClaimToken { get; set; }
 
     // CR-L027: removed the dead, misleading `[BsonIgnore] CollectionName => "BackgroundJobs"` — the store
-    // resolves the collection via typeof(T).Name ("MongoJobDescriptorModel"), so the property was never
+    // resolves the collection via StorageName.Of(typeof(T)) (no [Table] here, so "MongoJobDescriptorModel"; adding one
+    // would move the jobs to a new, empty collection, TASK-1024), so the property was never
     // read and actively misrepresented the physical collection name.
 
     public JobDescriptor ToDescriptor()

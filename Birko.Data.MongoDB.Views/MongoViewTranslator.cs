@@ -43,7 +43,7 @@ public static class MongoViewTranslator
                     $"A Cross join of '{join.LeftType.Name}' and '{join.RightType.Name}' cannot be a MongoDB view: $lookup joins on keys. Use Inner or LeftOuter.");
             }
 
-            var asField = "_joined_" + foreignCollection;
+            var asField = JoinedAs(join.RightType);
 
             stages.Add(new BsonDocument("$lookup", new BsonDocument
             {
@@ -169,12 +169,16 @@ public static class MongoViewTranslator
     internal static string CheckOwner(AggregateClause aggregate) => "v_" + aggregate.ViewProperty;
 
     /// <summary>
-    /// Returns the MongoDB collection name for a type (uses type name by convention).
+    /// The field a joined source is looked up into. From the class name, not the storage name (TASK-1024 review): two
+    /// joined types may share a [Table] name, which would put both lookups in one field, and a dotted one would nest it.
     /// </summary>
-    public static string GetCollectionName(Type type)
-    {
-        return type.Name;
-    }
+    private static string JoinedAs(Type type) => "_joined_" + type.Name;
+
+    /// <summary>
+    /// The MongoDB collection a type's documents are in: <see cref="Birko.Data.Models.StorageName.Of"/>, the name the
+    /// stores write under (its <c>[Table]</c> name, else its class name; TASK-1024).
+    /// </summary>
+    public static string GetCollectionName(Type type) => Birko.Data.Models.StorageName.Of(type);
 
     /// <summary>
     /// Resolves the full field path, accounting for joined collections.
@@ -190,7 +194,7 @@ public static class MongoViewTranslator
         }
 
         // Otherwise it's from a joined collection
-        var joinedAs = "_joined_" + GetCollectionName(sourceType);
+        var joinedAs = JoinedAs(sourceType);
         return joinedAs + "." + fieldName;
     }
 
