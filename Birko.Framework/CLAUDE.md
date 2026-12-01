@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### The AI file tools' sandbox check follows symlinks and junctions (2026-12-01)
+[[TASK-1038]] (P1), from DraCode's report. `PathHelper.IsPathSafe` compared `GetFullPath` text, so a link inside the
+workspace pointing outside it (`workspace/escape -> C:\Windows`) read as safe, and Birko.AI's read, write, edit, append,
+list and search tools reached outside their sandbox. It now judges the path `ResolveLinks` gives: every link on the way
+followed, a not-yet-existing file by its resolved parent, `..` applied as the OS does. Red first on Windows
+(junctions) and Linux (symlinks).
 ### The OAuth factory stores index what they look up, through a new store-factory capability (2026-12-01)
 [[TASK-1023]], the user's choice of a factory capability. `IIndexingStoreFactory.EnsureIndexesAsync(type, indexes)`
 (Birko.Data.Patterns) creates missing indexes on a type's table or collection, returning failures rather than throwing;
@@ -382,12 +388,6 @@ persists one; opt out with `[NotMapped]`). A filter comparing a char column with
 lambda (so the normalizer does not fold it) parsed `!(1 == 1)`, which matches no row, as "no condition": every row, and
 a whole-table write to the guard. The constant comparison's `true` now goes through `AlwaysTrue(parent)`, as TASK-1012
 did for the other constant branches. The stores always pass a lambda and were not affected.
-### `Update(Table, values)` sets only the columns it is given (2026-11-28)
-[[TASK-217]]. The connector overload `Update(Tables.Table, values, conditions)` and its async twin built the SET list from
-every column of the table while binding only the caller's values, so a partial update threw on an unbound placeholder
-(measured: SQLite; PostgreSQL `42703`). Both now build the SET list and its parameters from `values` alone, each key (a
-property or column name) resolved against the table's metadata; an unknown key, or two keys for one column, is refused
-by name before anything runs. No caller in the framework or the consumers used it.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

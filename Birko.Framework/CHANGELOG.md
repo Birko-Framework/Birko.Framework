@@ -4,6 +4,14 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-28 — `Update(Table, values)` sets only the columns it is given
+
+[[TASK-217]]. The connector overload `Update(Tables.Table, values, conditions)` and its async twin built the SET list from
+every column of the table while binding only the caller's values, so a partial update threw on an unbound placeholder
+(measured: SQLite; PostgreSQL `42703`). Both now build the SET list and its parameters from `values` alone, each key (a
+property or column name) resolved against the table's metadata; an unknown key, or two keys for one column, is refused
+by name before anything runs. No caller in the framework or the consumers used it.
+
 ## 2026-11-28 — A SQL list Contains with OrdinalIgnoreCase matches what C# matches
 
 [[TASK-1017]], found at TASK-1008's spec pass. `list.Contains(x.Col, StringComparer.OrdinalIgnoreCase)` dropped the
