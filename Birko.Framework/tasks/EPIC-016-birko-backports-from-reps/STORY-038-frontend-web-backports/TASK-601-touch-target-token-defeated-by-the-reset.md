@@ -3,7 +3,7 @@ id: TASK-601
 parent: STORY-038
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: verify
+status: done
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P2
 assignee: unassigned
@@ -175,3 +175,5 @@ Headless 253/253 on Chromium and WebKit-mobile. Reps dropped its `.side` `max()`
 var(--b-control-min-height-lg)`) and added a WebKit-lane guard (the three session side buttons at least 44px on both
 axes). That guard fails on Birko.Web main (38.5px) and passes on v0.5.12. The iPhone pass is still to come. Reps'
 TASK-147 criterion "b-button at least 44" stays open with TASK-139.
+
+**Signed off by the user and merged, 2026-12-01:** Birko.Web v0.5.12 (`8ae5188`, tag v0.5.12, local), after the release code review and the user's iPhone pass on Reps (installed app).

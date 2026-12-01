@@ -3,7 +3,7 @@ id: TASK-603
 parent: STORY-038
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: verify
+status: done
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P2
 assignee: unassigned
@@ -156,3 +156,8 @@ but it is not a defect a user can see.
 Reps dropped `#router-outlet { height: 100% }`. All its layout invariants and the TASK-133 pinned-row spec pass on
 WebKit and Chromium. On Birko.Web main, with the same Reps change, the pinned row fails ("Finish" moved 245.2px), so the
 shell rule is load-bearing for Reps. The iPhone pass is still to come.
+
+**Release review (2026-12-01):** `fill` is read when the page connects; setting it later does nothing. Documented in BasePage,
+not changed. The mobile shell giving every slotted child the band is the single-outlet rule, kept.
+
+**Signed off by the user and merged, 2026-12-01:** Birko.Web v0.5.12 (`8ae5188`, tag v0.5.12, local), after the release code review and the user's iPhone pass on Reps (installed app).

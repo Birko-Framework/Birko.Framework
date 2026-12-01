@@ -3,7 +3,7 @@ id: TASK-670
 parent: STORY-038
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: verify
+status: done
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P2
 assignee: unassigned
@@ -102,3 +102,5 @@ Reps removed all eleven copies. It kept each page's display / flex / gap and ses
 placeholder-page keeps only `padding-block`. Headless run 253/253 on Chromium and WebKit-mobile. On WebKit with the
 iPhone 13 profile, the title sits at top=56 left=14 on Today, Settings, Log and Plans, the same as the baseline with the
 copies on main. The "57" above is TASK-089's older measurement. The phone walk is still to come.
+
+**Signed off by the user and merged, 2026-12-01:** Birko.Web v0.5.12 (`8ae5188`, tag v0.5.12, local), after the release code review and the user's iPhone pass on Reps (installed app).

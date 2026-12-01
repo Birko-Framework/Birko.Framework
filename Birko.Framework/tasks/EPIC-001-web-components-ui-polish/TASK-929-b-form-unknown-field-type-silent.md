@@ -2,7 +2,7 @@
 id: TASK-929
 parent: EPIC-001
 feature: null
-status: verify
+status: done
 priority: P3
 assignee: null
 created: 2026-11-15
@@ -63,3 +63,12 @@ are base-crud-page filter definitions, where both are valid filter types.
   `getValues` held `status: ""`.
 - Release tree: backport-smoke 537/537, verify clean, Core / Components / Shell tsc clean.
 - Waits on the v0.5.12 tag (with TASK-601, 603, 670, 604).
+
+**Release review (2026-12-01):** the code review of v0.5.12 found that Symbio's profile form uses `type: 'tel'` (missed by the
+first survey, whose pattern needed `name` and `type` on one line). Under the first version the phone field became an error
+box, and saving a profile would have erased the phone number. Fixed before the tag: the HTML input types (`tel`, `url`,
+`color`, `month`, `week`, `datetime-local`) stay accepted as the text box they were; a field drawn as unknown is not
+validated (`required` on it blocked every submit); the error box has no `role="alert"`. A full rescan of every
+consumer's form-schema files found no other unknown field type. Rows red without the fixes. Birko.Web `31073ec`.
+
+**Signed off by the user and merged, 2026-12-01:** Birko.Web v0.5.12 (`8ae5188`, tag v0.5.12, local), after the release code review.

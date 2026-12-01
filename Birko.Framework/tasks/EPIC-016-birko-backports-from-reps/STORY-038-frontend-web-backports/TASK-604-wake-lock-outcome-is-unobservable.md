@@ -3,7 +3,7 @@ id: TASK-604
 parent: STORY-038
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: verify
+status: done
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P2
 assignee: unassigned
@@ -95,3 +95,8 @@ being tested.
   phone. Release tree: backport-smoke 529/529, verify clean, Core tsc clean.
 - Open, Reps' TASK-165: show the status in a diagnostic reachable from the **installed** app (criteria 1 and 4), and
   perhaps a one-time notice when a session starts and the status is not `held`. Then the human test on the phone.
+
+**Release review (2026-12-01):** a refusal landing after `release()` reported `denied`; it reads `idle` now. `acquire()` during an
+in-flight request read `idle`; it reads `requesting` now. Rows red without the fixes. Birko.Web `31073ec`.
+
+**Signed off by the user and merged, 2026-12-01:** Birko.Web v0.5.12 (`8ae5188`, tag v0.5.12, local), after the release code review and the user's iPhone pass on Reps (installed app).

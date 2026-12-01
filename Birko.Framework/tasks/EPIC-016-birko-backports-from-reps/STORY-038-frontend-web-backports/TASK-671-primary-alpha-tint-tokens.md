@@ -3,7 +3,7 @@ id: TASK-671
 parent: STORY-038
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: verify
+status: done
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P3
 assignee: unassigned
@@ -108,3 +108,5 @@ are derived. Then re-examine the offer card — **as a separate judgement**, not
 - **Push order:** the DesignTokens parity test compares `tokens.json` with the BirkoWeb checkout, so the Framework
   commits carrying 601 / 671 go out with Birko.Web v0.5.12 or after it, never before (against Web main they fail 4 rows).
 
+
+**Signed off by the user and merged, 2026-12-01:** Birko.Web v0.5.12 (`8ae5188`, tag v0.5.12, local), after the release code review.
