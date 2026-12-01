@@ -4,6 +4,14 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-28 — A SQL list Contains with OrdinalIgnoreCase matches what C# matches
+
+[[TASK-1017]], found at TASK-1008's spec pass. `list.Contains(x.Col, StringComparer.OrdinalIgnoreCase)` dropped the
+comparer and matched exactly, so reads, counts, filtered updates and deletes touched too few rows with no exception
+(measured on SQLite, PostgreSQL, MySQL and SQL Server). It now renders one exact case-insensitive match per value (the
+form `string.Equals(…, OrdinalIgnoreCase)` uses); `StringComparer.Ordinal` stays the exact `IN`, and a culture or custom
+comparer is refused by name. A list past the parameter limit is split with duplicates dropped ignoring case.
+
 ## 2026-11-28 — A SQLite read off WAL no longer answers empty for a table with rows
 
 [[TASK-942]], from DraCode's report. On the rollback journal (`JournalMode = "DELETE"` or null, or where WAL does not

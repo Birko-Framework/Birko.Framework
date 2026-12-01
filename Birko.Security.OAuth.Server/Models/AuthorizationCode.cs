@@ -12,6 +12,7 @@ namespace Birko.Security.OAuth.Server.Models;
 public class AuthorizationCode : AbstractModel
 {
     /// <summary>The opaque code value (base64url).</summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(200)]   // TASK-1023: bounded, so SQL Server and MySQL can index it
     public string Code { get; set; } = string.Empty;
 
     /// <summary>The client that requested the code.</summary>

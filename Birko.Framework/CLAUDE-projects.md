@@ -96,6 +96,9 @@ Birko.Data.Localization (ILocalizable, IEntityTranslation, the localized store w
 
 Birko.Security.OAuth.Server (OAuthServer, endpoint handlers, store interfaces — no store implementation)
   <- Birko.Security + Birko.Data.Stores + Birko.Time.Abstractions
+     + Birko.Data.Patterns (TASK-1023: the factory stores' lookup indexes as IndexDefinitions, ensured through
+       IIndexingStoreFactory; Patterns brings Birko.Data.Repositories and Birko.Rules. Measured first: both consumer
+       aggregators importing OAuth.Server, DraCode and Birko.Sandbox, already import all three)
   -> Birko.Security.OAuth.Server.InMemory (the five stores on AsyncInMemoryStore<T>, AddOAuthServerInMemoryStores)
      <- Birko.Data.InMemory
      (companions, so the server stays free of any store backend)

@@ -12,9 +12,11 @@ namespace Birko.Security.OAuth.Server.Models;
 public class DeviceCodeRecord : AbstractModel
 {
     /// <summary>Long opaque code returned to the device. Used as the polling key at /token.</summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(200)]   // TASK-1023: bounded, so SQL Server and MySQL can index it
     public string DeviceCode { get; set; } = string.Empty;
 
     /// <summary>Short user-visible code typed into the verification URI.</summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(200)]   // TASK-1023
     public string UserCode { get; set; } = string.Empty;
 
     public string ClientId { get; set; } = string.Empty;

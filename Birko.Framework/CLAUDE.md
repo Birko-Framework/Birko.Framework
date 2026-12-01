@@ -296,6 +296,13 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### The OAuth factory stores index what they look up, through a new store-factory capability (2026-12-01)
+[[TASK-1023]], the user's choice of a factory capability. `IIndexingStoreFactory.EnsureIndexesAsync(type, indexes)`
+(Birko.Data.Patterns) creates missing indexes on a type's table or collection, returning failures rather than throwing;
+the SQL providers' and MongoDB's factories implement it. The OAuth stores ensure their eight lookup indexes on first use
+and report a failure to `AddOAuthServerStores(factory, onIndexFailure)`; `OAuthServerStoreIndexes.EnsureAsync` throws.
+OAuth.Server now imports Birko.Data.Patterns (its consumers already did). The code, device and consent strings are
+`[MaxLength(200)]`, so SQL Server and MySQL can index them.
 ### MongoDB, Cosmos DB and Elasticsearch name a [Table] type by its table name, as SQL does — breaking (2026-12-01)
 [[TASK-1024]], the user's choice: on by default. A type carrying the BCL `[Table("name")]` is stored under that name on
 MongoDB, Cosmos DB and Elasticsearch (`{prefix}_name`), not its class name, so a model has one name on every backend (the
@@ -381,12 +388,6 @@ every column of the table while binding only the caller's values, so a partial u
 (measured: SQLite; PostgreSQL `42703`). Both now build the SET list and its parameters from `values` alone, each key (a
 property or column name) resolved against the table's metadata; an unknown key, or two keys for one column, is refused
 by name before anything runs. No caller in the framework or the consumers used it.
-### A SQL list Contains with OrdinalIgnoreCase matches what C# matches (2026-11-28)
-[[TASK-1017]], found at TASK-1008's spec pass. `list.Contains(x.Col, StringComparer.OrdinalIgnoreCase)` dropped the
-comparer and matched exactly, so reads, counts, filtered updates and deletes touched too few rows with no exception
-(measured on SQLite, PostgreSQL, MySQL and SQL Server). It now renders one exact case-insensitive match per value (the
-form `string.Equals(…, OrdinalIgnoreCase)` uses); `StringComparer.Ordinal` stays the exact `IN`, and a culture or custom
-comparer is refused by name. A list past the parameter limit is split with duplicates dropped ignoring case.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

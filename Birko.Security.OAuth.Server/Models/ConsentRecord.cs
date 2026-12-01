@@ -11,7 +11,9 @@ namespace Birko.Security.OAuth.Server.Models;
 [System.ComponentModel.DataAnnotations.Schema.Table("oauth_consents")]
 public class ConsentRecord : AbstractModel
 {
+    [System.ComponentModel.DataAnnotations.MaxLength(200)]   // TASK-1023: bounded, so SQL Server and MySQL can index it
     public string UserId { get; set; } = string.Empty;
+    [System.ComponentModel.DataAnnotations.MaxLength(200)]   // TASK-1023
     public string ClientId { get; set; } = string.Empty;
 
     /// <summary>Space-separated scopes the user has granted.</summary>

@@ -69,6 +69,10 @@ namespace Birko.Data.SQL.SqLite.Stores
         }
 
         /// <inheritdoc />
+        protected override Birko.Data.Patterns.IndexManagement.IIndexManager NewIndexManager(AbstractConnector connector)
+            => new Birko.Data.SQL.SQLite.IndexManagement.SqLiteIndexManager(connector);
+
+        /// <inheritdoc />
         protected override AsyncDataBaseBulkStore<SqLiteConnector, T> NewStore<T>()
         {
             var store = new AsyncSQLiteStore<T>();

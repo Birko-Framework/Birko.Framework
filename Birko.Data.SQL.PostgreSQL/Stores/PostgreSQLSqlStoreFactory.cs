@@ -45,6 +45,10 @@ namespace Birko.Data.SQL.PostgreSQL.Stores
         }
 
         /// <inheritdoc />
+        protected override Birko.Data.Patterns.IndexManagement.IIndexManager NewIndexManager(AbstractConnector connector)
+            => new Birko.Data.SQL.PostgreSQL.IndexManagement.PostgreSqlIndexManager(connector);
+
+        /// <inheritdoc />
         protected override AsyncDataBaseBulkStore<PostgreSQLConnector, T> NewStore<T>()
         {
             var store = new AsyncPostgreSQLStore<T>();

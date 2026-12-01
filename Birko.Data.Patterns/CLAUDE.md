@@ -117,6 +117,11 @@ Provider-agnostic field and schema abstractions. Used by both the migration syst
 
 ### Index management (Birko.Data.Patterns.IndexManagement)
 - `IIndexManager`, `IndexDefinition`, `IndexInfo`, `IndexManagementException` - the provider-neutral index API
+- `IIndexingStoreFactory.EnsureIndexesAsync(modelType, indexes)` (TASK-1023) - a store-factory capability: creates each
+  missing index on the type's storage, which the factory names itself (SQL: `DataBase.LoadTable`; MongoDB:
+  `StorageName.Of`), one at a time, and returns the ones that failed (`IndexEnsureFailure`) instead of throwing.
+  Implemented by the four SQL providers' factories and MongoDB's; Cosmos DB and Elasticsearch index every field already.
+  The type's store must be initialised first (a SQL table must exist)
 - `IndexDefinition.WhereNotNull` / `WhereNull` - a partial index, the two closed polarities SQL declares (TASK-636):
   MongoDB renders and reads them back, SQL carries them as predicates, RavenDB / Cosmos DB / ElasticSearch refuse them
   (`RefusePredicates`). `IndexInfo`'s lists are `null` when a manager does not report predicates

@@ -66,6 +66,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Decorators\AsyncDefaultStoreWrapper.cs" />
     <!-- IndexManagement -->
     <Compile Include="$(MSBuildThisFileDirectory)IndexManagement\IIndexManager.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)IndexManagement\IIndexingStoreFactory.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)IndexManagement\IndexDefinition.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)IndexManagement\IndexInfo.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)IndexManagement\IndexManagementException.cs" />

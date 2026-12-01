@@ -22,6 +22,10 @@
   <Import Project="..\..\Birko.Time.Abstractions\Birko.Time.Abstractions.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Data.Core\Birko.Data.Core.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Data.Stores\Birko.Data.Stores.projitems" Label="Shared" />
+  <!-- TASK-1023: the OAuth factory stores declare their indexes as IndexDefinitions (Birko.Data.Patterns). -->
+  <Import Project="..\..\Birko.Data.Patterns\Birko.Data.Patterns.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Data.Repositories\Birko.Data.Repositories.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Rules\Birko.Rules.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Data.InMemory\Birko.Data.InMemory.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Security\Birko.Security.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Security.Jwt\Birko.Security.Jwt.projitems" Label="Shared" />

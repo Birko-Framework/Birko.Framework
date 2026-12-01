@@ -45,6 +45,10 @@ namespace Birko.Data.SQL.MySQL.Stores
         }
 
         /// <inheritdoc />
+        protected override Birko.Data.Patterns.IndexManagement.IIndexManager NewIndexManager(AbstractConnector connector)
+            => new Birko.Data.SQL.MySQL.IndexManagement.MySqlIndexManager(connector);
+
+        /// <inheritdoc />
         protected override AsyncDataBaseBulkStore<MySQLConnector, T> NewStore<T>()
         {
             var store = new AsyncMySQLStore<T>();

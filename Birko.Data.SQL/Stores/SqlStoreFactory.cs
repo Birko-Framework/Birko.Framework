@@ -100,7 +100,7 @@ namespace Birko.Data.SQL.Stores
     /// The shared half of a provider's <see cref="ISqlStoreFactory"/>: the connector, the repository and schema creation.
     /// A provider supplies its store type and its settings (TASK-988).
     /// </summary>
-    public abstract class SqlStoreFactory<TConnector> : ISqlStoreFactory
+    public abstract class SqlStoreFactory<TConnector> : ISqlStoreFactory, Birko.Data.Patterns.IndexManagement.IIndexingStoreFactory
         where TConnector : AbstractConnector
     {
         protected SqlStoreFactory(string provider, PasswordSettings settings)
@@ -140,6 +140,79 @@ namespace Birko.Data.SQL.Stores
             var list = types.ToArray();
             var connector = GetConnector();
             return Task.Run(() => connector.CreateTable(list), ct);
+        }
+
+        /// <summary>The provider's index manager over <paramref name="connector"/> (TASK-1023).</summary>
+        protected abstract Birko.Data.Patterns.IndexManagement.IIndexManager NewIndexManager(AbstractConnector connector);
+
+        /// <inheritdoc />
+        /// <remarks>
+        /// The scope is the type's table as SQL names it (<c>DataBase.LoadTable</c>: its <c>[Table]</c> or registered name),
+        /// which must exist (initialise the type's store first). Each field is a property name, resolved to its column
+        /// through the table's metadata (rule 15); a name that is no column of the table is refused, as a failure. A table
+        /// in a schema is refused rather than indexed in the default schema. An index already present under the name is
+        /// left as it is (the provider's <c>IF NOT EXISTS</c> or equivalent).
+        /// </remarks>
+        /// <exception cref="NotSupportedException">The type's table is in a named schema.</exception>
+        public async Task<IReadOnlyList<Birko.Data.Patterns.IndexManagement.IndexEnsureFailure>> EnsureIndexesAsync(
+            Type modelType, IReadOnlyList<Birko.Data.Patterns.IndexManagement.IndexDefinition> indexes, CancellationToken ct = default)
+        {
+            if (modelType is null) throw new ArgumentNullException(nameof(modelType));
+            if (indexes is null) throw new ArgumentNullException(nameof(indexes));
+            var table = DataBase.LoadTable(modelType);
+            if (!string.IsNullOrEmpty(table.Schema))
+                throw new NotSupportedException(
+                    $"EnsureIndexesAsync cannot index {modelType.Name}: its table '{table.Name}' is in schema '{table.Schema}', "
+                    + "which this call does not qualify. Create those indexes with a migration. (TASK-1023)");
+
+            var manager = NewIndexManager(GetConnector());
+            var failures = new List<Birko.Data.Patterns.IndexManagement.IndexEnsureFailure>();
+            foreach (var declared in indexes)
+            {
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    var index = WithColumnNames(declared, table, modelType);
+                    await manager.CreateAsync(index, table.Name, ct).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    failures.Add(new(modelType, declared.Name, table.Name, ex));
+                }
+            }
+            return failures;
+        }
+
+        /// <summary>
+        /// <paramref name="index"/> with each field's property name replaced by its column name, from the table's metadata.
+        /// </summary>
+        /// <exception cref="ArgumentException">A field names no property mapped to a column of the table.</exception>
+        private static Birko.Data.Patterns.IndexManagement.IndexDefinition WithColumnNames(
+            Birko.Data.Patterns.IndexManagement.IndexDefinition index, Tables.Table table, Type modelType)
+        {
+            var fields = index.Fields.Select(f =>
+            {
+                var column = table.Fields.Values.FirstOrDefault(c => c.Property?.Name == f.Name)
+                    ?? throw new ArgumentException(
+                        $"Index '{index.Name}' names '{f.Name}', which is no column of {modelType.Name}'s table '{table.Name}'.");
+                return new Birko.Data.Patterns.IndexManagement.IndexField
+                {
+                    Name = column.Name,
+                    IsDescending = f.IsDescending,
+                    FieldType = f.FieldType,
+                };
+            }).ToArray();
+            return new Birko.Data.Patterns.IndexManagement.IndexDefinition
+            {
+                Name = index.Name,
+                Fields = fields,
+                Unique = index.Unique,
+                Sparse = index.Sparse,
+                ExpireAfter = index.ExpireAfter,
+                Properties = index.Properties,
+                WhereNotNull = index.WhereNotNull,
+                WhereNull = index.WhereNull,
+            };
         }
     }
 }

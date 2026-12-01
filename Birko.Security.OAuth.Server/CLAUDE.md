@@ -65,7 +65,24 @@ singletons over `IStoreFactory.GetAsyncStore<T>()` (`Stores/Factory/FactoryOAuth
 - `OAuthClient` and `RefreshTokenRecord` go through `Models/Persistence/OAuthClientEntity` / `RefreshTokenEntity`, the
   same shape on every backend: lists and claims as one JSON text column, everything else under its own name, the
   SQLite package's tables and columns. DataAnnotations attributes only, so this project does not reference
-  Birko.Data.SQL; they declare no index (an existing table keeps its own; TASK-1023).
+  Birko.Data.SQL.
+- **Lookup indexes (TASK-1023, the user's choice of a factory capability).** `Stores/Factory/OAuthServerStoreIndexes.cs`
+  declares eight non-unique indexes (client id and name; token hash and the client+user family; the code; device and
+  user code; consent user+client), each over property names the backend maps to its columns or elements. Each store
+  ensures its own on its first call, through `IIndexingStoreFactory` (SQL providers, MongoDB):
+  - a failure does not fail the store (lookups scan); it goes to the `onIndexFailure` callback of
+    `AddOAuthServerStores`, else to `Trace.TraceWarning`, guarded against a throwing handler (rules 49, 25);
+  - an ensure that throws (the server gone) is retried by the next call; an index the backend could not build is
+    retried at the next process start, not on every call; `DestroyAsync` makes the next call ensure again;
+  - a caller's token stops only its own wait.
+  `OAuthServerStoreIndexes.EnsureAsync(factory)` does all five types at once and throws (`AggregateException`), for a
+  host that wants to know at startup. The client id, hash and family keep the SQLite package's index names, so its
+  databases already have them. The indexed strings are `[MaxLength(200)]`: an unbounded column cannot be an index key
+  on SQL Server or MySQL (measured: the code index failed there before). A table those two created before keeps its
+  unbounded columns, so its code, device and consent indexes keep failing (reported) until the columns are altered to
+  `NVARCHAR(200)` (SQL Server) or `VARCHAR(200)` (MySQL), keeping their nullability: `oauth_auth_codes.Code`,
+  `oauth_device_codes.DeviceCode` / `UserCode`, `oauth_consents.UserId` / `ClientId`. No consumer runs these stores on
+  either server (DraCode: SQLite).
 - A predicate over the model is rewritten to the entity by `ModelPredicateTranslator`; a predicate on a member kept in
   the JSON column (`RedirectUris`, `AllowedGrantTypes`, `AllowedScopes`, `Claims`) throws `NotSupportedException`
   naming it — never dropped, never evaluated in memory.

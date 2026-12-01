@@ -62,6 +62,10 @@ namespace Birko.Data.SQL.MSSql.Stores
         }
 
         /// <inheritdoc />
+        protected override Birko.Data.Patterns.IndexManagement.IIndexManager NewIndexManager(AbstractConnector connector)
+            => new Birko.Data.SQL.MSSql.IndexManagement.MSSqlIndexManager(connector);
+
+        /// <inheritdoc />
         protected override AsyncDataBaseBulkStore<MSSqlConnector, T> NewStore<T>()
         {
             var store = new AsyncMSSqlStore<T>();
