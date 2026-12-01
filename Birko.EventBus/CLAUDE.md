@@ -35,7 +35,7 @@ Strongly-typed event bus for modular monolith architectures. In-process pub/sub 
 | Deduplication/IDeduplicationStore.cs | Check/record processed event IDs |
 | Deduplication/InMemoryDeduplicationStore.cs | ConcurrentDictionary with TTL cleanup |
 | Deduplication/DeduplicationBehavior.cs | Pipeline behavior that skips duplicates |
-| Live/KeyedEventBroadcaster.cs | `KeyedEventBroadcaster<TKey, TEvent>` (TASK-533) — live per-key fan-out: non-blocking `Publish`, a bounded drop-oldest buffer per subscriber with `Dropped`, per-key `LiveEvent.Sequence`, `Subscribe` before the first event, `Complete(key, error)` ends the readers |
+| Live/KeyedEventBroadcaster.cs | `KeyedEventBroadcaster<TKey, TEvent>` (TASK-533) — live per-key fan-out: non-blocking `Publish`, a bounded drop-oldest buffer per subscriber with `Dropped`, per-key `LiveEvent.Sequence`, `Subscribe` before the first event, `Complete(key, error)` ends the readers. TASK-1033: an optional `keyOf` selector and `Publish(event)` (throws without one); `Unwatched` (`Action<TKey, TEvent>?`) is called outside the locks when a key has no subscriber, and if it subscribes the same event is delivered (sequence 1); its exceptions are swallowed, a same-key `Publish` from inside it does not call it again, and it may run concurrently for one key, so it must subscribe at most once (a `Lazy` inside `GetOrAdd`); swallowed failures are counted in `UnwatchedFailures`; a completed key is not remembered, so the hook decides from the event whether to adopt |
 | Extensions/EventBusServiceCollectionExtensions.cs | DI: AddEventBus(), AddEventHandler&lt;T,H&gt;(), AddEventPipelineBehavior&lt;T&gt;(), AddEventEnricher&lt;T&gt;(), AddEventDeduplication() |
 
 ## Architecture

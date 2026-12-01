@@ -1,11 +1,13 @@
 ---
 id: STORY-060
 parent: EPIC-019
-status: done
+status: in-progress
 created: 2026-10-08
 ---
 
 # KoboldLair agent-runtime and data backports from DraCode
+
+> Reopened 2026-12-01 — TASK-1033 is now in-progress (/tasks new, DraCode's request)
 
 ## User story
 

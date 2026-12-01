@@ -296,6 +296,15 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### The live broadcaster takes the key from the event, and can adopt an unwatched key (2026-12-01)
+[[TASK-1033]], asked for by DraCode (TASK-131 / TASK-184). `KeyedEventBroadcaster` takes an optional `keyOf` selector
+(`keyOf: e => e.RunId`) for a new `Publish(event)`, which throws `InvalidOperationException` without one. A new
+`Unwatched` hook (`Action<TKey, TEvent>?`) is called, outside the locks, when an event's key has no subscriber; if it
+subscribes, that same event is delivered (sequence 1 with one publisher per key), so a registry can adopt a run at its
+start event. Its exceptions
+are swallowed, a same-key `Publish` from inside it does not call it again, and `Publish` still never waits, so two first
+publishes may both call it: it must subscribe at most once (a `Lazy` inside `GetOrAdd`; the factory alone can run twice).
+Swallowed failures are counted in `UnwatchedFailures`.
 ### The touch-target token is 44px under the shipped reset (2026-11-29)
 [[TASK-601]], from Reps. `--b-control-min-height-lg` was `2.75rem`, documented as 44px, but `reset.css` sets a 14px root,
 so it computed 38.5px. It is `max(2.75rem, 44px)` in `Birko.DesignTokens/tokens.json` now (the user's choice: still rem,

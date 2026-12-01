@@ -14,7 +14,7 @@ namespace Birko.EventBus.Live
 
     /// <summary>
     /// Fans the events of each key out to that key's live subscribers (TASK-533): a run's progress to the SSE and
-    /// WebSocket clients watching that run. <see cref="Publish"/> is synchronous and never blocks or throws; each
+    /// WebSocket clients watching that run. <see cref="Publish(TKey, TEvent)"/> is synchronous and never blocks or throws; each
     /// subscriber has its own bounded buffer that drops its OLDEST event when full, so a slow subscriber loses events,
     /// visibly, instead of stalling the publisher or the other subscribers.
     /// </summary>
@@ -42,19 +42,143 @@ namespace Birko.EventBus.Live
         private readonly Dictionary<TKey, KeyState> _keys;
         private readonly int _capacity;
 
-        public KeyedEventBroadcaster(int capacity = DefaultCapacity, IEqualityComparer<TKey>? comparer = null)
+        /// <param name="capacity">Each subscriber's buffer, in events.</param>
+        /// <param name="comparer">How keys are compared.</param>
+        /// <param name="keyOf">
+        /// The key an event belongs to, for <see cref="Publish(TEvent)"/> (TASK-1033): <c>keyOf: e =&gt; e.RunId</c>. Without
+        /// it only <see cref="Publish(TKey, TEvent)"/> can be used.
+        /// </param>
+        public KeyedEventBroadcaster(int capacity = DefaultCapacity, IEqualityComparer<TKey>? comparer = null, Func<TEvent, TKey>? keyOf = null)
         {
             if (capacity < 1) throw new ArgumentOutOfRangeException(nameof(capacity), capacity, "A subscriber buffer holds at least one event.");
             _capacity = capacity;
             _keys = new Dictionary<TKey, KeyState>(comparer);
+            _comparer = comparer ?? EqualityComparer<TKey>.Default;
+            _keyOf = keyOf;
+        }
+
+        private readonly IEqualityComparer<TKey> _comparer;
+        private readonly Func<TEvent, TKey>? _keyOf;
+
+        /// <summary>The (broadcaster, key) pairs whose <see cref="Unwatched"/> hook is running on this thread.</summary>
+        [ThreadStatic] private static List<(KeyedEventBroadcaster<TKey, TEvent> Owner, TKey Key)>? _inHook;
+
+        /// <summary>
+        /// Called when <see cref="Publish(TKey, TEvent)"/> finds no subscriber for the key (TASK-1033): the chance to adopt a
+        /// key nobody watches, at the event that announced it. If the hook subscribes to the key, the same event is then
+        /// delivered to that subscriber and <c>Publish</c> returns <c>true</c>; if it does not, the event is discarded as
+        /// without a hook and <c>Publish</c> returns <c>false</c>. With one publisher per key the announcing event is
+        /// sequence 1; see the concurrency note for several.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The hook runs synchronously on the publishing thread, <b>outside</b> the broadcaster's locks, so it may call
+        /// <see cref="Subscribe"/>, <see cref="Publish(TKey, TEvent)"/> or <see cref="Complete"/>. It must subscribe
+        /// before it returns: an <c>async</c> lambda returns at its first <c>await</c>, so a subscription made after it
+        /// misses the event, and an exception after it escapes the swallow below.
+        /// </para>
+        /// <para>
+        /// An exception the hook throws is swallowed, so <c>Publish</c> never throws for it, and counted in
+        /// <see cref="UnwatchedFailures"/>, so a failing adopter is visible rather than only a stream of <c>false</c>
+        /// returns. A subscription it made before throwing still gets the event.
+        /// </para>
+        /// <para>
+        /// <b>A completed key is not remembered.</b> <see cref="Complete"/> forgets the key, so an event published for it
+        /// afterwards (a trailing log line from another thread) calls the hook as for any unwatched key. A hook that
+        /// adopts must decide from the event whether it starts something (DraCode adopts only at a run's start event),
+        /// or it will adopt a finished run whose subscriber nothing completes.
+        /// </para>
+        /// <para>
+        /// <b>Re-entrancy:</b> a <c>Publish</c> made from inside the hook, on the same thread and for the same key, does not
+        /// call the hook again: if the key still has no subscriber, that event is discarded and the nested <c>Publish</c>
+        /// returns <c>false</c>. A nested publish for <i>another</i> key calls the hook for that key as usual.
+        /// </para>
+        /// <para>
+        /// <b>Concurrency:</b> <c>Publish</c> still never waits for another thread, so two first publishes on one key, on
+        /// two threads, may both call the hook. The hook must therefore subscribe at most once per key. Note that
+        /// <c>ConcurrentDictionary.GetOrAdd(key, factory)</c> alone does not: its factory may run on every racing thread,
+        /// and each run would subscribe. Wrap the subscription in a <see cref="Lazy{T}"/>
+        /// (<c>GetOrAdd(key, k =&gt; new Lazy&lt;…&gt;(() =&gt; broadcaster.Subscribe(k))).Value</c>) or take a lock. Each
+        /// event is delivered at most once to each subscriber, and sequences follow delivery order, so with racing
+        /// publishers the announcing event may be delivered after another publisher's event and carry sequence 2 or later.
+        /// </para>
+        /// <para>
+        /// Set it before publishing starts; it is read once per <c>Publish</c>.
+        /// </para>
+        /// </remarks>
+        public Action<TKey, TEvent>? Unwatched { get; set; }
+
+        private long _unwatchedFailures;
+
+        /// <summary>How many times the <see cref="Unwatched"/> hook has thrown (each was swallowed).</summary>
+        public long UnwatchedFailures => Interlocked.Read(ref _unwatchedFailures);
+
+        /// <summary>
+        /// Publishes <paramref name="event"/> under the key the constructor's <c>keyOf</c> selector gives it, as
+        /// <see cref="Publish(TKey, TEvent)"/> does.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">
+        /// The broadcaster was built without a <c>keyOf</c> selector, or the selector returned <c>null</c> for this event.
+        /// </exception>
+        /// <remarks>
+        /// Both are programming errors in the caller's selector, so they throw rather than return <c>false</c>; an
+        /// exception thrown by the selector itself is not caught either.
+        /// </remarks>
+        public bool Publish(TEvent @event)
+        {
+            if (_keyOf == null)
+                throw new InvalidOperationException(
+                    "Publish(event) needs a key selector: construct the broadcaster with keyOf (e.g. keyOf: e => e.RunId), or call Publish(key, event).");
+            var key = _keyOf(@event);
+            if (key is null)
+                throw new InvalidOperationException("The broadcaster's keyOf selector returned null for this event; a key is never null.");
+            return Publish(key, @event);
         }
 
         /// <summary>
         /// Delivers <paramref name="event"/> to every current subscriber of <paramref name="key"/>, stamped with the
-        /// key's next sequence. Never blocks, never throws.
+        /// key's next sequence. When the key has none, <see cref="Unwatched"/> (if set) is asked first. Never blocks,
+        /// never throws.
         /// </summary>
-        /// <returns><c>false</c> when the key has no subscriber, so the event went nowhere.</returns>
+        /// <returns><c>false</c> when the key has no subscriber (or is <c>null</c>), so the event went nowhere.</returns>
         public bool Publish(TKey key, TEvent @event)
+        {
+            if (key is null) return false;
+            if (TryDeliver(key, @event)) return true;
+
+            var hook = Unwatched;
+            if (hook == null || InHook(key)) return false;
+
+            var inHook = _inHook ??= new List<(KeyedEventBroadcaster<TKey, TEvent>, TKey)>();
+            inHook.Add((this, key));
+            try
+            {
+                hook(key, @event);
+            }
+            catch (Exception)
+            {
+                // Publish never throws; counted so a failing adopter is visible, and a subscription the hook made before
+                // failing still counts below.
+                Interlocked.Increment(ref _unwatchedFailures);
+            }
+            finally
+            {
+                inHook.RemoveAt(inHook.Count - 1);
+            }
+
+            return TryDeliver(key, @event);
+        }
+
+        private bool InHook(TKey key)
+        {
+            var inHook = _inHook;
+            if (inHook == null) return false;
+            foreach (var (owner, k) in inHook)
+                if (ReferenceEquals(owner, this) && _comparer.Equals(k, key)) return true;
+            return false;
+        }
+
+        private bool TryDeliver(TKey key, TEvent @event)
         {
             KeyState? state;
             lock (_gate)
