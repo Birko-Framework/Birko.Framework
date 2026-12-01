@@ -412,7 +412,8 @@ public class TenantWriteGuardStoredRowTests
 
         ctx.Invoking(c => c.WithAllTenants(() => wrapper.Update(x => x.Name == "a", d => d.Name = "by-action")))
             .Should().Throw<AmbiguousTenantWriteException>()
-            .Which.Should().Match<AmbiguousTenantWriteException>(e => e.Operation == "update" && e.AmbientTenantGuid == Attacker);
+            .Which.Should().Match<AmbiguousTenantWriteException>(e => e.Operation == "update" && e.AmbientTenantGuid == Attacker
+                && e.Message.Contains("WithTenant") && !e.Message.Contains(Attacker.ToString()));
         ctx.Invoking(c => c.WithAllTenants(() => wrapper.Update(x => x.Name != null, new PropertyUpdate<Doc>().Set(d => d.Name, "by-set"))))
             .Should().Throw<AmbiguousTenantWriteException>();
         ctx.Invoking(c => c.WithAllTenants(() => wrapper.Delete(x => x.Name != null)))

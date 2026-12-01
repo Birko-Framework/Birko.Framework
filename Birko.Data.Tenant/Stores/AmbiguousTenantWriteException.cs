@@ -33,9 +33,11 @@ public class AmbiguousTenantWriteException : InvalidOperationException
     public Guid? AmbientTenantGuid { get; }
 
     public AmbiguousTenantWriteException(string operation, string? entityType, Guid? ambientTenantGuid)
-        : base($"A filtered {operation} on {entityType} inside WithAllTenants with tenant {ambientTenantGuid} also in scope is "
-             + "ambiguous: reads there span every tenant, writes must not. Nest WithTenant(target, ...) to write into one "
-             + "tenant, or run the write outside WithAllTenants. (TASK-127)")
+        // No tenant id in the message: like TenantMismatchException, the detail travels in properties, so a host that
+        // surfaces the message does not leak a tenant id.
+        : base($"A filtered {operation} on {entityType} inside WithAllTenants with a tenant also in scope is ambiguous: "
+             + "reads there span every tenant, writes must not. Nest WithTenant(target, ...) to write into one tenant, "
+             + "or run the write outside WithAllTenants. (TASK-127)")
     {
         Operation = operation;
         EntityType = entityType;
