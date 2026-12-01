@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### search_code and list_files judge every link they meet, not just their starting folder (2026-12-01)
+[[TASK-1039]] (P1), found at TASK-1038's review. Both tools checked only the folder they were given, then read and listed
+what the enumeration yielded, so a file link or a folder link pointing outside the workspace still leaked through them.
+They now walk the tree through one producer, `SandboxedFiles` (Birko.AI): a link is judged by `IsPathSafe` and skipped
+when refused, a folder link pointing inside is walked, and a link back to a folder on the way is a cycle and not walked.
+Red first on Windows (junctions) and Linux (file and folder symlinks).
 ### The AI file tools' sandbox check follows symlinks and junctions (2026-12-01)
 [[TASK-1038]] (P1), from DraCode's report. `PathHelper.IsPathSafe` compared `GetFullPath` text, so a link inside the
 workspace pointing outside it (`workspace/escape -> C:\Windows`) read as safe, and Birko.AI's read, write, edit, append,
@@ -370,24 +376,6 @@ delete. An update that also sets an ordinary column is stamped. Symbio TASK-814 
 default now, on the 15 async bulk declarations (interfaces, store and repository bases, SQL, the decorators). Breaking
 only for a call that skipped `filter` by name (`ReadAsync(orderBy: …)`): 2 in the framework's tests, none in a
 consumer; pass `filter: null`. The 133 `ReadAsync(CancellationToken.None)` workarounds in the tests are `ReadAsync()`.
-### TimeOnly columns are 8 characters, and a CharField refuses a null length (2026-11-28)
-[[TASK-268]]. A `TimeOnly` column (fixed `HH:mm:ss` text) is declared `VARCHAR(8)` / SQL Server `NVARCHAR(8)` instead of
-unbounded text (SQLite keeps `TEXT`), so it can be indexed and orders as time, live on all four providers; providers
-read the length from the new `AbstractField.TextLength`. A table created before keeps its column: the drift check
-reports it as a type mismatch with no generated ALTER, so Symbio's two `DeviceAutomations` TimeOnly columns need one
-`ALTER COLUMN … TYPE VARCHAR(8)` each (the user's decision; Symbio told). `new CharField(…, lenght: null)` rendered
-`VARCHAR()`; it is refused at construction now.
-### SQL stores map TimeSpan and char? (2026-11-28)
-[[TASK-150]], the user's decisions. A `TimeSpan` / `TimeSpan?` property is a BIGINT column of ticks on every provider
-(`TimeSpanField`): exact for every value, ordered and compared as the `TimeSpan`, and filter values and `PropertyUpdate`
-sets bind as ticks. A `char?` is a nullable one-character column. Both failed table load before; Symbio kept a ticks
-shadow property beside a `[NotMapped]` `TimeSpan?`, which can now go. `DateTimeOffset` stays unmapped (no consumer
-persists one; opt out with `[NotMapped]`). A filter comparing a char column with a char is still refused: [[TASK-1025]].
-### A NOT around a constant comparison is kept by the SQL parser (2026-11-28)
-[[TASK-1014]], found at TASK-1008's spec pass. `DataBase.ParseConditionExpression` given an expression that is not a
-lambda (so the normalizer does not fold it) parsed `!(1 == 1)`, which matches no row, as "no condition": every row, and
-a whole-table write to the guard. The constant comparison's `true` now goes through `AlwaysTrue(parent)`, as TASK-1012
-did for the other constant branches. The stores always pass a lambda and were not affected.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

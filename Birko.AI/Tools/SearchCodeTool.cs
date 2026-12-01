@@ -48,8 +48,9 @@ namespace Birko.AI.Tools
                 if (!Directory.Exists(targetDir))
                     return Task.FromResult($"Error: Directory not found: {relDir ?? "."}");
 
-                // SH-L172: an unreadable subdirectory is skipped; it aborted the whole search.
-                var files = Directory.EnumerateFiles(targetDir, filePattern, new EnumerationOptions { RecurseSubdirectories = recursive, IgnoreInaccessible = true }).ToList();
+                // SH-L172: an unreadable subdirectory is skipped; it aborted the whole search. TASK-1039: a link met in the
+                // tree is judged as read_file judges a path, not trusted because the starting directory was.
+                var files = SandboxedFiles.Enumerate(targetDir, filePattern, recursive, workingDirectory, Options?.AllowedExternalPaths, cancellationToken).ToList();
                 var results = new List<string>();
 
                 Regex? rx = null;

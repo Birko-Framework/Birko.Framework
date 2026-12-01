@@ -44,7 +44,8 @@ namespace Birko.AI.Tools
                 if (!Directory.Exists(targetDir))
                     return Task.FromResult($"Error: Directory not found: {relDir ?? "."}");
 
-                var files = Directory.EnumerateFiles(targetDir, "*", new EnumerationOptions { RecurseSubdirectories = recursive, IgnoreInaccessible = true })
+                // TASK-1039: a link met in the tree is judged as read_file judges a path, not trusted because the start was.
+                var files = SandboxedFiles.Enumerate(targetDir, "*", recursive, normalizedWorkingDir, Options?.AllowedExternalPaths, cancellationToken)
                     .Select(p => Path.GetRelativePath(normalizedWorkingDir, p))
                     .OrderBy(p => p)
                     .ToList();

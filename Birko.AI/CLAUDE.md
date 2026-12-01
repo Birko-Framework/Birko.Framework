@@ -64,6 +64,12 @@ Core AI agent framework with LLM provider base class, agent run loop, factories,
 ### Tools/SearchCodeTool.cs
 - `SearchCodeTool` — Search code with pattern matching
 
+### Tools/SandboxedFiles.cs
+- `SandboxedFiles.Enumerate` (internal) — the files `list_files` and `search_code` may list or read (TASK-1039): walks one
+  folder at a time, judges every file or folder link with `PathHelper.IsPathSafe` and skips a refused one, walks a folder
+  link pointing inside, and cuts only cycles (a link to a folder on the way). The single-path tools check the full path
+  they open, which `IsPathSafe` resolves through links (TASK-1038)
+
 ### Tools/RunCommandTool.cs
 - `RunCommandTool` — Execute shell commands, on `Birko.Helpers.ProcessRunner` (TASK-534): timeout kills the tree, the caller's cancellation propagates
 

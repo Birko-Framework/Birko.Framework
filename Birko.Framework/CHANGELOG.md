@@ -4,6 +4,30 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-28 — TimeOnly columns are 8 characters, and a CharField refuses a null length
+
+[[TASK-268]]. A `TimeOnly` column (fixed `HH:mm:ss` text) is declared `VARCHAR(8)` / SQL Server `NVARCHAR(8)` instead of
+unbounded text (SQLite keeps `TEXT`), so it can be indexed and orders as time, live on all four providers; providers
+read the length from the new `AbstractField.TextLength`. A table created before keeps its column: the drift check
+reports it as a type mismatch with no generated ALTER, so Symbio's two `DeviceAutomations` TimeOnly columns need one
+`ALTER COLUMN … TYPE VARCHAR(8)` each (the user's decision; Symbio told). `new CharField(…, lenght: null)` rendered
+`VARCHAR()`; it is refused at construction now.
+
+## 2026-11-28 — SQL stores map TimeSpan and char?
+
+[[TASK-150]], the user's decisions. A `TimeSpan` / `TimeSpan?` property is a BIGINT column of ticks on every provider
+(`TimeSpanField`): exact for every value, ordered and compared as the `TimeSpan`, and filter values and `PropertyUpdate`
+sets bind as ticks. A `char?` is a nullable one-character column. Both failed table load before; Symbio kept a ticks
+shadow property beside a `[NotMapped]` `TimeSpan?`, which can now go. `DateTimeOffset` stays unmapped (no consumer
+persists one; opt out with `[NotMapped]`). A filter comparing a char column with a char is still refused: [[TASK-1025]].
+
+## 2026-11-28 — A NOT around a constant comparison is kept by the SQL parser
+
+[[TASK-1014]], found at TASK-1008's spec pass. `DataBase.ParseConditionExpression` given an expression that is not a
+lambda (so the normalizer does not fold it) parsed `!(1 == 1)`, which matches no row, as "no condition": every row, and
+a whole-table write to the guard. The constant comparison's `true` now goes through `AlwaysTrue(parent)`, as TASK-1012
+did for the other constant branches. The stores always pass a lambda and were not affected.
+
 ## 2026-11-28 — `Update(Table, values)` sets only the columns it is given
 
 [[TASK-217]]. The connector overload `Update(Tables.Table, values, conditions)` and its async twin built the SET list from

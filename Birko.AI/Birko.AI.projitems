@@ -22,6 +22,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Tools\SearchCodeTool.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\RunCommandTool.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\WorkspacePath.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Tools\SandboxedFiles.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\DisplayTextTool.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\AskUserTool.cs" />
   </ItemGroup>
