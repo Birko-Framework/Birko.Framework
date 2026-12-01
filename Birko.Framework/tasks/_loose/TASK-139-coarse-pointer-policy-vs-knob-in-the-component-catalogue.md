@@ -79,6 +79,18 @@ what the query tests. So this reaches iPad Safari and Windows tablet mode, not e
 those, arguably, the inflation is *correct*. The question is whether "arguably correct for the device" is
 enough to justify a component resizing itself with no opt-out.
 
+## Partial decision 2026-12-01 (owner, from a WorkoutTracker session)
+
+**Settled: `b-button` size stays the app's call.** Its knob-not-query policy is confirmed; no coarse-pointer
+rule goes into `b-button`. The first consumer to rely on it is Reps (WorkoutTracker a0ee987), which derives
+`--b-button-padding-y` from the 44px target in its `index.html` and guards the result in its WebKit lane. Its old
+value, `var(--b-space-md)`, was a rem that the 14px root shrank, leaving every Reps b-button at 38.9px. Worth
+knowing for the docs: the `@media (pointer: coarse) { --b-button-padding-y: var(--b-space-md) }` example in
+`b-button`'s comment does **not** reach 44px under the shipped reset.
+
+**Still open: `b-segmented`, option 1 vs 2.** Both keep `b-button` as it is, so the Reps change does not depend
+on this. Status stays `todo` until that half is chosen.
+
 ## Options
 
 1. **Knob + coarse default (recommended).** Add `--b-segmented-min-height` / `--b-segmented-min-width` /
