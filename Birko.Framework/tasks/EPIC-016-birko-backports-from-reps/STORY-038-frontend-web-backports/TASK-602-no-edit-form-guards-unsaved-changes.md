@@ -3,7 +3,7 @@ id: TASK-602
 parent: STORY-038
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: verify
+status: done
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P2
 assignee: unassigned
@@ -183,3 +183,7 @@ the page wiring removed.
   read (782), the keyboard test (974) and the screen-reader test (954).
 
 **Merged 2026-11-29:** Birko.Web `1cfaa11`, tag v0.5.11 (local, not pushed).
+
+## Closed 2026-12-01
+
+verify → done, the user's call: every Human test plan step passed and Birko.Web v0.5.11 is merged. The unticked criteria are the consumer half, owned by Reps TASK-151.
