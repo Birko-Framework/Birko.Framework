@@ -2,7 +2,7 @@
 id: TASK-929
 parent: EPIC-001
 feature: null
-status: todo
+status: verify
 priority: P3
 assignee: null
 created: 2026-11-15
@@ -21,8 +21,8 @@ right one was `option-group`) rendered a plain text input with no warning. Symbi
 cost of a gate-3 round. `_fieldTag`'s `default:` branch is `b-input` for text, password, email, number, and anything
 else.
 
-TypeScript rejects the literal in a typed schema, so this reaches consumers through schemas built loosely (spread,
-`as`, JSON config files, which `setSchema` accepts).
+**Correction (2026-12-01):** TypeScript does not reject it. `FieldType` ends in `| (string & {})`, so that a schema
+written as an object literal (where `type: 'text'` widens to `string`) compiles, and any string passes.
 
 This is rulebook rule 41 ("a mapper that cannot express something refuses; it never drops it quietly") on a smaller
 scale. Decide the answer before building:
@@ -32,10 +32,34 @@ scale. Decide the answer before building:
 
 ## Acceptance criteria
 
-- [ ] The behaviour for an unknown type decided (warn or refuse) and recorded here.
-- [ ] Known types listed in one place, which `_fieldTag` and the check share.
-- [ ] Playground check: an unknown type is reported, by name.
+- [x] The behaviour for an unknown type decided (warn or refuse) and recorded here.
+- [x] Known types listed in one place, which `_fieldTag` and the check share.
+- [x] Playground check: an unknown type is reported, by name.
 
 ## Human test plan
 
 N/A — fully covered by automated tests.
+
+## Decision (the user, 2026-12-01)
+
+**Show it in place, plus a registry.** A type that is neither built in nor registered renders an error box in that
+field, naming the field and the type, and `console.error` reports it once per form. The rest of the form works. Asked
+about consumers' own fields: they keep `type: 'custom'` (a named slot). For a type a consumer reuses across schemas,
+`BForm.registerFieldType(type, render)` adds it. Refusing the whole schema was rejected, because one typo in a
+JSON-configured form would take the form down; warn-only was rejected, because a typo still looks fine on screen.
+
+Survey (2026-12-01): no consumer's b-form schema uses an unknown type. The two `segmented` / `async-select` hits in Symbio
+are base-crud-page filter definitions, where both are valid filter types.
+
+## Change (2026-12-01)
+
+- Birko.Web `14b374f` (`task/TASK-929`, v0.5.12, merged into `release/v0.5.12`):
+  - `BUILT_IN_FIELD_TYPES` is the one list, which the check reads; `_fieldTag` draws a registered type first.
+  - `BForm.registerFieldType` refuses a built-in, `custom`, or a taken type. `BForm.isFieldType` answers whether b-form
+    can draw a type.
+  - An unknown type gets the `.b-form-field--unknown` error box; a missing `type` stays a text box.
+  - A registered type's plain `change` (no `detail`) is read from `inputValue`; built-in types are unchanged.
+- Playground `89075ce`: backport-smoke, 8 rows. On main the unknown-type rows fail: there it rendered a `b-input` and
+  `getValues` held `status: ""`.
+- Release tree: backport-smoke 537/537, verify clean, Core / Components / Shell tsc clean.
+- Waits on the v0.5.12 tag (with TASK-601, 603, 670, 604).
