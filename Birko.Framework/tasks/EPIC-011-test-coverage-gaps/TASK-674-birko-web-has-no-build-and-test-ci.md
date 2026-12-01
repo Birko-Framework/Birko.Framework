@@ -3,7 +3,7 @@ id: TASK-674
 parent: EPIC-011
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: in-progress
+status: done
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P2
 assignee: ai
@@ -75,7 +75,7 @@ to whichever of the two lands second.
 - [x] The workflow checks out `Birko-Framework/Birko.Web.Playground` beside it, in the layout its
       `build.js` resolves (or with `BIRKO_SRC` set), and runs `npm ci && npm run build`. A failed
       bundle fails the job.
-- [ ] **Prove the gate can fail:** on a scratch branch, an introduced type error in one library and
+- [x] **Prove the gate can fail:** on a scratch branch, an introduced type error in one library and
       a broken `exports` subpath each turn the run red, and both runs are linked in the task's
       progress log. A workflow that has only ever been seen green has not been tested.
 - [x] The Playground browser checks the step above defers (at least `verify.mjs` `?smoke=1` and
@@ -120,3 +120,16 @@ include proving it goes red on an introduced type error and on a broken subpath.
   alias, and `entry-points-check` exits 1 on every `data/*` component. Still to do: run both on GitHub and link the runs;
   that needs the workflow on `main` and the scratch branches pushed. Waiting on the user's push.
 
+
+## Proven on GitHub (2026-12-01)
+
+The workflow was merged to Birko.Web main as `d5587fb` (no tag: CI and docs only) and pushed with the user's go-ahead.
+
+| Run | Result |
+|---|---|
+| [main, push](https://github.com/Birko-Framework/Birko.Web/actions/runs/46675286678) | success: typecheck and playground |
+| [`ci-red/type-error`](https://github.com/Birko-Framework/Birko.Web/actions/runs/46675365114) | **failure** at "Type-check Birko.Web.Core"; the playground job passed (esbuild does not type-check, which is why there are two jobs) |
+| [`ci-red/broken-export`](https://github.com/Birko-Framework/Birko.Web/actions/runs/46675374952) | **failure** at "Entry points"; typecheck passed (a broken `exports` entry is not a type error, and the bundle builds through the alias) |
+
+Both scratch branches were then deleted, locally and on GitHub. The Playground's Pages deploy is green again on
+`c130d33`. Done: the human test plan is N/A, and every criterion is met or handed to [[TASK-1030]].
