@@ -1,7 +1,7 @@
 ---
 area: tenant-isolation
-generated-at: 50828c68d6f35ca2096600381c2d0c4481132330
-generated-on: 2026-10-21
+generated-at: 10c33947936fd642cbdcebc277f9ddd2e721df76
+generated-on: 2026-12-01
 sources:
   - ../Birko.Data.Sync.Tenant/Models/TenantSyncOptions.cs
   - ../Birko.Data.Sync.Tenant/Models/TenantSyncResult.cs
@@ -16,6 +16,7 @@ sources:
   - ../Birko.Data.Tenant/Models/TenantContext.cs
   - ../Birko.Data.Tenant/Models/TenantIsolationMode.cs
   - ../Birko.Data.Tenant/Repositories/RepositoryServiceCollectionExtensions.cs
+  - ../Birko.Data.Tenant/Stores/AmbiguousTenantWriteException.cs
   - ../Birko.Data.Tenant/Stores/AsyncTenantBulkStoreWrapper.cs
   - ../Birko.Data.Tenant/Stores/AsyncTenantStoreWrapper.cs
   - ../Birko.Data.Tenant/Stores/TenantBulkStoreWrapper.cs
@@ -40,6 +41,8 @@ shaped-by: [FEATURE-014]
 # Evidence pass ran 2026-10-21 (TASK-696) over 376 feature-linked tasks: 117 resolved, 259 did not —
 # polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
 # task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
+# 2026-12-01 (TASK-127 regen): the tasks that touched these sources since (TASK-708, 829, 138, 226, 127) add
+# nothing: only TASK-226 is feature-linked, to FEATURE-014, already listed.
 shaped-by-derived: true
 shaped-by-unresolved: 259
 ---
@@ -207,7 +210,7 @@ restores the previous value in a `finally` block.
 
 - **Given** an ambient tenant `t` — set via `SetTenant`, or by an enclosing `WithTenant` — and an inner `WithAllTenants(...)`
 - **When** a read and an item-level write are performed inside that inner scope
-- **Then** the read spans all tenants while the write is still refused for another tenant's row: `TenantFilter` tests `IsAllTenantsScope` first, `BelongsToCurrentTenant` tests `HasTenant` first. Only the *nested `WithTenant`* case was reconciled; this remaining disagreement is a recorded open decision, not a settled contract
+- **Then** the read spans all tenants while the write is still refused for another tenant's row: `TenantFilter` tests `IsAllTenantsScope` first, `BelongsToCurrentTenant` tests `HasTenant` first. This asymmetry is the settled contract (TASK-127): an all-tenants scope over a tenant widens reads, never writes
 
 ### Requirement: Custom ITenantContext implementations fail closed for admin scope
 
@@ -330,11 +333,43 @@ all-tenants scope suppresses the tenant predicate regardless of the ambient tena
 - **When** `Read(x => x.Active)` is called
 - **Then** the effective tenant is null and the inner store receives only `Active`, returning rows from every tenant
 
-#### Scenario: Filter-based bulk writes widen the same way
+#### Scenario: Filter-based bulk writes do not widen with it
 
 - **Given** a bulk wrapper, `SetTenant(t)`, inside `WithAllTenants(...)`
 - **When** `Delete(x => x.Obsolete)` is called
+- **Then** `TenantWriteFilter` throws `AmbiguousTenantWriteException` before anything is delegated, so no row in any tenant is deleted (see *Filtered writes in an all-tenants scope over a tenant are refused*)
+
+#### Scenario: With no tenant set, filter-based bulk writes widen
+
+- **Given** a bulk wrapper with no tenant set, inside `WithAllTenants(...)`
+- **When** `Delete(x => x.Obsolete)` is called
 - **Then** the inner store receives `x => x.Obsolete` with no tenant term, deleting matching rows in every tenant
+
+### Requirement: Filtered writes in an all-tenants scope over a tenant are refused
+
+The system SHALL route every bulk filtered write (`Update(filter, Action<T>)`, `Update(filter, PropertyUpdate<T>)`,
+`Delete(filter)` and their async forms) through `TenantWriteFilter(operation, filter)`, which throws
+`AmbiguousTenantWriteException` with that `Operation` (`"update"` or `"delete"`), `EntityType == typeof(T).Name` and
+`AmbientTenantGuid == CurrentTenantGuid` when `IsAllTenantsScope && HasTenant`, and otherwise returns
+`TenantFilter(filter)`.
+
+#### Scenario: A filtered update or delete over an ambient tenant is refused and touches no row
+
+- **Given** a bulk wrapper (Permissive or Strict) with tenant `t` inside `WithAllTenants(...)`, and rows in `t` and `u`
+- **When** `Update(x => …, action)`, `Update(x => …, propertyUpdate)` or `Delete(x => …)` is called
+- **Then** each throws `AmbiguousTenantWriteException` with the operation's name and `AmbientTenantGuid == t`, and the rows of both tenants are unchanged — it neither widens to every tenant nor narrows silently to `t`, which would let a `Count` and a `Delete` in one scope disagree
+
+#### Scenario: Nesting WithTenant names the tenant a filtered write is for
+
+- **Given** a bulk wrapper with ambient tenant `t`
+- **When** `WithAllTenants(() => WithTenant(u, …, () => Delete(x => …)))` runs
+- **Then** the inner `WithTenant` suspends the all-tenants scope, so the delete is scoped to `u` and is not refused
+
+#### Scenario: The refusal reaches no TenantFilter override
+
+- **Given** a subclass that overrides `TenantFilter`
+- **When** a filtered write is refused in an all-tenants scope over a tenant
+- **Then** no filter is built at all, and outside that state `TenantWriteFilter` returns `TenantFilter(filter)`, so the override applies to filtered writes as to reads
 
 ### Requirement: Strict mode refuses unscoped reads, counts and filter-writes
 
@@ -411,7 +446,7 @@ back to `BelongsToCurrentTenant(item)` as a payload-consistency check. With a te
 
 - **Given** a wrapper with tenant `t`, inside `WithAllTenants(...)`, and an item whose `TenantGuid` is `u`
 - **When** `Update(item)` is called
-- **Then** `BelongsToCurrentTenant` still compares `u` against `t` and a `TenantMismatchException` is thrown — the `IsAllTenantsScope` branch is reachable only when no tenant is set, so item-level writes do not widen the way reads do, contradicting the `TenantFilter` comment that the write guards "already special-case all-tenants scope"
+- **Then** `BelongsToCurrentTenant` still compares `u` against `t` and a `TenantMismatchException` is thrown — the `IsAllTenantsScope` branch is reachable only when no tenant is set, so item-level writes do not widen the way reads do, as the `TenantFilter` comment states (TASK-127)
 
 #### Scenario: The guard reads the stored row, not the caller-supplied tenant
 
@@ -439,9 +474,15 @@ back to `BelongsToCurrentTenant(item)` as a payload-consistency check. With a te
 
 #### Scenario: Re-homing is permitted where cross-tenant writes are deliberate
 
-- **Given** a wrapper with no tenant set, or one inside `WithAllTenants(...)`
+- **Given** a wrapper with no tenant set, inside `WithAllTenants(...)` or not
 - **When** `Update(item)` is called
 - **Then** `PreserveStoredTenant` returns without touching the item, leaving the caller's per-item `TenantGuid` authoritative — matching `SetTenantGuidIfNeeded`'s behaviour on create in the same scopes
+
+#### Scenario: An all-tenants scope over a tenant does not permit re-homing
+
+- **Given** a wrapper with tenant `t` inside `WithAllTenants(...)`, a row persisted under `t`, and `item.TenantGuid` assigned `u` by the caller
+- **When** `Update(item)` (or the async or bulk form) is called
+- **Then** `PreserveStoredTenant` restores `t` and its name from the persisted row, as outside the scope: it returns early only when no tenant is set
 
 #### Scenario: A write targeting no persisted row falls back to the payload check
 
@@ -737,8 +778,8 @@ and the sync ones to `IBaseRepository`. Default lifetime is `Scoped`; default mo
 ### Requirement: Tenant exception types are distinguishable but backward-compatible
 
 The system SHALL derive `TenantMismatchException` from `UnauthorizedAccessException` and
-`TenantScopeRequiredException` from `InvalidOperationException`, and SHALL carry diagnostic detail in
-properties rather than in the message.
+`TenantScopeRequiredException` and `AmbiguousTenantWriteException` from `InvalidOperationException`, and SHALL carry
+diagnostic detail in properties rather than in the message.
 
 #### Scenario: Existing catch clauses keep working
 
@@ -757,6 +798,12 @@ properties rather than in the message.
 - **Given** a `TenantScopeRequiredException`
 - **When** its properties are read
 - **Then** `Operation` is `"read"` or `"create"` and `EntityType` is the entity type name or null
+
+#### Scenario: The ambiguous-write exception keeps the tenant id out of its message
+
+- **Given** an `AmbiguousTenantWriteException("delete", "Invoice", t)`
+- **When** its properties and `Message` are read
+- **Then** `Operation`, `EntityType` and `AmbientTenantGuid == t` carry the detail, and the message names nesting `WithTenant` without containing `t`
 
 ### Requirement: Birko.Data.Tenant HTTP tenant resolution order
 

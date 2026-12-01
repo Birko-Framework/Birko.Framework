@@ -148,8 +148,8 @@ with no tenant set (unchanged), and `MediaEndpoints` only reads.
     pin the silent restore). One rule in and out of the scope.
   - Superseded: the async filtered-write test gap, since those tests now assert refusal.
   - Filed: the pre-existing `Operation == "read"` on a Strict filtered-write refusal, as [[TASK-1034]].
-- Still open: `/specs regen tenant-isolation`, so the spec's "does not widen item writes" scenario records this
-  decision rather than a contradiction. Batched with the other regens, as the 2026-10-15 decision said.
+- Spec: `tenant-isolation` regenerated 2026-12-01 (the user accepted the diff), so it records this decision; the regen also
+  found the new exception carried the tenant id in its message, fixed in `10c33947`.
 
 ## Not to be picked up by `/fix-next`
 
