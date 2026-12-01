@@ -3,7 +3,7 @@ id: TASK-604
 parent: STORY-038
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: verify
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P2
 assignee: unassigned
@@ -67,10 +67,10 @@ being tested.
 ## Acceptance criteria
 
 - [ ] Whether the wake lock is held is inspectable at runtime on a real device.
-- [ ] Unsupported / denied / granted are distinguishable from one another.
-- [ ] Normal operation stays silent — no dialogs, no console noise in the happy path.
+- [x] Unsupported / denied / granted are distinguishable from one another.
+- [x] Normal operation stays silent — no dialogs, no console noise in the happy path.
 - [ ] The diagnostic is reachable from the **installed** app, not only a Safari tab.
-- [ ] Framework change noted under STORY-009.
+- [x] Framework change noted under STORY-009. (Birko.Web CHANGELOG v0.5.12, Core README § Screen wake lock.)
 
 ## Out of scope
 
@@ -82,3 +82,16 @@ being tested.
 - [ ] On the phone, start a workout and confirm from the diagnostic whether the lock is held.
 - [ ] If it is held and the screen still sleeps, re-file against the platform behaviour with that evidence.
 - [ ] If it is not held, the reason is now visible — file the real cause.
+
+## Change (2026-12-01)
+
+- Birko.Web `1a69b6d` + `026d4fd` (`task/TASK-604`, v0.5.12, merged into `release/v0.5.12`): `createWakeLockManager` gets
+  `status` (`idle` / `requesting` / `held` / `released` / `unsupported` / `insecure` / `denied`), `error` (the refusal's name and
+  message) and `onChange(listener)`, which returns a function to stop listening. Additive; still silent at runtime.
+  `unsupported` and `insecure` are told apart by `isSecureContext`, because a non-secure page hides the API altogether.
+- Playground `1c854f6`: backport-smoke 10 rows over a fake `navigator.wakeLock` (held; released by the browser; held
+  again on return; idle; denied with the reason; unsupported; insecure; a throwing listener is harmless; no console
+  output). On main the probe row fails (no `onChange`). The device demo prints the live status, so it is readable on a
+  phone. Release tree: backport-smoke 529/529, verify clean, Core tsc clean.
+- Open, Reps' TASK-165: show the status in a diagnostic reachable from the **installed** app (criteria 1 and 4), and
+  perhaps a one-time notice when a session starts and the status is not `held`. Then the human test on the phone.

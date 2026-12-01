@@ -60,9 +60,9 @@ It is a one-line rule with a wide blast radius, which is why TASK-089 declined t
       its own, not both.
 - [x] A page that deliberately wants no gutter can say so without `!important` gymnastics; the mechanism is
       documented next to the rule.
-- [ ] All eleven Reps copies are removed, and the pages render unchanged — verified by the existing layout
+- [x] All eleven Reps copies are removed, and the pages render unchanged — verified by the existing layout
       invariants in the WebKit lane, which already assert phone-width geometry.
-- [ ] The two pages that *forgot* the gutter (Reps' Today and Settings, per its TASK-089: their title sat 14px off;
+- [x] The two pages that *forgot* the gutter (Reps' Today and Settings, per its TASK-089: their title sat 14px off;
       Reps fixed both locally then, so the proof is that their copies come out and the title stays at top=57) (the finding that exposed this) now get it automatically. Name
       them here when picked up — they are the before/after proof.
 - [x] Symbio is checked for pages that set their own page padding, or the risk is explicitly recorded as
@@ -95,3 +95,10 @@ It is a one-line rule with a wide blast radius, which is why TASK-089 declined t
   519/519, verify clean, device-fix 305/305, Shell tsc clean.
 - Open: Reps removes its eleven copies against `release/v0.5.12` and reruns its WebKit-lane invariants (criterion 3
   and the Today/Settings proof); the phone walk in the human test plan.
+
+## Reps (2026-12-01, against release/v0.5.12 at 61cc77a)
+
+Reps removed all eleven copies. It kept each page's display / flex / gap and session-page's height and box-sizing;
+placeholder-page keeps only `padding-block`. Headless run 253/253 on Chromium and WebKit-mobile. On WebKit with the
+iPhone 13 profile, the title sits at top=56 left=14 on Today, Settings, Log and Plans, the same as the baseline with the
+copies on main. The "57" above is TASK-089's older measurement. The phone walk is still to come.
