@@ -9,7 +9,7 @@ assignee: agent
 created: 2026-12-01
 depends-on: []
 blocks: []
-findings: [TASK-127-CR-8]
+findings: [CR-L419]
 pr: null
 github-issue: null
 jira-key: null
@@ -19,7 +19,7 @@ jira-key: null
 
 ## Context
 
-Found by [[TASK-127]]'s close-gate code review (2026-12-01, finding 8, pre-existing). In
+Found by [[TASK-127]]'s close-gate code review (2026-12-01, its finding 8, pre-existing; filed as CR-L419, continuing EPIC-014's CR series at low severity). In
 `TenantIsolationMode.Strict` with no tenant and no all-tenants scope, the bulk wrappers' filtered
 `Update(filter, …)` / `Delete(filter)` reach `EnsureTenantForStrict` through `TenantWriteFilter` → `TenantFilter`, and
 `EnsureTenantForStrict` hard-codes `"read"` as the operation. So `Delete(x => x.Old)` throws

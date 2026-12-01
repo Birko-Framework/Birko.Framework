@@ -9,7 +9,7 @@ assignee: agent
 created: 2026-12-01
 depends-on: []
 blocks: []
-findings: [TASK-1024-CR-2]
+findings: [CR-M276]
 pr: null
 github-issue: null
 jira-key: null
@@ -19,7 +19,7 @@ jira-key: null
 
 ## Context
 
-Found by [[TASK-1024]]'s close-gate code review (2026-12-01, finding 2, pre-existing). The store names a type's index
+Found by [[TASK-1024]]'s close-gate code review (2026-12-01, its finding 2, pre-existing; filed as CR-M276, continuing EPIC-014's CR series at medium severity). The store names a type's index
 through `ElasticSearchStoreHelper.ResolveIndexName`: `{Settings.Name}_{IndexSettings name, else StorageName.Of(type)}`,
 sanitized. `ElasticSearchViewIndexResolver` names an OnTheFly or Auto view's source index on its own:
 `StorageName.Of(PrimarySource).ToLowerInvariant()`, with no `Settings.Name` prefix, no `IndexSettings`, and no
