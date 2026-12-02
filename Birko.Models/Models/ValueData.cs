@@ -14,6 +14,7 @@ namespace Birko.Models
         decimal? VAT { get; set; }
     }
 
+    [Birko.Data.Models.UtcTimestamps]
     public class ValueData
         : AbstractLogModel
         , IValueData

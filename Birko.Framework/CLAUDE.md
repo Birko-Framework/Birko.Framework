@@ -299,10 +299,12 @@ immediately).
 ### The framework's domain models store their CreatedAt / UpdatedAt as UTC instants (2026-12-02)
 [[TASK-1037]], from the FlowerFur deploy; the user's choices: both routes, all domains. The Users, Tagging, Customers,
 Inventory, Pricing and Product models (33) derive from the plain `AbstractLogModel`, so TASK-1027 missed them. They carry
-the new backend-neutral `[UtcTimestamps]` (Birko.Data.Core), which the SQL loader maps as `[UtcField]`; a fluent
-`IsUtc()` marks any `DateTime` a mapping names. Unmarked models are unchanged. Existing tables read correctly and need
-`PlanRepair`'s type change; Symbio persists only the 11 Users and Tagging tables (Users, UserLogins, UserProfiles,
-UserSessions, UserTenants, UserRoles, Roles, RolePermissions, Tenants, Tags, EntityTags).
+the new backend-neutral `[UtcTimestamps]` (Birko.Data.Core), which the SQL loader maps as `[UtcField]`, and so do the
+Birko.Models bases (`AbstractTree`, `AbstractPercentage`, `ValueData`, so their SQL subclasses and consumers' models on
+them) and `OAuthClientEntity`; a fluent `IsUtc()` marks any `DateTime` a mapping names. Other models are unchanged.
+Existing tables read correctly and need `PlanRepair`'s type change: Symbio's 11 Users and Tagging tables (Users,
+UserLogins, UserProfiles, UserSessions, UserTenants, UserRoles, Roles, RolePermissions, Tenants, Tags, EntityTags) and
+DraCode's `oauth_clients`.
 ### search_code and list_files judge every link they meet, not just their starting folder (2026-12-01)
 [[TASK-1039]] (P1), found at TASK-1038's review. Both tools checked only the folder they were given, then read and listed
 what the enumeration yielded, so a file link or a folder link pointing outside the workspace still leaked through them.

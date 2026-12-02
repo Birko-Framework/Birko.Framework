@@ -110,3 +110,13 @@ Pricing and Product models derive from the plain log model too (33 in all). Both
   - The PostgreSQL type change is the one `PlanRepair` emits, per table and per column (`createdat`, `updatedat`,
     `prevupdatedat`): `ALTER TABLE "<table>" ALTER COLUMN "<col>" TYPE TIMESTAMPTZ USING "<col>" AT TIME ZONE 'UTC'`.
   - Symbio (symbio-d6) and the FlowerFur deploy (godzilla-74) were told, with the statements for the 11 tables.
+- **Follow-up, the user's decision (2026-12-02): "mark them so we don't have any other issue there in future".** The four
+  classes left unmarked above are marked too:
+  - Birko.Models' `AbstractTree`, `AbstractPercentage` and `ValueData`. Every model built on them is now marked:
+    Birko.Data.SQL's `AbstractDatabaseTree`, `AbstractDatabasePercentage` and `DatabaseValueData`, and FisData.Stock's
+    `Category`, `Repository`, `PriceGroup` and `Tax` view models (FisData is being folded into Symbio).
+  - `OAuthClientEntity`, so DraCode's `oauth_clients` on SQL needs the type change.
+  - Red first: 5 tests (`Task1037UtcTimestampBaseTests` 4 in Birko.Data.SQL.Tests, `Task1037OAuthClientUtcTests` 1)
+    failed with the four markers stashed.
+  - Green: Data.SQL 1284, the OAuth store factory 282 offline and 132 live on the SQL providers, Models 38, OAuth.Server
+    76. DraCode was told.

@@ -3,6 +3,7 @@ using Birko.Data.Models;
 
 namespace Birko.Models
 {
+    [Birko.Data.Models.UtcTimestamps]
     public abstract class AbstractPercentage
         : AbstractLogModel
         , Birko.Data.Models.ILoadable<ViewModels.AbstractPercentage>

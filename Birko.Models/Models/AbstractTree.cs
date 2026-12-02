@@ -10,6 +10,7 @@ namespace Birko.Models
         string Path { get; set; }
     }
 
+    [Birko.Data.Models.UtcTimestamps]
     public abstract class AbstractTree
         : AbstractLogModel
         , ITreePath

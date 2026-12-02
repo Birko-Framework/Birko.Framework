@@ -20,7 +20,8 @@ Core data layer foundation for the Birko Framework. Contains base models, view m
 - **AbstractLogModel** — Extends AbstractModel with CreatedAt/UpdatedAt/PrevUpdatedAt timestamps, implements `ITimestamped`, `ILoadable<ILogEntity>`
 - **UtcTimestampsAttribute** (`[UtcTimestamps]`, class, inherited) — declares a model's three audit times instants, not wall
   clocks (TASK-1037); the SQL loader maps them as `[UtcField]` does. Backend-neutral, so a model free of SQL attributes can
-  carry it, and it needs no mapping. The Users, Tagging, Customers, Inventory, Pricing and Product models carry it; the plain
+  carry it, and it needs no mapping. The Users, Tagging, Customers, Inventory, Pricing and Product models carry it, as do the
+  Birko.Models bases (`AbstractTree`, `AbstractPercentage`, `ValueData`) and `OAuthClientEntity`; the plain
   `AbstractLogModel` deliberately does not, so a consumer's own model changes column type only when the consumer marks it
 
 ### ViewModels (`Birko.Data.ViewModels`)

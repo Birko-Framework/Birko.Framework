@@ -18,6 +18,7 @@ namespace Birko.Security.OAuth.Server.Models.Persistence;
 /// attributes are <c>System.ComponentModel.DataAnnotations</c> ones, which the SQL mapper reads too, so this package does
 /// not depend on Birko.Data.SQL. They carry no index: an existing table keeps the indexes it has.
 /// </remarks>
+[Birko.Data.Models.UtcTimestamps]
 [Table("oauth_clients")]
 public sealed class OAuthClientEntity : AbstractLogModel
 {
