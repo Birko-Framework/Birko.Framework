@@ -123,3 +123,7 @@ dependency. The storage shape went onto the models as BCL attributes.
   invitations are covered only by this task's automated tests (the claim contract on every backend).
 - Step 5: presenter.db went from `delete` to `wal` in this run. That is the pre-existing TASK-941 effect noted in the
   outcome, not this task's `IdentityStores` (which passes `JournalMode = null`). The decision is with the user.
+- **WAL, resolved (2026-12-02, the user's decision, relayed by the Presenter session):** Presenter accepts WAL, because
+  forcing DELETE would bring back its stale-schema bug (its TASK-296). Its TASK-116 (branch, not merged) sets
+  `JournalMode = "WAL"` on its settings and uses them for the grants factory too, which removes the `JournalMode = null`
+  from 76dba41. No framework change (TASK-941 stands).
