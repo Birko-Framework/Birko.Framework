@@ -783,8 +783,7 @@ The grant and invitation stores run over a backend's store factory (TASK-1042; t
 
 ```csharp
 var factory = StoreFactory.Create("PostgreSQL", connectionString, p => p.AddPostgreSQL());
-var grants = new FactoryResourceGrantStore(factory);
-var invitations = new FactoryInvitationStore(factory);
+services.AddBirkoGrantStores(factory);           // IResourceGrantStore + IInvitationStore, as singletons
 await GrantStoreIndexes.EnsureAsync(factory);   // tables, lookup indexes, the unique token hash; throws on a failure
 ```
 

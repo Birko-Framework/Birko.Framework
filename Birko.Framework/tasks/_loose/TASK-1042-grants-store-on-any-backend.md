@@ -29,7 +29,7 @@ Symbio use Grants. Their SQL tables must keep working: same table and column nam
 
 ## Acceptance criteria
 
-- [ ] A factory-backed grants store (done), and a registration that takes an `IStoreFactory` (as `AddOAuthServerStores(factory)`): NOT added; consumers register the two stores directly (README, docs/security.md). A follow-up if wanted
+- [x] A factory-backed grants store, and a registration that takes an `IStoreFactory`: `services.AddBirkoGrantStores(factory)` (added 2026-12-02 at the user's request; refuses a backend that cannot claim, at registration)
 - [x] The grants store tests bound to it on SQLite offline and on the live backends, green with `BIRKO_REQUIRE_LIVE=1`
 - [x] Presenter's and Symbio's existing SQL tables read back through it unchanged, proven by a test against a table the
       SQL store created; or the package is kept as a thin SQL entry point over the factory store

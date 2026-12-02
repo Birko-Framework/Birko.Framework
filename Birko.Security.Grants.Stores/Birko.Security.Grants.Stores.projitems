@@ -12,5 +12,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)ForwardingAsyncBulkStore.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)FactoryGrantStores.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GrantStoreIndexes.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)GrantStoresServiceCollectionExtensions.cs" />
   </ItemGroup>
 </Project>

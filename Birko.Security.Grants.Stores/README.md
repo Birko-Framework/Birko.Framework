@@ -5,8 +5,7 @@ PostgreSQL, MySQL, SQL Server, MongoDB, RavenDB, Cosmos DB, Elasticsearch, or In
 
 ```csharp
 var factory = StoreFactory.Create("PostgreSQL", connectionString, p => p.AddPostgreSQL());
-services.AddSingleton<IResourceGrantStore>(new FactoryResourceGrantStore(factory));
-services.AddSingleton<IInvitationStore>(new FactoryInvitationStore(factory));
+services.AddBirkoGrantStores(factory);   // IResourceGrantStore + IInvitationStore
 await GrantStoreIndexes.EnsureAsync(factory);   // at startup
 ```
 

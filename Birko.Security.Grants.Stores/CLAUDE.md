@@ -19,6 +19,7 @@ Elasticsearch through the compare-and-set).
   - The lookups are the interfaces' default methods.
   - `FactoryInvitationStore` also forwards `IAsyncConditionalUpdateStore<Invitation>.UpdateIfAsync`, which
     `InvitationService` claims, revokes and releases through.
+- **AddBirkoGrantStores(services, factory)** - registers both stores as singletons over the factory, refusing a backend that cannot claim at registration (`Microsoft.Extensions.DependencyInjection.Abstractions`, consumer-supplied as for OAuth.Server)
 - **GrantStoreBackends.Require(factory)** - refuses, with `ArgumentException` naming the backend, a factory whose
   `Invitation` store has no compare-and-set (JSON, XML).
 - **GrantStoreIndexes** - `EnsureAsync(factory)`, called at startup, throws on a failure (rule 49).
