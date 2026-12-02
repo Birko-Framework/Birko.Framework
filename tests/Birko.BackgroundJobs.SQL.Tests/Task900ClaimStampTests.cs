@@ -27,10 +27,16 @@ namespace Birko.BackgroundJobs.SQL.Tests;
 /// stale, and the next dequeue handed the same job out again. The store double delays only the candidate read (the
 /// ordered, limited one), so the claim and its read-back run at full speed. SQLite offline; PostgreSQL, MySQL and SQL
 /// Server live, gated on <c>BIRKO_*_HOST</c> and failed under <c>BIRKO_REQUIRE_LIVE</c>.
+/// <para>
+/// TASK-1040: the claim is checked against the moment the candidate read ENDED, which is what TASK-900 guarantees. The
+/// check used to be "within the claim timeout of the dequeue returning", which anything slow after the stamp also broke
+/// (once on CI's SQL Server: 453 ms, against 300). The timeout is a second now, so a stall between the stamp and the next
+/// dequeue does not reclaim the job, and each read's and the claim's timing is written to the output for the next failure.
+/// </para>
 /// </summary>
 public abstract class Task900ClaimStampTests<DB> where DB : AbstractConnector
 {
-    protected static readonly TimeSpan ClaimTimeout = TimeSpan.FromMilliseconds(300);
+    protected static readonly TimeSpan ClaimTimeout = TimeSpan.FromSeconds(1);
 
     private readonly ITestOutputHelper _output;
     protected Task900ClaimStampTests(ITestOutputHelper output) => _output = output;
@@ -42,12 +48,28 @@ public abstract class Task900ClaimStampTests<DB> where DB : AbstractConnector
     /// <summary>The real store, with a candidate read that takes longer than the claim timeout.</summary>
     private sealed class SlowCandidateReadStore : AsyncDataBaseBulkStore<DB, JobDescriptorModel>
     {
+        /// <summary>When the latest candidate read returned: no claim of it may be stamped earlier.</summary>
+        public DateTime LastCandidateReadEnd { get; private set; }
+        public List<string> Timeline { get; } = new();
+
         protected override async Task<IEnumerable<JobDescriptorModel>> ReadCoreAsync(
             Expression<Func<JobDescriptorModel, bool>>? filter = null, OrderBy<JobDescriptorModel>? orderBy = null,
             int? limit = null, int? offset = null, CancellationToken ct = default)
         {
+            var start = DateTime.UtcNow;
             await Task.Delay(ClaimTimeout + TimeSpan.FromMilliseconds(150), ct);
-            return await base.ReadCoreAsync(filter, orderBy, limit, offset, ct);
+            var rows = await base.ReadCoreAsync(filter, orderBy, limit, offset, ct);
+            LastCandidateReadEnd = DateTime.UtcNow;
+            lock (Timeline) Timeline.Add($"candidate read {start:HH:mm:ss.fff} -> {LastCandidateReadEnd:HH:mm:ss.fff}");
+            return rows;
+        }
+
+        public override async Task UpdateAsync(
+            Expression<Func<JobDescriptorModel, bool>> filter, PropertyUpdate<JobDescriptorModel> updates, CancellationToken ct = default)
+        {
+            var start = DateTime.UtcNow;
+            await base.UpdateAsync(filter, updates, ct);
+            lock (Timeline) Timeline.Add($"claim update {start:HH:mm:ss.fff} -> {DateTime.UtcNow:HH:mm:ss.fff}");
         }
     }
 
@@ -73,14 +95,17 @@ public abstract class Task900ClaimStampTests<DB> where DB : AbstractConnector
         try
         {
             var claimed = await queue.DequeueAsync(queueName);
-            var afterClaim = DateTime.UtcNow;
+            var readEnd = store.LastCandidateReadEnd;
             claimed!.Guid.Should().Be(id);
-            claimed.LastAttemptAt.Should().BeOnOrAfter(afterClaim - ClaimTimeout, "the claim is stamped when it is written, after the candidate read");
+            // A millisecond of slack: SQL Server's DATETIME2 and MySQL's DATETIME(6) keep less than .NET's tick.
+            claimed.LastAttemptAt.Should().BeOnOrAfter(readEnd - TimeSpan.FromMilliseconds(1),
+                $"the claim is stamped when it is written, after the candidate read ended (stamp {claimed.LastAttemptAt:HH:mm:ss.fff})");
             (await queue.DequeueAsync(queueName)).Should().BeNull("a job claimed just now is not reclaimed, however long the read that found it took");
             (await queue.GetAsync(id))!.AttemptCount.Should().Be(1);
         }
         finally
         {
+            lock (store.Timeline) foreach (var line in store.Timeline) _output.WriteLine(line);
             var cleanup = new AsyncDataBaseBulkStore<DB, JobDescriptorModel>();
             cleanup.SetSettings(Settings());
             await cleanup.DeleteAsync(j => j.Guid == id);
