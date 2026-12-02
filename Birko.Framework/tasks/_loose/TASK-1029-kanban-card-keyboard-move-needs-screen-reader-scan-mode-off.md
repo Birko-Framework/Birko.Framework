@@ -41,7 +41,7 @@ keys go to the screen reader. A blind user has to know to switch modes before th
 
 ## Acceptance criteria
 
-- [ ] With NVDA and with Narrator in their default modes, Tab to a card and Space picks it up; ↓ → Enter move and drop
+- [ ] With NVDA (measured, see below) and with Narrator (manual) in their default modes, Tab to a card and Space picks it up; ↓ → Enter move and drop
       it, each announced (TASK-954's texts).
 - [ ] The card is still read with its title; a card with controls still lets Tab reach them (TASK-958).
 - [x] No ARIA nesting error (an interactive role containing interactive controls), checked by the a11y checks in the
@@ -78,3 +78,37 @@ worked:
   locale-switch 51/51, entry-points 433/433, ribbon-a11y 22/22; tsc clean on Core, Components and Shell.
 - **Not verifiable by the agent:** NVDA and Narrator behaviour. The human test plan below decides it.
 - Part of v0.5.13 (not pushed), per one tag per push.
+
+## Measured with real NVDA (2026-12-02, the user's OK to install Guidepup and a portable NVDA 2026.3)
+
+The agent drove NVDA in its default browse mode over the Playground kanban in headed Chrome. Guidepup recorded the
+spoken phrases (script: the session scratchpad `sr-test/kanban-nvda.mjs`).
+
+| Key | v0.5.12 (group) | the branch |
+|---|---|---|
+| Tab in | page title; the board not reached | "Kanban board. To do: Task A, 1 of 2. Arrow keys move between cards. …" |
+| ↓ | reading cursor: "clickable, Task D"; focus stays | "Task D, 2 of 2, level 1" |
+| → | reading cursor: "a" | "In progress: Task B, 1 of 1." |
+| Space | nothing | "Picked up card: Task B. …" |
+| ← while held | "T" | "Column To do, position 1." |
+| Escape | nothing | "Drag cancelled." |
+| Enter (another run) | | "Card dropped."; the card moved |
+
+Found and fixed on the way (Birko.Web 3515fcc):
+- **The focused card was never read on entry or on a column change.** NVDA read the board, or "In progress, list",
+  but not the card.
+  - The board now says the place itself (`bwc.kanban.focusPlace`, en / sk / cs): everything on entry from outside,
+    the place on reaching another list, and nothing within one, where NVDA reads the card.
+  - NVDA says either its own focus speech or the live region, never both. Written at once, the place replaced the
+    board's name and instructions. Written 400 ms later, it was not read at all. Hence one message on entry.
+- **Escape read the place instead of "Drag cancelled."** The board's own refocus after a move looked like a column
+  change. That refocus is now flagged (`_refocus`).
+
+Known, not the board's: on Tab out of the board, NVDA names the element *before* the board ("button, before") while
+focus is on the one after. Once (1 of 3 runs) focus left the page. The same naming happens on a bare page with a plain
+`role="application"` and no Birko code (measured), so it is NVDA's handling of application regions.
+
+Automated (no screen reader) in Playground keyboard-check 1ecb82b: 7 TASK-1029 rows, 261/261. Regression: verify 0
+failing, locale-keys 26/26, i18n-gaps 10/10, locale-switch 51/51, a11y-name 43, entry-points 433/433.
+
+Narrator cannot be automated (nothing exposes its speech). It stays the user's manual test.
