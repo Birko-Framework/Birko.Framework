@@ -39,9 +39,17 @@ packages breaks no consumer today.
 - (a) Add `FactoryWorkflowInstanceStore<TData>(IStoreFactory)` beside the seven, or
 - (b) replace the seven with it and delete the packages, as TASK-1013 did for OAuth.
 
+## Decision (2026-12-02, the user): (b) replace
+
+The user picked (b), after asking for a survey of where else the store factory fits (2026-12-02). The same
+decision filed three siblings: [[TASK-1041]] (the seven Sync knowledge stores), [[TASK-1042]] (Grants on any backend)
+and [[TASK-1043]] (the outbox on any backend). BackgroundJobs, EventSourcing, Migrations, Health.Data, Localization and
+MessageQueue were surveyed and left alone: their per-backend code relies on native semantics (claims, atomic appends,
+DDL, probes).
+
 ## Acceptance criteria
 
-- [ ] The open decision is recorded with the user's choice and date
+- [x] The open decision is recorded with the user's choice and date
 - [ ] A factory-backed `IWorkflowInstanceStore<TData>` exists, with one model carrying what the backends need (SQL
       table and column attributes; the Elasticsearch keyword mapping TASK-613 pinned)
 - [ ] TASK-446's contract is bound to it on InMemory and SQLite offline and on every live backend, all green with

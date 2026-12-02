@@ -120,3 +120,5 @@ Pricing and Product models derive from the plain log model too (33 in all). Both
     failed with the four markers stashed.
   - Green: Data.SQL 1284, the OAuth store factory 282 offline and 132 live on the SQL providers, Models 38, OAuth.Server
     76. DraCode was told.
+- **Deployed (reported by Symbio, 2026-12-02):** the 33 ALTERs on the 11 tables were applied to FlowerFur production
+  with image `eshop-46476bb66`, built on framework `f9af94fb`.
