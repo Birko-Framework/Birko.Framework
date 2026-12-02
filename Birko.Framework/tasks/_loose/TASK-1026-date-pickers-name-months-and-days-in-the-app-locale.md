@@ -3,7 +3,7 @@ id: TASK-1026
 parent: null
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: verify
+status: done
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P2
 assignee: agent
@@ -75,3 +75,11 @@ three pickers at render time.
   - `cross-engine-check`'s Firefox run reports the 8 known XML-diff page errors present on main since before v0.5.11.
 - **Docs:** Components README, API.md, CLAUDE.md; Birko.Web CHANGELOG `## Unreleased`.
 - Symbio can drop `syncDatePickerLocale` once it takes the release (to be told at merge).
+
+## Sign-off (2026-12-02)
+
+- The user tested it on the Playground, and the agent checked it in the user's Chrome 158 (headed): all three pickers in
+  sk / cs / en, the Czech month grid "Čvn" / "Čvc", the Slovak calendar with "Dnes" / "Vymazať". The user signed off.
+- Merged into Birko.Web main as **v0.5.13** (merge 28cb237, tag v0.5.13, local, not pushed). On merged main, the
+  Playground's `date-picker-locale-check` passes 39/39 in Chrome and Firefox.
+- Symbio is told it can drop `syncDatePickerLocale`; that is Symbio's change.
