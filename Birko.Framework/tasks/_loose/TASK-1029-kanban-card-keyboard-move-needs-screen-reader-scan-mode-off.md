@@ -3,7 +3,7 @@ id: TASK-1029
 parent: null
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: verify
+status: done
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P2
 assignee: agent
@@ -41,9 +41,9 @@ keys go to the screen reader. A blind user has to know to switch modes before th
 
 ## Acceptance criteria
 
-- [ ] With NVDA (measured, see below) and with Narrator (manual) in their default modes, Tab to a card and Space picks it up; ↓ → Enter move and drop
+- [x] With NVDA (measured, see below) and with Narrator (manual) in their default modes, Tab to a card and Space picks it up; ↓ → Enter move and drop
       it, each announced (TASK-954's texts).
-- [ ] The card is still read with its title; a card with controls still lets Tab reach them (TASK-958).
+- [x] The card is still read with its title; a card with controls still lets Tab reach them (TASK-958).
 - [x] No ARIA nesting error (an interactive role containing interactive controls), checked by the a11y checks in the
       Playground.
 
@@ -112,3 +112,21 @@ Automated (no screen reader) in Playground keyboard-check 1ecb82b: 7 TASK-1029 r
 failing, locale-keys 26/26, i18n-gaps 10/10, locale-switch 51/51, a11y-name 43, entry-points 433/433.
 
 Narrator cannot be automated (nothing exposes its speech). It stays the user's manual test.
+
+## Narrator, the user's tests, and the final shape (2026-12-02)
+
+1. **First Narrator run (steps 1-10 passed):** with the place in a live announcement on entry, Narrator read the card
+   (its own reading) and then the announcement, so the card twice. The user asked to avoid the doubling.
+2. **Place moved into the board's description:** NVDA read it, but only once the description was kept current *before*
+   focus arrives; written on focus, NVDA had already read the old one. Narrator then read only the card, with no board
+   and no instructions (the user's second run).
+3. **Final:** the description keeps the tab-stop card's place (for NVDA), and 500 ms after entry the board and its keys
+   are announced live **without** the card (for Narrator).
+   - NVDA ignores that late text: measured 3 of 3, plus one run where NVDA announced the window as the harness activated
+     it.
+   - The user's third Narrator run: the card once, then the board and instructions; steps 2-10 correct.
+
+Signed off by the user on that run. Merged into Birko.Web as **v0.5.14** (merge 8f5c1b3, tag v0.5.14, local, not
+pushed). v0.5.13 was already pushed, so this is a new version. On merged main: keyboard-check 264/264, verify 0 failing,
+locale-keys 26/26, a11y-name 43, entry-points 433/433, tsc clean. Playground commits 382e692, 1ecb82b, 80ee756 and
+f79a1df are local.
