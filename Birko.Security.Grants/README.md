@@ -19,7 +19,7 @@ using Birko.Security.Grants;
 using Birko.Security.Grants.Services;
 using Birko.Security.Grants.Stores;
 
-public class SqlResourceGrantStore : /* your backend's async bulk store */, IResourceGrantStore { }
+public class MyResourceGrantStore : /* your backend's async bulk store */, IResourceGrantStore { }   // or use Birko.Security.Grants.Stores
 
 var table = new GrantOptions()
     .DefineRole("owner", "read", "edit", "delete", "share")

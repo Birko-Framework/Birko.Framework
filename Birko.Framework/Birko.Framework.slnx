@@ -193,7 +193,7 @@
     <Project Path="../Birko.Security.OAuth.Server.AspNetCore/Birko.Security.OAuth.Server.AspNetCore.shproj" />
     <Project Path="../Birko.Security.Grants/Birko.Security.Grants.shproj" />
     <Project Path="../Birko.Security.Grants.AspNetCore/Birko.Security.Grants.AspNetCore.shproj" />
-    <Project Path="../Birko.Security.Grants.SQL/Birko.Security.Grants.SQL.shproj" />
+    <Project Path="../Birko.Security.Grants.Stores/Birko.Security.Grants.Stores.shproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="../tests/Birko.Data.ElasticSearch.Tests/Birko.Data.ElasticSearch.Tests.csproj" />
@@ -258,7 +258,7 @@
     <Project Path="../tests/Birko.Security.OAuth.Server.StoreFactory.Tests/Birko.Security.OAuth.Server.StoreFactory.Tests.csproj" />
     <Project Path="../tests/Birko.Security.OAuth.Server.AspNetCore.Tests/Birko.Security.OAuth.Server.AspNetCore.Tests.csproj" />
     <Project Path="../tests/Birko.Security.Grants.Tests/Birko.Security.Grants.Tests.csproj" />
-    <Project Path="../tests/Birko.Security.Grants.SQL.Tests/Birko.Security.Grants.SQL.Tests.csproj" />
+    <Project Path="../tests/Birko.Security.Grants.Stores.Tests/Birko.Security.Grants.Stores.Tests.csproj" />
     <Project Path="../tests/Birko.Rules.Tests/Birko.Rules.Tests.csproj" />
     <Project Path="../tests/Birko.Data.Patterns.Tests/Birko.Data.Patterns.Tests.csproj" />
     <Project Path="../tests/Birko.Data.Processors.Tests/Birko.Data.Processors.Tests.csproj" />

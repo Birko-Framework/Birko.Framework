@@ -633,8 +633,8 @@
 			"path": "../Birko.Security.Grants.AspNetCore"
 		},
 		{
-			"name": "Security / Birko.Security.Grants.SQL",
-			"path": "../Birko.Security.Grants.SQL"
+			"name": "Security / Birko.Security.Grants.Stores",
+			"path": "../Birko.Security.Grants.Stores"
 		},
 		{
 			"name": "Security / Birko.Security.Jwt",
@@ -1305,8 +1305,8 @@
 			"path": "../tests/Birko.Security.Grants.Tests"
 		},
 		{
-			"name": "Tests / Birko.Security.Grants.SQL.Tests",
-			"path": "../tests/Birko.Security.Grants.SQL.Tests"
+			"name": "Tests / Birko.Security.Grants.Stores.Tests",
+			"path": "../tests/Birko.Security.Grants.Stores.Tests"
 		},
 		{
 			"name": "Tests / Birko.Security.Jwt.Tests",

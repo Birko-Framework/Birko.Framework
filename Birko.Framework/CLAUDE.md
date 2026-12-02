@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Grants on any backend that can claim atomically; Birko.Security.Grants.SQL replaced — breaking (2026-12-02)
+[[TASK-1042]], the user's decisions. `FactoryResourceGrantStore` / `FactoryInvitationStore` (new
+Birko.Security.Grants.Stores) run over `IStoreFactory`; `GrantStoreIndexes.EnsureAsync(factory)` makes the indexes.
+Invitations are now claimed through the store's compare-and-set (`UpdateIfAsync`), so single use holds on SQL, MongoDB,
+RavenDB, Cosmos DB, Elasticsearch and InMemory (measured, 8 of 8). JSON and XML are refused. Old SQL tables read as
+they are. Presenter (the only user) migrated.
 ### One sync knowledge store over the store factory replaces seven packages — breaking (2026-12-02)
 [[TASK-1041]], the user's decisions (replace; async only). `AsyncSyncKnowledgeStore(IStoreFactory)` with one
 `SyncKnowledgeItem` model (Birko.Data.Sync) keeps sync knowledge on every factory backend. **Removed:**
@@ -366,13 +372,6 @@ own resources. It now matches the new `ICurrentUser.Subject` (the configured use
 form, so owners stored raw (DraCode) and as "D" Guids (Symbio) both match. `Subject`'s default body is `UserGuid` only,
 so another `ICurrentUser` compiles and guesses no claim. The Guid overload is unchanged; nothing in the framework or
 Symbio used the string one.
-### WithAllTenants with a tenant in scope widens reads only, writes included (2026-12-01)
-[[TASK-127]], the user's decisions (2026-10-15, filtered writes 2026-12-01). Inside `WithAllTenants` with a tenant also
-set (from a request), reads span every tenant and no write leaves that tenant. `PreserveStoredTenant` skipped there, so
-an owner could re-home a row into another tenant; it no longer does. The bulk wrappers' filtered `Update` / `Delete`
-shared the read filter and reached every tenant; they now throw `AmbiguousTenantWriteException` there (the user chose
-refusing over narrowing, so `Count(x)` and `Delete(x)` in one block cannot disagree). With no tenant set (background
-jobs) nothing changes; no consumer use was found that changes. To write into a tenant, nest `WithTenant(target, …)`.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

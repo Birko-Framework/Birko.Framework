@@ -4,6 +4,15 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-01 — WithAllTenants with a tenant in scope widens reads only, writes included
+
+[[TASK-127]], the user's decisions (2026-10-15, filtered writes 2026-12-01). Inside `WithAllTenants` with a tenant also
+set (from a request), reads span every tenant and no write leaves that tenant. `PreserveStoredTenant` skipped there, so
+an owner could re-home a row into another tenant; it no longer does. The bulk wrappers' filtered `Update` / `Delete`
+shared the read filter and reached every tenant; they now throw `AmbiguousTenantWriteException` there (the user chose
+refusing over narrowing, so `Count(x)` and `Delete(x)` in one block cannot disagree). With no tenant set (background
+jobs) nothing changes; no consumer use was found that changes. To write into a tenant, nest `WithTenant(target, …)`.
+
 ## 2026-12-01 — The live broadcaster takes the key from the event, and can adopt an unwatched key
 
 [[TASK-1033]], asked for by DraCode (TASK-131 / TASK-184). `KeyedEventBroadcaster` takes an optional `keyOf` selector

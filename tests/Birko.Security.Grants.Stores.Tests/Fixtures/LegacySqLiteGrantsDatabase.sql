@@ -1,0 +1,7 @@
+CREATE TABLE "BirkoInvitations" (Guid TEXT PRIMARY KEY UNIQUE, Email TEXT NOT NULL, ResourceType TEXT NOT NULL, ResourceId TEXT, Role TEXT NOT NULL, TenantGuid TEXT, TokenHash TEXT UNIQUE NOT NULL, InvitedBy TEXT NOT NULL, CreatedAt INTEGER NOT NULL, ExpiresAt INTEGER NOT NULL, RedeemedAt INTEGER, RedeemedBy TEXT, RevokedAt INTEGER);
+CREATE TABLE "BirkoResourceGrants" (Guid TEXT PRIMARY KEY UNIQUE, UserGuid TEXT NOT NULL, ResourceType TEXT NOT NULL, ResourceId TEXT, Role TEXT NOT NULL, TenantGuid TEXT, GrantedBy TEXT, CreatedAt INTEGER NOT NULL);
+CREATE INDEX "IX_BirkoInvitations_Email" ON "BirkoInvitations" (Email);
+CREATE INDEX "IX_BirkoResourceGrants_Resource" ON "BirkoResourceGrants" (ResourceType, ResourceId);
+CREATE INDEX "IX_BirkoResourceGrants_User" ON "BirkoResourceGrants" (UserGuid, ResourceType);
+INSERT INTO "BirkoResourceGrants" (Guid, UserGuid, ResourceType, ResourceId, Role, TenantGuid, GrantedBy, CreatedAt) VALUES ('bbbbbbbb-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'deck', 'dddddddd-0000-0000-0000-000000000001', 'owner', NULL, NULL, '2026-11-30 10:00:00');
+INSERT INTO "BirkoInvitations" (Guid, Email, ResourceType, ResourceId, Role, TenantGuid, TokenHash, InvitedBy, CreatedAt, ExpiresAt, RedeemedAt, RedeemedBy, RevokedAt) VALUES ('cccccccc-0000-0000-0000-000000000001', 'jana@example.com', 'deck', 'dddddddd-0000-0000-0000-000000000001', 'editor', NULL, 'ABCDEF0123456789', '11111111-0000-0000-0000-000000000001', '2026-11-30 10:05:00', '2099-01-01 00:00:00', NULL, NULL, NULL);

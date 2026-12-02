@@ -272,7 +272,7 @@ A modular .NET framework providing data access, communication, AI, and model inf
 | Birko.Security.OAuth.Server.AspNetCore | `MapOAuthServer()`: the OAuth server's minimal-API routes with RFC 6749 errors, HTTP Basic, gated registration |
 | Birko.Security.Grants | Per-resource access grants (role → action table, owners / editors / viewers on one resource or a whole type, tenant-scoped; share + no-escalation + last-owner rules; email invitations redeemed on verified sign-in; bootstrap admins by provider:subject; persists via Birko.Data.Stores) |
 | Birko.Security.Grants.AspNetCore | ASP.NET Core for grants: `RequireGrant` endpoint filter (404 vs 403 by visibility), grant-aware permission resolver, `AddBirkoGrants` DI |
-| Birko.Security.Grants.SQL | SQL schema for grants: fluent mappings, a store pair for any SQL provider, the lookup indexes |
+| Birko.Security.Grants.Stores | Grants on any backend that can claim atomically: a store pair over `IStoreFactory`, the lookup indexes |
 | Birko.BackgroundJobs | Background job processing framework |
 | Birko.BackgroundJobs.Hosting | DI registration and hosted services for the processor and recurring scheduler |
 | Birko.BackgroundJobs.SQL | SQL-based persistent job queue |
@@ -348,7 +348,7 @@ A modular .NET framework providing data access, communication, AI, and model inf
 | Birko.Security.OAuth.Server.InMemory.Tests | In-memory OAuth stores against the shared store contract (14 tests) |
 | Birko.Security.OAuth.Server.AspNetCore.Tests | OAuth server endpoints over TestServer: each endpoint's success and error shape (13 tests) |
 | Birko.Security.Grants.Tests | Per-resource grants and ASP.NET companion tests (177 tests; role table, CanAsync, grant/revoke rules, last owner under concurrency, tenant scope, listing, invitations (verified-only, single use), bootstrap and last admin) |
-| Birko.Security.Grants.SQL.Tests | Grants on SQLite (24 tests; schema, round trips, lookup indexes, lookup parity with InMemory, the invitation claim across instances, the PropertyUpdate path) |
+| Birko.Security.Grants.Stores.Tests | The grant stores on every backend: the two-instance invitation claim, lookups, refusals, a database the old SQL package wrote |
 | Birko.Rules.Tests | Rule engine tests (core types, contexts, evaluator) |
 | Birko.Data.Processors.Tests | Data processor tests (CSV parser, XML/CSV/ZIP processors, HTTP transport) |
 | Birko.Telemetry.OpenTelemetry.Tests | OpenTelemetry integration tests (options, DI, providers) |

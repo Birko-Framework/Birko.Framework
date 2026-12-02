@@ -88,7 +88,8 @@ public sealed class InvitationService : IInvitationService
             await _grantService.AuthorizeGrantAsync(callerGuid, invitation.ResourceType, invitation.ResourceId, invitation.Role, invitation.TenantGuid, ct).ConfigureAwait(false);
 
         var now = _clock.UtcNow;
-        await _invitations.UpdateAsync(i => i.Guid == invitationGuid && i.RedeemedAt == null && i.RevokedAt == null,
+        await GuardedUpdateAsync(invitationGuid, i => i.Guid == invitationGuid && i.RedeemedAt == null && i.RevokedAt == null,
+            i => i.RevokedAt = now,
             new PropertyUpdate<Invitation>().Set(i => i.RevokedAt, (DateTime?)now), ct).ConfigureAwait(false);
 
         // A redemption on another instance may have claimed it first: report what the store says, not what we meant.
@@ -116,7 +117,8 @@ public sealed class InvitationService : IInvitationService
 
         // Claim it. Only an unredeemed, unrevoked invitation accepts the claim; the re-read says whose claim stuck.
         var now = _clock.UtcNow;
-        await _invitations.UpdateAsync(i => i.Guid == invitationGuid && i.RedeemedAt == null && i.RevokedAt == null,
+        await GuardedUpdateAsync(invitationGuid, i => i.Guid == invitationGuid && i.RedeemedAt == null && i.RevokedAt == null,
+            i => { i.RedeemedAt = now; i.RedeemedBy = userGuid; },
             new PropertyUpdate<Invitation>().Set(i => i.RedeemedAt, (DateTime?)now).Set(i => i.RedeemedBy, (Guid?)userGuid), ct).ConfigureAwait(false);
         var claimed = await _invitations.ReadAsync(invitationGuid, CancellationToken.None).ConfigureAwait(false);
         if (claimed == null)
@@ -194,8 +196,25 @@ public sealed class InvitationService : IInvitationService
     }
 
     private Task ReleaseClaimAsync(Guid invitationGuid, Guid userGuid)
-        => _invitations.UpdateAsync(i => i.Guid == invitationGuid && i.RedeemedBy == userGuid && i.RevokedAt == null,
+        => GuardedUpdateAsync(invitationGuid, i => i.Guid == invitationGuid && i.RedeemedBy == userGuid && i.RevokedAt == null,
+            i => { i.RedeemedAt = null; i.RedeemedBy = null; },
             new PropertyUpdate<Invitation>().Set(i => i.RedeemedAt, (DateTime?)null).Set(i => i.RedeemedBy, (Guid?)null), CancellationToken.None);
+
+    /// <summary>
+    /// Writes <paramref name="apply"/> to the invitation only while it still matches <paramref name="condition"/>, decided
+    /// at the moment of writing (TASK-1042). A store with a compare-and-set (<see cref="IAsyncConditionalUpdateStore{T}"/>:
+    /// SQL, MongoDB, RavenDB, Cosmos DB, Elasticsearch, InMemory) decides it on the document's version or in one statement.
+    /// Any other store gets the guarded filtered update, atomic only where the backend runs it as one statement (measured:
+    /// RavenDB's and Cosmos DB's were not, and Elasticsearch's threw on a conflict). The caller re-reads either way.
+    /// </summary>
+    private async Task GuardedUpdateAsync(Guid invitationGuid, System.Linq.Expressions.Expression<Func<Invitation, bool>> condition,
+        Action<Invitation> apply, PropertyUpdate<Invitation> updates, CancellationToken ct)
+    {
+        if (_invitations is IAsyncConditionalUpdateStore<Invitation> conditional)
+            await conditional.UpdateIfAsync(invitationGuid, condition, apply, ct).ConfigureAwait(false);
+        else
+            await _invitations.UpdateAsync(condition, updates, ct).ConfigureAwait(false);
+    }
 
     private static string LockKey(Guid invitationGuid) => $"invitation\n{invitationGuid}";
 }

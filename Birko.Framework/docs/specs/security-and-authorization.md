@@ -1,7 +1,7 @@
 ---
 area: security-and-authorization
-generated-at: 0d1cea50f5c9441144f33eb40e5fca568bf6cb86
-generated-on: 2026-11-07
+generated-at: aebc0ba6b81337d2ad8242d7dddd32ec5e23f7a6
+generated-on: 2026-12-02
 sources:
   - ../Birko.Communication.AspNetCore/OwnedCrud/OwnedCrudResults.cs
   - ../Birko.Communication.AspNetCore/OwnedCrud/OwnerAccess.cs
@@ -47,11 +47,9 @@ sources:
   - ../Birko.Security.Grants.AspNetCore/Extensions/GrantEndpointExtensions.cs
   - ../Birko.Security.Grants.AspNetCore/Extensions/GrantServiceExtensions.cs
   - ../Birko.Security.Grants.AspNetCore/GrantsAspNetCoreOptions.cs
-  - ../Birko.Security.Grants.SQL/GrantSqlIndexes.cs
-  - ../Birko.Security.Grants.SQL/GrantSqlMappings.cs
-  - ../Birko.Security.Grants.SQL/Mappings/InvitationMapping.cs
-  - ../Birko.Security.Grants.SQL/Mappings/ResourceGrantMapping.cs
-  - ../Birko.Security.Grants.SQL/Stores/SqlGrantStores.cs
+  - ../Birko.Security.Grants.Stores/FactoryGrantStores.cs
+  - ../Birko.Security.Grants.Stores/ForwardingAsyncBulkStore.cs
+  - ../Birko.Security.Grants.Stores/GrantStoreIndexes.cs
   - ../Birko.Security.Grants/GrantConfigurationException.cs
   - ../Birko.Security.Grants/GrantErrorCodes.cs
   - ../Birko.Security.Grants/GrantOptions.cs
@@ -116,6 +114,8 @@ shaped-by: [FEATURE-014]
 # task id; 9 tasks the state gate refuses have a commit leading with their id. This area's evidence is all
 # FEATURE-014 (TASK-161, 165, 176, 641, 651). Earlier entries kept append-only. Respec 2026-11-07 (TASK-824):
 # TASK-824 has `feature: null`, so it adds no evidence and the counts above are carried unchanged.
+# 2026-12-02 (TASK-1042): a scoped regen of two requirements; the evidence pass was NOT re-run, so the two keys
+# below are carried from before. TASK-1042 has no feature, so it adds no shaped-by entry.
 shaped-by-derived: true
 shaped-by-unresolved: 236
 ---
@@ -2276,13 +2276,15 @@ re-read state, not the intent.
 The system SHALL redeem an invitation under a per-invitation lock by first checking the email — a mismatch
 answers `EmailMismatch` before revealing whether it is used, revoked or expired — then its state
 (`InvitationRevoked`, `InvitationUsed`, `InvitationExpired` when `ExpiresAt <= now`), then claiming it with a
-filtered update that sets `RedeemedAt`/`RedeemedBy` only where it is still unredeemed and unrevoked, and
-re-reading to see whose claim stuck. It SHALL then call `GrantAtLeastAsync` as the inviter, so the grant rules
-run again at redemption. A `GrantRefusedException` SHALL be reported as its code, a
-`GrantConfigurationException` as `InvitationInvalid`, and in both cases — and on cancellation, which is
-rethrown — the claim SHALL be released. Single use across processes holds only on a backend that runs a
-filtered property update as one conditional statement (SQL, MongoDB); file and in-memory stores get
-single use within one process only.
+conditional write that sets `RedeemedAt`/`RedeemedBy` only where it is still unredeemed and unrevoked, and
+re-reading to see whose claim stuck. The conditional write SHALL be the store's compare-and-set
+(`IAsyncConditionalUpdateStore<Invitation>.UpdateIfAsync`) when the store implements it, and otherwise a filtered
+property update; revoking and releasing a claim SHALL use the same conditional write. It SHALL then call
+`GrantAtLeastAsync` as the inviter, so the grant rules run again at redemption. A `GrantRefusedException` SHALL be
+reported as its code, a `GrantConfigurationException` as `InvitationInvalid`, and in both cases — and on
+cancellation, which is rethrown — the claim SHALL be released. Single use across processes holds on a store with the
+compare-and-set (SQL, MongoDB, RavenDB, Cosmos DB, Elasticsearch, InMemory within its process); a store without it
+gets the filtered update, single use only where the backend runs that as one conditional statement.
 
 #### Scenario: Inviter has lost the share right
 
@@ -2295,6 +2297,12 @@ single use within one process only.
 - **Given** a pending invitation whose role was removed from the role table
 - **When** it is redeemed
 - **Then** it is skipped with `Invitation.Invalid` and nothing is thrown
+
+#### Scenario: Two instances redeem one invitation
+
+- **Given** one pending invitation and two instances, each with its own store over the same backend, both signing in a user with the invitation's email
+- **When** both redeem it at once
+- **Then** exactly one is granted the role and the other is skipped with `Invitation.Used`
 
 ### Requirement: Sign-in makes bootstrap admins and redeems invitations in a fixed order
 
@@ -2333,40 +2341,38 @@ protection.
 - **When** both grant on the same resource at once
 - **Then** the writes run one after the other, and afterwards no lock entry remains
 
-### Requirement: Grants persist on any SQL provider with their lookup indexes
+### Requirement: Grants persist on any backend that can claim atomically, with their lookup indexes
 
-The system SHALL provide `SqlResourceGrantStore<DB>` and `SqlInvitationStore<DB>`, bare
-`AsyncDataBaseBulkStore` subclasses whose lookups are the store interfaces' default methods, and
-`GrantSqlMappings.Register`, which maps `ResourceGrant` to table `BirkoResourceGrants` (required `UserGuid`,
-`ResourceType`, `Role`) and `Invitation` to `BirkoInvitations` (`TokenHash` required and declared unique;
-required `Email`, `ResourceType`, `Role`). The mappings SHALL declare the three lookup indexes with the fluent
-`HasIndex` — `IX_BirkoResourceGrants_User` (UserGuid, ResourceType), `IX_BirkoResourceGrants_Resource`
-(ResourceType, ResourceId; `ResourceType` belongs to both) and `IX_BirkoInvitations_Email` (Email) — so
-schema-ensure creates them and treats those columns as index keys, bounding the string ones on MySQL and SQL Server
-instead of `LONGTEXT` / `NVARCHAR(MAX)` (TASK-693). `GrantSqlIndexes.EnsureAsync(grants, invitations, indexManager)`
-SHALL initialise both stores and then verify each of the three indexes through the caller-supplied
-`Func<AbstractConnectorBase, IIndexManager>`, creating any that is absent (schema-ensure reports rather than throws
-when it could not), throwing `ArgumentNullException` for a null argument and `InvalidOperationException` for a
-store without a connector. No unique index is declared on a grant's (user, type, resource, tenant) key, which is
-why updates and deletes go by the key rather than by the entity.
+The system SHALL provide `FactoryResourceGrantStore` and `FactoryInvitationStore` (Birko.Security.Grants.Stores) over a
+backend's `IStoreFactory`, forwarding every store operation to the factory's store, with lookups as the store
+interfaces' default methods; `FactoryInvitationStore` SHALL expose the backend's compare-and-set. Both SHALL refuse,
+with `ArgumentException` naming the backend, a factory whose store for `Invitation` does not implement
+`IAsyncConditionalUpdateStore<Invitation>` (JSON, XML). The models SHALL carry the BCL `[Table]` (`BirkoResourceGrants`,
+`BirkoInvitations`), `[Key]` on `Guid`, `[Required]` (`UserGuid`, `ResourceType`, `Role`; `Email`, `ResourceType`,
+`Role`, `TokenHash`) and `[MaxLength(255)]` on the indexed strings. `GrantStoreIndexes.EnsureAsync(factory)` SHALL
+initialise both stores and, on a factory that implements `IIndexingStoreFactory`, create any of
+`IX_BirkoResourceGrants_User` (UserGuid, ResourceType), `IX_BirkoResourceGrants_Resource` (ResourceType, ResourceId),
+`IX_BirkoInvitations_Email` (Email) and the unique `UX_BirkoInvitations_TokenHash` that is absent, throwing
+`InvalidOperationException` naming each one it could not create. No unique index is declared on a grant's (user, type,
+resource, tenant) key, which is why updates and deletes go by the key rather than by the entity.
 
 #### Scenario: Idempotent index ensure
 
-- **Given** the three indexes already present
+- **Given** the indexes already present
 - **When** `EnsureAsync` runs again
-- **Then** `ExistsAsync` answers true for each and nothing is created
+- **Then** nothing is created and nothing throws
 
-#### Scenario: No index manager
+#### Scenario: A backend without a compare-and-set is refused
 
-- **Given** valid stores
-- **When** `EnsureAsync(grants, invitations, null!)` is called
-- **Then** `ArgumentNullException` is thrown before either store is initialised
+- **Given** a JSON or XML store factory
+- **When** a `FactoryInvitationStore` or `FactoryResourceGrantStore` is built over it
+- **Then** `ArgumentException` is thrown naming the backend and `IAsyncConditionalUpdateStore`
 
-#### Scenario: Indexes on MySQL or SQL Server
+#### Scenario: A database the earlier SQL package wrote
 
-- **Given** `GrantSqlMappings.Register` and `ApplyToDatabase()` on a fresh MySQL or SQL Server database
-- **When** the stores initialise and `EnsureAsync` runs
-- **Then** the indexed string columns are created bounded rather than as an unindexable `LONGTEXT` / `NVARCHAR(MAX)`, the three indexes exist, and nothing throws (before TASK-693 `EnsureAsync` threw on both providers)
+- **Given** a SQLite database whose grant and invitation tables the deleted `Birko.Security.Grants.SQL` package wrote, with its indexes and the inline unique token hash
+- **When** the factory stores and the grant service run over it
+- **Then** its rows are found, new grants are written, and a second invitation with an existing token hash is refused
 
 ### Requirement: A health check reports stored grants the role table no longer declares
 

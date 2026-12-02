@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+    <HasSharedItems>true</HasSharedItems>
+    <SharedGUID>61d5d8e4-f377-4991-aa95-40cb5e10fa63</SharedGUID>
+  </PropertyGroup>
+  <PropertyGroup Label="Configuration">
+    <Import_RootNamespace>Birko.Security.Grants.Stores</Import_RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)ForwardingAsyncBulkStore.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)FactoryGrantStores.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)GrantStoreIndexes.cs" />
+  </ItemGroup>
+</Project>

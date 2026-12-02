@@ -31,9 +31,11 @@ builder.Services.AddBirkoSecurity(o => { o.Jwt.Secret = /* … */; o.Jwt.Issuer 
 builder.Services.UseResolvedPermissions();
 builder.Services.AddScoped<IUserPermissionResolver, MyRolePermissionResolver>();   // your global roles → permissions
 
-// 2. Grant stores on your backend (any Birko async bulk store implementing the two interfaces).
-builder.Services.AddSingleton<IResourceGrantStore, SqlResourceGrantStore>();
-builder.Services.AddSingleton<IInvitationStore, SqlInvitationStore>();
+// 2. Grant stores on your backend, through its store factory (TASK-1042).
+var factory = StoreFactory.Create("PostgreSQL", connectionString, p => p.AddPostgreSQL());   // any backend that can claim atomically
+builder.Services.AddSingleton<IResourceGrantStore>(new FactoryResourceGrantStore(factory));   // Birko.Security.Grants.Stores
+builder.Services.AddSingleton<IInvitationStore>(new FactoryInvitationStore(factory));
+// At startup: await GrantStoreIndexes.EnsureAsync(factory);
 
 // 3. Roles, resource types and the first admin.
 builder.Services.AddBirkoGrants(

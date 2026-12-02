@@ -777,17 +777,23 @@ app.MapPut("/presentations/{id}", ...).RequireGrant("presentation", "edit");
   carrying the provider's raw subject.
 - The end-to-end external-login wiring is in the project README.
 
-### SQL backends (Birko.Security.Grants.SQL)
+### Stores on any backend (Birko.Security.Grants.Stores)
 
-Schemaless stores need nothing. On SQL, register the mappings once, then ensure the tables and lookup indexes:
+The grant and invitation stores run over a backend's store factory (TASK-1042; they replaced Birko.Security.Grants.SQL):
 
 ```csharp
-GrantSqlMappings.Register(new ModelMapRegistry()).ApplyToDatabase();
-await GrantSqlIndexes.EnsureAsync(grantStore, invitationStore, c => new SqLiteIndexManager(c));
+var factory = StoreFactory.Create("PostgreSQL", connectionString, p => p.AddPostgreSQL());
+var grants = new FactoryResourceGrantStore(factory);
+var invitations = new FactoryInvitationStore(factory);
+await GrantStoreIndexes.EnsureAsync(factory);   // tables, lookup indexes, the unique token hash; throws on a failure
 ```
 
-`SqlResourceGrantStore<DB>` / `SqlInvitationStore<DB>` work on any provider. Pass that provider's index manager:
-the base `SqlIndexManager` speaks only MySQL's `information_schema`.
+- **Which backends:** redeeming an invitation is a one-time claim. It goes through the backend's compare-and-set
+  (`IAsyncConditionalUpdateStore`): SQL, MongoDB, RavenDB, Cosmos DB, Elasticsearch and InMemory. JSON and XML have none
+  and are refused when a store is built. The two-instance claim contract passed on all six, eight times live.
+- **Tables:** the models carry the BCL `[Table]` / `[Key]` / `[MaxLength]` attributes of the old SQL mapping, so a
+  database the old package wrote is read as it is. Indexed strings are bounded to 255 so SQL Server and MySQL can
+  index them.
 
 ## See Also
 

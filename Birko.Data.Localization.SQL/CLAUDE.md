@@ -9,7 +9,7 @@ SQL schema for `Birko.Data.Localization`'s translation rows (TASK-680, EPIC-021)
 any `IEntityTranslation` model its table and the **unique key** `(EntityGuid, EntityType, FieldName, Culture)`.
 Schemaless backends (InMemory, JSON, XML, Mongo, Raven, Cosmos, ES) need none of this. SQL does, because
 `Birko.Data.SQL` builds columns only from SQL attributes or a fluent mapping, and `Birko.Data.Localization` stays free of
-SQL by design. Follows `Birko.Security.Grants.SQL`.
+SQL by design. (It followed `Birko.Security.Grants.SQL`, which TASK-1042 replaced with stores over the store factory.)
 
 ## Project Location
 `Birko.Data.Localization.SQL/`
