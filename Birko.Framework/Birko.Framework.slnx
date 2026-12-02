@@ -285,6 +285,7 @@
     <Project Path="../tests/Birko.Caching.Hybrid.Tests/Birko.Caching.Hybrid.Tests.csproj" />
     <Project Path="../tests/Birko.Data.Aggregates.Tests/Birko.Data.Aggregates.Tests.csproj" />
     <Project Path="../tests/Birko.Workflow.Tests/Birko.Workflow.Tests.csproj" />
+    <Project Path="../tests/Birko.Workflow.Stores.Tests/Birko.Workflow.Stores.Tests.csproj" />
     <Project Path="../tests/Birko.CQRS.Tests/Birko.CQRS.Tests.csproj" />
     <Project Path="../tests/Birko.Serialization.Tests/Birko.Serialization.Tests.csproj" />
     <Project Path="../tests/Birko.Time.Tests/Birko.Time.Tests.csproj" />
@@ -368,13 +369,6 @@
     <Project Path="../tests/Birko.Data.Sync.MongoDb.Tests/Birko.Data.Sync.MongoDb.Tests.csproj" />
     <Project Path="../tests/Birko.Data.Sync.Tenant.Tests/Birko.Data.Sync.Tenant.Tests.csproj" />
     <Project Path="../tests/Birko.BackgroundJobs.SQL.Tests/Birko.BackgroundJobs.SQL.Tests.csproj" />
-    <Project Path="../tests/Birko.Workflow.SQL.Tests/Birko.Workflow.SQL.Tests.csproj" />
-    <Project Path="../tests/Birko.Workflow.JSON.Tests/Birko.Workflow.JSON.Tests.csproj" />
-    <Project Path="../tests/Birko.Workflow.MongoDB.Tests/Birko.Workflow.MongoDB.Tests.csproj" />
-    <Project Path="../tests/Birko.Workflow.RavenDB.Tests/Birko.Workflow.RavenDB.Tests.csproj" />
-    <Project Path="../tests/Birko.Workflow.CosmosDB.Tests/Birko.Workflow.CosmosDB.Tests.csproj" />
-    <Project Path="../tests/Birko.Workflow.ElasticSearch.Tests/Birko.Workflow.ElasticSearch.Tests.csproj" />
-    <Project Path="../tests/Birko.Workflow.XML.Tests/Birko.Workflow.XML.Tests.csproj" />
     <Project Path="../tests/Birko.Communication.Camera.Tests/Birko.Communication.Camera.Tests.csproj" />
     <Project Path="../tests/Birko.Data.Migrations.SQL.Tests/Birko.Data.Migrations.SQL.Tests.csproj" />
     <Project Path="../tests/Birko.Caching.Tests/Birko.Caching.Tests.csproj" />
@@ -439,13 +433,7 @@
   </Folder>
   <Folder Name="/Workflow/">
     <Project Path="../Birko.Workflow/Birko.Workflow.shproj" />
-    <Project Path="../Birko.Workflow.SQL/Birko.Workflow.SQL.shproj" />
-    <Project Path="../Birko.Workflow.ElasticSearch/Birko.Workflow.ElasticSearch.shproj" />
-    <Project Path="../Birko.Workflow.MongoDB/Birko.Workflow.MongoDB.shproj" />
-    <Project Path="../Birko.Workflow.RavenDB/Birko.Workflow.RavenDB.shproj" />
-    <Project Path="../Birko.Workflow.JSON/Birko.Workflow.JSON.shproj" />
-    <Project Path="../Birko.Workflow.CosmosDB/Birko.Workflow.CosmosDB.shproj" />
-    <Project Path="../Birko.Workflow.XML/Birko.Workflow.XML.shproj" />
+    <Project Path="../Birko.Workflow.Stores/Birko.Workflow.Stores.shproj" />
   </Folder>
   <Folder Name="/AI/">
     <Project Path="../Birko.AI.Contracts/Birko.AI.Contracts.shproj" />

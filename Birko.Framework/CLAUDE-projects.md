@@ -126,7 +126,8 @@ Birko.BackgroundJobs (IJobQueue, JobDescriptor, RetryPolicy, JobProcessor, JobSc
      (its own project so the core stays free of hosting packages; BardStudio imports the core)
 
 Birko.Workflow (WorkflowBuilder, WorkflowEngine, guards, actions, Mermaid/DOT)
-  -> 7 backends: .SQL, .ElasticSearch, .MongoDB, .RavenDB, .JSON, .XML, .CosmosDB
+  -> Birko.Workflow.Stores (FactoryWorkflowInstanceStore over IStoreFactory: every backend; TASK-1032 replaced the
+     seven per-backend packages) <- Birko.Data.Core + Birko.Data.Stores + Birko.Serialization
 ```
 
 ## Core Projects
@@ -224,7 +225,7 @@ Birko.Workflow (WorkflowBuilder, WorkflowEngine, guards, actions, Mermaid/DOT)
 ## CQRS & Workflow
 - **Birko.CQRS** - Command/Query (ICommand, IQuery, IRequestHandler, IPipelineBehavior, IMediator)
 - **Birko.Workflow** - State machine engine (WorkflowBuilder, WorkflowEngine, guards, actions, Mermaid/DOT)
-- **Birko.Workflow.SQL** / **.ElasticSearch** / **.MongoDB** / **.RavenDB** / **.JSON** / **.XML** / **.CosmosDB** - Persistence backends
+- **Birko.Workflow.Stores** - Workflow instance persistence over any backend's `IStoreFactory` (TASK-1032; replaced the seven per-backend packages)
 
 ## Serialization
 - **Birko.Serialization** - Abstraction (ISerializer, SystemJsonSerializer, SystemXmlSerializer)
@@ -337,7 +338,7 @@ All test projects use xUnit + FluentAssertions. Each `*.Tests` project has its o
 - Birko.Data.TimescaleDB.Tests, Birko.Data.InfluxDB.Tests, Birko.Data.JSON.Tests
 - Birko.Data.Views.Tests
 - Birko.Validation.Tests, Birko.Data.Sync.Tests
-- Birko.BackgroundJobs.SQL.Tests, Birko.Workflow.SQL.Tests, Birko.Data.EventSourcing.SQL.Tests, Birko.Data.EventSourcing.ElasticSearch.Tests, Birko.Data.EventSourcing.RavenDB.Tests, Birko.Data.EventSourcing.MongoDB.Tests, Birko.Data.EventSourcing.CosmosDB.Tests
+- Birko.BackgroundJobs.SQL.Tests, Birko.Workflow.Stores.Tests, Birko.Data.EventSourcing.SQL.Tests, Birko.Data.EventSourcing.ElasticSearch.Tests, Birko.Data.EventSourcing.RavenDB.Tests, Birko.Data.EventSourcing.MongoDB.Tests, Birko.Data.EventSourcing.CosmosDB.Tests
 - Birko.Communication.Camera.Tests, Birko.Communication.REST.Tests, Birko.Communication.WebSocket.Tests, Birko.Communication.SSE.AspNetCore.Tests
 - Birko.Data.Migrations.SQL.Tests, Birko.Data.XML.Tests
 - Birko.Caching.Tests

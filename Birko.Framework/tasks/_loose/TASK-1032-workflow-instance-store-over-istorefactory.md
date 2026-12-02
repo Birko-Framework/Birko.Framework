@@ -2,7 +2,7 @@
 id: TASK-1032
 parent: null
 # status: todo | in-progress | verify | done | cancelled
-status: todo
+status: done
 priority: P3
 assignee: agent
 created: 2026-12-01
@@ -50,13 +50,13 @@ DDL, probes).
 ## Acceptance criteria
 
 - [x] The open decision is recorded with the user's choice and date
-- [ ] A factory-backed `IWorkflowInstanceStore<TData>` exists, with one model carrying what the backends need (SQL
+- [x] A factory-backed `IWorkflowInstanceStore<TData>` exists, with one model carrying what the backends need (SQL
       table and column attributes; the Elasticsearch keyword mapping TASK-613 pinned)
-- [ ] TASK-446's contract is bound to it on InMemory and SQLite offline and on every live backend, all green with
+- [x] TASK-446's contract is bound to it on InMemory and SQLite offline and on every live backend, all green with
       `BIRKO_REQUIRE_LIVE=1`
-- [ ] Under (b): the seven packages, their test projects, their `.slnx` / workspace / aggregator registrations and
+- [x] Under (b): the seven packages, their test projects, their `.slnx` / workspace / aggregator registrations and
       their docs are removed, and the change is noted in `CLAUDE.md` § Recent Updates
-- [ ] A table written by a per-backend store reads back through the factory store (same table and column names),
+- [x] A table written by a per-backend store reads back through the factory store (same table and column names),
       or the migration step is written down
 
 ## Out of scope
@@ -70,4 +70,39 @@ N/A — fully covered by the shared contract.
 
 ## Implementation plan
 
-_Populated by `/tasks plan TASK-1032` — leave empty until then._
+Drafted 2026-12-02 at pick, after the user's (b). A new shared project, Birko.Workflow.Stores, because Birko.Workflow is
+documented dependency-free. It holds one backend-neutral model and one store over `factory.GetAsyncStore<T>()`,
+mirroring TASK-1013's OAuth factory stores, with an Elasticsearch refresh after writes. TASK-446's contract is bound on
+every backend. A legacy SQL table is captured from the old package before it is deleted. Then the packages and every
+reference to them are removed, and the area's spec is regenerated.
+
+## Outcome (2026-12-02)
+
+- **Birko.Workflow.Stores:**
+  - `FactoryWorkflowInstanceStore<TData>(IStoreFactory, ISerializer?)` with `InitAsync` / `DestroyAsync` / `Store`.
+  - The ownership guard and the scoped finds are as before. An `IAsyncRefreshableStore` is refreshed after each write.
+  - `Models/WorkflowInstanceModel`: BCL `[Table("__WorkflowInstances")]` and `[Key]`, plus `[UtcTimestamps]`.
+- **The TASK-613 keyword mapping** was the deleted ES package's own explicit `[Keyword]` attribute. The neutral model
+  has none, and the generic ES store's string matching is what the contract's finds exercise, live, green.
+- **Tests:** `Birko.Workflow.Stores.Tests`, 112.
+  - The contract on InMemory, SQLite, JSON and XML offline, and on PostgreSQL, MySQL, SQL Server, MongoDB,
+    Elasticsearch, RavenDB and Cosmos DB live with `BIRKO_REQUIRE_LIVE=1`: all 110 green.
+  - `LegacySqlWorkflowTableTests` (2) over `Fixtures/LegacySqLiteWorkflowDatabase.sql`, a database the old SQL package
+    wrote (dumped before it was deleted). Its row loads, is found, and updates in place.
+- **Removed:** the seven packages (78 files) and their seven test projects.
+- **Every reference updated:** `.slnx`, workspace, Sandbox aggregator (Consumers repo), `live-tests.yml` (each job runs
+  the new suite filtered to its servers), README, CLAUDE-projects (index and flow), CLAUDE-maintenance, docs (workflow,
+  dependencies, configuration, serialization), the new-store-backend skill, Birko.Workflow/CLAUDE.md, the spec map.
+  - Untouched on purpose: CODE-REVIEW-AUDIT-2026-06-17.md, a historical record.
+- **`WorkflowInstanceOwnershipTests`' source scan** now expects one implementation and finds the root by
+  Birko.Workflow.Stores. Workflow core suite 48/48.
+- **Data the document-store packages wrote is not read** (their own collection, index and file names). No consumer had
+  any: `IWorkflowInstanceStore` had 0 callers, measured at TASK-446 and again 2026-12-02. Written down in docs/workflow.md
+  and the project's CLAUDE.md.
+- **Spec:** `/specs regen workflow-state-machine`, a scoped harvest of the persistence requirements. 4 added, 3 removed
+  and 9 changed, the rest verbatim, and the Purpose rewritten.
+  - The user confirmed the changes were intended and accepted the spec.
+  - Five statements are over 500 characters, three of them long already before (informational).
+  - The evidence pass was not re-run: `shaped-by-derived` / `-unresolved` are carried from 2026-10-12, which a comment
+    in the frontmatter says.
+- **Checks:** Birko.Sandbox 20 verified, 0 failed. Symbio.Birko builds. The spec-links check passes.

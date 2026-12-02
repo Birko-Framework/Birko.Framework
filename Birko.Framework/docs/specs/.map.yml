@@ -803,13 +803,7 @@ areas:
     title: Workflow state machine, guards, actions and persistence
     sources:
       - ../Birko.Workflow/**/*.cs
-      - ../Birko.Workflow.SQL/**/*.cs
-      - ../Birko.Workflow.ElasticSearch/**/*.cs
-      - ../Birko.Workflow.MongoDB/**/*.cs
-      - ../Birko.Workflow.RavenDB/**/*.cs
-      - ../Birko.Workflow.JSON/**/*.cs
-      - ../Birko.Workflow.XML/**/*.cs
-      - ../Birko.Workflow.CosmosDB/**/*.cs
+      - ../Birko.Workflow.Stores/**/*.cs
 
   - name: serialization
     title: Serializer abstraction and format round-trip guarantees

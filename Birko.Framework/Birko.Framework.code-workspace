@@ -1425,32 +1425,8 @@
 			"path": "../tests/Birko.VersionControl.Git.Tests"
 		},
 		{
-			"name": "Tests / Birko.Workflow.SQL.Tests",
-			"path": "../tests/Birko.Workflow.SQL.Tests"
-		},
-		{
-			"name": "Tests / Birko.Workflow.JSON.Tests",
-			"path": "../tests/Birko.Workflow.JSON.Tests"
-		},
-		{
-			"name": "Tests / Birko.Workflow.MongoDB.Tests",
-			"path": "../tests/Birko.Workflow.MongoDB.Tests"
-		},
-		{
-			"name": "Tests / Birko.Workflow.RavenDB.Tests",
-			"path": "../tests/Birko.Workflow.RavenDB.Tests"
-		},
-		{
-			"name": "Tests / Birko.Workflow.CosmosDB.Tests",
-			"path": "../tests/Birko.Workflow.CosmosDB.Tests"
-		},
-		{
-			"name": "Tests / Birko.Workflow.ElasticSearch.Tests",
-			"path": "../tests/Birko.Workflow.ElasticSearch.Tests"
-		},
-		{
-			"name": "Tests / Birko.Workflow.XML.Tests",
-			"path": "../tests/Birko.Workflow.XML.Tests"
+			"name": "Tests / Birko.Workflow.Stores.Tests",
+			"path": "../tests/Birko.Workflow.Stores.Tests"
 		},
 		{
 			"name": "Tests / Birko.Workflow.Tests",
@@ -1493,32 +1469,8 @@
 			"path": "../Birko.Workflow"
 		},
 		{
-			"name": "Workflow / Birko.Workflow.CosmosDB",
-			"path": "../Birko.Workflow.CosmosDB"
-		},
-		{
-			"name": "Workflow / Birko.Workflow.ElasticSearch",
-			"path": "../Birko.Workflow.ElasticSearch"
-		},
-		{
-			"name": "Workflow / Birko.Workflow.JSON",
-			"path": "../Birko.Workflow.JSON"
-		},
-		{
-			"name": "Workflow / Birko.Workflow.MongoDB",
-			"path": "../Birko.Workflow.MongoDB"
-		},
-		{
-			"name": "Workflow / Birko.Workflow.RavenDB",
-			"path": "../Birko.Workflow.RavenDB"
-		},
-		{
-			"name": "Workflow / Birko.Workflow.SQL",
-			"path": "../Birko.Workflow.SQL"
-		},
-		{
-			"name": "Workflow / Birko.Workflow.XML",
-			"path": "../Birko.Workflow.XML"
+			"name": "Workflow / Birko.Workflow.Stores",
+			"path": "../Birko.Workflow.Stores"
 		},
 		{
 			"name": "Xaml / Birko.DesignTokens",

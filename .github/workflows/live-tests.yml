@@ -79,9 +79,13 @@ jobs:
                    Birko.Data.SQL.MySQL.Tests Birko.Data.SQL.MySQL.View.Tests \
                    Birko.Data.SQL.MSSql.Tests Birko.Data.SQL.MSSql.View.Tests Birko.Data.SQL.Providers.Tests Birko.Data.SQL.Views.Tests \
                    Birko.Data.Migrations.SQL.Tests Birko.Data.TimescaleDB.Tests \
-                   Birko.Data.Migrations.TimescaleDB.Tests Birko.BackgroundJobs.SQL.Tests Birko.Data.Localization.SQL.Tests Birko.Workflow.SQL.Tests; do
+                   Birko.Data.Migrations.TimescaleDB.Tests Birko.BackgroundJobs.SQL.Tests Birko.Data.Localization.SQL.Tests; do
             dotnet test "tests/$p" --nologo -v q --logger "console;verbosity=minimal" || { echo "::error::$p failed"; fail=1; }
           done
+          # TASK-1032: the workflow store suite spans every backend, so each job runs only its own servers' classes.
+          dotnet test tests/Birko.Workflow.Stores.Tests --nologo -v q --logger "console;verbosity=minimal" \
+            --filter "FullyQualifiedName~PostgreSql|FullyQualifiedName~MySql|FullyQualifiedName~MSSql" \
+            || { echo "::error::Birko.Workflow.Stores.Tests (SQL) failed"; fail=1; }
           exit $fail
 
   mongo:
@@ -123,9 +127,11 @@ jobs:
         run: |
           fail=0
           for p in Birko.Data.MongoDB.Tests Birko.Data.MongoDB.Views.Tests Birko.Data.Migrations.MongoDB.Tests \
-                   Birko.Workflow.MongoDB.Tests Birko.BackgroundJobs.MongoDB.Tests Birko.Data.EventSourcing.MongoDB.Tests; do
+                   Birko.BackgroundJobs.MongoDB.Tests Birko.Data.EventSourcing.MongoDB.Tests; do
             dotnet test "tests/$p" --nologo -v q --logger "console;verbosity=minimal" || { echo "::error::$p failed"; fail=1; }
           done
+          dotnet test tests/Birko.Workflow.Stores.Tests --nologo -v q --logger "console;verbosity=minimal" \
+            --filter "FullyQualifiedName~MongoDBFactoryWorkflow" || { echo "::error::Birko.Workflow.Stores.Tests (MongoDB) failed"; fail=1; }
           exit $fail
 
   # COSMOS: the vnext-preview image, in HTTP mode, chosen on measurement (TASK-480).
@@ -177,9 +183,11 @@ jobs:
           BIRKO_COSMOS_CONNECTION_MODE: Gateway
         run: |
           fail=0
-          for p in Birko.Data.CosmosDB.Tests Birko.Data.EventSourcing.CosmosDB.Tests Birko.Workflow.CosmosDB.Tests; do
+          for p in Birko.Data.CosmosDB.Tests Birko.Data.EventSourcing.CosmosDB.Tests; do
             dotnet test "tests/$p" --nologo -v q --logger "console;verbosity=minimal" || { echo "::error::$p failed"; fail=1; }
           done
+          dotnet test tests/Birko.Workflow.Stores.Tests --nologo -v q --logger "console;verbosity=minimal" \
+            --filter "FullyQualifiedName~CosmosDBFactoryWorkflow" || { echo "::error::Birko.Workflow.Stores.Tests (Cosmos DB) failed"; fail=1; }
           exit $fail
 
   # UNVERIFIED FIXTURES (2026-09-18)
@@ -204,9 +212,11 @@ jobs:
           BIRKO_RAVEN_URL: http://localhost:8080
         run: |
           fail=0
-          for p in Birko.Data.RavenDB.Tests Birko.Data.EventSourcing.RavenDB.Tests Birko.Workflow.RavenDB.Tests; do
+          for p in Birko.Data.RavenDB.Tests Birko.Data.EventSourcing.RavenDB.Tests; do
             dotnet test "tests/$p" --nologo -v q --logger "console;verbosity=minimal" || { echo "::error::$p failed"; fail=1; }
           done
+          dotnet test tests/Birko.Workflow.Stores.Tests --nologo -v q --logger "console;verbosity=minimal" \
+            --filter "FullyQualifiedName~RavenDBFactoryWorkflow" || { echo "::error::Birko.Workflow.Stores.Tests (RavenDB) failed"; fail=1; }
           exit $fail
 
   redis:

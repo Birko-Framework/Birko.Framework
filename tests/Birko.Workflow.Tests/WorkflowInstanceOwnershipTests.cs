@@ -26,7 +26,8 @@ namespace Birko.Workflow.Tests;
 /// </para>
 /// <para>
 /// This file tests the producer; <c>WorkflowInstanceStoreContract</c> (TASK-446) proves the observed
-/// state end to end through every backend's store, and the source scan below proves all seven call it.
+/// state end to end through every backend's store, and the source scan below proves the store calls it.
+/// TASK-1032 replaced the seven per-backend stores with one over <c>IStoreFactory</c>; the history below is theirs.
 /// </para>
 /// </remarks>
 public class WorkflowInstanceOwnershipTests
@@ -195,9 +196,9 @@ public class WorkflowInstanceOwnershipTests
             .OrderBy(f => f, StringComparer.Ordinal)
             .ToList();
 
-        stores.Should().HaveCount(7, "SQL, JSON, XML, MongoDB, RavenDB, ElasticSearch and CosmosDB each "
-                                     + "carry their own copy of these methods — if this count moves, a "
-                                     + "backend was added or removed and the new one needs the rules too");
+        // TASK-1032: one store over IStoreFactory (Birko.Workflow.Stores) replaced the seven per-backend copies. If this
+        // count moves, a second implementation appeared, and it needs the rules too.
+        stores.Should().HaveCount(1, "FactoryWorkflowInstanceStore is the one IWorkflowInstanceStore implementation");
         return stores;
     }
 
@@ -210,7 +211,7 @@ public class WorkflowInstanceOwnershipTests
         {
             foreach (var candidate in new[] { dir.FullName, Path.Combine(dir.FullName, "Framework") })
             {
-                if (Directory.Exists(Path.Combine(candidate, "Birko.Workflow.SQL")))
+                if (Directory.Exists(Path.Combine(candidate, "Birko.Workflow.Stores")))
                 {
                     return candidate;
                 }

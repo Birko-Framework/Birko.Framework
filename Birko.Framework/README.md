@@ -242,13 +242,7 @@ A modular .NET framework providing data access, communication, AI, and model inf
 | Project | Description |
 |---------|-------------|
 | Birko.Workflow | State machine engine (WorkflowBuilder, WorkflowEngine, guards, actions, Mermaid/DOT) |
-| Birko.Workflow.SQL | SQL persistence backend |
-| Birko.Workflow.ElasticSearch | Elasticsearch persistence backend |
-| Birko.Workflow.MongoDB | MongoDB persistence backend |
-| Birko.Workflow.RavenDB | RavenDB persistence backend |
-| Birko.Workflow.JSON | JSON file persistence backend |
-| Birko.Workflow.CosmosDB | Cosmos DB persistence backend |
-| Birko.Workflow.XML | XML file persistence backend |
+| Birko.Workflow.Stores | Workflow instance persistence over any backend's `IStoreFactory` (SQL, MongoDB, RavenDB, Cosmos DB, Elasticsearch, JSON, XML, InMemory) |
 
 ### Health
 
@@ -382,7 +376,7 @@ A modular .NET framework providing data access, communication, AI, and model inf
 | Birko.Validation.Tests | Fluent validation rules, validator composition, store wrapper integration tests |
 | Birko.Data.Sync.Tests | Data sync framework tests (SyncProvider, SyncQueue, models) |
 | Birko.BackgroundJobs.SQL.Tests | SQL job queue model mapping tests (JobDescriptorModel) |
-| Birko.Workflow.SQL.Tests | SQL workflow instance model mapping tests (WorkflowInstanceModel) |
+| Birko.Workflow.Stores.Tests | The workflow instance store contract on every backend, and a table the old SQL package wrote |
 | Birko.Communication.Camera.Tests | Camera communication tests (CapturedFrame, settings, source state) |
 | Birko.Data.Migrations.SQL.Tests | SQL migration tests (MigrationResult, SqlMigration, settings) |
 | Birko.Caching.Tests | Core caching tests (CacheResult, CacheEntryOptions, MemoryCache) |

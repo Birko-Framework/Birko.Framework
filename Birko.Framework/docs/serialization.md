@@ -181,7 +181,7 @@ All framework components that perform serialization now delegate to `ISerializer
 | `EventSourcingStoreWrapper` (Birko.Data.EventSourcing) | Accepts optional `ISerializer` for event data serialization |
 | `AbstractViewModelRepository` (Birko.Data.ViewModel) | Accepts optional `ISerializer` for change-tracking hash |
 | `RedisJobQueue` (Birko.BackgroundJobs.Redis) | Accepts optional `ISerializer` for metadata serialization |
-| `JsonWorkflowInstanceModel` (Birko.Workflow.JSON) | Accepts optional `ISerializer` for state/history |
+| `FactoryWorkflowInstanceStore<TData>` (Birko.Workflow.Stores) | Accepts optional `ISerializer` for state/history |
 | `TenantMiddleware` (Birko.Data.Tenant) | Accepts optional `ISerializer` for error responses |
 | `SseEvent.FromJson` (Birko.Communication.SSE) | Accepts optional `ISerializer` parameter |
 | `VaultSecretProvider` (Birko.Security.Vault) | Accepts optional `ISerializer` for API payloads |

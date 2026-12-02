@@ -1,29 +1,10 @@
 ---
 area: workflow-state-machine
-generated-at: c50ed580c4d08391a4ae55a7e8b62c394f6e3469
-generated-on: 2026-10-12
+generated-at: 7e3456f066d4c93795de2b7f928a6e0d2440d30d
+generated-on: 2026-12-02
 sources:
-  - ../Birko.Workflow.CosmosDB/CosmosDBWorkflowInstanceSchema.cs
-  - ../Birko.Workflow.CosmosDB/CosmosDBWorkflowInstanceStore.cs
-  - ../Birko.Workflow.CosmosDB/Models/CosmosWorkflowInstanceModel.cs
-  - ../Birko.Workflow.ElasticSearch/ElasticSearchWorkflowInstanceSchema.cs
-  - ../Birko.Workflow.ElasticSearch/ElasticSearchWorkflowInstanceStore.cs
-  - ../Birko.Workflow.ElasticSearch/Models/ElasticWorkflowInstanceModel.cs
-  - ../Birko.Workflow.JSON/JsonWorkflowInstanceSchema.cs
-  - ../Birko.Workflow.JSON/JsonWorkflowInstanceStore.cs
-  - ../Birko.Workflow.JSON/Models/JsonWorkflowInstanceModel.cs
-  - ../Birko.Workflow.MongoDB/Models/MongoWorkflowInstanceModel.cs
-  - ../Birko.Workflow.MongoDB/MongoDBWorkflowInstanceSchema.cs
-  - ../Birko.Workflow.MongoDB/MongoDBWorkflowInstanceStore.cs
-  - ../Birko.Workflow.RavenDB/Models/RavenWorkflowInstanceModel.cs
-  - ../Birko.Workflow.RavenDB/RavenDBWorkflowInstanceSchema.cs
-  - ../Birko.Workflow.RavenDB/RavenDBWorkflowInstanceStore.cs
-  - ../Birko.Workflow.SQL/Models/WorkflowInstanceModel.cs
-  - ../Birko.Workflow.SQL/SqlWorkflowInstanceSchema.cs
-  - ../Birko.Workflow.SQL/SqlWorkflowInstanceStore.cs
-  - ../Birko.Workflow.XML/Models/XmlWorkflowInstanceModel.cs
-  - ../Birko.Workflow.XML/XmlWorkflowInstanceSchema.cs
-  - ../Birko.Workflow.XML/XmlWorkflowInstanceStore.cs
+  - ../Birko.Workflow.Stores/FactoryWorkflowInstanceStore.cs
+  - ../Birko.Workflow.Stores/Models/WorkflowInstanceModel.cs
   - ../Birko.Workflow/Core/IWorkflowDefinition.cs
   - ../Birko.Workflow/Core/IWorkflowEngine.cs
   - ../Birko.Workflow/Core/IWorkflowInstance.cs
@@ -48,9 +29,9 @@ sources:
 # source-commits: omitted — since the monorepo migration (TASK-457) every source above is inside this
 # repo, so `generated-at` covers them (regen step 5c). The old per-sibling shas no longer resolve here.
 shaped-by: []
-# Evidence pass ran 2026-10-12 over 325 feature-linked tasks: 59 resolved, 266 did not —
-# polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
-# task id; 9 of those are refused by the state gate (todo/cancelled). Earlier entries kept append-only.
+# 2026-12-02 (TASK-1032): a scoped regen of the persistence requirements; the evidence pass was NOT re-run.
+# shaped-by-derived / -unresolved below are carried from the 2026-10-12 pass (325 feature-linked tasks: 59
+# resolved, 266 not; 9 refused by the state gate). TASK-1032 has no feature, so it adds no entry.
 shaped-by-derived: true
 shaped-by-unresolved: 266
 ---
@@ -69,12 +50,11 @@ exit/transition/entry actions in a fixed order, records history, and reports the
 `TransitionResult` (success / denied / not-found) or throws for the illegal cases.
 
 Because definitions hold `Func` delegates they are never persisted; only instances are.
-`IWorkflowInstanceStore<TData>` is the persistence seam, implemented seven times — SQL, JSON, XML,
-ElasticSearch, MongoDB, RavenDB and CosmosDB — each of which serializes the payload and the history
-to strings and stores them alongside the current state and status. The backends are deliberately
-uniform but not identical: their upsert race characteristics differ, and CosmosDB returns the stored
-id rather than the supplied one on the update path. Because every backend keeps all workflows in one
-table/collection, the workflow name is a required argument on every operation that needs one, and a
+`IWorkflowInstanceStore<TData>` is the persistence seam, implemented once, as `FactoryWorkflowInstanceStore<TData>`
+over a backend's store factory, so SQL, MongoDB, RavenDB, Cosmos DB, Elasticsearch, JSON, XML and InMemory all run
+the same code. It serializes the payload and the history to strings and stores them alongside the current state and
+status in one model, `WorkflowInstanceModel`. Because every workflow keeps its instances in one table/collection,
+the workflow name is a required argument on every operation that needs one, and a
 save aimed at another workflow's instance is refused. Two diagram generators (Mermaid, Graphviz DOT)
 render a definition for documentation.
 
@@ -627,7 +607,7 @@ as a stored definition, because definitions hold `Func` delegates.
 
 #### Scenario: Round-tripping an instance
 
-- **Given** any of the seven backends and an instance advanced to `Submitted` with one history record
+- **Given** any backend the store factory serves and an instance advanced to `Submitted` with one history record
 - **When** `SaveAsync("OrderApproval", instance)` then `LoadAsync(instance.InstanceGuid)` are awaited
 - **Then** the loaded instance has the same `InstanceGuid`, `CurrentState`, `Status`, deserialized `Data` and one history record
 
@@ -637,14 +617,35 @@ as a stored definition, because definitions hold `Func` delegates.
 - **When** the caller wants to fire a trigger
 - **Then** it must supply an `IWorkflowDefinition<TData>` built in code, since no definition was persisted
 
+### Requirement: One store implementation persists instances on every backend through its store factory
+
+The system SHALL implement `IWorkflowInstanceStore<TData>` once, as `FactoryWorkflowInstanceStore<TData>`
+(Birko.Workflow.Stores), over the `IAsyncBulkStore<WorkflowInstanceModel>` that a backend's `IStoreFactory`
+returns, so every backend with a store factory (SQL providers, MongoDB, RavenDB, Cosmos DB, Elasticsearch,
+JSON, XML, InMemory) persists instances through the same code. After each write (create, update, delete) on a
+store that implements `IAsyncRefreshableStore` (Elasticsearch), the system SHALL refresh it, so a find right
+after a save sees the write.
+
+#### Scenario: The same store on two backends
+
+- **Given** an SQLite factory and a MongoDB factory
+- **When** `new FactoryWorkflowInstanceStore<OrderData>(factory)` is built for each and the same instance is saved
+- **Then** both persist it through the same `SaveAsync`, and both load it back whole
+
+#### Scenario: A find straight after a save on Elasticsearch
+
+- **Given** the Elasticsearch factory
+- **When** `SaveAsync("OrderApproval", instance)` is awaited and then `FindByStateAsync("OrderApproval", instance.CurrentState)`
+- **Then** the saved instance is found, because the store refreshed the index after the write
+
 ### Requirement: Save is a non-atomic read-then-write upsert keyed on the instance id
 
-The system SHALL, in every backend's `SaveAsync`, first read the persisted record whose `Guid`
+The system SHALL, in `SaveAsync`, first read the persisted record whose `Guid`
 equals `instance.InstanceGuid`; when found it SHALL call
 `WorkflowInstanceOwnership.RequireSameWorkflow(existing.WorkflowName, workflowName, instanceId)`
 before any mutation, then apply `UpdateFromInstance(instance)`, call the underlying store's update
 and return the instance id; when not found it SHALL build a new model via
-`FromInstance(workflowName, instance)` and return the underlying store's create result. No backend
+`FromInstance(workflowName, instance)` and return the underlying store's create result. The store never
 reassigns `WorkflowName` on the update path. The read and the write are separate operations with
 no transaction or optimistic concurrency, so concurrent saves of the same instance are not safe.
 
@@ -663,11 +664,11 @@ no transaction or optimistic concurrency, so concurrent saves of the same instan
 ### Requirement: A save aimed at another workflow's instance is refused, not applied
 
 The system SHALL throw `WorkflowInstanceOwnershipException` — a `WorkflowException` carrying
-`WorkflowName`, `PersistedWorkflowName` and `InstanceGuid` — from every backend's `SaveAsync` when
+`WorkflowName`, `PersistedWorkflowName` and `InstanceGuid` — from `SaveAsync` when
 the persisted record's `WorkflowName` is not ordinally equal to the supplied one, and SHALL leave
 that record completely unmodified. Because all workflows and all `TData` types share one
 table/collection, an instance id identifies a row rather than a workflow; the rule is stated once in
-`Birko.Workflow.Core.WorkflowInstanceOwnership` and called by all seven backends.
+`Birko.Workflow.Core.WorkflowInstanceOwnership` and called by the store.
 
 #### Scenario: Saving onto a foreign instance leaves it intact
 
@@ -687,35 +688,11 @@ table/collection, an instance id identifies a row rather than a workflow; the ru
 - **When** `SaveAsync("OrderApproval", instance)` is awaited
 - **Then** the save is refused rather than silently adopting the record, since no code path writes an empty `WorkflowName`
 
-#### Scenario: Concurrent first save — SQL
+#### Scenario: Concurrent first save
 
-- **Given** two concurrent `SaveAsync` calls for the same brand-new instance against `SqlWorkflowInstanceStore`
-- **When** both observe no existing row and both create
-- **Then** because `Guid` is the `[PrimaryField]` of `__WorkflowInstances`, the second insert fails with a primary-key violation, and an overlapping save can lose the first writer's changes
-
-#### Scenario: Concurrent first save — ElasticSearch
-
-- **Given** two concurrent `SaveAsync` calls for the same brand-new instance against `ElasticSearchWorkflowInstanceStore`
-- **When** both observe no existing document and both create
-- **Then** two documents are indexed silently, because `CreateAsync` mints its own `_id` rather than keying on `Guid`
-
-#### Scenario: Concurrent first save — RavenDB
-
-- **Given** two concurrent `SaveAsync` calls for the same brand-new instance against `RavenDBWorkflowInstanceStore`
-- **When** both observe no existing document and both create
-- **Then** documents are keyed by `Guid`, so the outcome is a last-writer-wins lost update rather than a duplicate
-
-#### Scenario: Concurrent save — JSON/XML file backends
-
-- **Given** two concurrent saves against `JsonWorkflowInstanceStore` or `XmlWorkflowInstanceStore`
-- **When** the underlying `AsyncJsonStore`/`AsyncXmlStore` rewrites the whole file per save
-- **Then** the writes can interleave and lose data; these backends are limited to single-process/development use
-
-#### Scenario: Cosmos returns the stored id on the update path
-
-- **Given** an existing Cosmos document for the instance
-- **When** `SaveAsync` takes the update branch
-- **Then** it returns `existing.Guid ?? instance.InstanceGuid`, whereas the other six backends return `instance.InstanceGuid` directly
+- **Given** two concurrent `SaveAsync` calls for the same brand-new instance
+- **When** both observe no existing record and both create
+- **Then** the outcome is the backend store's create for an existing `Guid` (a primary-key violation on SQL, a refused create on the stores that key documents by `Guid`), and an overlapping save can lose the first writer's changes; callers must serialize saves per instance id
 
 ### Requirement: Load returns null and Delete is a no-op for an unknown instance
 
@@ -743,7 +720,7 @@ deleting a non-existent instance therefore completes silently.
 
 ### Requirement: Find queries order by UpdatedAt descending and cap at 100 by default
 
-The system SHALL, in every backend's `FindByStateAsync`, `FindByStatusAsync` and
+The system SHALL, in `FindByStateAsync`, `FindByStatusAsync` and
 `FindByWorkflowNameAsync`, filter on `CurrentState`, on `Status` compared as the integer value of the
 `WorkflowStatus` enum, and on `WorkflowName` respectively, order results by `UpdatedAt` descending,
 and apply the `limit` argument whose default is `100`.
@@ -766,17 +743,11 @@ and apply the `limit` argument whose default is `100`.
 - **When** `FindByWorkflowNameAsync("OrderApproval", limit: 10)` is awaited
 - **Then** at most 10 instances are returned
 
-#### Scenario: Ordering mechanism differs on Cosmos
-
-- **Given** the CosmosDB backend
-- **When** any find query runs
-- **Then** the ordering is expressed as `OrderBy<CosmosWorkflowInstanceModel>.ByName(nameof(UpdatedAt), descending: true)`, whereas the other six backends use the expression form `OrderBy<T>.ByDescending(m => m.UpdatedAt)`
-
 ### Requirement: State and status queries are scoped to the workflow the caller names
 
-The system SHALL require a `workflowName` argument on `FindByStateAsync` and `FindByStatusAsync` in
-every backend, and SHALL filter on `WorkflowName == workflowName` in addition to the state or status
-term. No backend SHALL hold a store-level workflow name: the name is a per-call argument on
+The system SHALL require a `workflowName` argument on `FindByStateAsync` and `FindByStatusAsync`,
+and SHALL filter on `WorkflowName == workflowName` in addition to the state or status
+term. The store SHALL NOT hold a store-level workflow name: the name is a per-call argument on
 `SaveAsync`, `FindByStateAsync`, `FindByStatusAsync` and `FindByWorkflowNameAsync` alike.
 
 The scope is what makes the `WorkflowInstance<TData>` return type sound. All workflows and all
@@ -804,16 +775,16 @@ query returns another workflow's rows as silently-empty instances of this one's 
 
 ### Requirement: A record missing its identity or payload is rejected on restore
 
-The system SHALL throw `InvalidOperationException` from every backend's `ToInstance<TData>()` when
-the persisted `Guid` is null, when the serialized payload (`DataJson`, or `DataXml` on the XML
-backend) is null, empty or whitespace, or when deserializing that payload yields null — rather than
+The system SHALL throw `InvalidOperationException` from `WorkflowInstanceModel.ToInstance<TData>()` when
+the persisted `Guid` is null, when the serialized payload `DataJson` is null, empty or whitespace, or when
+deserializing that payload yields null — rather than
 minting a replacement id or forcing a null payload into `Restore`.
 
 #### Scenario: Record with no Guid
 
 - **Given** a persisted record whose `Guid` is null
 - **When** `ToInstance<OrderData>()` is called
-- **Then** an `InvalidOperationException` is thrown reading "Workflow instance document has no Guid and cannot be restored (workflow '{name}')." — the SQL backend's wording is "Workflow instance row has no Guid …"
+- **Then** an `InvalidOperationException` is thrown reading "Workflow instance row has no Guid and cannot be restored (workflow '{name}')."
 
 #### Scenario: Record with an empty payload
 
@@ -826,12 +797,6 @@ minting a replacement id or forcing a null payload into `Restore`.
 - **Given** a persisted record whose `DataJson` is the literal `null`
 - **When** `ToInstance<OrderData>()` is called
 - **Then** an `InvalidOperationException` "… DataJson deserialized to null and cannot be restored …" is thrown
-
-#### Scenario: XML backend uses the same guards on DataXml
-
-- **Given** an XML record whose `DataXml` is empty or deserializes to null
-- **When** `ToInstance<OrderData>()` is called
-- **Then** the equivalent `InvalidOperationException` naming `DataXml` is thrown
 
 ### Requirement: History deserializing to null degrades to an empty history
 
@@ -850,12 +815,6 @@ are fatal.
 - **Given** a record that was never written by `FromInstance`, so `HistoryJson` is its default `"[]"`
 - **When** the record is restored
 - **Then** `History` is empty
-
-#### Scenario: XML empty-array root default
-
-- **Given** an XML record whose `HistoryXml` is its default `"<ArrayOfXmlStateChangeRecord />"` or is empty/whitespace
-- **When** `ToInstance<OrderData>()` is called
-- **Then** the empty-list fallback is used and no "was not expected" XML root error occurs
 
 ### Requirement: Status is persisted as the raw enum integer and cast back unchecked
 
@@ -877,16 +836,15 @@ with no range validation, so an out-of-range persisted integer restores as an un
 
 ### Requirement: Payload and history serialization goes through an injectable serializer seam
 
-The system SHALL route every backend model's payload/history (de)serialization through
+The system SHALL route the model's payload/history (de)serialization through
 `Birko.Serialization.ISerializer`, accepting an optional serializer on `ToInstance`, `FromInstance`
-and `UpdateFromInstance` and defaulting to a shared static instance —
-`SystemJsonSerializer` (camelCase) for the SQL, JSON, ElasticSearch, MongoDB, RavenDB and CosmosDB
-models, and `Birko.Serialization.Xml.SystemXmlSerializer` for the XML model.
+and `UpdateFromInstance` and defaulting to a shared static `SystemJsonSerializer` (camelCase), and
+SHALL pass the serializer given to `FactoryWorkflowInstanceStore<TData>`'s constructor to all three.
 
 #### Scenario: Default JSON wire format
 
 - **Given** an instance with a payload property `OrderNumber`
-- **When** it is saved via any of the six JSON-backed models
+- **When** it is saved with no serializer supplied
 - **Then** the stored payload uses the camelCase default of `SystemJsonSerializer`
 
 #### Scenario: Custom serializer supplied
@@ -895,91 +853,61 @@ models, and `Birko.Serialization.Xml.SystemXmlSerializer` for the XML model.
 - **When** `FromInstance(workflowName, instance, serializer)` and later `ToInstance<TData>(serializer)` are used
 - **Then** that serializer performs both directions instead of the static default
 
-#### Scenario: XML history is mapped through a serializer-friendly DTO
+### Requirement: One storage model maps to the same table on every backend
 
-- **Given** an instance with two history records
-- **When** the XML model serializes them
-- **Then** each `StateChangeRecord` is mapped to a `XmlWorkflowInstanceModel.XmlStateChangeRecord` POCO and a concrete `List<>` is serialized — required because `StateChangeRecord` is a positional record with no parameterless constructor and `History` is exposed as the `IReadOnlyList<T>` interface, neither of which `XmlSerializer` can handle
+The system SHALL persist instances as `WorkflowInstanceModel`, carrying the BCL
+`[Table("__WorkflowInstances")]` and `[Key]` on `Guid`, with properties `WorkflowName`, `CurrentState`,
+`Status`, `DataJson`, `HistoryJson`, `CreatedAt`, `UpdatedAt`, and `[UtcTimestamps]`, so `CreatedAt` and
+`UpdatedAt` are instants. SQL stores it in table `__WorkflowInstances` with a column per property named as
+the property, the table and columns of the earlier SQL-only model, so such a table reads and updates as it
+is; the document backends name the collection or index from the same `[Table]` name (`StorageName.Of`).
 
-#### Scenario: XML history is mapped back on restore
+#### Scenario: SQL table and key
 
-- **Given** a persisted `HistoryXml` document of `XmlStateChangeRecord` elements
-- **When** `ToInstance<OrderData>()` is called
-- **Then** each DTO is mapped back to a `StateChangeRecord(FromState, ToState, Trigger, OccurredAt)` and passed to `Restore`
+- **Given** a SQL backend's factory
+- **When** the store is initialised
+- **Then** the table is `__WorkflowInstances` and the instance id column is `Guid`, declared as the key
 
-### Requirement: Backend-specific storage mapping is fixed per provider
+#### Scenario: A table written by the earlier SQL package
 
-The system SHALL persist instances to a provider-specific shape: the SQL model maps to table
-`__WorkflowInstances` with `Guid` as `[PrimaryField]` named `Guid` and named columns
-`WorkflowName`, `CurrentState`, `Status`, `DataJson`, `HistoryJson`, `CreatedAt`, `UpdatedAt`; the
-JSON model uses camelCase `[JsonPropertyName]`s; the XML model uses `[XmlRoot("WorkflowInstance")]`
-with PascalCase `[XmlElement]`s and a `DataXml`/`HistoryXml` pair; the ElasticSearch model maps
-`workflowName`/`currentState` as `Keyword`, `status` as an integer `Number`, `dataJson`/`historyJson`
-as non-indexed `Text`, `createdAt`/`updatedAt` as `Date`, and declares
-`IndexName = "workflow-instances"`; the MongoDB model uses camelCase `[BsonElement]`s; the RavenDB
-and CosmosDB models use plain unannotated properties.
+- **Given** a SQLite database holding a `__WorkflowInstances` row written by the deleted `Birko.Workflow.SQL` package
+- **When** `LoadAsync`, `FindByStateAsync` and `SaveAsync` run over it through the factory store
+- **Then** the instance loads whole, is found, and is updated in place
 
-#### Scenario: SQL column naming
+### Requirement: Schema is provisioned and dropped through the underlying store
 
-- **Given** the SQL backend
-- **When** the schema is created for `WorkflowInstanceModel`
-- **Then** the table is `__WorkflowInstances` and the instance id column is `Guid`, declared as the primary field
+The system SHALL expose `InitAsync` and `DestroyAsync` on `FactoryWorkflowInstanceStore<TData>`, delegating
+to the underlying store's `InitAsync` / `DestroyAsync`.
 
-#### Scenario: ElasticSearch payload fields are not searchable
+#### Scenario: Provisioning
 
-- **Given** the ElasticSearch backend
-- **When** the mapping is applied
-- **Then** `dataJson` and `historyJson` are `Text` fields with `Index = false`, so payloads cannot be queried, while the discriminators `workflowName` and `currentState` are `Keyword` fields the find queries can filter on
-
-### Requirement: Schema helpers provision and drop through the underlying store
-
-The system SHALL expose a static `EnsureCreatedAsync` / `DropAsync` pair per backend that constructs
-the underlying async store for the instance model, applies the supplied settings and delegates to the
-store's `InitAsync` / `DestroyAsync`.
-
-#### Scenario: SQL provisioning
-
-- **Given** `SqlSettings` for a SQLite/PostgreSQL/MSSql/MySQL target
-- **When** `SqlWorkflowInstanceSchema.EnsureCreatedAsync<DB>(settings)` is awaited
-- **Then** `AsyncDataBaseBulkStore<DB, WorkflowInstanceModel>.InitAsync` runs and the `__WorkflowInstances` table exists
+- **Given** any backend's factory
+- **When** `InitAsync()` is awaited
+- **Then** the underlying store creates the table, collection or index if the backend needs one
 
 #### Scenario: Dropping
 
-- **Given** any backend's settings
-- **When** `DropAsync(settings)` is awaited
-- **Then** the underlying store's `DestroyAsync` removes the table/collection/index/file
+- **Given** any backend's factory
+- **When** `DestroyAsync()` is awaited
+- **Then** the underlying store's `DestroyAsync` removes the table/collection/index/file with every workflow's rows
 
-#### Scenario: MongoDB provisioning provisions nothing
+### Requirement: The store is constructed from a store factory
 
-- **Given** MongoDB settings
-- **When** `MongoDBWorkflowInstanceSchema.EnsureCreatedAsync(settings)` is awaited
-- **Then** the call is idempotent and validates the store/client, but creates no collection and no indexes — MongoDB creates collections lazily on first write and this model declares no indexes, so `InitCoreAsync` is a deliberate no-op
+The system SHALL construct `FactoryWorkflowInstanceStore<TData>` from an `IStoreFactory` and an optional
+`ISerializer`, throwing `ArgumentNullException` naming `factory` when it is null, and SHALL expose the
+factory's store for the model through a public `Store` property.
 
-### Requirement: Stores can be constructed from settings or from a pre-built store
+#### Scenario: Building the store
 
-The system SHALL offer, per backend, a settings constructor that builds and configures the
-underlying async store, and a constructor accepting an existing store which throws
-`ArgumentNullException` when it is null; the underlying store SHALL be exposed via a public `Store`
-property. The CosmosDB store additionally SHALL require a non-null `workflowName` as its first
-constructor argument, throwing `ArgumentNullException` otherwise.
+- **Given** a PostgreSQL store factory
+- **When** `new FactoryWorkflowInstanceStore<OrderData>(factory)` is constructed
+- **Then** the instance store uses the factory's `IAsyncBulkStore<WorkflowInstanceModel>`, exposed through `Store`
 
-#### Scenario: Injecting a pre-built store
+#### Scenario: Null factory argument
 
-- **Given** an already-configured `AsyncMongoDBStore<MongoWorkflowInstanceModel>`
-- **When** `new MongoDBWorkflowInstanceStore<OrderData>(store)` is constructed
-- **Then** the instance store uses that store, exposed through `Store`, so transaction contexts can be reached
-
-#### Scenario: Null store argument
-
-- **Given** a null underlying store
-- **When** any backend's store-taking constructor is invoked
-- **Then** an `ArgumentNullException` naming `store` is thrown
-
-#### Scenario: Cosmos requires a workflow name
-
-- **Given** a null workflow name
-- **When** `new CosmosDBWorkflowInstanceStore<OrderData>(null, settings)` is constructed
-- **Then** an `ArgumentNullException` naming `workflowName` is thrown
+- **Given** a null factory
+- **When** the constructor is invoked
+- **Then** an `ArgumentNullException` naming `factory` is thrown
 
 ### Requirement: Instance persistence is generic over a reference-type payload
 
@@ -990,7 +918,7 @@ by any shipped backend.
 #### Scenario: Reference-type payload
 
 - **Given** a payload class `OrderData`
-- **When** `SqlWorkflowInstanceStore<SqLiteConnector, OrderData>` is instantiated
+- **When** `FactoryWorkflowInstanceStore<OrderData>` is instantiated
 - **Then** the store compiles and operates
 
 #### Scenario: Value-type payload

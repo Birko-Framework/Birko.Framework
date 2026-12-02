@@ -118,7 +118,7 @@ Per `CLAUDE-maintenance.md` § "Health Check Requirements":
 If `family = Workflow`:
 
 - Implement `IWorkflowStore` (not just `IStore`).
-- Reference implementations: `Birko.Workflow.SQL`, `Birko.Workflow.ElasticSearch`, `Birko.Workflow.MongoDB`, `.RavenDB`, `.JSON`, `.XML`, `.CosmosDB` (7 backends).
+- Reference implementation: `Birko.Workflow.Stores` — one store over `IStoreFactory` runs on every backend (TASK-1032 replaced seven per-backend packages); a new backend that implements the factory needs no workflow package of its own.
 
 If `family = BackgroundJobs`:
 

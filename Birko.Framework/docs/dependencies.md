@@ -364,12 +364,7 @@ Only 4 projitems-level import chains exist:
 |---------|-------------|
 | **Birko.CQRS** | *(none)* |
 | **Birko.Workflow** | *(none)* |
-| **Birko.Workflow.SQL** | Birko.Data.SQL, Birko.Data.Stores, Birko.Workflow |
-| **Birko.Workflow.ElasticSearch** | Birko.Data.ElasticSearch, Birko.Workflow |
-| **Birko.Workflow.MongoDB** | Birko.Data.MongoDB, Birko.Workflow |
-| **Birko.Workflow.RavenDB** | Birko.Data.RavenDB, Birko.Workflow |
-| **Birko.Workflow.JSON** | Birko.Data.JSON, Birko.Serialization, Birko.Workflow |
-| **Birko.Workflow.CosmosDB** | Birko.Data.CosmosDB, Birko.Workflow |
+| **Birko.Workflow.Stores** | Birko.Workflow, Birko.Data.Core, Birko.Data.Stores, Birko.Serialization |
 
 ## AI / LLM
 

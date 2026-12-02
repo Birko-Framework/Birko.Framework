@@ -43,11 +43,8 @@ State machine engine for business process automation. Trigger-based transitions 
 - **WorkflowServiceCollectionExtensions.cs** — AddWorkflowEngine() with optional state change publishing
 
 ## Persistence Providers
-- **Birko.Workflow.SQL** — SQL persistence via AsyncDataBaseBulkStore (any connector)
-- **Birko.Workflow.ElasticSearch** — Elasticsearch persistence
-- **Birko.Workflow.MongoDB** — MongoDB persistence
-- **Birko.Workflow.RavenDB** — RavenDB persistence
-- **Birko.Workflow.JSON** — JSON file-based (dev/testing)
+- **Birko.Workflow.Stores** — `FactoryWorkflowInstanceStore<TData>` over any backend's `IStoreFactory` (TASK-1032; it
+  replaced the seven `Birko.Workflow.<backend>` packages). Kept out of this project so the core stays dependency-free.
 
 All implement `IWorkflowInstanceStore<TData>`. Only instances are persisted (not definitions — definitions contain Func delegates).
 

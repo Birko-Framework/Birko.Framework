@@ -165,7 +165,7 @@ See [docs/migrations.md](migrations.md) for the platform-agnostic migration fram
 
 ## BackgroundJobs / Workflow / View backends
 
-The platform-specific BackgroundJobs and Workflow backends (`Birko.BackgroundJobs.SQL`, `Birko.Workflow.CosmosDB`, etc.) accept the same typed settings — no more passing `RemoteSettings` and reaching for static `PartitionKeyPath` properties. Example:
+The platform-specific BackgroundJobs backends (`Birko.BackgroundJobs.SQL`, `Birko.BackgroundJobs.CosmosDB`, etc.) accept the same typed settings — no more passing `RemoteSettings` and reaching for static `PartitionKeyPath` properties. Example:
 
 ```csharp
 var jobs = new SqlJobStore(new PostgreSqlSettings("db.example", "myapp", "app", pwd));

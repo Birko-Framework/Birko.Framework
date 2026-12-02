@@ -133,32 +133,36 @@ var instance = await store.LoadAsync(instanceId);
 var result = await engine.FireAsync(workflow, instance!, "checkIn");
 await store.SaveAsync("HotelReservation", instance);
 
-// Query instances
-var active = await store.FindByStatusAsync(WorkflowStatus.Active);
-var pending = await store.FindByStateAsync("Pending");
+// Query instances (the workflow name is required: every workflow shares one table, SH-H056)
+var active = await store.FindByStatusAsync("HotelReservation", WorkflowStatus.Active);
+var pending = await store.FindByStateAsync("HotelReservation", "Pending");
 var reservations = await store.FindByWorkflowNameAsync("HotelReservation");
 ```
 
-### Available Providers
+### The store: any backend, through its store factory (Birko.Workflow.Stores)
 
-| Provider | Store Type | Settings | Use Case |
-|----------|-----------|----------|----------|
-| **Birko.Workflow.SQL** | `SqlWorkflowInstanceStore<DB, TData>` | `PasswordSettings` | Production SQL databases |
-| **Birko.Workflow.ElasticSearch** | `ElasticSearchWorkflowInstanceStore<TData>` | `ES Settings` | Search-heavy workflows |
-| **Birko.Workflow.MongoDB** | `MongoDBWorkflowInstanceStore<TData>` | `MongoDB Settings` | Document-oriented storage |
-| **Birko.Workflow.RavenDB** | `RavenDBWorkflowInstanceStore<TData>` | `RemoteSettings` | RavenDB deployments |
-| **Birko.Workflow.JSON** | `JsonWorkflowInstanceStore<TData>` | `Settings` | Development/testing |
-| **Birko.Workflow.CosmosDB** | `CosmosDBWorkflowInstanceStore<TData>` | `RemoteSettings` | Azure cloud-native |
-
-### SQL Example
+One implementation, `FactoryWorkflowInstanceStore<TData>`, runs on every backend that has an `IStoreFactory`: SQLite,
+PostgreSQL, MySQL, SQL Server, MongoDB, RavenDB, Cosmos DB, Elasticsearch, JSON, XML and InMemory (TASK-1032). It
+replaced seven per-backend packages (`Birko.Workflow.SQL`, `.ElasticSearch`, `.MongoDB`, `.RavenDB`, `.JSON`, `.XML`,
+`.CosmosDB`), which held the same logic over seven store types and had drifted apart.
 
 ```csharp
-using Birko.Workflow.SQL;
-using Birko.Data.SQL.MSSql.Connectors;
+using Birko.Data.Stores;
+using Birko.Workflow.Stores;
 
-var store = new SqlWorkflowInstanceStore<MSSqlConnector, ReservationData>(settings);
+var factory = StoreFactory.Create("PostgreSQL", connectionString, p => p.AddPostgreSQL());
+var store = new FactoryWorkflowInstanceStore<ReservationData>(factory);
+await store.InitAsync();                       // creates __WorkflowInstances if missing
 await store.SaveAsync("HotelReservation", instance);
 ```
+
+- One model, `WorkflowInstanceModel`, table `__WorkflowInstances`: the old SQL package's table and columns, so a SQL
+  table it wrote reads as is. `CreatedAt` / `UpdatedAt` are UTC instants (`[UtcTimestamps]`).
+- **Data the deleted document-store packages wrote** (their own collection or index names, e.g. Elasticsearch's
+  `workflow-instances`) is not read: no consumer had any (measured 2026-12-02, `IWorkflowInstanceStore` had no caller).
+- On Elasticsearch each write is refreshed, so a lookup right after a save finds it.
+- `SaveAsync` is a read-then-write upsert: serialize saves per instance (CR-M274). A save onto another workflow's
+  instance id is refused (`WorkflowInstanceOwnershipException`, SH-H057).
 
 ### Manual Restore (without store)
 

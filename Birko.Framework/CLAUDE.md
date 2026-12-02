@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### One workflow instance store over the store factory replaces seven packages — breaking (2026-12-02)
+[[TASK-1032]], the user's decision. `FactoryWorkflowInstanceStore<TData>(IStoreFactory)` (new Birko.Workflow.Stores)
+persists workflow instances on every factory backend, SQLite included. **Removed:** `Birko.Workflow.{SQL,JSON,XML,
+MongoDB,RavenDB,ElasticSearch,CosmosDB}` and their tests; no consumer called `IWorkflowInstanceStore`. A SQL
+`__WorkflowInstances` table they wrote reads as is (tested); their document-store data is not read. TASK-446's contract
+passes on all eleven backends, live.
 ### Birko.Logging.File: a size-rolling file logger (2026-12-02)
 [[TASK-1044]], asked for by DraCode for a daemon with no console. New project, zero Birko dependencies.
 `builder.Logging.AddBirkoRollingFile(path, o => { o.MaxFileBytes = …; o.RetainedFiles = 3; })` writes one line per entry
@@ -361,15 +367,6 @@ an owner could re-home a row into another tenant; it no longer does. The bulk wr
 shared the read filter and reached every tenant; they now throw `AmbiguousTenantWriteException` there (the user chose
 refusing over narrowing, so `Count(x)` and `Delete(x)` in one block cannot disagree). With no tenant set (background
 jobs) nothing changes; no consumer use was found that changes. To write into a tenant, nest `WithTenant(target, …)`.
-### The live broadcaster takes the key from the event, and can adopt an unwatched key (2026-12-01)
-[[TASK-1033]], asked for by DraCode (TASK-131 / TASK-184). `KeyedEventBroadcaster` takes an optional `keyOf` selector
-(`keyOf: e => e.RunId`) for a new `Publish(event)`, which throws `InvalidOperationException` without one. A new
-`Unwatched` hook (`Action<TKey, TEvent>?`) is called, outside the locks, when an event's key has no subscriber; if it
-subscribes, that same event is delivered (sequence 1 with one publisher per key), so a registry can adopt a run at its
-start event. Its exceptions
-are swallowed, a same-key `Publish` from inside it does not call it again, and `Publish` still never waits, so two first
-publishes may both call it: it must subscribe at most once (a `Lazy` inside `GetOrAdd`; the factory alone can run twice).
-Swallowed failures are counted in `UnwatchedFailures`.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh
