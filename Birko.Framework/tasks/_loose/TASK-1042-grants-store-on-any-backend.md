@@ -3,7 +3,7 @@ id: TASK-1042
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: verify
+status: done
 priority: P3
 assignee: agent
 created: 2026-12-02
@@ -131,3 +131,6 @@ dependency. The storage shape went onto the models as BCL attributes.
   stores included, opens presenter.db with `SqLiteSettings { JournalMode = "WAL" }`; the `JournalMode = null` from
   76dba41 is gone. The user re-ran steps 1-2 (sign in, existing deck, save, delete) on a copy of the real presenter.db
   with it: passed, and the file went from `delete` to `wal` as intended. Presenter tests 401/401.
+- **Signed off (2026-12-02, the user):** done on steps 1-2, which passed twice in the real app. Steps 3-4 rest on this
+  task's automated claim contract (all nine backends) and move to Presenter's TASK-062 human test, which is blocked on
+  the two additions filed as TASK-1046.
