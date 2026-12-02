@@ -3,10 +3,10 @@ id: TASK-1026
 parent: null
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: verify
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P2
-assignee: unassigned
+assignee: agent
 created: 2026-11-29
 depends-on: []
 blocks: []
@@ -39,14 +39,39 @@ now, and a re-render on `setLocale` of the i18n instance.
 
 ## Acceptance criteria
 
-- [ ] With the app in `sk` / `cs`, all three pickers show Slovak / Czech month names and day headers, with no
+- [x] With the app in `sk` / `cs`, all three pickers show Slovak / Czech month names and day headers, with no
       `setLocale` call and no `label-*` attribute
-- [ ] Switching the app's locale re-renders an open or closed picker in the new language
-- [ ] `setLocale` and `label-months` / `label-days` still win
-- [ ] English output unchanged
+- [x] Switching the app's locale re-renders an open or closed picker in the new language
+- [x] `setLocale` and `label-months` / `label-days` still win
+- [x] English output unchanged
 - [ ] Symbio can drop its `syncDatePickerLocale` (told, not done here)
 
 ## Human test plan
 
 On the Playground: Appearance → SK, open each of the three pickers, read the months (also in the month view) and the
 day headers; CZ the same; back to EN.
+
+## Implementation plan
+
+Decided 2026-12-02 with the user, from a preview: capitalized names ("Január", "Po Ut St"), two-letter day headers,
+Intl's short forms in the month grid. One helper, `Birko.Web.Components/src/inputs/calendar-names.ts`, read by all
+three pickers at render time.
+
+## Outcome (2026-12-02, Birko.Web branch task/TASK-1026 at 1d8bcd6, worktree `Birko/Web.worktrees/TASK-1026`, not merged)
+
+- `calendarNames()` / `namesFor(locale)`: `Intl.DateTimeFormat` in `getI18n().locale`, cached per locale.
+  - English is exactly the old arrays whatever the browser's ICU says (`en-GB` gives "Sept").
+  - Months are the standalone form ("Január", not the genitive "januára"), and day headers are Monday first.
+  - A locale Intl cannot answer for falls back to English.
+- The three pickers default to it. `setLocale` and `label-months` / `label-days` still win, and supplied names keep the
+  month grid's three-letter cut.
+- **Found on the way:** the first three letters of the Czech long names give "Čer" for both June and July. The grid now
+  uses Intl's short forms ("Čvn" / "Čvc"), which Chromium, Firefox and Node all return.
+- **Tests:** Playground `date-picker-locale-check.mjs` (its commit 6c125d2, not pushed), its own page because it switches
+  the global locale. It checks en → sk → cs → en: day headers, month header, month grid, the overrides.
+  - 39/39 in Chrome and in Firefox; 11 FAIL against Birko.Web main d5587fb.
+- **Regression:** Playground `verify.mjs` 0 failing checks, `locale-switch-check` 51/51, `entry-points-check` 433/433;
+  tsc clean on Core, Components and Shell.
+  - `cross-engine-check`'s Firefox run reports the 8 known XML-diff page errors present on main since before v0.5.11.
+- **Docs:** Components README, API.md, CLAUDE.md; Birko.Web CHANGELOG `## Unreleased`.
+- Symbio can drop `syncDatePickerLocale` once it takes the release (to be told at merge).
