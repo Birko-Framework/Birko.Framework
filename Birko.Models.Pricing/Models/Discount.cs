@@ -12,6 +12,7 @@ namespace Birko.Models.Pricing
     /// <summary>
     /// Discount definition — percentage or fixed amount.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class Discount
         : AbstractLogModel
         , ILoadable<ViewModels.Discount>

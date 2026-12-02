@@ -5,6 +5,7 @@ using System.Text;
 
 namespace Birko.Models.Product
 {
+    [Birko.Data.Models.UtcTimestamps]
     public class Product
         : Data.Models.AbstractLogModel
         , Data.Models.ILoadable<Birko.Models.Product.ViewModels.Product>

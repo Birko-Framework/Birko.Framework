@@ -6,6 +6,7 @@ namespace Birko.Models.Pricing
     /// <summary>
     /// Tax rate definition. Clean replacement for Accounting.Tax.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class Tax
         : AbstractLogModel
         , ILoadable<ViewModels.Tax>

@@ -3,6 +3,7 @@ using Birko.Data.Models;
 
 namespace Birko.Models.Users
 {
+    [Birko.Data.Models.UtcTimestamps]
     public class UserTenant : Birko.Data.Models.AbstractLogModel
         , Birko.Data.Models.ILoadable<ViewModels.UserTenant>
         , IRelatedToUser

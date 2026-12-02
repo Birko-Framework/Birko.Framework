@@ -36,6 +36,7 @@ namespace Birko.Models.Inventory
     /// Reservations, min/max and reorder points are the same kind of thing and are likewise absent.
     /// </para>
     /// </remarks>
+    [Birko.Data.Models.UtcTimestamps]
     public class StockBalance
         : AbstractLogModel
         , IBatchable

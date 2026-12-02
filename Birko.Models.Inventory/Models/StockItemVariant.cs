@@ -7,6 +7,7 @@ namespace Birko.Models.Inventory
     /// Variant of a stock item (size, color, configuration).
     /// Clean replacement for Warehouse.ItemVariant.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class StockItemVariant
         : AbstractLogModel
         , ILoadable<ViewModels.StockItemVariant>

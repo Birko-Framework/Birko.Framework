@@ -8,6 +8,7 @@ namespace Birko.Models.Users
         Guid UserGuid { get; set; }
     }
 
+    [Birko.Data.Models.UtcTimestamps]
     public class User : Birko.Data.Models.AbstractLogModel, Birko.Data.Models.ILoadable<ViewModels.User>
     {
         public string UserName { get; set; } = null!;

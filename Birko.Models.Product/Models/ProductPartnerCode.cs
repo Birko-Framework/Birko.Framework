@@ -3,6 +3,7 @@ using Birko.Data.Models;
 
 namespace Birko.Models.Product
 {
+    [Birko.Data.Models.UtcTimestamps]
     public class ProductPartnerCode : AbstractLogModel, ILoadable<ViewModels.ProductPartnerCode>
     {
         public Guid? ProductGuid { get; set; }

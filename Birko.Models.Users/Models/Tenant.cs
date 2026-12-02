@@ -8,6 +8,7 @@ namespace Birko.Models.Users
         Guid TenantGuid { get; set; }
     }
 
+    [Birko.Data.Models.UtcTimestamps]
     public class Tenant
         : Birko.Data.Models.AbstractLogModel
         , Birko.Data.Models.ILoadable<ViewModels.Tenant>

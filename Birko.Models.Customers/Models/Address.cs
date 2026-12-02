@@ -16,6 +16,7 @@ namespace Birko.Models.Customers
         Registered = 2
     }
 
+    [Birko.Data.Models.UtcTimestamps]
     public class Address
         : Birko.Data.Models.AbstractLogModel
         , Birko.Data.Models.ILoadable<ViewModels.Address>

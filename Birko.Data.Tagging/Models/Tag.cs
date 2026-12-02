@@ -6,6 +6,7 @@ namespace Birko.Data.Tagging;
 /// A reusable tag that can be attached to any ITaggable entity.
 /// Tags are tenant-scoped — each tenant has its own tag namespace.
 /// </summary>
+[Birko.Data.Models.UtcTimestamps]
 public class Tag : AbstractLogModel
 {
     public Guid TenantGuid { get; set; }

@@ -7,6 +7,7 @@ namespace Birko.Models.Product
     /// Conversion factor between two units of measure.
     /// When ProductGuid is null the conversion is global; otherwise product-specific.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class UnitConversion
         : AbstractLogModel
         , ILoadable<ViewModels.UnitConversion>

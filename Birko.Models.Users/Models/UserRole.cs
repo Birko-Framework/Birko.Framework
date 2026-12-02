@@ -8,6 +8,7 @@ namespace Birko.Models.Users
     /// TenantGuid = null means the role is global.
     /// TenantGuid set means the user has this role only within that tenant.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class UserRole : Birko.Data.Models.AbstractLogModel
         , Birko.Data.Models.ILoadable<ViewModels.UserRole>
         , IRelatedToUser

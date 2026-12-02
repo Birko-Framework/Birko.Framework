@@ -12,6 +12,7 @@ namespace Birko.Models.Users
     /// The row holds the SHA-256 of the token, never the token. The view model carries no hash at all, so a session
     /// listed on a "where am I signed in" page cannot leak one.
     /// </remarks>
+    [Birko.Data.Models.UtcTimestamps]
     public class UserSession : Birko.Data.Models.AbstractLogModel
         , Birko.Data.Models.ILoadable<ViewModels.UserSession>
         , IRelatedToUser

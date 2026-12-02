@@ -6,6 +6,7 @@ namespace Birko.Models.Pricing
     /// <summary>
     /// Exchange rate between two currencies, valid for a date range.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class CurrencyRate
         : AbstractLogModel
         , ILoadable<ViewModels.CurrencyRate>

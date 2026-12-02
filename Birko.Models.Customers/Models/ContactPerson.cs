@@ -6,6 +6,7 @@ namespace Birko.Models.Customers
     /// <summary>
     /// Contact person associated with a customer/partner.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class ContactPerson
         : AbstractLogModel
         , IRelatedToCustomer

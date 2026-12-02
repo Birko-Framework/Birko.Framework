@@ -296,6 +296,13 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### The framework's domain models store their CreatedAt / UpdatedAt as UTC instants (2026-12-02)
+[[TASK-1037]], from the FlowerFur deploy; the user's choices: both routes, all domains. The Users, Tagging, Customers,
+Inventory, Pricing and Product models (33) derive from the plain `AbstractLogModel`, so TASK-1027 missed them. They carry
+the new backend-neutral `[UtcTimestamps]` (Birko.Data.Core), which the SQL loader maps as `[UtcField]`; a fluent
+`IsUtc()` marks any `DateTime` a mapping names. Unmarked models are unchanged. Existing tables read correctly and need
+`PlanRepair`'s type change; Symbio persists only the 11 Users and Tagging tables (Users, UserLogins, UserProfiles,
+UserSessions, UserTenants, UserRoles, Roles, RolePermissions, Tenants, Tags, EntityTags).
 ### search_code and list_files judge every link they meet, not just their starting folder (2026-12-01)
 [[TASK-1039]] (P1), found at TASK-1038's review. Both tools checked only the folder they were given, then read and listed
 what the enumeration yielded, so a file link or a folder link pointing outside the workspace still leaked through them.
@@ -364,18 +371,6 @@ user's decision). A table created before keeps its old column type until the con
 correctly meanwhile (it threw on PostgreSQL and SQL Server, measured). On a non-UTC PostgreSQL run the change before
 writing (the user's choice of a deployment rule over a guard; the guard is [[TASK-1028]]). Symbio (237 tables, its
 production measured UTC) and DraCode (13) have their scripts; BardStudio (8, SQLite) needs none.
-### A write that is not an edit leaves UpdatedBy / UpdatedAt alone (2026-11-28)
-[[TASK-677]], from Symbio TASK-814 (a redirect hit counter overwrote who last edited the redirect). The Audit and
-Timestamp decorators, sync and async, now skip their stamp for: a filtered `PropertyUpdate` touching only
-`[NotAuditedField]` properties; an update marked `PropertyUpdate<T>.NotAnEdit()`; and every update inside an
-`AuditSuppression.Begin()` scope (creates are still stamped). The update still goes through tenant scoping and soft
-delete. An update that also sets an ordinary column is stamped. Symbio TASK-814 can mark `HitCount` `[NotAuditedField]`.
-### `await store.ReadAsync()` reads everything (2026-11-28)
-[[TASK-138]], the user's choice. It did not compile (CS0121): the read-all `ReadAsync(ct)` and the filtered
-`ReadAsync(filter = null, orderBy, limit, offset, ct)` both took no arguments. The filtered overload's `filter` has no
-default now, on the 15 async bulk declarations (interfaces, store and repository bases, SQL, the decorators). Breaking
-only for a call that skipped `filter` by name (`ReadAsync(orderBy: …)`): 2 in the framework's tests, none in a
-consumer; pass `filter: null`. The 133 `ReadAsync(CancellationToken.None)` workarounds in the tests are `ReadAsync()`.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

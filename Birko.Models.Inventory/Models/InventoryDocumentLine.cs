@@ -8,6 +8,7 @@ namespace Birko.Models.Inventory
     /// Line item within an inventory document.
     /// Clean replacement for Warehouse.WareHouseDocumentItem — pricing uses value objects.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class InventoryDocumentLine
         : AbstractLogModel
         , IDocumentLine

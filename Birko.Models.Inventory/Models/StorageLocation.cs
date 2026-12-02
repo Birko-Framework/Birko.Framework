@@ -9,6 +9,7 @@ namespace Birko.Models.Inventory
     /// Clean replacement for Warehouse.Repository — renamed to avoid
     /// clash with data access pattern.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class StorageLocation
         : AbstractLogModel
         , IHierarchical

@@ -156,6 +156,7 @@ namespace Birko.Models.SQL.Mapping
                 RegisterMaxLengths(type, GetPropertyMaps(type));
                 RegisterPrecisions(type, GetPropertyMaps(type));
                 RegisterColumnFlags(type, GetPropertyMaps(type));
+                RegisterInstants(type, GetPropertyMaps(type));
             }
 
             // TASK-825: the rest is written by the table build itself, before the table is published. Written onto the
@@ -351,6 +352,39 @@ namespace Birko.Models.SQL.Mapping
                     }
                 }
                 Birko.Data.SQL.DataBase.RegisterColumnFlags(type, field.Name, field.IsUnique, field.IsRequired, field.IsIgnored);
+            }
+        }
+
+        /// <summary>
+        /// Registers each <c>IsUtc</c> of <paramref name="type"/>'s mapping before the table loads (TASK-1037); a property
+        /// mapped without it has any earlier registration removed, as <see cref="RegisterColumnFlags"/> does.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">
+        /// <c>IsUtc</c> that cannot be honoured, refused rather than dropped (rule 55): a property that is not
+        /// <c>DateTime</c> / <c>DateTime?</c>, or one that is no column.
+        /// </exception>
+        private static void RegisterInstants(Type type, IReadOnlyList<FieldDescriptor> properties)
+        {
+            foreach (var field in properties)
+            {
+                if (field.IsUtc)
+                {
+                    var where = $"IsUtc on {type.Name}.{field.Name}";
+                    var property = DeclaredProperty(type, field.Name)
+                        ?? throw new InvalidOperationException($"{where}: {type.Name} has no such public property.");
+                    var clr = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+                    if (clr != typeof(DateTime))
+                    {
+                        throw new InvalidOperationException(
+                            $"{where}, a {clr.Name}: only a DateTime or DateTime? column holds an instant.");
+                    }
+                    if (field.IsIgnored || !property.CanWrite
+                        || property.IsDefined(typeof(Birko.Data.SQL.Attributes.IgnoreField), true))
+                    {
+                        throw new InvalidOperationException($"{where}: the property is not a column (ignored, or it has no setter).");
+                    }
+                }
+                Birko.Data.SQL.DataBase.RegisterUtc(type, field.Name, field.IsUtc);
             }
         }
 

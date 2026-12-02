@@ -12,6 +12,7 @@ namespace Birko.Models.Users
     /// Authentication method linked to a User. One user can have multiple logins
     /// (e.g. local password + Google OAuth + Apple Sign-In).
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class UserLogin : Birko.Data.Models.AbstractLogModel
         , Birko.Data.Models.ILoadable<ViewModels.UserLogin>
         , IRelatedToUser

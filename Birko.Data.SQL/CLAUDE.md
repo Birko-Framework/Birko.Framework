@@ -682,6 +682,14 @@ TimeOnly column, which the drift check reports as a TypeMismatch with no generat
   Europe/Bratislava), and the `USING … 'UTC'` change then keeps that wrong hour. No binding serves both column types.
 - `Task1027LogModel*Tests` on SQLite and live PostgreSQL (UTC and non-UTC), SQL Server, MySQL.
 
+### Instants without a SQL attribute on the model (TASK-1037)
+- `LoadField` appends a `UtcField` for an audit time (`CreatedAt`, `UpdatedAt`, `PrevUpdatedAt`) of a model marked
+  `[UtcTimestamps]` (Birko.Data.Core; matched by full name, so a split-aggregator copy counts), and for a property registered
+  with `DataBase.RegisterUtc(type, property, true)` (the fluent `IsUtc()`; false removes it, same lifetime and inheritance as
+  `RegisterMaxLength`). Both then behave as `[UtcField]` above, existing tables and `PlanRepair` included.
+- `Task1037LogModel*Tests` repeat TASK-1027's on a marked plain `AbstractLogModel`, on SQLite and live PostgreSQL, SQL
+  Server and MySQL.
+
 ### IgnoreField Attribute
 Properties decorated with `[IgnoreField]` (or `[NotMapped]`) are skipped by `AbstractField.CreateAbstractField()` — they won't be included in table creation or any CRUD operations. An unsupported property type throws `FieldAttributeException` at table load, naming the property and the opt-out (SH-H037, TASK-112: it used to be dropped in silence).
 

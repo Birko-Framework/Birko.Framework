@@ -7,6 +7,7 @@ namespace Birko.Models.Pricing
     /// <summary>
     /// Single price entry within a price list. Links an item to its price.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class PriceListEntry
         : AbstractLogModel
         , IPriceable

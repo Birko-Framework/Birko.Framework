@@ -49,6 +49,18 @@ namespace Birko.Models.SQL.Mapping
             return this;
         }
 
+        /// <summary>
+        /// A <c>DateTime</c> / <c>DateTime?</c> column that holds an instant, as <c>[UtcField]</c> declares: stored
+        /// timezone-aware and read back as <c>DateTimeKind.Utc</c> (TASK-1037). Applied by
+        /// <c>ModelMapRegistry.ApplyToDatabase()</c>, which refuses it on any other type. A model's own audit times are
+        /// better declared on the model, with <c>[UtcTimestamps]</c>, which needs no mapping.
+        /// </summary>
+        public FieldBuilder<T> IsUtc()
+        {
+            _field.IsUtc = true;
+            return this;
+        }
+
         /// <summary>The column's precision: applied to a <c>decimal</c> column by <c>ModelMapRegistry.ApplyToDatabase()</c>
         /// (TASK-692), winning over <c>[PrecisionField]</c>; refused on a type that has none.</summary>
         public FieldBuilder<T> HasPrecision(int precision)

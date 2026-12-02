@@ -7,6 +7,7 @@ namespace Birko.Models.Pricing
     /// <summary>
     /// Named price list containing price entries for items.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class PriceList
         : AbstractLogModel
         , ILoadable<ViewModels.PriceList>

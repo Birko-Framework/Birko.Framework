@@ -11,6 +11,7 @@ namespace Birko.Models.Users
     /// <summary>
     /// Named role definition. Permissions are app-specific and linked externally.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class Role : Birko.Data.Models.AbstractLogModel
         , Birko.Data.Models.ILoadable<ViewModels.Role>
     {

@@ -7,6 +7,7 @@ namespace Birko.Models.Inventory
     /// <summary>
     /// Inventory item tracked in stock. Clean replacement for Warehouse.Item.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class StockItem
         : AbstractLogModel
         , ICatalogItem

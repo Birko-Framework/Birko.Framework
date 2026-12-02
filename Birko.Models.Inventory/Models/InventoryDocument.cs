@@ -17,6 +17,7 @@ namespace Birko.Models.Inventory
     /// Inventory document (receipt, issue, or transfer).
     /// Clean replacement for Warehouse.WareHouseDocument — pricing extracted.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class InventoryDocument
         : AbstractLogModel
         , IDocument<InventoryDocumentLine>

@@ -8,6 +8,7 @@ namespace Birko.Models.Users
     /// Permission codes are defined as constants in each module (e.g. "iot:device:register").
     /// No Permission entity needed — codes are just strings.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class RolePermission : Birko.Data.Models.AbstractLogModel
         , Birko.Data.Models.ILoadable<ViewModels.RolePermission>
         , IRelatedToRole

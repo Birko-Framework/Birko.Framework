@@ -4,6 +4,22 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-28 — A write that is not an edit leaves UpdatedBy / UpdatedAt alone
+
+[[TASK-677]], from Symbio TASK-814 (a redirect hit counter overwrote who last edited the redirect). The Audit and
+Timestamp decorators, sync and async, now skip their stamp for: a filtered `PropertyUpdate` touching only
+`[NotAuditedField]` properties; an update marked `PropertyUpdate<T>.NotAnEdit()`; and every update inside an
+`AuditSuppression.Begin()` scope (creates are still stamped). The update still goes through tenant scoping and soft
+delete. An update that also sets an ordinary column is stamped. Symbio TASK-814 can mark `HitCount` `[NotAuditedField]`.
+
+## 2026-11-28 — `await store.ReadAsync()` reads everything
+
+[[TASK-138]], the user's choice. It did not compile (CS0121): the read-all `ReadAsync(ct)` and the filtered
+`ReadAsync(filter = null, orderBy, limit, offset, ct)` both took no arguments. The filtered overload's `filter` has no
+default now, on the 15 async bulk declarations (interfaces, store and repository bases, SQL, the decorators). Breaking
+only for a call that skipped `filter` by name (`ReadAsync(orderBy: …)`): 2 in the framework's tests, none in a
+consumer; pass `filter: null`. The 133 `ReadAsync(CancellationToken.None)` workarounds in the tests are `ReadAsync()`.
+
 ## 2026-11-28 — TimeOnly columns are 8 characters, and a CharField refuses a null length
 
 [[TASK-268]]. A `TimeOnly` column (fixed `HH:mm:ss` text) is declared `VARCHAR(8)` / SQL Server `NVARCHAR(8)` instead of

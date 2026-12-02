@@ -6,6 +6,7 @@ namespace Birko.Data.Tagging;
 /// Junction record linking a Tag to an entity.
 /// Uses EntityType as a string discriminator so one table serves all entity types.
 /// </summary>
+[Birko.Data.Models.UtcTimestamps]
 public class EntityTag : AbstractLogModel
 {
     public Guid TenantGuid { get; set; }

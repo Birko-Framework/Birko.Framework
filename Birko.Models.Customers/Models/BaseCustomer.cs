@@ -8,6 +8,7 @@ namespace Birko.Models.Customers
         Guid? CustomerGuid { get; set; }
     }
 
+    [Birko.Data.Models.UtcTimestamps]
     public class BaseCustomer
         : Birko.Data.Models.AbstractLogModel
         , Birko.Data.Models.ILoadable<ViewModels.BaseCustomer>

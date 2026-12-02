@@ -14,6 +14,7 @@ namespace Birko.Models.Pricing
     /// Currency definition with ISO code and symbol positioning.
     /// Exchange rates are handled separately by <see cref="CurrencyRate"/>.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class Currency
         : AbstractLogModel
         , ILoadable<ViewModels.Currency>

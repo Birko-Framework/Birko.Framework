@@ -7,6 +7,7 @@ namespace Birko.Models.Users
     /// Personal information for a User (1:1). Separated from User for privacy/GDPR
     /// (easier export/delete) and lazy-loading (most API calls don't need profile data).
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class UserProfile : Birko.Data.Models.AbstractLogModel
         , Birko.Data.Models.ILoadable<ViewModels.UserProfile>
         , IRelatedToUser

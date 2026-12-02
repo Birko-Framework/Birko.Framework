@@ -12,6 +12,7 @@ namespace Birko.Models.Product
     /// <summary>
     /// Unit of measure codebook (ks, kg, l, bal, kartón...).
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class MeasureUnit
         : AbstractLogModel
         , ILoadable<ViewModels.MeasureUnit>

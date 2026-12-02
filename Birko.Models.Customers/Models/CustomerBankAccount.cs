@@ -6,6 +6,7 @@ namespace Birko.Models.Customers
     /// <summary>
     /// Bank account associated with a customer/partner.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class CustomerBankAccount
         : AbstractLogModel
         , IRelatedToCustomer

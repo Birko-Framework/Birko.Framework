@@ -7,6 +7,7 @@ namespace Birko.Models.Inventory
     /// <summary>
     /// Records movement of stock (in/out/transfer between locations).
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class StockMovement
         : AbstractLogModel
         , IDocumentLine

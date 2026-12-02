@@ -25,6 +25,9 @@ namespace Birko.Data.SQL
         /// <summary>The fluent unique / required / ignored flags (TASK-712), applied as the attributes are, at load.</summary>
         private static readonly ConcurrentDictionary<(Type Model, string Property), (bool Unique, bool Required, bool Ignored)> _flagOverrides = new();
 
+        /// <summary>The fluent instants (<c>IsUtc</c>, TASK-1037), read at load as a <c>[UtcField]</c> on the property.</summary>
+        private static readonly ConcurrentDictionary<(Type Model, string Property), bool> _utcOverrides = new();
+
         /// <summary>
         /// Bounds <paramref name="propertyName"/> of <paramref name="modelType"/> to <paramref name="maxLength"/>, as a
         /// <c>[MaxLengthField]</c> on the property would, and winning over one (used by fluent mapping systems:
@@ -126,6 +129,25 @@ namespace Birko.Data.SQL
             _tableCache.TryRemove(modelType, out _);
         }
 
+        /// <summary>
+        /// Maps <paramref name="propertyName"/> of <paramref name="modelType"/> as an instant, as <c>[UtcField]</c> on the
+        /// property would (fluent mapping systems: <c>IsUtc</c>, TASK-1037); false removes a registration. Same lifetime and
+        /// inheritance as <see cref="RegisterMaxLength"/>. Only a <c>DateTime</c> / <c>DateTime?</c> can be one: on another
+        /// type the table load refuses it, as it refuses the attribute.
+        /// </summary>
+        public static void RegisterUtc(Type modelType, string propertyName, bool utc)
+        {
+            ArgumentNullException.ThrowIfNull(modelType);
+            ArgumentException.ThrowIfNullOrEmpty(propertyName);
+            var key = (modelType, propertyName);
+            var changed = utc ? _utcOverrides.TryAdd(key, true) : _utcOverrides.TryRemove(key, out _);
+            if (changed)
+            {
+                _fieldsCache.TryRemove(modelType, out _);
+                _tableCache.TryRemove(modelType, out _);
+            }
+        }
+
         internal static IEnumerable<AbstractField> LoadFields(Type type)
         {
             return _fieldsCache.GetOrAdd(type, t =>
@@ -209,6 +231,12 @@ namespace Birko.Data.SQL
                 if (flags.Required) fieldAttrs = fieldAttrs.Append(new Birko.Data.SQL.Attributes.RequiredField()).ToArray();
                 if (flags.Ignored) fieldAttrs = fieldAttrs.Append(new Birko.Data.SQL.Attributes.IgnoreField()).ToArray();
             }
+            // TASK-1037: the two routes to an instant without a SQL attribute on the model, the fluent IsUtc and the
+            // model's [UtcTimestamps], become the attribute here, so CreateAbstractField stays the one producer of the field.
+            if ((Registered(_utcOverrides, field, modelType) ?? false) || IsUtcTimestamp(field, modelType))
+            {
+                fieldAttrs = fieldAttrs.Append(new Birko.Data.SQL.Attributes.UtcField()).ToArray();
+            }
 
             var tableField = Fields.AbstractField.CreateAbstractField(field, fieldAttrs);
             return tableField != null ? new[] { tableField } : Array.Empty<AbstractField>();
@@ -282,6 +310,25 @@ namespace Birko.Data.SQL
         /// </summary>
         private static int? RegisteredMaxLength(PropertyInfo field, Type? modelType)
             => Registered(_maxLengthOverrides, field, modelType) is int length ? length : null;
+
+        private static readonly HashSet<string> AuditTimes = new(StringComparer.Ordinal) { "CreatedAt", "UpdatedAt", "PrevUpdatedAt" };
+
+        /// <summary>
+        /// Whether <paramref name="field"/> is an audit time (<c>CreatedAt</c>, <c>UpdatedAt</c>, <c>PrevUpdatedAt</c>) of a
+        /// model marked <c>[UtcTimestamps]</c> (Birko.Data.Core, TASK-1037), read through <paramref name="modelType"/> when
+        /// given. Matched by the attribute's full name, as a foreign field attribute is: in a split-aggregator layout
+        /// Birko.Data.Core is compiled into another assembly, and a type test would miss the marker there.
+        /// </summary>
+        private static bool IsUtcTimestamp(PropertyInfo field, Type? modelType)
+        {
+            if (!AuditTimes.Contains(field.Name))
+            {
+                return false;
+            }
+            var model = modelType ?? field.ReflectedType;
+            return model != null && model.GetCustomAttributes(true)
+                .Any(a => a.GetType().FullName == "Birko.Data.Models.UtcTimestampsAttribute");
+        }
 
         /// <summary>The one lookup both registrations share (rule 16): most derived registration first.</summary>
         private static TValue? Registered<TValue>(ConcurrentDictionary<(Type Model, string Property), TValue> overrides, PropertyInfo field, Type? modelType)

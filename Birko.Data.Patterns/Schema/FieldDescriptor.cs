@@ -34,6 +34,8 @@ namespace Birko.Data.Patterns.Schema
         public int? Precision { get; set; }
         public int? Scale { get; set; }
         public bool IsAutoIncrement { get; set; }
+        /// <summary>A <c>DateTime</c> column that holds an instant, not a wall clock, as <c>[UtcField]</c> declares (TASK-1037).</summary>
+        public bool IsUtc { get; set; }
         public object? DefaultValue { get; set; }
 
         /// <summary>

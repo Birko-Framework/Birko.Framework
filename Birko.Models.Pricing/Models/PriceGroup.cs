@@ -12,6 +12,7 @@ namespace Birko.Models.Pricing
     /// <summary>
     /// Customer price group with percentage modifier.
     /// </summary>
+    [Birko.Data.Models.UtcTimestamps]
     public class PriceGroup
         : AbstractLogModel
         , ILoadable<ViewModels.PriceGroup>

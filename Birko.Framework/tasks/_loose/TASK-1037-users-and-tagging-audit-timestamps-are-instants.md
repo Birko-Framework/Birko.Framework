@@ -3,7 +3,7 @@ id: TASK-1037
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: todo
+status: done
 priority: P2
 assignee: agent
 created: 2026-12-01
@@ -44,15 +44,15 @@ backend-neutral instant marker the SQL field loader reads.
 
 ## Acceptance criteria
 
-- [ ] The 11 models' `CreatedAt` / `UpdatedAt` / `PrevUpdatedAt` are declared as instants on SQL (`TIMESTAMPTZ` on
+- [x] The 11 models' `CreatedAt` / `UpdatedAt` / `PrevUpdatedAt` are declared as instants on SQL (`TIMESTAMPTZ` on
       PostgreSQL, `DATETIMEOFFSET` on SQL Server) and read back as `DateTimeKind.Utc` on every provider, without SQL
       attributes on Birko.Models.Users or Birko.Data.Tagging
-- [ ] A table created before keeps working until it is altered (as TASK-1027: reads correct meanwhile), and
+- [x] A table created before keeps working until it is altered (as TASK-1027: reads correct meanwhile), and
       `PlanRepair` offers the type change for these tables
-- [ ] Live tests on all four SQL providers: a fresh table has the instant type; an existing `TIMESTAMP` table reads
+- [x] Live tests on all four SQL providers: a fresh table has the instant type; an existing `TIMESTAMP` table reads
       correctly before and after the ALTER
-- [ ] Symbio and the FlowerFur deploy are told the exact ALTERs for the 11 tables, as their own ledger row
-- [ ] `CLAUDE.md` § Recent Updates names the tables
+- [x] Symbio and the FlowerFur deploy are told the exact ALTERs for the 11 tables, as their own ledger row
+- [x] `CLAUDE.md` § Recent Updates names the tables
 
 ## Out of scope
 
@@ -64,4 +64,49 @@ N/A — fully covered by the live SQL tests; the production ALTER is the consume
 
 ## Implementation plan
 
-_Populated by `/tasks plan TASK-1037` — leave empty until then._
+Decided 2026-12-02 at pick (the user): **both routes** — a backend-neutral marker on the models, and a fluent `IsUtc()`
+for any `DateTime` a mapping names — and **all domains**, not only the 11 reported tables: the Customers, Inventory,
+Pricing and Product models derive from the plain log model too (33 in all). Both routes become a `[UtcField]` in
+`DataBase.LoadField`, so `CreateAbstractField` stays the one producer, and TASK-1027's read and repair paths apply.
+
+## Outcome (2026-12-02)
+
+- `UtcTimestampsAttribute` (`[UtcTimestamps]`, Birko.Data.Core; class-level, inherited): a model's `CreatedAt` /
+  `UpdatedAt` / `PrevUpdatedAt` are instants.
+  - `DataBase.LoadField` appends a `UtcField` for those three properties of a marked model.
+  - The marker is matched by full name, so a copy of Birko.Data.Core compiled into another assembly counts.
+  - The plain `AbstractLogModel` stays unmarked, so a consumer's own models change only when the consumer marks them.
+- Fluent mapping:
+  - `FieldBuilder.IsUtc()` sets `FieldDescriptor.IsUtc`.
+  - `ModelMapRegistry.ApplyToDatabase` registers it with the new `DataBase.RegisterUtc(type, property, bool)`. False
+    removes it; lifetime and inheritance are the same as `RegisterMaxLength`.
+  - It refuses (rule 55) a property that is not a `DateTime` or `DateTime?`, or that is not a column.
+- Marked, 33 models:
+  - Users 9: User, UserLogin, UserProfile, UserSession, UserTenant, UserRole, Role, RolePermission, Tenant.
+  - Tagging 2: Tag, EntityTag.
+  - Customers 4: Address, BaseCustomer, ContactPerson, CustomerBankAccount.
+  - Inventory 7: InventoryDocument, InventoryDocumentLine, StockBalance, StockItem, StockItemVariant, StockMovement,
+    StorageLocation.
+  - Pricing 7: Currency, CurrencyRate, Discount, PriceGroup, PriceList, PriceListEntry, Tax.
+  - Product 4: MeasureUnit, Product, ProductPartnerCode, UnitConversion.
+- Left unmarked, to raise with the user:
+  - The abstract bases in Birko.Models (`AbstractPercentage`, `AbstractTree`, `ValueData`). Marking them would change
+    consumers' own models.
+  - `OAuthClientEntity`. Marking it would change DraCode's live OAuth tables.
+- Tests, red first:
+  - `Task1037UtcTimestampTests` in Birko.Models.SQL.Tests (9): the marker, inheritance, unmarked models unchanged, the
+    fluent route, its two refusals, and `RegisterUtc(false)`. 4 failed before the loader change.
+  - One test per domain project (Users.SQL 9, Customers.SQL 4, Inventory.SQL 7, Pricing.SQL 7, Product.SQL 4,
+    Tagging 2). All 33 failed with the markers removed.
+  - `Task1037LogModel*Tests` repeat TASK-1027's checks on a marked plain log model. Live on PostgreSQL (UTC and
+    Europe/Bratislava), SQL Server and MySQL, plus SQLite: a new table has the instant type, and an old wall-clock table
+    reads as UTC before `PlanRepair`'s ALTER and after it. All pass. They were not run red: the loader's red run above
+    is the proof that the marker matters.
+- Regression suites: Models.SQL 81, Users.SQL 43, Customers.SQL 28, Inventory.SQL 26, Pricing.SQL 12, Product.SQL 10,
+  Tagging 30, Data.SQL 1280, SQLite 3256, Users 9, Patterns 166. Symbio.Birko builds.
+- Consumers:
+  - Symbio persists its own adapted Customers, Pricing, Inventory and Product entities, so only the 11 Users and
+    Tagging tables reach its database.
+  - The PostgreSQL type change is the one `PlanRepair` emits, per table and per column (`createdat`, `updatedat`,
+    `prevupdatedat`): `ALTER TABLE "<table>" ALTER COLUMN "<col>" TYPE TIMESTAMPTZ USING "<col>" AT TIME ZONE 'UTC'`.
+  - Symbio (symbio-d6) and the FlowerFur deploy (godzilla-74) were told, with the statements for the 11 tables.
