@@ -111,3 +111,15 @@ dependency. The storage shape went onto the models as BCL attributes.
     `PasswordSettings` switch a SQLite file to WAL, which Presenter's `DatabaseSettings` was written to avoid.
     Reported to the user; not changed here.
 - **Checks:** Birko.Sandbox 20 verified. Symbio.Birko builds. The spec-links check passes.
+
+## Human test result (2026-12-02, run by the user in Presenter, reported by the Presenter session)
+
+- Database: the local presenter.db written by the old Grants.SQL (1 admin grant, 1 owner grant, 1 saved deck).
+- Step 1: startup clean; `GrantStoreIndexes.EnsureAsync` ran over the existing tables.
+- Step 2: signed in as the bootstrap administrator and as the deck owner; the existing deck listed and opened.
+- Extra: saving a new deck (200) wrote an owner grant and deleting it (204) removed it; the table is back to its 2 rows;
+  no errors in the log.
+- Steps 3-4 (share, redeem, revoke): **not run**. Presenter has no share endpoint or UI yet (its TASK-062), so
+  invitations are covered only by this task's automated tests (the claim contract on every backend).
+- Step 5: presenter.db went from `delete` to `wal` in this run. That is the pre-existing TASK-941 effect noted in the
+  outcome, not this task's `IdentityStores` (which passes `JournalMode = null`). The decision is with the user.
