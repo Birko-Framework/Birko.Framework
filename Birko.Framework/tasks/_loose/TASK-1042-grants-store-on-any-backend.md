@@ -127,3 +127,7 @@ dependency. The storage shape went onto the models as BCL attributes.
   forcing DELETE would bring back its stale-schema bug (its TASK-296). Its TASK-116 (branch, not merged) sets
   `JournalMode = "WAL"` on its settings and uses them for the grants factory too, which removes the `JournalMode = null`
   from 76dba41. No framework change (TASK-941 stands).
+- **Presenter TASK-116 merged (2026-12-02, Presenter local main 64d7389, not pushed):** every Presenter store, the grant
+  stores included, opens presenter.db with `SqLiteSettings { JournalMode = "WAL" }`; the `JournalMode = null` from
+  76dba41 is gone. The user re-ran steps 1-2 (sign in, existing deck, save, delete) on a copy of the real presenter.db
+  with it: passed, and the file went from `delete` to `wal` as intended. Presenter tests 401/401.
