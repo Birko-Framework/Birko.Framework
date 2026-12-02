@@ -6,7 +6,8 @@ Git operations on a local repository, and agent tools for them.
 - `GitService`: init, branches, status, staging, commits, branch diff and log, worktrees
 - A merge check that never touches the working tree (`git merge-tree`), and a merge that changes nothing on conflict
 - Branch names validated so they can never become git options; every command has a timeout and honours cancellation
-- Agent tools: `git_status`, `git_diff`, `git_commit`, `git_merge`
+- Branch review: `ListBranchesAsync` (ahead / behind / last commit per branch) and `GetBranchFilesAsync` (each file's status, line counts and capped patch against the merge base)
+- Agent tools: `git_status`, `git_diff`, `git_commit`, `git_merge` (with an optional after-merge hook)
 
 ## Usage
 

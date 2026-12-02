@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -220,6 +221,123 @@ namespace Birko.VersionControl.Git
                 .Select(parts => new GitCommit(parts[0], parts[1], parts[2],
                     DateTimeOffset.Parse(parts[3], CultureInfo.InvariantCulture)))
                 .ToList();
+        }
+
+        // ── reviewing branches (TASK-1049, for DraCode's Git tab) ──
+
+        /// <summary>
+        /// Every local branch but <paramref name="baseBranch"/> (default: the default branch), newest commit first: how far it
+        /// is ahead of and behind the base, and its last commit. Empty when <paramref name="path"/> is not a repository.
+        /// </summary>
+        public async Task<IReadOnlyList<GitBranchSummary>> ListBranchesAsync(string path, string? baseBranch = null, CancellationToken ct = default)
+        {
+            var @base = RequireRefName(baseBranch ?? _options.DefaultBranch);
+            if (!await IsRepositoryAsync(path, ct).ConfigureAwait(false)) return [];
+
+            // Fields separated by U+001F, as GetBranchLogAsync: a subject may hold any printable character.
+            var refs = await GitAsync(path, ct, "for-each-ref", "--sort=-committerdate",
+                "--format=%(refname:short)%1f%(objectname)%1f%(committerdate:iso-strict)%1f%(contents:subject)", "refs/heads").ConfigureAwait(false);
+            var branches = new List<GitBranchSummary>();
+            foreach (var parts in Lines(refs).Select(line => line.Split(FieldSeparator)).Where(parts => parts.Length == 4))
+            {
+                if (parts[0] == @base) continue;
+                // A name from refs/heads is a branch git accepted, so it cannot start with '-'; it is only ever a revision.
+                var counts = (await GitAsync(path, ct, "rev-list", "--left-right", "--count", $"{@base}...{parts[0]}").ConfigureAwait(false))
+                    .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                branches.Add(new GitBranchSummary(parts[0],
+                    Ahead: int.Parse(counts[1], CultureInfo.InvariantCulture),
+                    Behind: int.Parse(counts[0], CultureInfo.InvariantCulture),
+                    parts[1], parts[3], DateTimeOffset.Parse(parts[2], CultureInfo.InvariantCulture)));
+            }
+            return branches;
+        }
+
+        /// <summary>
+        /// <paramref name="branch"/>'s changes against its merge base with <paramref name="baseBranch"/> (<c>base...branch</c>,
+        /// what merging would bring; renames detected), file by file, each with its own part of the diff. A patch longer than
+        /// <paramref name="maxFilePatchChars"/> is cut; once the patches reach <paramref name="maxTotalPatchChars"/> in all,
+        /// later files carry none. Null when <paramref name="branch"/> is not a local branch.
+        /// </summary>
+        public async Task<GitBranchFiles?> GetBranchFilesAsync(string path, string branch, string? baseBranch = null,
+            int maxFilePatchChars = 20_000, int maxTotalPatchChars = 200_000, CancellationToken ct = default)
+        {
+            var @base = RequireRefName(baseBranch ?? _options.DefaultBranch);
+            if (maxFilePatchChars < 0) throw new ArgumentOutOfRangeException(nameof(maxFilePatchChars));
+            if (maxTotalPatchChars < 0) throw new ArgumentOutOfRangeException(nameof(maxTotalPatchChars));
+            if (!await BranchExistsAsync(path, branch, ct).ConfigureAwait(false)) return null;
+
+            var range = $"{@base}...{branch}";
+            // -z: paths come NUL-separated and unquoted, so a space, tab or non-ASCII character in a name is not a problem.
+            var nameStatus = (await GitAsync(path, ct, "diff", "--name-status", "-z", "-M", range).ConfigureAwait(false)).Split('\0');
+            var numstat = (await GitAsync(path, ct, "diff", "--numstat", "-z", "-M", range).ConfigureAwait(false)).Split('\0');
+            var diff = await GitAsync(path, ct, "diff", "--no-color", "--no-ext-diff", "-M", range).ConfigureAwait(false);
+
+            var entries = new List<(string Status, string Path, string? OldPath)>();
+            for (var i = 0; i < nameStatus.Length && nameStatus[i].Length > 0;)
+            {
+                var status = nameStatus[i];
+                if (status[0] is 'R' or 'C') { entries.Add((status, nameStatus[i + 2], nameStatus[i + 1])); i += 3; }
+                else { entries.Add((status, nameStatus[i + 1], null)); i += 2; }
+            }
+
+            var counts = new Dictionary<string, (int Added, int Deleted, bool Binary)>(StringComparer.Ordinal);
+            for (var i = 0; i < numstat.Length && numstat[i].Length > 0;)
+            {
+                var fields = numstat[i].Split('\t');
+                string file;
+                if (fields.Length >= 3 && fields[2].Length == 0) { file = numstat[i + 2]; i += 3; } // a rename: old and new follow
+                else { file = fields.Length >= 3 ? fields[2] : ""; i += 1; }
+                var binary = fields[0] == "-";
+                counts[file] = (binary ? 0 : int.Parse(fields[0], CultureInfo.InvariantCulture),
+                    binary ? 0 : int.Parse(fields[1], CultureInfo.InvariantCulture), binary);
+            }
+
+            // One diff lists its files in the same order in every format, so the n-th patch is the n-th entry's.
+            var patches = SplitPatches(diff);
+            var files = new List<GitBranchFileChange>();
+            var total = 0;
+            var anyTruncated = false;
+            for (var n = 0; n < entries.Count; n++)
+            {
+                var (status, file, oldPath) = entries[n];
+                var patch = n < patches.Count ? patches[n] : string.Empty;
+                var truncated = false;
+                if (patch.Length > maxFilePatchChars) { patch = patch[..maxFilePatchChars]; truncated = true; }
+                if (total + patch.Length > maxTotalPatchChars) { patch = string.Empty; truncated = true; }
+                total += patch.Length;
+                anyTruncated |= truncated;
+                counts.TryGetValue(file, out var c);
+                files.Add(new GitBranchFileChange(file, oldPath, status[0] switch
+                {
+                    'A' => GitFileChangeStatus.Added,
+                    'M' => GitFileChangeStatus.Modified,
+                    'D' => GitFileChangeStatus.Deleted,
+                    'R' => GitFileChangeStatus.Renamed,
+                    'C' => GitFileChangeStatus.Copied,
+                    'T' => GitFileChangeStatus.TypeChanged,
+                    _ => GitFileChangeStatus.Other,
+                }, c.Added, c.Deleted, c.Binary, patch, truncated));
+            }
+            return new GitBranchFiles(branch, @base, files, anyTruncated);
+        }
+
+        /// <summary>A unified diff split before each <c>diff --git</c> line, in order.</summary>
+        private static List<string> SplitPatches(string diff)
+        {
+            var patches = new List<string>();
+            var current = new StringBuilder();
+            foreach (var line in diff.Split('\n'))
+            {
+                var header = line.StartsWith("diff --git ", StringComparison.Ordinal);
+                if (header && current.Length > 0)
+                {
+                    patches.Add(current.ToString().TrimEnd('\n'));
+                    current.Clear();
+                }
+                if (header || current.Length > 0) current.Append(line).Append('\n');
+            }
+            if (current.Length > 0) patches.Add(current.ToString().TrimEnd('\n'));
+            return patches;
         }
 
         // ── merging ──

@@ -296,6 +296,11 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Birko.VersionControl.Git reviews branches, and its merge tool takes an after-merge hook (2026-12-02)
+[[TASK-1049]], for DraCode's Git tab. `GitService.ListBranchesAsync` gives each branch's ahead / behind and last commit;
+`GetBranchFilesAsync` its changes against the merge base, per file with line counts and a capped patch (null for an
+unknown branch). `GitMergeTool`'s optional `afterMerge` runs only after a successful merge; its note is appended to the
+reply, and a throwing hook is reported there, not thrown.
 ### [UtcField] moved to Birko.Data.Models; AI usage queries and UTC times for DraCode (2026-12-02)
 [[TASK-1047]], the user's decisions. `[UtcField]` is now `Birko.Data.Models.UtcFieldAttribute`, backend-neutral, same name
 and SQL meaning; the loader's mark is the internal `UtcInstantField`. Code naming the type writes `UtcFieldAttribute`.

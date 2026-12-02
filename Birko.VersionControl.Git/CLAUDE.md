@@ -28,6 +28,17 @@ and git tools, with their defects fixed rather than copied:
   - Working tree: `GetStatusAsync` (parsed `--porcelain -z`), `StageAllAsync`, `StageAsync` (paths after `--`),
     `CommitAsync`, which returns `NoChanges` when nothing is staged. Also `GetHeadShaAsync` and `GetFilesInCommitAsync`.
   - Comparing: `GetBranchDiffAsync` (`target...source`), `GetBranchLogAsync`.
+  - Reviewing branches (TASK-1049, for DraCode's Git tab):
+    - `ListBranchesAsync(path, baseBranch)`: every local branch but the base, newest commit first, with `Ahead` /
+      `Behind` (`rev-list --left-right --count base...branch`) and its last commit. Empty outside a repository.
+    - `GetBranchFilesAsync(path, branch, baseBranch, maxFilePatchChars = 20 000, maxTotalPatchChars = 200 000)`: the
+      branch's changes against the merge base (`base...branch`, `-M`), one `GitBranchFileChange` per file (path, old path,
+      status, added / deleted lines, binary, its own patch, truncated).
+    - File lists are read with `-z`, so any character in a path is safe. Each file's patch is matched by position: one
+      diff lists its files in the same order in every format.
+    - A patch over the per-file cap is cut. Past the total cap later files carry none, keeping their counts, and the
+      result's `Truncated` says so.
+    - An unknown branch is null; a name that is not a valid ref throws before git runs.
   - Merging: `CheckMergeAsync`; `MergeAsync` (`--no-ff`) returns to the original branch, changes nothing on a
     conflict, and refuses a dirty working tree. `AbortMergeAsync`.
   - Worktrees: `CreateWorktreeAsync` (default `.worktrees/{sanitized}`, reused), `RemoveWorktreeAsync`,
@@ -40,6 +51,9 @@ and git tools, with their defects fixed rather than copied:
 - `Tools/GitTools.cs`: `GitStatusTool` (`status` / `branches` / `check_merge` / `init`), `GitDiffTool` (`stat` /
   `diff`, capped at 20,000 characters / `log`), `GitCommitTool` (stages all by default), `GitMergeTool`
   (`delete_branch`).
+  - `GitMergeTool`'s optional `afterMerge(GitMerged, ct)` runs only after a successful merge, never on a conflict or a
+    refusal (TASK-1049, for DraCode's changelog entry). A non-null result is appended to the reply. A hook that throws
+    is reported in the reply, not thrown, since the merge already happened.
   - Each takes the service and an optional `Func<string, string?> resolveProjectPath`, which maps `project_name` to
     a path. Without it, the agent's working directory is the repository.
   - Failures come back as `Error: ...` text; cancellation propagates.

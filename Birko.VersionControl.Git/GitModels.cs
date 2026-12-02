@@ -62,4 +62,46 @@ namespace Birko.VersionControl.Git
     public sealed record GitMergeCheck(bool CanMerge, bool CanFastForward, int CommitsToMerge, IReadOnlyList<string> Conflicts);
 
     public sealed record GitMergeResult(bool Merged, string? MergeCommitSha, IReadOnlyList<string> Conflicts);
+
+    /// <summary>
+    /// One local branch against the base (TASK-1049): <paramref name="Ahead"/> commits the base does not have,
+    /// <paramref name="Behind"/> commits it lacks from the base, and its last commit.
+    /// </summary>
+    public sealed record GitBranchSummary(string Name, int Ahead, int Behind, string LastCommitSha, string LastCommitSubject,
+        DateTimeOffset LastCommitDate);
+
+    /// <summary>How a file changed on a branch, from <c>git diff --name-status</c>.</summary>
+    public enum GitFileChangeStatus
+    {
+        Added,
+        Modified,
+        Deleted,
+        Renamed,
+        Copied,
+        /// <summary>Its type changed (a file became a symlink, or the reverse).</summary>
+        TypeChanged,
+        /// <summary>A status git reports that none of the above names.</summary>
+        Other,
+    }
+
+    /// <summary>
+    /// One file a branch changed against the merge base (TASK-1049). <paramref name="OldPath"/> is set for a rename or copy.
+    /// <paramref name="Added"/> / <paramref name="Deleted"/> are line counts, 0 for a <paramref name="Binary"/> file.
+    /// <paramref name="Patch"/> is that file's part of the unified diff; <paramref name="Truncated"/> says it was cut to the
+    /// per-file cap or left out because the total cap was reached.
+    /// </summary>
+    public sealed record GitBranchFileChange(string Path, string? OldPath, GitFileChangeStatus Status, int Added, int Deleted,
+        bool Binary, string Patch, bool Truncated);
+
+    /// <summary>
+    /// A branch's changes against the merge base with the base, file by file (TASK-1049). <paramref name="Truncated"/> is
+    /// true when any file's patch was cut or left out.
+    /// </summary>
+    public sealed record GitBranchFiles(string Branch, string Base, IReadOnlyList<GitBranchFileChange> Files, bool Truncated);
+
+    /// <summary>
+    /// What <see cref="Tools.GitMergeTool"/>'s after-merge hook is told (TASK-1049): the project (null when the tool resolves
+    /// no project), the merged branch, the branch it was merged into, the merge commit and the repository path.
+    /// </summary>
+    public sealed record GitMerged(string? Project, string Branch, string Target, string? MergeCommitSha, string RepositoryPath);
 }

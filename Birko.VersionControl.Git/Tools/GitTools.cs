@@ -200,7 +200,13 @@ namespace Birko.VersionControl.Git.Tools
     }
 
     /// <summary><c>git_merge</c>: merge a branch into the target with a merge commit, refusing on conflicts.</summary>
-    public sealed class GitMergeTool(GitService git, Func<string, string?>? resolveProjectPath = null) : GitToolBase(git, resolveProjectPath)
+    /// <param name="afterMerge">
+    /// Called once a merge succeeded, never on a conflict or a refusal (TASK-1049, for DraCode, which records the merge in
+    /// the project's changelog). A non-null result is appended to the tool's reply. A hook that throws does not fail the
+    /// tool: the merge already happened, so the reply says it and names the hook's error.
+    /// </param>
+    public sealed class GitMergeTool(GitService git, Func<string, string?>? resolveProjectPath = null,
+        Func<GitMerged, CancellationToken, Task<string?>>? afterMerge = null) : GitToolBase(git, resolveProjectPath)
     {
         public override string Name => "git_merge";
         public override string Description => "Merge a branch into the target branch with a merge commit. Nothing changes when it would conflict; the conflicting files are listed.";
@@ -224,7 +230,19 @@ namespace Birko.VersionControl.Git.Tools
             var result = await Git.MergeAsync(path, branch, Text(input, "target_branch"), ct: ct).ConfigureAwait(false);
             if (!result.Merged) return $"Not merged: {branch} conflicts in:\n" + string.Join('\n', result.Conflicts);
             if (Flag(input, "delete_branch", false)) await Git.DeleteBranchAsync(path, branch, ct: ct).ConfigureAwait(false);
-            return $"Merged {branch} into {Text(input, "target_branch") ?? Git.DefaultBranch}: {result.MergeCommitSha?[..8]}";
+            var target = Text(input, "target_branch") ?? Git.DefaultBranch;
+            var reply = $"Merged {branch} into {target}: {result.MergeCommitSha?[..8]}";
+            if (afterMerge == null) return reply;
+            try
+            {
+                var note = await afterMerge(new GitMerged(Text(input, "project_name"), branch, target, result.MergeCommitSha, path), ct)
+                    .ConfigureAwait(false);
+                return note == null ? reply : reply + "\n" + note;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                return reply + $"\nThe after-merge step failed: {ex.Message}";
+            }
         }
     }
 }
