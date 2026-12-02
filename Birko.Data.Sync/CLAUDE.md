@@ -29,8 +29,7 @@ Data synchronization framework for keeping data in sync across different storage
 
 ### Sync Providers
 - `SyncProvider<TStore, T, TKnowledge>` / `AsyncSyncProvider<…>` - the engine: one provider for any pair of bulk
-  stores; the backend-specific part is only the knowledge store (Birko.Data.Sync.Sql / .ElasticSearch / .MongoDb /
-  .Json / .Xml)
+  stores; the knowledge store is `AsyncSyncKnowledgeStore` over any backend's store factory (TASK-1041)
 - `SyncProviderBase<T, TKnowledge>` (Internal) - the decision both providers share
 - `SyncQueue` - one run per scope at a time, plus a global concurrency limit
 
@@ -123,14 +122,18 @@ public class SyncEntity : Entity
 ## Dependencies
 - Birko.Data.Core, Birko.Data.Stores
 
-## Provider-Specific Sync
+## Knowledge store: any backend (TASK-1041)
 
-Different providers have their own sync implementations:
-- [Birko.Data.Sync.Sql](../Birko.Data.Sync.Sql/CLAUDE.md) - SQL sync
-- [Birko.Data.Sync.ElasticSearch](../Birko.Data.Sync.ElasticSearch/CLAUDE.md) - Elasticsearch sync
-- [Birko.Data.Sync.MongoDb](../Birko.Data.Sync.MongoDb/CLAUDE.md) - MongoDB sync
-- [Birko.Data.Sync.RavenDB](../Birko.Data.Sync.RavenDB/CLAUDE.md) - RavenDB sync
-- [Birko.Data.Sync.Json](../Birko.Data.Sync.Json/CLAUDE.md) - JSON sync
+- `AsyncSyncKnowledgeStore` (Stores/) over `IStoreFactory` or any `IAsyncBulkStore<SyncKnowledgeItem>`: the knowledge
+  operations (last sync time derived from the rows, stamping a scope, `CreateKnowledgeItem`) plus every store
+  operation forwarded, and a refresh after each write on an `IAsyncRefreshableStore` (Elasticsearch).
+- `SyncKnowledgeItem` (Models/): one model, BCL `[Table("SyncKnowledge")]` and `[Key]`, the deleted SQL package's table
+  and columns. A table that package wrote reads as is; to write to it, drop its unmapped `Id` column first
+  (`ALTER TABLE "SyncKnowledge" DROP COLUMN "Id"`; it was `NOT NULL` with no default). Data the six document/file
+  packages wrote (their own collection, index and file names) is not read; no consumer had any.
+- It replaced the seven `Birko.Data.Sync.{Sql,ElasticSearch,MongoDb,RavenDB,Json,Xml,CosmosDB}` packages (the user's
+  decision: async only). `ISyncKnowledgeItemStore` (sync) and `SyncProvider` remain, with no shipped knowledge store:
+  no active consumer uses the sync API (measured 2026-12-02: Symbio, DraCode, BardStudio are async only).
 - [Birko.Data.Sync.Tenant](../Birko.Data.Sync.Tenant/CLAUDE.md) - Tenant-aware sync
 
 ## Use Cases

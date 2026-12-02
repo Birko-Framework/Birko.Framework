@@ -165,7 +165,7 @@ Birko.Workflow (WorkflowBuilder, WorkflowEngine, guards, actions, Mermaid/DOT)
 ## Data Features
 - **Birko.Data.Patterns** - Cross-cutting patterns (Unit of Work, Soft Delete, Audit, Timestamp, Default Constraint, Sluggable, Paging)
 - **Birko.Data.Migrations** + **.SQL** / **.ElasticSearch** / **.MongoDB** / **.RavenDB** / **.InfluxDB** / **.TimescaleDB** / **.CosmosDB**
-- **Birko.Data.Sync** + **.Sql** / **.ElasticSearch** / **.MongoDb** / **.RavenDB** / **.Json** / **.Xml** / **.CosmosDB** / **.Tenant**
+- **Birko.Data.Sync** (with `AsyncSyncKnowledgeStore` over any store factory; TASK-1041 replaced the seven per-backend packages) + **.Tenant**
 - **Birko.Data.Aggregates** - SQL-NoSQL aggregate mapper (flatten/expand for sync)
 - **Birko.Data.Tenant** - Multi-tenancy support
 - **Birko.Data.Composition** - Runtime store decorator composition (StoreWrapperBuilder — conditional Tenant/Default/SoftDelete/Audit/Timestamp chains)
@@ -337,7 +337,7 @@ All test projects use xUnit + FluentAssertions. Each `*.Tests` project has its o
 - Birko.Data.RavenDB.Tests, Birko.Data.CosmosDB.Tests
 - Birko.Data.TimescaleDB.Tests, Birko.Data.InfluxDB.Tests, Birko.Data.JSON.Tests
 - Birko.Data.Views.Tests
-- Birko.Validation.Tests, Birko.Data.Sync.Tests
+- Birko.Validation.Tests, Birko.Data.Sync.Tests, Birko.Data.Sync.StoreFactory.Tests
 - Birko.BackgroundJobs.SQL.Tests, Birko.Workflow.Stores.Tests, Birko.Data.EventSourcing.SQL.Tests, Birko.Data.EventSourcing.ElasticSearch.Tests, Birko.Data.EventSourcing.RavenDB.Tests, Birko.Data.EventSourcing.MongoDB.Tests, Birko.Data.EventSourcing.CosmosDB.Tests
 - Birko.Communication.Camera.Tests, Birko.Communication.REST.Tests, Birko.Communication.WebSocket.Tests, Birko.Communication.SSE.AspNetCore.Tests
 - Birko.Data.Migrations.SQL.Tests, Birko.Data.XML.Tests

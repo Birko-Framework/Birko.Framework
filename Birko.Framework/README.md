@@ -126,13 +126,6 @@ A modular .NET framework providing data access, communication, AI, and model inf
 | Project | Description |
 |---------|-------------|
 | Birko.Data.Sync | Core sync framework (SyncProvider, SyncQueue, upload/download) |
-| Birko.Data.Sync.Sql | SQL sync backend |
-| Birko.Data.Sync.ElasticSearch | Elasticsearch sync backend |
-| Birko.Data.Sync.MongoDb | MongoDB sync backend |
-| Birko.Data.Sync.RavenDB | RavenDB sync backend |
-| Birko.Data.Sync.CosmosDB | Cosmos DB sync backend |
-| Birko.Data.Sync.Json | JSON file sync backend |
-| Birko.Data.Sync.Xml | XML file sync backend |
 | Birko.Data.Sync.Tenant | Tenant-scoped sync decorator |
 
 ### SQL View (DDL)

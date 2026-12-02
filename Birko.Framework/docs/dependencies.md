@@ -212,12 +212,6 @@ Only 4 projitems-level import chains exist:
 | **Birko.Data.Migrations.TimescaleDB** | Birko.Data.Migrations, Birko.Data.Migrations.SQL, Birko.Data.TimescaleDB |
 | **Birko.Data.Migrations.CosmosDB** | Birko.Data.Migrations |
 | **Birko.Data.Sync** | Birko.Data.Core, Birko.Data.Stores |
-| **Birko.Data.Sync.Sql** | Birko.Data.Core, Birko.Data.SQL, Birko.Data.Sync |
-| **Birko.Data.Sync.ElasticSearch** | Birko.Data.Core, Birko.Data.Sync |
-| **Birko.Data.Sync.Json** | Birko.Data.Core, Birko.Data.Sync |
-| **Birko.Data.Sync.MongoDb** | Birko.Data.Core, Birko.Data.Sync |
-| **Birko.Data.Sync.RavenDB** | Birko.Data.RavenDB, Birko.Data.Sync |
-| **Birko.Data.Sync.CosmosDB** | Birko.Data.CosmosDB, Birko.Data.Sync |
 | **Birko.Data.Sync.Tenant** | Birko.Data.Sync, Birko.Data.Tenant |
 | **Birko.Data.Aggregates** | Birko.Data.Core, Birko.Data.Stores, Birko.Helpers |
 | **Birko.Data.Tenant** | Birko.Data.Core, Birko.Data.Stores, Birko.Serialization |

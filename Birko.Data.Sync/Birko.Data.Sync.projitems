@@ -24,8 +24,10 @@
     <Compile Include="$(MSBuildThisFileDirectory)Models\SyncPreview.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Models\SyncProgress.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Models\SyncResult.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Models\SyncKnowledgeItem.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Stores\ISyncKnowledgeItemStore.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Stores\IAsyncSyncKnowledgeItemStore.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Stores\AsyncSyncKnowledgeStore.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SyncProvider.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)AsyncSyncProvider.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SyncQueue.cs" />

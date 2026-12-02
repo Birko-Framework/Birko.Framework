@@ -18,20 +18,19 @@ knowledge store of your choice.
 
 Knowledge stores:
 
-| Backend | Project | Store |
-|---------|---------|-------|
-| SQL | Birko.Data.Sync.Sql | `SqlSyncKnowledgeStore<DB>` / `AsyncSqlSyncKnowledgeStore<DB>` |
-| ElasticSearch | Birko.Data.Sync.ElasticSearch | `AsyncElasticSyncKnowledgeStore` |
-| MongoDB | Birko.Data.Sync.MongoDb | `AsyncMongoSyncKnowledgeStore` |
-| JSON | Birko.Data.Sync.Json | `AsyncJsonSyncKnowledgeStore` |
-| XML | Birko.Data.Sync.Xml | `AsyncXmlSyncKnowledgeStore` |
-| RavenDB | Birko.Data.Sync.RavenDB | `RavenSyncKnowledgeStore` / `AsyncRavenSyncKnowledgeStore` |
-| CosmosDB | Birko.Data.Sync.CosmosDB | `CosmosSyncKnowledgeStore` / `AsyncCosmosSyncKnowledgeStore` |
+One store for every backend, `AsyncSyncKnowledgeStore` (Birko.Data.Sync), over the backend's store factory or any
+`IAsyncBulkStore<SyncKnowledgeItem>` (TASK-1041; it replaced seven per-backend packages). It refreshes an
+Elasticsearch store after each write. A SQL `SyncKnowledge` table the old SQL package wrote reads as is; drop its
+unmapped `Id` column before writing to it. The sync (non-async) `SyncProvider` has no shipped knowledge store.
+
+```csharp
+var knowledge = new AsyncSyncKnowledgeStore(StoreFactory.Create("PostgreSQL", connectionString, p => p.AddPostgreSQL()));
+```
 
 ## Usage
 
 ```csharp
-var provider = new AsyncSyncProvider<IAsyncBulkStore<Product>, Product, SqlSyncKnowledgeItem>(
+var provider = new AsyncSyncProvider<IAsyncBulkStore<Product>, Product, SyncKnowledgeItem>(
     localStore, remoteStore, knowledgeStore);
 
 var result = await provider.SyncAsync(new SyncOptions
@@ -108,7 +107,7 @@ scopes. A cancelled wait leaves no trace in the queue.
 `TenantSyncProvider<TStore, T, TKnowledge>` runs this engine under one tenant, with any knowledge store above:
 
 ```csharp
-var provider = new TenantSyncProvider<IAsyncBulkStore<Order>, Order, SqlSyncKnowledgeItem>(
+var provider = new TenantSyncProvider<IAsyncBulkStore<Order>, Order, SyncKnowledgeItem>(
     localStore, remoteStore, knowledgeStore, tenantContext);
 
 await provider.SyncAsync(new TenantSyncOptions { Scope = "orders", TenantGuid = tenantId });

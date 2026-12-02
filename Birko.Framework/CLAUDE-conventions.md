@@ -228,7 +228,7 @@ Rules are in their original order; `CLAUDE.md` indexes them 1—63.
     both as wrong "in opposite directions"; measurement refuted the Raven half, and fixing both would have
     **broken** the all-tenants path on the backend that had it right. A per-backend audit has to establish
     the contract first, or it converges the two onto the wrong answer.
-  - **One producer per backend for the predicate.** `CosmosSyncKnowledgeQuery.ApplyScope` replaced four
+  - **One producer per backend for the predicate.** `CosmosSyncKnowledgeQuery.ApplyScope` (deleted with the Cosmos sync package at TASK-1041; the measurement stands) replaced four
     inline copies (`GetKnowledge` / `GetKnowledgeItem` × sync and async). Extracting it is also what made
     the defect testable — see the next bullet.
   - **⚠ "It needs a live server" is a claim to measure, and here it was false for the half that mattered.**

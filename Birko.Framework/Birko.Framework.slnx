@@ -116,13 +116,6 @@
   </Folder>
   <Folder Name="/Data.Sync/">
     <Project Path="../Birko.Data.Sync/Birko.Data.Sync.shproj" />
-    <Project Path="../Birko.Data.Sync.ElasticSearch/Birko.Data.Sync.ElasticSearch.shproj" />
-    <Project Path="../Birko.Data.Sync.Json/Birko.Data.Sync.Json.shproj" />
-    <Project Path="../Birko.Data.Sync.Xml/Birko.Data.Sync.Xml.shproj" />
-    <Project Path="../Birko.Data.Sync.MongoDb/Birko.Data.Sync.MongoDb.shproj" />
-    <Project Path="../Birko.Data.Sync.RavenDB/Birko.Data.Sync.RavenDB.shproj" />
-    <Project Path="../Birko.Data.Sync.Sql/Birko.Data.Sync.Sql.shproj" />
-    <Project Path="../Birko.Data.Sync.CosmosDB/Birko.Data.Sync.CosmosDB.shproj" />
     <Project Path="../Birko.Data.Sync.Tenant/Birko.Data.Sync.Tenant.shproj" />
     <Project Path="../Birko.Data.Aggregates/Birko.Data.Aggregates.shproj" />
   </Folder>
@@ -319,7 +312,6 @@
     <Project Path="../tests/Birko.Data.EventSourcing.MongoDB.Tests/Birko.Data.EventSourcing.MongoDB.Tests.csproj" />
     <Project Path="../tests/Birko.Data.EventSourcing.CosmosDB.Tests/Birko.Data.EventSourcing.CosmosDB.Tests.csproj" />
     <Project Path="../tests/Birko.Data.Migrations.RavenDB.Tests/Birko.Data.Migrations.RavenDB.Tests.csproj" />
-    <Project Path="../tests/Birko.Data.Sync.RavenDB.Tests/Birko.Data.Sync.RavenDB.Tests.csproj" />
     <Project Path="../tests/Birko.AI.Providers.Tests/Birko.AI.Providers.Tests.csproj" />
     <Project Path="../tests/Birko.AI.Tests/Birko.AI.Tests.csproj" />
     <Project Path="../tests/Birko.AI.Agents.Tests/Birko.AI.Agents.Tests.csproj" />
@@ -361,12 +353,7 @@
     <Project Path="../tests/Birko.Data.Views.Tests/Birko.Data.Views.Tests.csproj" />
     <Project Path="../tests/Birko.Validation.Tests/Birko.Validation.Tests.csproj" />
     <Project Path="../tests/Birko.Data.Sync.Tests/Birko.Data.Sync.Tests.csproj" />
-    <Project Path="../tests/Birko.Data.Sync.Json.Tests/Birko.Data.Sync.Json.Tests.csproj" />
-    <Project Path="../tests/Birko.Data.Sync.Xml.Tests/Birko.Data.Sync.Xml.Tests.csproj" />
-    <Project Path="../tests/Birko.Data.Sync.Sql.Tests/Birko.Data.Sync.Sql.Tests.csproj" />
-    <Project Path="../tests/Birko.Data.Sync.CosmosDB.Tests/Birko.Data.Sync.CosmosDB.Tests.csproj" />
-    <Project Path="../tests/Birko.Data.Sync.ElasticSearch.Tests/Birko.Data.Sync.ElasticSearch.Tests.csproj" />
-    <Project Path="../tests/Birko.Data.Sync.MongoDb.Tests/Birko.Data.Sync.MongoDb.Tests.csproj" />
+    <Project Path="../tests/Birko.Data.Sync.StoreFactory.Tests/Birko.Data.Sync.StoreFactory.Tests.csproj" />
     <Project Path="../tests/Birko.Data.Sync.Tenant.Tests/Birko.Data.Sync.Tenant.Tests.csproj" />
     <Project Path="../tests/Birko.BackgroundJobs.SQL.Tests/Birko.BackgroundJobs.SQL.Tests.csproj" />
     <Project Path="../tests/Birko.Communication.Camera.Tests/Birko.Communication.Camera.Tests.csproj" />

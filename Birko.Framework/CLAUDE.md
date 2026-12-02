@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### One sync knowledge store over the store factory replaces seven packages — breaking (2026-12-02)
+[[TASK-1041]], the user's decisions (replace; async only). `AsyncSyncKnowledgeStore(IStoreFactory)` with one
+`SyncKnowledgeItem` model (Birko.Data.Sync) keeps sync knowledge on every factory backend. **Removed:**
+`Birko.Data.Sync.{Sql,ElasticSearch,MongoDb,RavenDB,Json,Xml,CosmosDB}` and their tests, sync stores included; no
+consumer used them. An old SQL `SyncKnowledge` table reads as is; drop its `Id` column to write. Live on all eleven
+backends. Found on the way: MongoDB shifts a wall-clock `DateTime` by the machine offset ([[TASK-1045]]).
 ### One workflow instance store over the store factory replaces seven packages — breaking (2026-12-02)
 [[TASK-1032]], the user's decision. `FactoryWorkflowInstanceStore<TData>(IStoreFactory)` (new Birko.Workflow.Stores)
 persists workflow instances on every factory backend, SQLite included. **Removed:** `Birko.Workflow.{SQL,JSON,XML,

@@ -747,13 +747,6 @@ areas:
     title: Bidirectional data sync, conflict resolution and aggregate mapping
     sources:
       - ../Birko.Data.Sync/**/*.cs
-      - ../Birko.Data.Sync.Sql/**/*.cs
-      - ../Birko.Data.Sync.ElasticSearch/**/*.cs
-      - ../Birko.Data.Sync.MongoDb/**/*.cs
-      - ../Birko.Data.Sync.RavenDB/**/*.cs
-      - ../Birko.Data.Sync.Json/**/*.cs
-      - ../Birko.Data.Sync.Xml/**/*.cs
-      - ../Birko.Data.Sync.CosmosDB/**/*.cs
       - ../Birko.Data.Aggregates/**/*.cs
 
   - name: entity-tagging

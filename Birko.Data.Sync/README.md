@@ -51,13 +51,15 @@ await sync.SynchronizeAsync();
 - **SyncConflict** - Represents a sync conflict
 - **SyncBatch** - Batch of sync operations
 
-## Provider Packages
+## Knowledge store
 
-- [Birko.Data.Sync.Sql](../Birko.Data.Sync.Sql/) - SQL sync
-- [Birko.Data.Sync.ElasticSearch](../Birko.Data.Sync.ElasticSearch/) - Elasticsearch sync
-- [Birko.Data.Sync.MongoDb](../Birko.Data.Sync.MongoDb/) - MongoDB sync
-- [Birko.Data.Sync.RavenDB](../Birko.Data.Sync.RavenDB/) - RavenDB sync
-- [Birko.Data.Sync.Json](../Birko.Data.Sync.Json/) - JSON sync
+`AsyncSyncKnowledgeStore` keeps sync knowledge on any backend with a Birko store factory:
+
+```csharp
+var knowledge = new AsyncSyncKnowledgeStore(StoreFactory.Create("PostgreSQL", connectionString, p => p.AddPostgreSQL()));
+var provider = new AsyncSyncProvider<IAsyncBulkStore<Product>, Product, SyncKnowledgeItem>(local, remote, knowledge);
+```
+
 - [Birko.Data.Sync.Tenant](../Birko.Data.Sync.Tenant/) - Tenant-aware sync
 
 ## License

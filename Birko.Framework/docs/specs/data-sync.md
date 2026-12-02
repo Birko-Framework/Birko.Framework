@@ -1,7 +1,7 @@
 ---
 area: data-sync
-generated-at: 4b5bf7e6a33b66aa46da5e6adc40ff88e547da43
-generated-on: 2026-10-16
+generated-at: 92de0dea328956d2b147b9d11a7427497d9bdc3a
+generated-on: 2026-12-02
 sources:
   - ../Birko.Data.Aggregates/Core/AggregateDefinition.cs
   - ../Birko.Data.Aggregates/Core/ExpressionHelper.cs
@@ -16,23 +16,6 @@ sources:
   - ../Birko.Data.Aggregates/Mapping/IRelatedDataProvider.cs
   - ../Birko.Data.Aggregates/Mapping/SyncOperation.cs
   - ../Birko.Data.Aggregates/Mapping/SyncOperationType.cs
-  - ../Birko.Data.Sync.CosmosDB/Models/CosmosSyncKnowledgeItem.cs
-  - ../Birko.Data.Sync.CosmosDB/Stores/AsyncCosmosSyncKnowledgeStore.cs
-  - ../Birko.Data.Sync.CosmosDB/Stores/CosmosSyncKnowledgeStore.cs
-  - ../Birko.Data.Sync.ElasticSearch/Models/ElasticSyncKnowledgeItem.cs
-  - ../Birko.Data.Sync.ElasticSearch/Stores/AsyncElasticSyncKnowledgeStore.cs
-  - ../Birko.Data.Sync.Json/Models/JsonSyncKnowledgeItem.cs
-  - ../Birko.Data.Sync.Json/Stores/AsyncJsonSyncKnowledgeStore.cs
-  - ../Birko.Data.Sync.MongoDb/Models/MongoSyncKnowledgeItem.cs
-  - ../Birko.Data.Sync.MongoDb/Stores/AsyncMongoSyncKnowledgeStore.cs
-  - ../Birko.Data.Sync.RavenDB/Models/RavenSyncKnowledgeItem.cs
-  - ../Birko.Data.Sync.RavenDB/Stores/AsyncRavenSyncKnowledgeStore.cs
-  - ../Birko.Data.Sync.RavenDB/Stores/RavenSyncKnowledgeStore.cs
-  - ../Birko.Data.Sync.Sql/Models/SqlSyncKnowledgeItem.cs
-  - ../Birko.Data.Sync.Sql/Stores/AsyncSqlSyncKnowledgeStore.cs
-  - ../Birko.Data.Sync.Sql/Stores/SqlSyncKnowledgeStore.cs
-  - ../Birko.Data.Sync.Xml/Models/XmlSyncKnowledgeItem.cs
-  - ../Birko.Data.Sync.Xml/Stores/AsyncXmlSyncKnowledgeStore.cs
   - ../Birko.Data.Sync/AsyncSyncProvider.cs
   - ../Birko.Data.Sync/Internal/SyncProviderBase.cs
   - ../Birko.Data.Sync/Models/ConflictInfo.cs
@@ -45,10 +28,12 @@ sources:
   - ../Birko.Data.Sync/Models/SyncError.cs
   - ../Birko.Data.Sync/Models/SyncFilterOptions.cs
   - ../Birko.Data.Sync/Models/SyncItemPreview.cs
+  - ../Birko.Data.Sync/Models/SyncKnowledgeItem.cs
   - ../Birko.Data.Sync/Models/SyncOptions.cs
   - ../Birko.Data.Sync/Models/SyncPreview.cs
   - ../Birko.Data.Sync/Models/SyncProgress.cs
   - ../Birko.Data.Sync/Models/SyncResult.cs
+  - ../Birko.Data.Sync/Stores/AsyncSyncKnowledgeStore.cs
   - ../Birko.Data.Sync/Stores/IAsyncSyncKnowledgeItemStore.cs
   - ../Birko.Data.Sync/Stores/ISyncKnowledgeItemStore.cs
   - ../Birko.Data.Sync/SyncProvider.cs
@@ -59,6 +44,8 @@ shaped-by: [FEATURE-014]
 # Evidence pass ran 2026-10-12 over 325 feature-linked tasks: 59 resolved, 266 did not —
 # polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
 # task id; 9 of those are refused by the state gate (todo/cancelled). Earlier entries kept append-only.
+# 2026-12-02 (TASK-1041): a scoped regen of the knowledge-store requirements; the evidence pass was NOT re-run, so
+# the two keys below are carried from 2026-10-16. TASK-1041 has no feature, so it adds no shaped-by entry.
 shaped-by-derived: true
 shaped-by-unresolved: 266
 ---
@@ -74,10 +61,9 @@ compare the two sides entity-by-entity (keyed by `Guid`), decide a `SyncAction` 
 batches, resolve conflicts according to a policy, and persist a knowledge row per entity so the next run has
 history. A `Preview`/`PreviewAsync` pair produces the same decisions without writing anything.
 
-Sync knowledge is a per-backend concern: `Birko.Data.Sync.Sql`, `.Json`, `.Xml`, `.MongoDb`,
-`.ElasticSearch`, `.RavenDB` and `.CosmosDB` each ship a knowledge model plus a store, and every one of
-them implements the provider-facing `IAsyncSyncKnowledgeItemStore<T>` interface; `.Sql`, `.RavenDB` and
-`.CosmosDB` also implement the synchronous `ISyncKnowledgeItemStore<T>`. No knowledge store carries a
+Sync knowledge is kept by one store on any backend: `AsyncSyncKnowledgeStore` over a backend's store factory,
+with one model, `SyncKnowledgeItem`, implementing the provider-facing `IAsyncSyncKnowledgeItemStore<T>`
+interface; no implementation of the synchronous `ISyncKnowledgeItemStore<T>` ships. No knowledge store carries a
 tenant; a tenant's knowledge is kept apart by a tenant-qualified scope. `SyncQueue` serialises sync runs.
 
 `Birko.Data.Aggregates` is the companion piece for syncing *shapes* rather than rows: an
@@ -765,10 +751,7 @@ setter then returns null rather than echoing the value, so a caller can tell a p
 discarded one. A null `lastSyncTime` SHALL short-circuit and return null without touching any row. Because
 the sync providers write a scope marker row every run, a stamp at the end of a run always lands.
 
-This holds identically for `SqlSyncKnowledgeStore`, `AsyncSqlSyncKnowledgeStore`,
-`AsyncJsonSyncKnowledgeStore`, `AsyncXmlSyncKnowledgeStore`, `AsyncElasticSyncKnowledgeStore`,
-`AsyncMongoSyncKnowledgeStore`, `RavenSyncKnowledgeStore`, `AsyncRavenSyncKnowledgeStore`,
-`CosmosSyncKnowledgeStore` and `AsyncCosmosSyncKnowledgeStore`.
+This holds for `AsyncSyncKnowledgeStore` on every backend its store factory serves.
 
 #### Scenario: Stamping an empty scope leaves it reading as never-synced
 
@@ -779,7 +762,7 @@ This holds identically for `SqlSyncKnowledgeStore`, `AsyncSqlSyncKnowledgeStore`
 #### Scenario: Null time is a no-op
 
 - **Given** scope `"Orders"` has rows
-- **When** `SetLastSyncTime("Orders", null)` is called
+- **When** `SetLastSyncTimeAsync("Orders", null, ct)` is called
 - **Then** the method returns null immediately and no row is read or written
 
 #### Scenario: The setter rewrites every row in the scope
@@ -790,99 +773,66 @@ This holds identically for `SqlSyncKnowledgeStore`, `AsyncSqlSyncKnowledgeStore`
 
 ### Requirement: Knowledge stores stamp a scope with one bulk write
 
-The system SHALL, in every knowledge store, materialise the scope's rows with `ToList()` before any write,
-and apply the last-sync stamp through a **single bulk** `Update(items)` / `UpdateAsync(items, ...)` call,
+The system SHALL, in the knowledge store, materialise the scope's rows with `ToList()` before any write,
+and apply the last-sync stamp through a **single bulk** `UpdateAsync(items, ...)` call,
 issued only when the scope has at least one row.
 
-#### Scenario: JSON store rewrites the file once
+#### Scenario: A scope is stamped by one bulk update
 
-- **Given** 200 knowledge items in a scope backed by `AsyncJsonSyncKnowledgeStore`
+- **Given** 200 knowledge items in a scope
 - **When** `SetLastSyncTimeAsync` runs
-- **Then** exactly one `UpdateAsync(List<JsonSyncKnowledgeItem>, ...)` call is made
+- **Then** the rows are read to a list first and then written by exactly one `UpdateAsync(List<SyncKnowledgeItem>, ...)` call, rather than updated one by one while a lazy reader is still open
 
-#### Scenario: ElasticSearch store issues one bulk update
+### Requirement: One knowledge store serves every backend through its store factory
 
-- **Given** 200 knowledge items in a scope backed by `AsyncElasticSyncKnowledgeStore`
-- **When** `SetLastSyncTimeAsync` runs
-- **Then** exactly one `UpdateAsync(List<ElasticSyncKnowledgeItem>, ...)` call is made
+The system SHALL offer `IAsyncSyncKnowledgeItemStore<SyncKnowledgeItem>` (usable by `AsyncSyncProvider`) as
+`AsyncSyncKnowledgeStore`, built from a backend's `IStoreFactory` or from any
+`IAsyncBulkStore<SyncKnowledgeItem>`, forwarding every store operation to that store and refreshing it after
+each write when it implements `IAsyncRefreshableStore` (Elasticsearch). Its `CreateKnowledgeItem(guid,
+localHash, remoteHash, options)` SHALL return a row with a fresh `Guid.NewGuid()`, `EntityGuid = guid`,
+`Scope = options.Scope`, `LastSyncedAt = DateTime.UtcNow`, the two versions, and `IsLocalDeleted` /
+`IsRemoteDeleted` set to `string.IsNullOrEmpty` of the matching hash. No knowledge store or model SHALL carry
+a tenant: there is no tenant-parameterised knowledge API, and tenant isolation comes from a tenant-qualified
+`Scope`. No implementation of the synchronous `ISyncKnowledgeItemStore<T>` ships, so the synchronous
+`SyncProvider` needs a caller-supplied knowledge store.
 
-#### Scenario: The SQL store does not write while its reader is open
+#### Scenario: The knowledge store over a backend's factory backs AsyncSyncProvider
 
-- **Given** a scope backed by `SqlSyncKnowledgeStore`
-- **When** `SetLastSyncTime` runs
-- **Then** the rows are read to a list first and then written by one `Update(items)` call, rather than updated one by one while the connector's lazy reader is still open
-
-### Requirement: Every backend supplies a provider-compatible knowledge store
-
-The system SHALL offer `ISyncKnowledgeItemStore<T>` (usable by the synchronous `SyncProvider`) from
-`Birko.Data.Sync.Sql`, `.RavenDB` and `.CosmosDB`; and SHALL offer `IAsyncSyncKnowledgeItemStore<T>` (usable
-by `AsyncSyncProvider`) from `Birko.Data.Sync.Sql`, `.Json`, `.Xml`, `.MongoDb`, `.ElasticSearch`, `.RavenDB`
-and `.CosmosDB`. Each store's `CreateKnowledgeItem(guid, localHash, remoteHash, options)` SHALL return a
-row with a fresh `Guid.NewGuid()`, `EntityGuid = guid`, `Scope = options.Scope`, `LastSyncedAt =
-DateTime.UtcNow`, the two versions, and `IsLocalDeleted` / `IsRemoteDeleted` set to
-`string.IsNullOrEmpty` of the matching hash. No knowledge store or model SHALL carry a tenant: there is no
-tenant-parameterised knowledge API, and tenant isolation comes from a tenant-qualified `Scope`.
-
-`SqlSyncKnowledgeStore : DataBaseBulkStore<DB, SqlSyncKnowledgeItem>, ISyncKnowledgeItemStore<...>`;
-`RavenSyncKnowledgeStore : RavenDBStore<RavenSyncKnowledgeItem>, ISyncKnowledgeItemStore<...>`;
-`AsyncRavenSyncKnowledgeStore : AsyncRavenDBStore<RavenSyncKnowledgeItem>, IAsyncSyncKnowledgeItemStore<...>`;
-`CosmosSyncKnowledgeStore : CosmosDBStore<CosmosSyncKnowledgeItem>, ISyncKnowledgeItemStore<...>`;
-`AsyncCosmosSyncKnowledgeStore : AsyncCosmosDBStore<CosmosSyncKnowledgeItem>, IAsyncSyncKnowledgeItemStore<...>`.
-
-#### Scenario: A synchronous sync against MongoDB is not constructible
-
-- **Given** a caller wanting `SyncProvider<TStore, T, MongoSyncKnowledgeItem>`
-- **When** they look for an `ISyncKnowledgeItemStore<MongoSyncKnowledgeItem>` implementation
-- **Then** none exists — `Birko.Data.Sync.MongoDb` ships only `AsyncMongoSyncKnowledgeStore`
-
-#### Scenario: The RavenDB knowledge store backs AsyncSyncProvider
-
-- **Given** an `AsyncRavenSyncKnowledgeStore`
-- **When** it is passed as the `IAsyncSyncKnowledgeItemStore<RavenSyncKnowledgeItem>` argument of `AsyncSyncProvider`
+- **Given** `new AsyncSyncKnowledgeStore(factory)` for any backend the store factory serves
+- **When** it is passed as the `IAsyncSyncKnowledgeItemStore<SyncKnowledgeItem>` argument of `AsyncSyncProvider`
 - **Then** it compiles and the engine reads, upserts and stamps knowledge through the store's ordinary bulk CRUD, scoped by `Scope` alone
 
-#### Scenario: Re-syncing an entity updates its existing Cosmos row
+#### Scenario: Re-syncing an entity updates its existing row
 
-- **Given** an `AsyncCosmosSyncKnowledgeStore` holding a row for `EntityGuid = G` with `Guid = K`
-- **When** `AsyncSyncProvider` reconciles `G` again
-- **Then** the engine copies `K` onto the new knowledge item and updates it, so no second document is written for `G`
+- **Given** a knowledge row for `EntityGuid = G` written by a first `AsyncSyncProvider` run
+- **When** a second run reconciles `G` after the remote changed
+- **Then** the row is updated in place with the new remote version, and no second row is written for `G`
 
-### Requirement: Knowledge models carry the same logical fields with per-backend persistence shape
+#### Scenario: A synchronous sync has no shipped knowledge store
 
-The system SHALL implement `ISyncKnowledgeItem` on an `AbstractModel` descendant for every backend, with
+- **Given** a caller wanting `SyncProvider<TStore, T, TKnowledge>`
+- **When** they look for an `ISyncKnowledgeItemStore<TKnowledge>` implementation
+- **Then** none ships; the caller supplies one
+
+### Requirement: One knowledge model maps to the same table on every backend
+
+The system SHALL implement `ISyncKnowledgeItem` once, as `SyncKnowledgeItem : AbstractModel`, with
 `EntityGuid`, `Scope`, `LastSyncedAt`, `LocalVersion`, `RemoteVersion`, `IsLocalDeleted`, `IsRemoteDeleted`
-and `Metadata`; and SHALL carry backend-specific identity and mapping in addition:
-`SqlSyncKnowledgeItem` maps to table `SyncKnowledge` with `Guid` as primary field plus an
-`IncrementField Id`; `MongoSyncKnowledgeItem` has no identity of its own beyond `AbstractModel.Guid`, which
-is its `_id`, maps `EntityGuid` to `entityGuid` through the framework's registered Guid serializer, and is
-marked `[BsonIgnoreExtraElements]`; `ElasticSyncKnowledgeItem` carries a deterministic application key `Id`
-(`{EntityGuid:N}_{Scope}`) mapped to the non-reserved keyword field `docKey`; `CosmosSyncKnowledgeItem`
-and `RavenSyncKnowledgeItem` normalise a null `Scope` assignment to the empty string.
+and `Metadata`, carrying the BCL `[Table("SyncKnowledge")]` and `[Key]` on `Guid` (the earlier SQL model's table
+and columns) and bounding `Scope`, `LocalVersion` and `RemoteVersion` to 100 characters; the document backends
+name the collection or index from the same `[Table]` name. `LastSyncedAt` is a plain `DateTime`.
 
-#### Scenario: ElasticSearch key is an application field, not the document id
+#### Scenario: A table written by the earlier SQL package reads as is
 
-- **Given** `AsyncElasticSyncKnowledgeStore.CreateKnowledgeItem(G, lh, rh, options)` with `Scope = "Products"`
-- **When** the item is built
-- **Then** `Id` is `"{G:N}_Products"` and is persisted to the `docKey` field, while the store keys the Elasticsearch document off `AbstractModel.Guid`, which is set to a fresh `Guid.NewGuid()`
+- **Given** a SQLite `SyncKnowledge` table holding rows written by the deleted `Birko.Data.Sync.Sql` package
+- **When** the scope is read and stamped through `AsyncSyncKnowledgeStore`
+- **Then** the rows read back whole and are stamped in place
 
-#### Scenario: Assigning a null Scope does not produce a null string
+#### Scenario: A new row in such a table needs its unmapped Id column dropped
 
-- **Given** a `RavenSyncKnowledgeItem`
-- **When** `Scope = null` is assigned
-- **Then** the getter returns `string.Empty`
-
-#### Scenario: Legacy Mongo documents with a dropped element still load
-
-- **Given** a persisted Mongo document containing a `recordId` element no longer present on the model
-- **When** it is deserialized into `MongoSyncKnowledgeItem`
-- **Then** the read succeeds, because `[BsonIgnoreExtraElements]` suppresses the driver's default unmapped-element failure
-
-#### Scenario: The Mongo knowledge model maps and writes
-
-- **Given** `AsyncMongoSyncKnowledgeStore` and a fresh `MongoSyncKnowledgeItem`
-- **When** the engine reads the scope's knowledge and then creates the row
-- **Then** the class map is accepted (there is no second `_id` member) and `EntityGuid` serializes, so a Mongo-backed sync runs
-- **And** a collection written before `AbstractModel.Guid` became `_id` (ObjectId `_id`) is not readable and has to be dropped
+- **Given** that legacy table, whose `Id` column is `NOT NULL` with no default and is not mapped by `SyncKnowledgeItem`
+- **When** a new knowledge row is created through the store
+- **Then** the insert fails until the column is dropped (`ALTER TABLE "SyncKnowledge" DROP COLUMN "Id"`), and succeeds afterwards
 
 ### Requirement: Sync queue gates each scope and bounds runs through one global semaphore
 

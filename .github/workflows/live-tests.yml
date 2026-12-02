@@ -86,6 +86,10 @@ jobs:
           dotnet test tests/Birko.Workflow.Stores.Tests --nologo -v q --logger "console;verbosity=minimal" \
             --filter "FullyQualifiedName~PostgreSql|FullyQualifiedName~MySql|FullyQualifiedName~MSSql" \
             || { echo "::error::Birko.Workflow.Stores.Tests (SQL) failed"; fail=1; }
+          # TASK-1041: the sync knowledge store suite, the same way.
+          dotnet test tests/Birko.Data.Sync.StoreFactory.Tests --nologo -v q --logger "console;verbosity=minimal" \
+            --filter "FullyQualifiedName~PostgreSql|FullyQualifiedName~MySql|FullyQualifiedName~MSSql" \
+            || { echo "::error::Birko.Data.Sync.StoreFactory.Tests (SQL) failed"; fail=1; }
           exit $fail
 
   mongo:
@@ -132,6 +136,8 @@ jobs:
           done
           dotnet test tests/Birko.Workflow.Stores.Tests --nologo -v q --logger "console;verbosity=minimal" \
             --filter "FullyQualifiedName~MongoDBFactoryWorkflow" || { echo "::error::Birko.Workflow.Stores.Tests (MongoDB) failed"; fail=1; }
+          dotnet test tests/Birko.Data.Sync.StoreFactory.Tests --nologo -v q --logger "console;verbosity=minimal" \
+            --filter "FullyQualifiedName~MongoDBSyncKnowledge" || { echo "::error::Birko.Data.Sync.StoreFactory.Tests (MongoDB) failed"; fail=1; }
           exit $fail
 
   # COSMOS: the vnext-preview image, in HTTP mode, chosen on measurement (TASK-480).
@@ -188,6 +194,8 @@ jobs:
           done
           dotnet test tests/Birko.Workflow.Stores.Tests --nologo -v q --logger "console;verbosity=minimal" \
             --filter "FullyQualifiedName~CosmosDBFactoryWorkflow" || { echo "::error::Birko.Workflow.Stores.Tests (Cosmos DB) failed"; fail=1; }
+          dotnet test tests/Birko.Data.Sync.StoreFactory.Tests --nologo -v q --logger "console;verbosity=minimal" \
+            --filter "FullyQualifiedName~CosmosDBSyncKnowledge" || { echo "::error::Birko.Data.Sync.StoreFactory.Tests (Cosmos DB) failed"; fail=1; }
           exit $fail
 
   # UNVERIFIED FIXTURES (2026-09-18)
@@ -217,6 +225,8 @@ jobs:
           done
           dotnet test tests/Birko.Workflow.Stores.Tests --nologo -v q --logger "console;verbosity=minimal" \
             --filter "FullyQualifiedName~RavenDBFactoryWorkflow" || { echo "::error::Birko.Workflow.Stores.Tests (RavenDB) failed"; fail=1; }
+          dotnet test tests/Birko.Data.Sync.StoreFactory.Tests --nologo -v q --logger "console;verbosity=minimal" \
+            --filter "FullyQualifiedName~RavenDBSyncKnowledge" || { echo "::error::Birko.Data.Sync.StoreFactory.Tests (RavenDB) failed"; fail=1; }
           exit $fail
 
   redis:

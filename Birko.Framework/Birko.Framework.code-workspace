@@ -381,36 +381,8 @@
 			"path": "../Birko.Data.Sync"
 		},
 		{
-			"name": "Data.Sync / Birko.Data.Sync.CosmosDB",
-			"path": "../Birko.Data.Sync.CosmosDB"
-		},
-		{
-			"name": "Data.Sync / Birko.Data.Sync.ElasticSearch",
-			"path": "../Birko.Data.Sync.ElasticSearch"
-		},
-		{
-			"name": "Data.Sync / Birko.Data.Sync.Json",
-			"path": "../Birko.Data.Sync.Json"
-		},
-		{
-			"name": "Data.Sync / Birko.Data.Sync.MongoDb",
-			"path": "../Birko.Data.Sync.MongoDb"
-		},
-		{
-			"name": "Data.Sync / Birko.Data.Sync.RavenDB",
-			"path": "../Birko.Data.Sync.RavenDB"
-		},
-		{
-			"name": "Data.Sync / Birko.Data.Sync.Sql",
-			"path": "../Birko.Data.Sync.Sql"
-		},
-		{
 			"name": "Data.Sync / Birko.Data.Sync.Tenant",
 			"path": "../Birko.Data.Sync.Tenant"
-		},
-		{
-			"name": "Data.Sync / Birko.Data.Sync.Xml",
-			"path": "../Birko.Data.Sync.Xml"
 		},
 		{
 			"name": "Data.ViewModels / Birko.Data.CosmosDB.ViewModel",
@@ -857,10 +829,6 @@
 			"path": "../tests/Birko.Data.Migrations.RavenDB.Tests"
 		},
 		{
-			"name": "Tests / Birko.Data.Sync.RavenDB.Tests",
-			"path": "../tests/Birko.Data.Sync.RavenDB.Tests"
-		},
-		{
 			"name": "Tests / Birko.AI.Providers.Tests",
 			"path": "../tests/Birko.AI.Providers.Tests"
 		},
@@ -1125,28 +1093,8 @@
 			"path": "../tests/Birko.Data.Sync.Tests"
 		},
 		{
-			"name": "Tests / Birko.Data.Sync.CosmosDB.Tests",
-			"path": "../tests/Birko.Data.Sync.CosmosDB.Tests"
-		},
-		{
-			"name": "Tests / Birko.Data.Sync.ElasticSearch.Tests",
-			"path": "../tests/Birko.Data.Sync.ElasticSearch.Tests"
-		},
-		{
-			"name": "Tests / Birko.Data.Sync.MongoDb.Tests",
-			"path": "../tests/Birko.Data.Sync.MongoDb.Tests"
-		},
-		{
-			"name": "Tests / Birko.Data.Sync.Json.Tests",
-			"path": "../tests/Birko.Data.Sync.Json.Tests"
-		},
-		{
-			"name": "Tests / Birko.Data.Sync.Xml.Tests",
-			"path": "../tests/Birko.Data.Sync.Xml.Tests"
-		},
-		{
-			"name": "Tests / Birko.Data.Sync.Sql.Tests",
-			"path": "../tests/Birko.Data.Sync.Sql.Tests"
+			"name": "Tests / Birko.Data.Sync.StoreFactory.Tests",
+			"path": "../tests/Birko.Data.Sync.StoreFactory.Tests"
 		},
 		{
 			"name": "Tests / Birko.Data.Sync.Tenant.Tests",
