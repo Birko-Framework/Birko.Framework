@@ -2,6 +2,7 @@ using System;
 using Birko.Data.Models;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
+using MongoDB.Bson.Serialization.Conventions;
 using MongoDB.Bson.Serialization.Serializers;
 
 namespace Birko.Data.MongoDB.Serialization
@@ -84,6 +85,11 @@ namespace Birko.Data.MongoDB.Serialization
                 {
                     VerifyExistingGuidSerializer();
                 }
+
+                // TASK-1045: a plain DateTime is the wall clock it was given, an audit timestamp an instant
+                // (BirkoDateTimeSerializer). Registered before any class map is built, because a convention applies
+                // only to maps built after it; a member's own [BsonDateTimeOptions] / [BsonRepresentation] wins.
+                ConventionRegistry.Register("Birko.DateTime", new ConventionPack { new BirkoDateTimeConvention() }, _ => true);
 
                 // The framework's canonical id, stored as a string. This is what MongoDBModel's
                 // [BsonRepresentation(BsonType.String)] override used to express before it made the

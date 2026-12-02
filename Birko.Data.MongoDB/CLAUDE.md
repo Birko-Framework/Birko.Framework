@@ -51,6 +51,19 @@ MongoDB implementation for the Birko data layer providing document-based storage
 - Both registrations are `TryRegister*` and run after start-up, so a **consumer that configures its
   own** Guid serializer or `AbstractModel` class map first keeps it. Deliberate: a module
   initializer would run earlier and silently override the consumer.
+- **`DateTime` (TASK-1045).** It also registers `BirkoDateTimeConvention`, which puts `BirkoDateTimeSerializer` on
+  every `DateTime` / `DateTime?` member:
+  - An `Unspecified` value is stored as the clock reading given: 10:00 stays 10:00. The driver's default took it as
+    the machine's local time, so off UTC 10:00 was stored as 09:00 (08:00 in summer). MongoDB was the only backend
+    that did; measured against all eleven.
+  - A `Local` value is converted to UTC and a `Utc` one stored as it is, as before. Every value reads back `Utc`, as
+    before (the user's decision): reading back `Unspecified`, as SQL does, broke the instants models stamp from `UtcNow`
+    without marking them (the event store's `OccurredAt`), whose `ToUniversalTime()` then shifted.
+  - So a value written from `UtcNow`, and anything written on a UTC machine, is stored and read exactly as before.
+  - A member's own `[BsonDateTimeOptions]` / `[BsonRepresentation]` / `[BsonSerializer]` wins.
+  - A convention applies only to class maps built after it, so a type serialized before the first `MongoDBClient`
+    keeps the driver's default. Call `EnsureRegistered()` at start-up if anything serializes BSON first.
+  - CI's MongoDB job runs with `TZ=Europe/Bratislava`, so a shift fails there.
 
 ### Change Streams
 - Real-time data change notifications via MongoDB Change Streams
@@ -73,7 +86,7 @@ MongoDB implementation for the Birko data layer providing document-based storage
 - TASK-906: `OrderBy`, `Offset` and `Limit` are applied to the answer by `AggregateHelper.ApplyOrderingAndPaging`, as on
   Elasticsearch and Cosmos DB (they were ignored). A time bucket is grouped on the stored date floored to the interval
   (`t - ((t mod ms) + ms) mod ms`, under `bucket_time`; it was ignored); refused by name: a non-`DateTime` time column, one
-  not stored as the driver's default UTC BSON date, an interval that is not whole milliseconds or does not divide
+  not stored as a BSON date of the value a read returns (Birko's DateTime serializer or the driver's UTC default), an interval that is not whole milliseconds or does not divide
   0001-01-01..1970-01-01 (a week). Group-by fields, sources and the time column are resolved as `AggregateHelper` resolves
   them (case-insensitive, a missing one an `ArgumentException`) and read at their stored element (`_id` for the identity).
   A group key, bucket and Min / Max are read with the member's serializer, so an enum is the enum (it was its `Int32`).
@@ -215,7 +228,7 @@ Common .NET to BSON type mappings:
 - `double` → `Double`
 - `decimal` → `Decimal128` (MongoDB 3.4+)
 - `bool` → `Boolean`
-- `DateTime` → `DateTime`
+- `DateTime` → `DateTime` (an `Unspecified` value is stored as the clock reading given, a `Local` one converted to UTC; every value reads back `Utc`; § Serialization, TASK-1045)
 - `byte[]` → `BinData`
 - `List<T>` → `Array`
 - `Dictionary<K,V>` → `Object`

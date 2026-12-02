@@ -128,6 +128,8 @@ jobs:
           BIRKO_MONGO_HOST: localhost
           BIRKO_MONGO_PORT: '27017'
           BIRKO_MONGO_STANDALONE_URL: mongodb://localhost:27018/
+          # TASK-1045: off UTC, so a DateTime shifted by the machine's offset fails here, not only on a developer's machine.
+          TZ: Europe/Bratislava
         run: |
           fail=0
           for p in Birko.Data.MongoDB.Tests Birko.Data.MongoDB.Views.Tests Birko.Data.Migrations.MongoDB.Tests \

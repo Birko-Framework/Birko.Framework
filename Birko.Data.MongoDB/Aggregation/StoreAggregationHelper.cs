@@ -1,3 +1,4 @@
+using Birko.Data.MongoDB.Serialization;
 using Birko.Data.Stores;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
@@ -302,9 +303,11 @@ namespace Birko.Data.MongoDB.Aggregation
             if ((Nullable.GetUnderlyingType(type) ?? type) != typeof(DateTime))
                 throw new NotSupportedException(refused + $"time column '{query.TimeColumn}' is {type.Name}; only a DateTime member is bucketed. (TASK-906)");
             if (serializer is IChildSerializerConfigurable nullable) serializer = nullable.ChildSerializer;
-            if (serializer is not DateTimeSerializer { Kind: DateTimeKind.Utc, Representation: BsonType.DateTime, DateOnly: false })
-                throw new NotSupportedException(refused + $"time column '{query.TimeColumn}' is not stored as a BSON date read back "
-                    + "as UTC (the driver's default), so its buckets would not be the ones the rows a read returns fall into. (TASK-906)");
+            // TASK-1045: Birko's own DateTime serializer, like the driver's UTC default, stores the BSON date a read returns as
+            // UTC, so its buckets are the ones the rows fall into.
+            if (serializer is not (BirkoDateTimeSerializer or DateTimeSerializer { Kind: DateTimeKind.Utc, Representation: BsonType.DateTime, DateOnly: false }))
+                throw new NotSupportedException(refused + $"time column '{query.TimeColumn}' is not stored as a BSON date of the value a read "
+                    + "returns (Birko's DateTime serializer or the driver's UTC default), so its buckets would not be the ones the rows fall into. (TASK-906)");
             if (span.Ticks % TimeSpan.TicksPerMillisecond != 0)
                 throw new NotSupportedException(refused + $"time bucket interval '{query.TimeBucketInterval}' is not a whole number "
                     + "of milliseconds; a stored date has no finer part. (TASK-906)");

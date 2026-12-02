@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### MongoDB stores an unspecified DateTime as the clock reading given (2026-12-02)
+[[TASK-1045]], the user's decisions. The driver took an `Unspecified` value as the machine's local time, so off UTC
+10:00 was stored and read back as 09:00 (08:00 in summer); the other ten backends keep 10:00 (measured). Birko's MongoDB
+setup now puts `BirkoDateTimeSerializer` on every `DateTime` member: `Unspecified` stored as given, `Local` converted,
+`Utc` kept, all read back `Utc` as before. Anything written from `UtcNow`, or on a UTC machine, is unchanged. CI's
+MongoDB job runs on `TZ=Europe/Bratislava`.
 ### The outbox on any backend, in the business transaction where it can be; Birko.EventBus.Outbox.SQL replaced — breaking (2026-12-02)
 [[TASK-1043]], the user's decisions. `services.AddOutbox(factory)` (new Birko.EventBus.Outbox.Stores) builds a
 `FactoryOutboxStore` whose claims and marks are the store's compare-and-set. Measured by a rollback test: on SQL, MongoDB
@@ -366,11 +372,6 @@ MongoDB, Cosmos DB and Elasticsearch (`{prefix}_name`), not its class name, so a
 OAuth stores: `oauth_clients`). One resolver, `Birko.Data.Models.StorageName.Of`, serves the stores, views and index
 helpers; a schema gives `schema.name`; an explicit name (Mongo collection, Cosmos container, ES `IndexSettings`) wins. **Breaking:** data a
 `[Table]` type wrote earlier under its class name reads as empty; no consumer has such data (checked). RavenDB unchanged.
-### The OAuth server can log out one session by its refresh token (2026-12-01)
-[[TASK-678]], for DraCode's `/auth/logout`. `TokenEndpointHandler.RevokeRefreshTokenAsync(clientId, refreshToken)` ends
-that one session, hashing the token itself, and leaves the user's other sessions alone (`RevokeFamilyAsync` signs out
-every device). It claims and then deletes the record (the user's choice), so a stale copy refreshed later is a plain
-invalid grant, not a replay that signs out everywhere. Returns whether a live session ended. Trusted host call.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

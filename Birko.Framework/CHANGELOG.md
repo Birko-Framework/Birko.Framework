@@ -4,6 +4,15 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-01 — The OAuth server can log out one session by its refresh token
+
+[[TASK-678]], for DraCode's `/auth/logout`. `TokenEndpointHandler.RevokeRefreshTokenAsync(clientId, refreshToken)` ends
+that one session, hashing the token itself, and leaves the user's other sessions alone (`RevokeFamilyAsync` signs out
+every device). It claims and then deletes the record (the user's choice), so a stale copy refreshed later is a plain
+invalid grant, not a replay that signs out everywhere. Returns whether a live session ended. Trusted host call.
+
+---
+
 ## 2026-12-01 — A string owner is matched against the user's subject, so GitHub and API-key users own their data
 
 [[TASK-1035]], from DraCode's report. `user.CanAccess(string owner)` compared `UserGuid?.ToString("D")`, which is null for

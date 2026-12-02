@@ -1,7 +1,7 @@
 ---
 area: core-model-contracts
-generated-at: 50828c68d6f35ca2096600381c2d0c4481132330
-generated-on: 2026-10-21
+generated-at: 014652bb3e919bd8300919219f577f6862c9328b
+generated-on: 2026-12-02
 sources:
   - ../Birko.Contracts/Models/ICopyable.cs
   - ../Birko.Contracts/Models/IDefault.cs
@@ -18,6 +18,7 @@ sources:
   - ../Birko.Data.CosmosDB/Serialization/CosmosGuidIdSerializer.cs
   - ../Birko.Data.MongoDB/Models/MongoDBLogModel.cs
   - ../Birko.Data.MongoDB/Models/MongoDBModel.cs
+  - ../Birko.Data.MongoDB/Serialization/MongoDateTimeSerialization.cs
   - ../Birko.Data.MongoDB/Serialization/MongoSerialization.cs
   - ../Birko.Data.SQL/Models/AbstractDatabasePercentage.cs
   - ../Birko.Data.SQL/Models/AbstractDatabaseTree.cs
@@ -29,6 +30,8 @@ shaped-by: [FEATURE-014]
 # Evidence pass ran 2026-10-21 (TASK-696) over 376 feature-linked tasks: 117 resolved, 259 did not —
 # polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
 # task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
+# 2026-12-02 (TASK-1045): a scoped regen adding the MongoDB DateTime requirement; the evidence pass was NOT re-run, so
+# the two keys below are carried from before. TASK-1045 has no feature, so it adds no shaped-by entry.
 shaped-by-derived: true
 shaped-by-unresolved: 259
 ---
@@ -445,6 +448,34 @@ SHALL throw `InvalidOperationException` instead of continuing.
 - **Given** a convention pack registered before the first store that filters `AbstractModel.Guid` out of `AutoMap`
 - **When** the framework's class map is configured
 - **Then** `InvalidOperationException` is thrown stating that `AbstractModel.Guid` has no member map, rather than registering a map without an id
+
+### Requirement: On MongoDB an unspecified DateTime is stored as the clock reading given, not shifted by the machine's zone
+
+The system SHALL, from the same `EnsureRegistered()`, register a member-map convention that serializes every
+`DateTime` and `DateTime?` member with `BirkoDateTimeSerializer`, unless the member declares the driver's own
+`[BsonDateTimeOptions]`, `[BsonRepresentation]` or `[BsonSerializer]`. The serializer SHALL store a
+`DateTimeKind.Unspecified` value as a BSON date of its components taken as UTC, convert a `Local` value to UTC, store a
+`Utc` value as it is, and read every value back as `DateTimeKind.Utc`. The store's filters and property updates SHALL
+use the same serializer, and the aggregation time bucket SHALL accept a time column it serializes (TASK-1045).
+
+#### Scenario: An unspecified value is not shifted by the machine's offset
+
+- **Given** a model with a `DateTime` set to 10:00 `Unspecified`, on a machine at UTC+1
+- **When** it is stored through a MongoDB store and read back
+- **Then** it reads 10:00 (`Utc`), the clock reading the other backends keep, and a filter for 10:00 matches it; before,
+  the driver took the value as local time and stored and returned 09:00 (08:00 in summer)
+
+#### Scenario: A UTC stamp is unchanged
+
+- **Given** a model whose `DateTime` is `DateTime.UtcNow`, such as a log model's `CreatedAt` or an event's `OccurredAt`
+- **When** it is stored and read back
+- **Then** it reads the same instant with `Kind` `Utc`, as before, so `ToUniversalTime()` on it does not shift
+
+#### Scenario: A member's own driver options win
+
+- **Given** a `DateTime` member carrying `[BsonDateTimeOptions(Kind = DateTimeKind.Local)]`
+- **When** it is serialized
+- **Then** the driver's options apply and Birko's serializer is not installed on it
 
 ### Requirement: MongoDBModel declares no state of its own
 
