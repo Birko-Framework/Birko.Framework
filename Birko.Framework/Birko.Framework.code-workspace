@@ -441,8 +441,8 @@
 			"path": "../Birko.EventBus.Outbox"
 		},
 		{
-			"name": "EventBus / Birko.EventBus.Outbox.SQL",
-			"path": "../Birko.EventBus.Outbox.SQL"
+			"name": "EventBus / Birko.EventBus.Outbox.Stores",
+			"path": "../Birko.EventBus.Outbox.Stores"
 		},
 		{
 			"name": "EventBus / Birko.EventBus.Tenant",
@@ -1137,8 +1137,8 @@
 			"path": "../tests/Birko.EventBus.Outbox.Tests"
 		},
 		{
-			"name": "Tests / Birko.EventBus.Outbox.SQL.Tests",
-			"path": "../tests/Birko.EventBus.Outbox.SQL.Tests"
+			"name": "Tests / Birko.EventBus.Outbox.Stores.Tests",
+			"path": "../tests/Birko.EventBus.Outbox.Stores.Tests"
 		},
 		{
 			"name": "Tests / Birko.EventBus.Tenant.Tests",

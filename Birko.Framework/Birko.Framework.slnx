@@ -21,7 +21,7 @@
     <Project Path="../Birko.EventBus/Birko.EventBus.shproj" />
     <Project Path="../Birko.EventBus.MessageQueue/Birko.EventBus.MessageQueue.shproj" />
     <Project Path="../Birko.EventBus.Outbox/Birko.EventBus.Outbox.shproj" />
-    <Project Path="../Birko.EventBus.Outbox.SQL/Birko.EventBus.Outbox.SQL.shproj" />
+    <Project Path="../Birko.EventBus.Outbox.Stores/Birko.EventBus.Outbox.Stores.shproj" />
     <Project Path="../Birko.EventBus.Tenant/Birko.EventBus.Tenant.shproj" />
     <Project Path="../Birko.EventBus.EventSourcing/Birko.EventBus.EventSourcing.shproj" />
   </Folder>
@@ -225,7 +225,7 @@
     <Project Path="../tests/Birko.EventBus.Tests/Birko.EventBus.Tests.csproj" />
     <Project Path="../tests/Birko.EventBus.MessageQueue.Tests/Birko.EventBus.MessageQueue.Tests.csproj" />
     <Project Path="../tests/Birko.EventBus.Outbox.Tests/Birko.EventBus.Outbox.Tests.csproj" />
-    <Project Path="../tests/Birko.EventBus.Outbox.SQL.Tests/Birko.EventBus.Outbox.SQL.Tests.csproj" />
+    <Project Path="../tests/Birko.EventBus.Outbox.Stores.Tests/Birko.EventBus.Outbox.Stores.Tests.csproj" />
     <Project Path="../tests/Birko.EventBus.Tenant.Tests/Birko.EventBus.Tenant.Tests.csproj" />
     <Project Path="../tests/Birko.Messaging.Tests/Birko.Messaging.Tests.csproj" />
     <Project Path="../tests/Birko.Messaging.Razor.Tests/Birko.Messaging.Razor.Tests.csproj" />

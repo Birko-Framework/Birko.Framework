@@ -333,8 +333,8 @@ coverage-drift:
   - ../Birko.Data.XML/Stores/XmlSeparateBulkStore.cs
   - ../Birko.Data.XML/Stores/XmlSeparateStore.cs
   - ../Birko.Data.XML/Stores/XmlStore.cs
-  - ../Birko.EventBus.Outbox.SQL/Models/OutboxEntryModel.cs
-  - ../Birko.EventBus.Outbox.SQL/SqlOutboxStore.cs
+  - ../Birko.EventBus.Outbox.Stores/Models/OutboxEntryModel.cs
+  - ../Birko.EventBus.Outbox.Stores/FactoryOutboxStore.cs
   - ../Birko.Health.Data.IndexManagement/IndexDeclarationDriftHealthCheck.cs
   - ../Birko.Health.Data.SQL/SchemaDriftHealthCheck.cs
   - ../Birko.Health.Security.Grants/StaleGrantHealthCheck.cs
@@ -775,7 +775,7 @@ areas:
       - ../Birko.MessageQueue.MQTT/**/*.cs
       - ../Birko.MessageQueue.Redis/**/*.cs
       # TASK-689
-      - ../Birko.EventBus.Outbox.SQL/**/*.cs
+      - ../Birko.EventBus.Outbox.Stores/**/*.cs
 
   - name: background-jobs
     title: Job queue, retry policy, processing and scheduling

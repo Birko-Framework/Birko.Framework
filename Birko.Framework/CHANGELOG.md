@@ -4,6 +4,17 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-01 — A string owner is matched against the user's subject, so GitHub and API-key users own their data
+
+[[TASK-1035]], from DraCode's report. `user.CanAccess(string owner)` compared `UserGuid?.ToString("D")`, which is null for
+a subject that is not a Guid, so every GitHub sign-in (`github:4242`) and API key (`service:ci`) was answered 404 on its
+own resources. It now matches the new `ICurrentUser.Subject` (the configured user-id claim, raw) or `UserGuid` in "D"
+form, so owners stored raw (DraCode) and as "D" Guids (Symbio) both match. `Subject`'s default body is `UserGuid` only,
+so another `ICurrentUser` compiles and guesses no claim. The Guid overload is unchanged; nothing in the framework or
+Symbio used the string one.
+
+---
+
 ## 2026-12-01 — WithAllTenants with a tenant in scope widens reads only, writes included
 
 [[TASK-127]], the user's decisions (2026-10-15, filtered writes 2026-12-01). Inside `WithAllTenants` with a tenant also

@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### The outbox on any backend, in the business transaction where it can be; Birko.EventBus.Outbox.SQL replaced — breaking (2026-12-02)
+[[TASK-1043]], the user's decisions. `services.AddOutbox(factory)` (new Birko.EventBus.Outbox.Stores) builds a
+`FactoryOutboxStore` whose claims and marks are the store's compare-and-set. Measured by a rollback test: on SQL, MongoDB
+and RavenDB the outbox entry rolls back with the business write in one unit of work. Cosmos DB, Elasticsearch and
+InMemory cannot, so they need `allowNonTransactional: true`. JSON and XML are refused. The `__Outbox` table reads as it
+is. Symbio (the only user) migrates in its own session; until then it does not build.
 ### Grants on any backend that can claim atomically; Birko.Security.Grants.SQL replaced — breaking (2026-12-02)
 [[TASK-1042]], the user's decisions. `FactoryResourceGrantStore` / `FactoryInvitationStore` (new
 Birko.Security.Grants.Stores) run over `IStoreFactory`; `GrantStoreIndexes.EnsureAsync(factory)` makes the indexes.
@@ -365,13 +371,6 @@ helpers; a schema gives `schema.name`; an explicit name (Mongo collection, Cosmo
 that one session, hashing the token itself, and leaves the user's other sessions alone (`RevokeFamilyAsync` signs out
 every device). It claims and then deletes the record (the user's choice), so a stale copy refreshed later is a plain
 invalid grant, not a replay that signs out everywhere. Returns whether a live session ended. Trusted host call.
-### A string owner is matched against the user's subject, so GitHub and API-key users own their data (2026-12-01)
-[[TASK-1035]], from DraCode's report. `user.CanAccess(string owner)` compared `UserGuid?.ToString("D")`, which is null for
-a subject that is not a Guid, so every GitHub sign-in (`github:4242`) and API key (`service:ci`) was answered 404 on its
-own resources. It now matches the new `ICurrentUser.Subject` (the configured user-id claim, raw) or `UserGuid` in "D"
-form, so owners stored raw (DraCode) and as "D" Guids (Symbio) both match. `Subject`'s default body is `UserGuid` only,
-so another `ICurrentUser` compiles and guesses no claim. The Guid overload is unchanged; nothing in the framework or
-Symbio used the string one.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

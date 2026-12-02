@@ -62,7 +62,7 @@ namespace Birko.EventBus.Outbox.Stores
                     (e.ClaimedAt == null || now - e.ClaimedAt.Value >= _staleClaimTimeout)))
                 {
                     // TASK-710: a reclaim counts as an attempt, against the cap the failures count against, as in
-                    // SqlOutboxStore. It was uncounted here, so an entry that killed its processor came round forever.
+                    // FactoryOutboxStore. It was uncounted here, so an entry that killed its processor came round forever.
                     stale.Attempts++;
                     stale.ClaimedAt = null;
                     stale.ClaimToken = null;
@@ -101,7 +101,7 @@ namespace Birko.EventBus.Outbox.Stores
         {
             var (entryId, token) = Claim(claimed);
             // SH-L122: under the claim lock, as every touch of an entry's state is.
-            // SH-L121 (waived): an unknown id stays a no-op. SqlOutboxStore does the same, IOutboxStore declares no
+            // SH-L121 (waived): an unknown id stays a no-op. FactoryOutboxStore does the same, IOutboxStore declares no
             // result, and CleanupAsync removes only Published / Failed entries, so a claimed (Publishing) entry cannot
             // vanish under the processor between its claim and its mark.
             lock (_claimLock)

@@ -290,6 +290,7 @@ A modular .NET framework providing data access, communication, AI, and model inf
 | Birko.EventBus | Core event bus (in-process, pipelines, deduplication, DI) |
 | Birko.EventBus.MessageQueue | Distributed event bus over MessageQueue providers |
 | Birko.EventBus.Outbox | Transactional outbox pattern (at-least-once delivery) |
+| Birko.EventBus.Outbox.Stores | The outbox on any backend over `IStoreFactory`, in the business write's transaction on SQL, MongoDB and RavenDB |
 | Birko.EventBus.EventSourcing | EventStore-to-EventBus bridge and replay |
 | Birko.EventBus.Tenant | Tenant-scope bridge to Birko.Data.Tenant (enricher + scope accessor for background dispatch) |
 | Birko.Messaging | Email, SMS, push notification interfaces and SMTP sender |
@@ -370,6 +371,7 @@ A modular .NET framework providing data access, communication, AI, and model inf
 | Birko.Data.Sync.Tests | Data sync framework tests (SyncProvider, SyncQueue, models) |
 | Birko.BackgroundJobs.SQL.Tests | SQL job queue model mapping tests (JobDescriptorModel) |
 | Birko.Workflow.Stores.Tests | The workflow instance store contract on every backend, and a table the old SQL package wrote |
+| Birko.EventBus.Outbox.Stores.Tests | The outbox on every backend: claims, leases, marks, a rollback per backend, a table the old SQL package wrote |
 | Birko.Communication.Camera.Tests | Camera communication tests (CapturedFrame, settings, source state) |
 | Birko.Data.Migrations.SQL.Tests | SQL migration tests (MigrationResult, SqlMigration, settings) |
 | Birko.Caching.Tests | Core caching tests (CacheResult, CacheEntryOptions, MemoryCache) |

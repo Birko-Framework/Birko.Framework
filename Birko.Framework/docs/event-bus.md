@@ -269,6 +269,39 @@ services.AddInMemoryOutbox(options =>
 services.AddOutboxEventBus();           // Decorates IEventBus with OutboxEventBus
 ```
 
+### A durable outbox on any backend (Birko.EventBus.Outbox.Stores)
+
+`AddInMemoryOutbox` loses every pending event on a restart. For a durable outbox, register it over the store factory of
+the backend the business data is on (TASK-1043):
+
+```csharp
+using Birko.EventBus.Outbox.Stores;
+
+var factory = StoreFactory.Create("PostgreSQL", connectionString, p => p.AddPostgreSQL());
+services.AddOutbox(factory, o => o.MaxAttempts = 5);   // FactoryOutboxStore, processor, hosted service
+services.AddOutboxEventBus();
+```
+
+Entries live in `__Outbox` (`{prefix}___Outbox` on document stores). A table the removed `Birko.EventBus.Outbox.SQL`
+wrote reads as it is, measured on SQLite, PostgreSQL, SQL Server and MySQL.
+
+Which backends can hold it, decided at registration:
+
+| Backend | Claim | Outbox write in the business write's transaction | Registration |
+|---|---|---|---|
+| SQLite, PostgreSQL, MySQL, SQL Server | compare-and-set | yes: joins `SqlUnitOfWork` on the same database | accepted |
+| MongoDB (replica set), RavenDB | compare-and-set | yes: joins `MongoDbUnitOfWork` / `RavenDbUnitOfWork` | accepted |
+| Cosmos DB, Elasticsearch, InMemory | compare-and-set | no | needs `allowNonTransactional: true` |
+| JSON, XML | none | — | refused |
+
+The "yes" rows are measured: a business write and an outbox entry in one unit of work are both gone after a rollback and
+both kept after a commit. On Elasticsearch the entry survives a rollback (measured), Cosmos DB's batch is single-partition
+and joined only with an explicit context, and InMemory has no transaction; there a crash between the two writes leaves a
+change with no event or an event for a change that rolled back, so the opt-in states that you accept it.
+
+⚠ The promise holds only when the event is published **inside** the business write's unit of work, against the same
+database. An outbox on a different database than the business data is non-transactional on any backend.
+
 ### How It Works
 
 1. **PublishAsync** (via `OutboxEventBus`) saves an `OutboxEntry` to the outbox store — same DB transaction as your business data
@@ -292,7 +325,7 @@ public interface IOutboxStore
     Task CleanupAsync(DateTime cutoffDate, CancellationToken ct = default);
 }
 
-services.AddOutbox<SqlOutboxStore>();
+services.AddOutbox<MyOutboxStore>();
 ```
 
 ## Event Sourcing Integration

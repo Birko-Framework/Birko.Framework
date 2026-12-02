@@ -1,4 +1,9 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- TASK-1043: the outbox over IStoreFactory (Birko.EventBus.Outbox.Stores), which replaced Birko.EventBus.Outbox.SQL.
+       The contract runs on InMemory, SQLite, JSON and XML offline, and on PostgreSQL, MySQL, SQL Server, MongoDB,
+       Elasticsearch, RavenDB and Cosmos DB when their BIRKO_* variable is set (failed, not skipped, under
+       BIRKO_REQUIRE_LIVE), with a rollback test per backend. Fixtures/LegacySqLiteOutboxDatabase.sql is a database the
+       deleted SQL package wrote. -->
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -9,23 +14,24 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Elasticsearch.Net" Version="7.17.5" />
     <PackageReference Include="FluentAssertions" Version="7.0.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
     </PackageReference>
   </ItemGroup>
 
-  <!--
-    These imports are this project's second job. Birko.EventBus.Outbox.SQL was registered in no
-    solution, no workspace and no build-validation aggregator (TASK-231), so nothing in the family
-    compiled it. A test project imports the .projitems directly, so building this project IS the
-    build validation — it is not merely test coverage.
-  -->
+  <ItemGroup>
+    <Compile Include="..\Shared\TestSupport\TestTempDirectory.cs" Link="Shared\TestTempDirectory.cs" />
+    <None Include="Fixtures\LegacySqLiteOutboxDatabase.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <Import Project="..\..\Birko.Helpers\Birko.Helpers.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Contracts\Birko.Contracts.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Configuration\Birko.Configuration.projitems" Label="Shared" />
@@ -41,17 +47,26 @@
   <Import Project="..\..\Birko.Data.Repositories\Birko.Data.Repositories.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Data.ViewModel\Birko.Data.ViewModel.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Rules\Birko.Rules.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Data.Localization\Birko.Data.Localization.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Data.SQL\Birko.Data.SQL.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Data.SQL.View\Birko.Data.SQL.View.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Data.SQL.ViewModel\Birko.Data.SQL.ViewModel.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Data.SQL.SqLite\Birko.Data.SQL.SqLite.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Data.SQL.PostgreSQL\Birko.Data.SQL.PostgreSQL.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Data.SQL.MySQL\Birko.Data.SQL.MySQL.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Data.SQL.MSSql\Birko.Data.SQL.MSSql.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Data.InMemory\Birko.Data.InMemory.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Data.JSON\Birko.Data.JSON.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Data.XML\Birko.Data.XML.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Data.MongoDB\Birko.Data.MongoDB.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Data.ElasticSearch\Birko.Data.ElasticSearch.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Data.RavenDB\Birko.Data.RavenDB.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Data.CosmosDB\Birko.Data.CosmosDB.projitems" Label="Shared" />
   <Import Project="..\..\Birko.MessageQueue\Birko.MessageQueue.projitems" Label="Shared" />
   <Import Project="..\..\Birko.EventBus\Birko.EventBus.projitems" Label="Shared" />
   <Import Project="..\..\Birko.EventBus.Outbox\Birko.EventBus.Outbox.projitems" Label="Shared" />
-  <Import Project="..\..\Birko.EventBus.Outbox.SQL\Birko.EventBus.Outbox.SQL.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.EventBus.Outbox.Stores\Birko.EventBus.Outbox.Stores.projitems" Label="Shared" />
 
-  <ItemGroup>
-    <Compile Include="..\Shared\TestSupport\TestTempDirectory.cs" Link="Shared\TestTempDirectory.cs" />
-  </ItemGroup>
+  <Import Project="..\Shared\TestSupport\LiveDatabase.props" />
 
 </Project>

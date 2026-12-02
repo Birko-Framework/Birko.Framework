@@ -7,7 +7,7 @@
 ## Overview
 
 SQL-backed `IAsyncEventStore` from Birko.Data.EventSourcing, on any SQL provider (SQLite, PostgreSQL, SQL Server,
-MySQL). Built on `AsyncDataBaseBulkStore<DB, DomainEventModel>`, and shaped like `Birko.EventBus.Outbox.SQL` /
+MySQL). Built on `AsyncDataBaseBulkStore<DB, DomainEventModel>`, and shaped like
 `Birko.BackgroundJobs.SQL` (a core contract needs a row). TASK-529 — before it, nothing implemented the contract and
 every consumer wrote its own (DraCode's `SqlEventStoreRepository`, SQLite-only, is what this replaces).
 

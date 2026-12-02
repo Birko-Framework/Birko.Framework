@@ -32,7 +32,7 @@ Birko.Data.Patterns + Birko.Data.Tenant + Birko.Time.Abstractions
   -> Birko.Data.Composition (StoreWrapperBuilder — runtime decorator chains)
 
 Birko.Data.EventSourcing + Birko.Data.SQL
-  -> Birko.Data.EventSourcing.SQL (SqlEventStore<DB> — a per-backend sibling, like BackgroundJobs.SQL / EventBus.Outbox.SQL,
+  -> Birko.Data.EventSourcing.SQL (SqlEventStore<DB> — a per-backend sibling, like BackgroundJobs.SQL,
      so the event-sourcing contract stays free of SQL)
 Birko.Data.EventSourcing + Birko.Data.ElasticSearch
   -> Birko.Data.EventSourcing.ElasticSearch (ElasticSearchEventStore — the default AsyncStoreEventStore plus a refresh per
@@ -128,6 +128,10 @@ Birko.BackgroundJobs (IJobQueue, JobDescriptor, RetryPolicy, JobProcessor, JobSc
 Birko.Workflow (WorkflowBuilder, WorkflowEngine, guards, actions, Mermaid/DOT)
   -> Birko.Workflow.Stores (FactoryWorkflowInstanceStore over IStoreFactory: every backend; TASK-1032 replaced the
      seven per-backend packages) <- Birko.Data.Core + Birko.Data.Stores + Birko.Serialization
+
+Birko.EventBus.Outbox (IOutboxStore, OutboxEventBus, OutboxProcessor, InMemoryOutboxStore)
+  -> Birko.EventBus.Outbox.Stores (FactoryOutboxStore over IStoreFactory; TASK-1043 replaced Birko.EventBus.Outbox.SQL)
+     <- Birko.Data.Core + Birko.Data.Stores
 ```
 
 ## Core Projects
@@ -264,6 +268,7 @@ Birko.Workflow (WorkflowBuilder, WorkflowEngine, guards, actions, Mermaid/DOT)
 - **Birko.EventBus** - Core (IEvent, IEventBus, IEventHandler), in-process bus, pipeline, deduplication
 - **Birko.EventBus.MessageQueue** - Distributed event bus over Birko.MessageQueue
 - **Birko.EventBus.Outbox** - Transactional outbox pattern
+- **Birko.EventBus.Outbox.Stores** - the outbox on any backend whose store has a compare-and-set, over its `IStoreFactory` (TASK-1043; replaced Birko.EventBus.Outbox.SQL): `FactoryOutboxStore`, `AddOutbox(factory)`. SQL, MongoDB and RavenDB share the business write's transaction (measured); Cosmos DB, Elasticsearch and InMemory need `allowNonTransactional`; JSON/XML refused
 - **Birko.EventBus.EventSourcing** - EventStore-to-EventBus bridge
 - **Birko.EventBus.Tenant** - Tenant-scope bridge to Birko.Data.Tenant (TenantEventEnricher + TenantEventScopeAccessor for background dispatch under Strict isolation)
 
@@ -338,7 +343,7 @@ All test projects use xUnit + FluentAssertions. Each `*.Tests` project has its o
 - Birko.Data.TimescaleDB.Tests, Birko.Data.InfluxDB.Tests, Birko.Data.JSON.Tests
 - Birko.Data.Views.Tests
 - Birko.Validation.Tests, Birko.Data.Sync.Tests, Birko.Data.Sync.StoreFactory.Tests
-- Birko.BackgroundJobs.SQL.Tests, Birko.Workflow.Stores.Tests, Birko.Data.EventSourcing.SQL.Tests, Birko.Data.EventSourcing.ElasticSearch.Tests, Birko.Data.EventSourcing.RavenDB.Tests, Birko.Data.EventSourcing.MongoDB.Tests, Birko.Data.EventSourcing.CosmosDB.Tests
+- Birko.BackgroundJobs.SQL.Tests, Birko.Workflow.Stores.Tests, Birko.EventBus.Outbox.Stores.Tests, Birko.Data.EventSourcing.SQL.Tests, Birko.Data.EventSourcing.ElasticSearch.Tests, Birko.Data.EventSourcing.RavenDB.Tests, Birko.Data.EventSourcing.MongoDB.Tests, Birko.Data.EventSourcing.CosmosDB.Tests
 - Birko.Communication.Camera.Tests, Birko.Communication.REST.Tests, Birko.Communication.WebSocket.Tests, Birko.Communication.SSE.AspNetCore.Tests
 - Birko.Data.Migrations.SQL.Tests, Birko.Data.XML.Tests
 - Birko.Caching.Tests

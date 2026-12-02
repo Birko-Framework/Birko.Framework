@@ -336,6 +336,7 @@ Only 4 projitems-level import chains exist:
 | **Birko.EventBus** | *(none)* |
 | **Birko.EventBus.MessageQueue** | Birko.EventBus, Birko.MessageQueue |
 | **Birko.EventBus.Outbox** | Birko.EventBus, Birko.MessageQueue |
+| **Birko.EventBus.Outbox.Stores** | Birko.EventBus.Outbox, Birko.Data.Core, Birko.Data.Stores (Microsoft.Extensions.DependencyInjection.Abstractions) |
 | **Birko.EventBus.EventSourcing** | Birko.Data.EventSourcing, Birko.EventBus |
 
 ## Background Jobs

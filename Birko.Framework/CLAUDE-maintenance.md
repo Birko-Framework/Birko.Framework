@@ -295,7 +295,7 @@ Existing folder groups:
 - **Workflow/** — Birko.Workflow, Birko.Workflow.Stores
 - **AI/** — Birko.AI.Contracts, Birko.AI, Birko.AI.Providers, Birko.AI.Agents, Birko.AI.Resilience, Birko.AI.Orchestration
 - **Data.Views/** — Birko.Data.Views, Birko.Data.SQL.Views, Birko.Data.MongoDB.Views, Birko.Data.ElasticSearch.Views, Birko.Data.RavenDB.Views, Birko.Data.CosmosDB.Views
-- **EventBus/** — Birko.EventBus, Birko.EventBus.MessageQueue, Birko.EventBus.Outbox, Birko.EventBus.EventSourcing, Birko.EventBus.Tenant
+- **EventBus/** — Birko.EventBus, Birko.EventBus.MessageQueue, Birko.EventBus.Outbox, Birko.EventBus.Outbox.Stores, Birko.EventBus.EventSourcing, Birko.EventBus.Tenant
 - **Localization/** — Birko.Localization, Birko.Localization.Data, Birko.Data.Localization
 - **Messaging/** — Birko.Messaging, Birko.Messaging.Razor
 - **Web/** — Birko.Web.Core, Birko.Web.Components, Birko.Web.Shell

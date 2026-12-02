@@ -40,15 +40,21 @@ var bus = serviceProvider.GetRequiredService<IEventBus>();
 await bus.PublishAsync(new OrderPlaced(orderId, total));
 ```
 
+### A durable store on any backend
+
+`Birko.EventBus.Outbox.Stores` registers the outbox over a store factory: `services.AddOutbox(factory)`. On SQL, MongoDB
+and RavenDB the outbox write joins the business write's unit of work; Cosmos DB, Elasticsearch and InMemory need
+`allowNonTransactional: true`; JSON and XML are refused. See [docs/event-bus.md](../Birko.Framework/docs/event-bus.md).
+
 ### Custom outbox store
 
 ```csharp
-public class SqlOutboxStore : IOutboxStore
+public class MyOutboxStore : IOutboxStore
 {
     // Implement SaveAsync, GetPendingAsync, MarkPublishedAsync, MarkFailedAsync, CleanupAsync
 }
 
-services.AddOutbox<SqlOutboxStore>();
+services.AddOutbox<MyOutboxStore>();
 services.AddOutboxEventBus();
 ```
 

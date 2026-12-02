@@ -1,7 +1,7 @@
 ---
 area: event-bus-and-messaging
-generated-at: 50828c68d6f35ca2096600381c2d0c4481132330
-generated-on: 2026-10-21
+generated-at: 2a3fb35194a5230fbac11873d1e7cc54a93f014a
+generated-on: 2026-12-02
 sources:
   - ../Birko.EventBus.EventSourcing/DomainEventPublished.cs
   - ../Birko.EventBus.EventSourcing/EventReplayService.cs
@@ -12,8 +12,10 @@ sources:
   - ../Birko.EventBus.MessageQueue/DistributedEventBusOptions.cs
   - ../Birko.EventBus.MessageQueue/DistributedEventBusServiceCollectionExtensions.cs
   - ../Birko.EventBus.MessageQueue/EventEnvelope.cs
-  - ../Birko.EventBus.Outbox.SQL/Models/OutboxEntryModel.cs
-  - ../Birko.EventBus.Outbox.SQL/SqlOutboxStore.cs
+  - ../Birko.EventBus.Outbox.Stores/FactoryOutboxStore.cs
+  - ../Birko.EventBus.Outbox.Stores/Models/OutboxEntryModel.cs
+  - ../Birko.EventBus.Outbox.Stores/OutboxStoreBackends.cs
+  - ../Birko.EventBus.Outbox.Stores/OutboxStoresServiceCollectionExtensions.cs
   - ../Birko.EventBus.Outbox/Core/IOutboxStore.cs
   - ../Birko.EventBus.Outbox/Core/OutboxEntry.cs
   - ../Birko.EventBus.Outbox/Core/OutboxOptions.cs
@@ -95,6 +97,8 @@ shaped-by: [FEATURE-014]
 # Evidence pass ran 2026-10-21 (TASK-696) over 376 feature-linked tasks: 117 resolved, 259 did not —
 # polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
 # task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
+# 2026-12-02 (TASK-1043): a scoped regen of the outbox store requirements; the evidence pass was NOT re-run, so the
+# two keys below are carried from before. TASK-1043 has no feature, so it adds no shaped-by entry.
 shaped-by-derived: true
 shaped-by-unresolved: 259
 ---
@@ -1120,7 +1124,7 @@ original lifetime.
 
 #### Scenario: A store the container cannot activate is supplied by a factory
 
-- **Given** `AddOutbox(sp => new SqlOutboxStore<PostgreSQLConnector>(settings))` — the factory overload
+- **Given** `AddOutbox(sp => new FactoryOutboxStore(storeFactory))` — the factory overload
 - **When** the registrations are built
 - **Then** the factory is registered as the `IOutboxStore` source and the processor plus hosted service are
   wired exactly as the generic overload wires them, both paths sharing one `AddOutboxProcessor` helper so the
@@ -1129,8 +1133,8 @@ original lifetime.
 
 #### Scenario: Why the generic overload is not sufficient on its own
 
-- **Given** a SQL-backed outbox store, `SqlOutboxStore<DB>`, whose constructor takes `SqlSettings` (and an
-  optional claim timeout and attempt cap)
+- **Given** an outbox store over a backend, `FactoryOutboxStore`, whose constructor takes an `IStoreFactory`
+  (and an optional opt-in, claim timeout and attempt cap)
 - **When** a consumer tries `AddOutbox<TStore>()`
 - **Then** container activation cannot supply those constructor arguments, because they are not themselves
   registered services — which without the factory overload forces the consumer to re-implement the processor
@@ -1161,32 +1165,62 @@ original lifetime.
 - **When** the decorator looks up the inner registration
 - **Then** it decorates the **last** one (the search walks the collection backwards)
 
-### Requirement: The SQL outbox store persists entries and claims them by a conditional update and a token
+### Requirement: The factory outbox store accepts only a backend that can claim, and one outside the business transaction only on an opt-in
 
-The system SHALL provide `SqlOutboxStore<DB>` (an `IOutboxStore` over an
-`AsyncDataBaseBulkStore<DB, OutboxEntryModel>`, built from `SqlSettings` or from a supplied store, a null
-store throwing `ArgumentNullException`) whose `SaveAsync` creates one `__Outbox` row per entry (a null
-entry throwing `ArgumentNullException`), and whose `GetPendingAsync(batchSize, maxAttempts)` (and `GetPendingAsync(batchSize)`, using the constructor's
+The system SHALL, when a `FactoryOutboxStore` is constructed over an `IStoreFactory` (directly or through
+`AddOutbox(services, factory, configure, allowNonTransactional)`, which builds it at registration with
+`OutboxOptions.MaxAttempts` as its cap), throw `ArgumentException` naming the backend when the factory's
+`OutboxEntryModel` store does not implement `IAsyncConditionalUpdateStore` (JSON, XML), whatever
+`allowNonTransactional` says; and SHALL throw `ArgumentException` naming the backend and `allowNonTransactional`
+when the backend is not in `OutboxStoreBackends.Transactional` (SqLite, PostgreSQL, MySQL, MSSql, MongoDB, RavenDB,
+compared without case) and `allowNonTransactional` is false (Cosmos DB, Elasticsearch, InMemory).
+
+#### Scenario: An outbox write inside the business write's unit of work is rolled back with it
+
+- **Given** an outbox over a SQL, MongoDB (replica set) or RavenDB factory, and that backend's unit of work over the
+  same database
+- **When** a business row and an outbox entry are written inside it and it is rolled back
+- **Then** neither the row nor the entry exists; after a commit both do (measured on all six, TASK-1043)
+
+#### Scenario: A backend that cannot share the transaction
+
+- **Given** an Elasticsearch, Cosmos DB or InMemory factory
+- **When** `FactoryOutboxStore` is constructed without `allowNonTransactional`
+- **Then** it throws; with it, the store works, and on Elasticsearch an entry written inside a rolled-back unit of
+  work survives (measured)
+
+#### Scenario: A backend with no compare-and-set
+
+- **Given** a JSON or XML factory
+- **When** `AddOutbox(factory, allowNonTransactional: true)` is called
+- **Then** it throws `ArgumentException` at registration
+
+### Requirement: The factory outbox store persists entries and claims them by a compare-and-set and a token
+
+The system SHALL provide `FactoryOutboxStore` (an `IOutboxStore` over `factory.GetAsyncStore<OutboxEntryModel>()`)
+whose `SaveAsync` creates one `__Outbox` entry per entry (a null entry throwing `ArgumentNullException`), and whose
+`GetPendingAsync(batchSize, maxAttempts)` (and `GetPendingAsync(batchSize)`, using the constructor's
 `maxAttempts`) returns an empty list for
 a `batchSize` of 0 or less and otherwise reads up to `batchSize` candidates ordered by `CreatedAt` —
 `Pending` rows, plus `Publishing` rows whose non-null `ClaimedAt` is older than the claim timeout (default
-5 minutes) — and claims each by an update conditional on the row's `Guid` and, for a `Pending` row,
+5 minutes) — and claims each by `UpdateIfAsync` on the entry's `Guid` with the condition, for a `Pending` row,
 `Status == Pending` and the `Attempts` it was read with, for a `Publishing` row, `Status == Publishing` and
 a `ClaimedAt` still older than the timeout (TASK-710),
-setting `Status = Publishing`, a fresh `ClaimToken` and `ClaimedAt = DateTime.UtcNow`, then re-reading the
-row and returning it only when the stored `ClaimToken` is its own. `now` SHALL be the system clock; this
+setting `Status = Publishing`, a fresh `ClaimToken` and `ClaimedAt = DateTime.UtcNow`, and returning the entry only
+when the compare-and-set applied and the entry it returns carries its own `ClaimToken`. On a backend whose store
+is refreshable (Elasticsearch) the store SHALL refresh after each write. `now` SHALL be the system clock; this
 store takes no `IDateTimeProvider`.
 
 #### Scenario: Two processors claim the same pending batch
 
 - **Given** pending rows and two processors calling `GetPendingAsync` concurrently
 - **When** both try to claim a row that was `Pending` when each read it
-- **Then** only the first update's `Status == Pending` condition matches, the second processor re-reads a
-  foreign `ClaimToken` and omits the row, so it is returned to one processor only
+- **Then** only the first compare-and-set's `Status == Pending` condition holds, the second processor's returns
+  nothing and it omits the row, so it is returned to one processor only (measured on all nine backends)
 
 #### Scenario: Non-positive batch size
 
-- **Given** a `SqlOutboxStore`
+- **Given** a `FactoryOutboxStore`
 - **When** `GetPendingAsync(0)` is called
 - **Then** an empty list is returned and the database is not queried
 
@@ -1197,12 +1231,12 @@ store takes no `IDateTimeProvider`.
 - **Then** the row is not a candidate and is never reclaimed (unlike `InMemoryOutboxStore`, which reclaims
   a null `ClaimedAt`)
 
-### Requirement: The SQL outbox store reclaims stale claims within an attempt budget
+### Requirement: The factory outbox store reclaims stale claims within an attempt budget
 
-The system SHALL, in `SqlOutboxStore.GetPendingAsync`, count a reclaim of a stale `Publishing` row as an
+The system SHALL, in `FactoryOutboxStore.GetPendingAsync`, count a reclaim of a stale `Publishing` row as an
 attempt (`Attempts + 1` written with the claim), and when that would reach the passed `maxAttempts` (the
 processor passes `OutboxOptions.MaxAttempts`; the one-argument overload the constructor's, default 5) SHALL
-instead mark the row, by an update under the same condition as the claim, `Failed` with `Attempts` incremented, `ClaimToken`/`ClaimedAt` cleared and `LastError` starting
+instead mark the row, by a compare-and-set under the same condition as the claim, `Failed` with `Attempts` incremented, `ClaimToken`/`ClaimedAt` cleared and `LastError` starting
 `"Abandoned: held in Publishing for longer than …"`, and skip it, so the batch returned may hold fewer than
 `batchSize` entries (TASK-451).
 
@@ -1222,22 +1256,22 @@ instead mark the row, by an update under the same condition as the claim, `Faile
 #### Scenario: Two processors reclaim the same stale row
 
 - **Given** a stale `Publishing` row read as a candidate by two processors
-- **When** each runs its conditional update
+- **When** each runs its compare-and-set
 - **Then** the first moves `ClaimedAt` to now, so the second's "still stale" condition does not match and the
-  row is returned to one processor only (TASK-710; measured on SQLite, PostgreSQL and SQL Server)
+  row is returned to one processor only (TASK-710; measured on all nine backends)
 
 #### Scenario: A pending row claimed and failed in between
 
 - **Given** a `Pending` row read with `Attempts = 0` by A, then claimed and failed back to `Pending` by B
-- **When** A runs its conditional update
+- **When** A runs its compare-and-set
 - **Then** it does not match (`Attempts` is 1), so A does not claim the row or wind `Attempts` back (TASK-710)
 
-### Requirement: The SQL outbox store marks, fails and prunes entries
+### Requirement: The factory outbox store marks, fails and prunes entries
 
-The system SHALL, in `SqlOutboxStore`, make `MarkPublishedAsync(entry)` set `Status = Published`, `PublishedAt =
+The system SHALL, in `FactoryOutboxStore`, make `MarkPublishedAsync(entry)` set `Status = Published`, `PublishedAt =
 DateTime.UtcNow` and clear `ClaimToken`; make `MarkFailedAsync(entry, …)` increment `Attempts`, store `LastError`
 truncated to 2000 characters, clear `ClaimToken` and `ClaimedAt`, and set `Failed` when `Attempts` reaches
-the passed `maxAttempts`, else `Pending`; apply both by an update conditional on the row being `Publishing`
+the passed `maxAttempts`, else `Pending`; apply both by a compare-and-set conditional on the entry being `Publishing`
 under the entry's `ClaimToken`, completing with no effect otherwise (a reclaimed processor's late mark, or an
 unknown id), and throw `ArgumentException` for an entry with no token (TASK-710); and make `CleanupAsync(cutoff)` delete only `Published` and `Failed` rows whose
 `CreatedAt` is before the cutoff, never `Pending` or `Publishing` ones.
@@ -1261,7 +1295,7 @@ unknown id), and throw `ArgumentException` for an entry with no token (TASK-710)
 - **When** `CleanupAsync` runs
 - **Then** the row is kept, while a `Published` or `Failed` row of the same age is deleted
 
-### Requirement: The SQL outbox row maps every entry field and tolerates unreadable headers
+### Requirement: The outbox entry model maps every entry field and tolerates unreadable headers
 
 The system SHALL map an `OutboxEntry` to `OutboxEntryModel` (table `__Outbox`, primary key `Guid`) field
 for field, storing `Headers` as JSON in the `Headers` column only when the dictionary is non-empty (else
@@ -1280,6 +1314,14 @@ headers rather than fail.
 - **Given** a row whose `Headers` column is not valid JSON
 - **When** it is mapped to an `OutboxEntry`
 - **Then** the entry is returned with empty headers and is still deliverable
+
+#### Scenario: A table the removed SQL package wrote
+
+- **Given** a `__Outbox` table written by the removed `Birko.EventBus.Outbox.SQL` store (pending, held, published and
+  failed entries)
+- **When** a `FactoryOutboxStore` over the same database claims, marks, cleans up and saves
+- **Then** the entries read with every field, and the old store reads what the new one writes (measured on SQLite,
+  PostgreSQL, SQL Server and MySQL, TASK-1043)
 
 ### Requirement: Event-store decoration publishes appended domain events
 
