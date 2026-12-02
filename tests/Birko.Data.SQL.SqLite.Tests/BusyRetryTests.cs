@@ -44,10 +44,18 @@ public class BusyRetryTests : IDisposable
         public string? Value { get; set; }
     }
 
-    private SqLiteSettings NewSettings() => new(_root, $"busy{Interlocked.Increment(ref _seq)}.db")
+    /// <summary>
+    /// The busy timeout of the tests that must CONVERGE: a 600 ms lock has to end inside it. It was 1 s, so a release delayed
+    /// past 400 ms by a loaded runner (the lock is released from a Task.Run after a Task.Delay) made the insert fail with
+    /// SQLITE_BUSY, which TASK-938 deliberately does not retry: failed once on CI at 7326bab2 and 1 of 15 runs locally
+    /// (TASK-1050). The tests that need the lock to OUTLAST the timeout keep 1 s.
+    /// </summary>
+    private const int ConvergeTimeout = 5;
+
+    private SqLiteSettings NewSettings(int commandTimeout = 1) => new(_root, $"busy{Interlocked.Increment(ref _seq)}.db")
     {
         JournalMode = "DELETE",
-        CommandTimeout = 1,
+        CommandTimeout = commandTimeout,
     };
 
     /// <summary>Takes the write lock now and releases it after <paramref name="holdMs"/>.</summary>
@@ -84,7 +92,7 @@ public class BusyRetryTests : IDisposable
     [Fact]
     public async Task Async_bulk_insert_waits_out_a_lock_shorter_than_the_timeout_and_converges()
     {
-        var settings = NewSettings();
+        var settings = NewSettings(ConvergeTimeout);
         var store = new AsyncSQLiteStore<BusyRow>();
         store.SetSettings(settings);
         await store.CreateAsync(new BusyRow { Guid = Guid.NewGuid(), Value = "seed" });
@@ -101,7 +109,7 @@ public class BusyRetryTests : IDisposable
     [Fact]
     public async Task Sync_bulk_insert_waits_out_a_lock_shorter_than_the_timeout_and_converges()
     {
-        var settings = NewSettings();
+        var settings = NewSettings(ConvergeTimeout);
         var store = new SQLiteStore<BusyRow>();
         store.SetSettings(settings);
         store.Create(new BusyRow { Guid = Guid.NewGuid(), Value = "seed" });
@@ -122,7 +130,7 @@ public class BusyRetryTests : IDisposable
     [Fact]
     public async Task The_connectors_own_bulk_insert_waits_out_a_short_lock_and_converges()
     {
-        var settings = NewSettings();
+        var settings = NewSettings(ConvergeTimeout);
         var store = new AsyncSQLiteStore<BusyRow>();
         store.SetSettings(settings);
         await store.CreateAsync(new BusyRow { Guid = Guid.NewGuid(), Value = "seed" });
