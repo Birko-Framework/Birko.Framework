@@ -3,7 +3,7 @@ id: TASK-1044
 parent: EPIC-019
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: verify
+status: done
 priority: P2
 assignee: agent
 created: 2026-12-02
@@ -45,7 +45,7 @@ detached with no console, so this file is its only log. The request, as sent:
 - [x] A write failure (locked file, no permission) never throws into the host and is reported once (rule 25: the
       reporting channel survives its own failure)
 - [x] Tests: rolling at the limit, generation count, concurrent writers, a failing write that does not throw
-- [ ] DraCode told the project, the API and the commit; `CLAUDE.md` § Recent Updates names it (Recent Updates done)
+- [x] DraCode told the project, the API and the commit (7e3456f0); `CLAUDE.md` § Recent Updates names it
 
 ## Out of scope
 
@@ -94,3 +94,14 @@ is registered under the alias `BirkoRollingFile`.
   README, CLAUDE-projects (index and dependency flow), `docs/telemetry.md`, and the spec map (ignored for now, with the
   reason). The spec-links check passes.
 - At `verify`: the human test plan above is DraCode's to run, and DraCode was told.
+- **Human test passed (2026-12-02, DraCode, run by its session on DraCode's detached daemon, Windows, Birko 7e3456f0):**
+  1. Started detached with MaxFileBytes 20000 and RetainedFiles 3. The folder was created and lines appeared as they
+     were written.
+  2. About 900 requests in three rounds: `daemon.log` stayed under 20 KB, `.1` to `.3` were each about 19.9 KB, there
+     was never a `.4`, and the newest lines were in `daemon.log`.
+  3. Windows refuses an exclusive open while the writer holds the file, so a byte range was locked instead. 40 requests
+     ran meanwhile: the daemon kept answering, their lines were dropped, and `OnWriteError` fired exactly once. After
+     the unlock, logging resumed.
+  4. `Logging:LogLevel:Default=Warning` stopped the Microsoft.* Information lines, and
+     `Logging:BirkoRollingFile:LogLevel:Default=Error` left the file empty.
+  Done.
