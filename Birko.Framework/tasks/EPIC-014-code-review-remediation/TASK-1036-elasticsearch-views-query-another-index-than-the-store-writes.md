@@ -3,7 +3,7 @@ id: TASK-1036
 parent: EPIC-014
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: todo
+status: done
 priority: P3
 assignee: agent
 created: 2026-12-01
@@ -29,11 +29,11 @@ CLAUDE-conventions rule 16 (a name one layer creates and another reads back has 
 
 ## Acceptance criteria
 
-- [ ] A view's source index is named by `ElasticSearchStoreHelper.ResolveIndexName`, given the settings of the store
+- [x] A view's source index is named by `ElasticSearchStoreHelper.ResolveIndexName`, given the settings of the store
       whose data it reads, the same producer the store uses (prefix, `IndexSettings`, sanitizing)
-- [ ] A live test: a store with a prefix writes, and an OnTheFly view over its type reads those documents back; red
+- [x] A live test: a store with a prefix writes, and an OnTheFly view over its type reads those documents back; red
       before the change
-- [ ] A Persistent view's own index name (`definition.Name`) is unchanged
+- [x] A Persistent view's own index name (`definition.Name`) is unchanged
 
 ## Out of scope
 
@@ -45,4 +45,29 @@ N/A — fully covered by automated tests.
 
 ## Implementation plan
 
-_Populated by `/tasks plan TASK-1036` — leave empty until then._
+Drafted 2026-12-02 at pick: the view store has no store settings, so it cannot reach the store's producer. Add a
+constructor that takes the source store's `Settings`, and a public `Settings.IndexNameFor(type)` over
+`ElasticSearchStoreHelper.ResolveIndexName`. Public because that helper is `internal`, and a consumer that compiles the
+store and its views into different assemblies could not reach it. Mark the settings-less constructor `[Obsolete]`
+rather than removing it: it still serves an index written outside a Birko store, and Symbio's factory keeps compiling.
+
+## Outcome (2026-12-02)
+
+- `Settings.IndexNameFor(type)` (Birko.Data.ElasticSearch): the store's producer (prefix, `IndexSettings`, sanitizing),
+  public.
+- `ElasticSearchViewStore(client, definition, sourceSettings)`: an on-the-fly or Auto view reads
+  `sourceSettings.IndexNameFor(PrimarySource)`. The resolver takes the settings, and without them it keeps the old bare
+  name.
+- The two-argument constructor is `[Obsolete]`. The 7 older test files index documents straight into the unprefixed
+  index, so each carries a `CS0618` pragma that says why.
+- `ElasticSearchViewManager` is unchanged: it only ensures a Persistent named view's own index, and that name is
+  unchanged.
+- Tests: `Task1036EsViewStoreIndexLiveTests`, live on Elasticsearch.
+  - Red first: the three read tests failed with the new constructor wired to the old name. They cover a prefixed
+    store's documents, an `IndexSettings` name, and a `[Table]` name with a space that only the store's producer
+    sanitizes.
+  - The fourth test pins a Persistent named view's own index.
+  - Green: the views suite 44/44 live. Symbio.Birko builds.
+- Consumer: Symbio's `ViewStoreFactory.CreateElasticStore` uses the obsolete constructor. It builds with a CS0618
+  warning; Symbio is not warnings-as-errors. Its Elasticsearch views read nothing from its own stores until it passes
+  the settings. Symbio was told.

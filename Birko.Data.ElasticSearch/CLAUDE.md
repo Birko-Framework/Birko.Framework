@@ -41,6 +41,7 @@ Elasticsearch implementation for the Birko data layer providing full-text search
 - `ReindexResult` - DTO containing success flag, documents indexed, duration, failures list
 - `IndexManager` - Index CRUD operations, settings updates, mappings, alias management, index templates, cache/refresh/flush operations
 - `ReindexHelper` - Basic reindex between indices, reindex with Painless script transformation, zero-downtime reindex via alias swap
+- `Settings.IndexNameFor(type)` - the index a store with these settings keeps a type in (`{Name}_{IndexSettings name, else StorageName.Of(type)}`, sanitized): the public face of `ElasticSearchStoreHelper.ResolveIndexName`, the one producer, so a reader of the same documents (an Elasticsearch view, TASK-1036) names the same index
 
 ## Connection
 

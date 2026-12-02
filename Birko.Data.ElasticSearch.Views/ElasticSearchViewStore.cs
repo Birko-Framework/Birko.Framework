@@ -64,7 +64,30 @@ public class ElasticSearchViewStore<TView> : IViewStore<TView> where TView : cla
     /// <param name="connector">The NEST ElasticClient instance.</param>
     /// <param name="definition">The view definition describing fields, aggregates, and query mode.</param>
     /// <exception cref="NotSupportedException">The definition joins another source.</exception>
+    [Obsolete("An on-the-fly or Auto view over a Birko store must read the store's index: pass the store's Settings "
+        + "(ElasticSearchViewStore(connector, definition, sourceSettings)). Without them it reads the unprefixed storage "
+        + "name, which only an index written outside a Birko store has (TASK-1036).")]
     public ElasticSearchViewStore(ElasticClient connector, ViewDefinition definition)
+        : this(connector, definition, null, fromStore: false)
+    {
+    }
+
+    /// <summary>
+    /// A view over the documents a store with <paramref name="sourceSettings"/> writes: an on-the-fly or Auto view reads the
+    /// index that store keeps <see cref="ViewDefinition.PrimarySource"/> in, with its prefix, <c>IndexSettings</c> and
+    /// sanitizing (TASK-1036). A Persistent view with a name reads its own index, named after it, as before.
+    /// </summary>
+    /// <param name="connector">The NEST ElasticClient instance.</param>
+    /// <param name="definition">The view definition describing fields, aggregates, and query mode.</param>
+    /// <param name="sourceSettings">The settings of the store whose documents the view reads.</param>
+    /// <exception cref="NotSupportedException">The definition joins another source.</exception>
+    public ElasticSearchViewStore(ElasticClient connector, ViewDefinition definition, Birko.Data.ElasticSearch.Stores.Settings sourceSettings)
+        : this(connector, definition, sourceSettings ?? throw new ArgumentNullException(nameof(sourceSettings)), fromStore: true)
+    {
+    }
+
+    /// <param name="fromStore">Which public constructor called: it only keeps the two signatures apart.</param>
+    private ElasticSearchViewStore(ElasticClient connector, ViewDefinition definition, Birko.Data.ElasticSearch.Stores.Settings? sourceSettings, bool fromStore)
     {
         _connector = connector ?? throw new ArgumentNullException(nameof(connector));
         _definition = definition ?? throw new ArgumentNullException(nameof(definition));
@@ -73,7 +96,7 @@ public class ElasticSearchViewStore<TView> : IViewStore<TView> where TView : cla
             throw new NotSupportedException(
                 $"An ElasticSearch view reads one index and cannot join '{definition.Joins[0].RightType.Name}'. Denormalise the joined fields into the source documents.");
         }
-        _indexName = ElasticSearchViewIndexResolver.Resolve(_definition);
+        _indexName = ElasticSearchViewIndexResolver.Resolve(_definition, sourceSettings);
         _documentType = _definition.QueryMode == ViewQueryMode.Persistent && !string.IsNullOrEmpty(_definition.Name)
             ? typeof(TView)
             : _definition.PrimarySource;

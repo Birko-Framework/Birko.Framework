@@ -1,3 +1,6 @@
+// TASK-1036: these tests index documents straight into the unprefixed index, the case the settings-less
+// ElasticSearchViewStore constructor still serves, so its obsoletion warning is expected here.
+#pragma warning disable CS0618
 using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;

@@ -17,6 +17,18 @@ namespace Birko.Data.ElasticSearch.Stores
         /// </summary>
         public IEnumerable<IndexSettings> IndexSettings { get; set; } = null!;
 
+        /// <summary>
+        /// The index a store with these settings keeps <paramref name="type"/>'s documents in: <c>{Name}_{IndexSettings
+        /// name, else StorageName.Of(type)}</c>, sanitized. The store's own producer, public so a reader of the same data
+        /// (an Elasticsearch view, TASK-1036) names the same index.
+        /// </summary>
+        /// <exception cref="InvalidOperationException"><see cref="Birko.Configuration.Settings.Name"/> is empty.</exception>
+        public string IndexNameFor(Type type)
+        {
+            ArgumentNullException.ThrowIfNull(type);
+            return ElasticSearchStoreHelper.ResolveIndexName(this, type);
+        }
+
         #endregion
     }
 

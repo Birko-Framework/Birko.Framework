@@ -4,7 +4,7 @@ ElasticSearch platform implementation for the [Birko.Data.Views](../Birko.Data.V
 
 ## Components
 
-- **ElasticSearchViewStore\<TView\>** — Implements `IViewStore<TView>` using NEST `SearchRequest`. Non-aggregate queries use `_source` filtering with sort/pagination. Aggregate queries use shared `StoreAggregationHelper` for metric creation, GROUP BY logic, and metric extraction. Joins are refused (`NotSupportedException`) rather than ignored. Filters, sorts and group keys name view properties and are mapped to the source fields they select (TASK-151).
+- **ElasticSearchViewStore\<TView\>** — Implements `IViewStore<TView>` using NEST `SearchRequest`. Non-aggregate queries use `_source` filtering with sort/pagination. Aggregate queries use shared `StoreAggregationHelper` for metric creation, GROUP BY logic, and metric extraction. Joins are refused (`NotSupportedException`) rather than ignored. Filters, sorts and group keys name view properties and are mapped to the source fields they select (TASK-151). Construct it with the source store's `Settings` so an on-the-fly or Auto view reads the index that store writes (its prefix, `IndexSettings` and sanitizing, TASK-1036); the settings-less constructor is obsolete and reads the bare storage name.
 - **ElasticSearchViewManager** — Implements `IViewManager`. `EnsureAsync` creates a destination index for persistent views (ES lacks native views; data population requires Transforms or reindex jobs). `DropAsync`/`ExistsAsync`/`RefreshAsync` map to index lifecycle operations.
 
 ## Aggregation Translation
@@ -22,7 +22,8 @@ ElasticSearch platform implementation for the [Birko.Data.Views](../Birko.Data.V
 
 ```csharp
 // Query via IViewStore
-var store = new ElasticSearchViewStore<CategorySales>(elasticClient, definition);
+// The settings of the store that writes the source documents: the view reads that store's index (TASK-1036).
+var store = new ElasticSearchViewStore<CategorySales>(elasticClient, definition, storeSettings);
 // Top ten by an aggregate. A filter may test only group keys: an aggregate would need HAVING.
 var results = await store.QueryAsync(orderBy: OrderBy<CategorySales>.ByDescending(v => v.TotalSales), limit: 10);
 

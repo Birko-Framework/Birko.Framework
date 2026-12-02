@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### An Elasticsearch view reads the index its store writes (2026-12-02)
+[[TASK-1036]] (CR-M276). An on-the-fly or Auto `ElasticSearchViewStore` named its source index itself (the bare storage
+name), while every store prefixes it with `Settings.Name`, so over a Birko store it read an index nobody wrote. Construct
+it with the store's settings, `new ElasticSearchViewStore<TView>(client, definition, storeSettings)`: it names the index
+through `Settings.IndexNameFor(type)`, the store's own producer. The two-argument constructor is `[Obsolete]`. Persistent
+named views are unchanged. Symbio's `ViewStoreFactory` uses the old constructor (told).
 ### The framework's domain models store their CreatedAt / UpdatedAt as UTC instants (2026-12-02)
 [[TASK-1037]], from the FlowerFur deploy; the user's choices: both routes, all domains. The Users, Tagging, Customers,
 Inventory, Pricing and Product models (33) derive from the plain `AbstractLogModel`, so TASK-1027 missed them. They carry
@@ -364,15 +370,6 @@ so it computed 38.5px. It is `max(2.75rem, 44px)` in `Birko.DesignTokens/tokens.
 44px as a floor); `-sm` and the default keep their values with true comments (24.5px / 33.25px). The AXAML emitter
 resolves `max()` of lengths to its largest part, so `BControlMinHeightLg` stays 44 in the Avalonia themes instead of
 being dropped. Ships as Birko.Web v0.5.12. `b-button` is not sized from these tokens; its floor is [[TASK-139]].
-### The log model's CreatedAt / UpdatedAt read back as UTC (2026-11-29)
-[[TASK-1027]], from DraCode's report. `AbstractDatabaseLogModel.CreatedAt` / `UpdatedAt` / `PrevUpdatedAt` are stamped
-from `DateTime.UtcNow` but were wall clocks, so they read back `Unspecified`, and DraCode's stats shifted them with
-`ToUniversalTime()`. They are `[UtcField]` now: `Kind=Utc` on every provider. A plain `DateTime` stays a wall clock (the
-user's decision). A table created before keeps its old column type until the consumer runs `PlanRepair`'s new type change
-(PostgreSQL `TIMESTAMPTZ USING … AT TIME ZONE 'UTC'`, SQL Server `DATETIMEOFFSET`; MySQL and SQLite need none), and reads
-correctly meanwhile (it threw on PostgreSQL and SQL Server, measured). On a non-UTC PostgreSQL run the change before
-writing (the user's choice of a deployment rule over a guard; the guard is [[TASK-1028]]). Symbio (237 tables, its
-production measured UTC) and DraCode (13) have their scripts; BardStudio (8, SQLite) needs none.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

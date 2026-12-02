@@ -4,6 +4,17 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-29 — The log model's CreatedAt / UpdatedAt read back as UTC
+
+[[TASK-1027]], from DraCode's report. `AbstractDatabaseLogModel.CreatedAt` / `UpdatedAt` / `PrevUpdatedAt` are stamped
+from `DateTime.UtcNow` but were wall clocks, so they read back `Unspecified`, and DraCode's stats shifted them with
+`ToUniversalTime()`. They are `[UtcField]` now: `Kind=Utc` on every provider. A plain `DateTime` stays a wall clock (the
+user's decision). A table created before keeps its old column type until the consumer runs `PlanRepair`'s new type change
+(PostgreSQL `TIMESTAMPTZ USING … AT TIME ZONE 'UTC'`, SQL Server `DATETIMEOFFSET`; MySQL and SQLite need none), and reads
+correctly meanwhile (it threw on PostgreSQL and SQL Server, measured). On a non-UTC PostgreSQL run the change before
+writing (the user's choice of a deployment rule over a guard; the guard is [[TASK-1028]]). Symbio (237 tables, its
+production measured UTC) and DraCode (13) have their scripts; BardStudio (8, SQLite) needs none.
+
 ## 2026-11-28 — A write that is not an edit leaves UpdatedBy / UpdatedAt alone
 
 [[TASK-677]], from Symbio TASK-814 (a redirect hit counter overwrote who last edited the redirect). The Audit and
