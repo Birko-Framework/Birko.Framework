@@ -372,7 +372,10 @@ namespace Birko.VersionControl.Git
         /// Merges <paramref name="source"/> into <paramref name="target"/> with a merge commit (<c>--no-ff</c>), then checks
         /// out the branch that was current before. Nothing is changed when the merge would conflict.
         /// </summary>
-        /// <exception cref="InvalidOperationException">The working tree has uncommitted changes.</exception>
+        /// <exception cref="InvalidOperationException">The working tree has uncommitted changes and
+        /// <see cref="GitServiceOptions.MergeWithLocalChanges"/> is off.</exception>
+        /// <exception cref="GitCommandException">With <see cref="GitServiceOptions.MergeWithLocalChanges"/> on: the checkout of
+        /// the target or the merge would overwrite a local change, so git refused and nothing changed.</exception>
         public async Task<GitMergeResult> MergeAsync(string path, string source, string? target = null, string? message = null,
             CancellationToken ct = default)
         {
@@ -383,9 +386,12 @@ namespace Birko.VersionControl.Git
             var check = await CheckMergeCoreAsync(path, source, into, ct).ConfigureAwait(false);
             if (!check.CanMerge) return new GitMergeResult(false, null, check.Conflicts);
 
-            var dirty = await GitAsync(path, ct, "status", "--porcelain", "--untracked-files=no").ConfigureAwait(false);
-            if (dirty.Trim().Length > 0)
-                throw new InvalidOperationException("The working tree has uncommitted changes; commit or stash them before merging.");
+            if (!_options.MergeWithLocalChanges)
+            {
+                var dirty = await GitAsync(path, ct, "status", "--porcelain", "--untracked-files=no").ConfigureAwait(false);
+                if (dirty.Trim().Length > 0)
+                    throw new InvalidOperationException("The working tree has uncommitted changes; commit or stash them before merging.");
+            }
 
             var original = (await GitAsync(path, ct, "branch", "--show-current").ConfigureAwait(false)).Trim();
             try
@@ -394,7 +400,10 @@ namespace Birko.VersionControl.Git
                 var merge = await RunAsync(path, ["merge", "--no-ff", "-m", message ?? $"Merge branch '{source}' into {into}", source], ct).ConfigureAwait(false);
                 if (!merge.Succeeded)
                 {
-                    await RunAsync(path, ["merge", "--abort"], CancellationToken.None).ConfigureAwait(false);
+                    // Only a merge that started is aborted: when git refused up front (a local change it would overwrite,
+                    // TASK-1051) there is none, and an abort with local changes present cannot always restore them.
+                    var inProgress = await RunAsync(path, ["rev-parse", "-q", "--verify", "MERGE_HEAD"], CancellationToken.None).ConfigureAwait(false);
+                    if (inProgress.Succeeded) await RunAsync(path, ["merge", "--abort"], CancellationToken.None).ConfigureAwait(false);
                     throw new GitCommandException(["merge", "--no-ff", source], merge.ExitCode, merge.StandardError + merge.StandardOutput);
                 }
                 var sha = (await GitAsync(path, ct, "rev-parse", "HEAD").ConfigureAwait(false)).Trim();

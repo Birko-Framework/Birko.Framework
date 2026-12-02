@@ -4,6 +4,16 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-01 — The AI file tools' sandbox check follows symlinks and junctions
+
+[[TASK-1038]] (P1), from DraCode's report. `PathHelper.IsPathSafe` compared `GetFullPath` text, so a link inside the
+workspace pointing outside it (`workspace/escape -> C:\Windows`) read as safe, and Birko.AI's read, write, edit, append,
+list and search tools reached outside their sandbox. It now judges the path `ResolveLinks` gives: every link on the way
+followed, a not-yet-existing file by its resolved parent, `..` applied as the OS does. Red first on Windows
+(junctions) and Linux (symlinks).
+
+---
+
 ## 2026-12-01 — The OAuth factory stores index what they look up, through a new store-factory capability
 
 [[TASK-1023]], the user's choice of a factory capability. `IIndexingStoreFactory.EnsureIndexesAsync(type, indexes)`

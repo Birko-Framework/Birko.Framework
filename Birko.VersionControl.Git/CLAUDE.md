@@ -41,6 +41,13 @@ and git tools, with their defects fixed rather than copied:
     - An unknown branch is null; a name that is not a valid ref throws before git runs.
   - Merging: `CheckMergeAsync`; `MergeAsync` (`--no-ff`) returns to the original branch, changes nothing on a
     conflict, and refuses a dirty working tree. `AbortMergeAsync`.
+    - `GitServiceOptions.MergeWithLocalChanges` (off by default; TASK-1051, for DraCode, whose project folder always
+      holds changing tracked files) lets git judge local changes instead. Unrelated changes are left as they are; when
+      the checkout of the target or the merge would overwrite one, git refuses before changing anything and
+      `MergeAsync` throws `GitCommandException` with git's message.
+    - A failed merge is aborted only when one is in progress (`MERGE_HEAD`): an abort with local changes cannot always
+      restore them.
+    - With `core.autocrlf=true` git itself rewrites a refused file's line endings; the text is kept.
   - Worktrees: `CreateWorktreeAsync` (default `.worktrees/{sanitized}`, reused), `RemoveWorktreeAsync`,
     `PruneWorktreesAsync`.
   - Names: `RequireRefName` follows `check-ref-format` and refuses a leading `-`, so a name never becomes an option.

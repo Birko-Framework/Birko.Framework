@@ -20,6 +20,15 @@ namespace Birko.VersionControl.Git
 
         /// <summary>Written as the repository's <c>user.email</c> by <c>InitAsync</c>, and the commit author when both are set.</summary>
         public string? AuthorEmail { get; init; }
+
+        /// <summary>
+        /// When true, <c>MergeAsync</c> (and so <c>GitMergeTool</c>) merges with uncommitted changes in the working tree and
+        /// lets git judge them (TASK-1051, for DraCode, whose project folders always hold changing tracked files): unrelated
+        /// changes are left as they are, and when the checkout of the target or the merge would overwrite one, git refuses
+        /// before changing anything and <c>MergeAsync</c> throws <see cref="GitCommandException"/> with git's message.
+        /// Off by default: a dirty working tree is refused with <see cref="InvalidOperationException"/>.
+        /// </summary>
+        public bool MergeWithLocalChanges { get; init; }
     }
 
     /// <summary>A git command that exited with an error.</summary>

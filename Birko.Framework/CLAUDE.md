@@ -296,6 +296,11 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### GitService can merge with uncommitted local changes, as an opt-in (2026-12-02)
+[[TASK-1051]], for DraCode, whose project folder always holds changing tracked files. `GitServiceOptions.
+MergeWithLocalChanges` (off by default) lets git judge them: unrelated changes stay, and a change the merge or the target's
+checkout would overwrite is refused by git with nothing changed (`GitCommandException`). A failed merge is aborted only
+when one is in progress.
 ### Birko.VersionControl.Git reviews branches, and its merge tool takes an after-merge hook (2026-12-02)
 [[TASK-1049]], for DraCode's Git tab. `GitService.ListBranchesAsync` gives each branch's ahead / behind and last commit;
 `GetBranchFilesAsync` its changes against the merge base, per file with line counts and a capped patch (null for an
@@ -369,12 +374,6 @@ what the enumeration yielded, so a file link or a folder link pointing outside t
 They now walk the tree through one producer, `SandboxedFiles` (Birko.AI): a link is judged by `IsPathSafe` and skipped
 when refused, a folder link pointing inside is walked, and a link back to a folder on the way is a cycle and not walked.
 Red first on Windows (junctions) and Linux (file and folder symlinks).
-### The AI file tools' sandbox check follows symlinks and junctions (2026-12-01)
-[[TASK-1038]] (P1), from DraCode's report. `PathHelper.IsPathSafe` compared `GetFullPath` text, so a link inside the
-workspace pointing outside it (`workspace/escape -> C:\Windows`) read as safe, and Birko.AI's read, write, edit, append,
-list and search tools reached outside their sandbox. It now judges the path `ResolveLinks` gives: every link on the way
-followed, a not-yet-existing file by its resolved parent, `..` applied as the OS does. Red first on Windows
-(junctions) and Linux (symlinks).
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh
