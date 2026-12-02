@@ -149,19 +149,21 @@ public class TenantStoreWrapper<TStore, T> : IStore<T>, IStoreWrapper<T>
             throw new AmbiguousTenantWriteException(operation, typeof(T).Name, _tenantContext.CurrentTenantGuid);
         }
 
+        // TASK-1034: checked here, under the write's own name, before TenantFilter's check would name it a read.
+        EnsureTenantForStrict(operation);
         return TenantFilter(filter);
     }
 
     /// <summary>
-    /// In <see cref="TenantIsolationMode.Strict"/>, throws <see cref="TenantScopeRequiredException"/> when no
-    /// tenant is in scope and no explicit all-tenants scope is active. No-op in
+    /// In <see cref="TenantIsolationMode.Strict"/>, throws <see cref="TenantScopeRequiredException"/> naming
+    /// <paramref name="operation"/> when no tenant is in scope and no explicit all-tenants scope is active. No-op in
     /// <see cref="TenantIsolationMode.Permissive"/>.
     /// </summary>
-    protected void EnsureTenantForStrict()
+    protected void EnsureTenantForStrict(string operation = "read")
     {
         if (_mode == TenantIsolationMode.Strict && !_tenantContext.HasTenant && !_tenantContext.IsAllTenantsScope)
         {
-            throw new TenantScopeRequiredException("read", typeof(T).Name,
+            throw new TenantScopeRequiredException(operation, typeof(T).Name,
                 "Tenant isolation is Strict but no tenant is in scope. Set a tenant, or wrap the " +
                 "operation in ITenantContext.WithAllTenants(...) for deliberate cross-tenant access.");
         }

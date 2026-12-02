@@ -3,7 +3,7 @@ id: TASK-1034
 parent: EPIC-014
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: todo
+status: done
 priority: P3
 assignee: agent
 created: 2026-12-01
@@ -28,10 +28,10 @@ for a delete. Same in `TenantStoreWrapper` and `AsyncTenantStoreWrapper`.
 
 ## Acceptance criteria
 
-- [ ] A Strict refusal of a filtered update reports `Operation == "update"`, of a filtered delete `"delete"`, sync and
+- [x] A Strict refusal of a filtered update reports `Operation == "update"`, of a filtered delete `"delete"`, sync and
       async; a read or count still reports `"read"`
-- [ ] A test per operation, seen red first
-- [ ] `TenantFilter`'s signature (a protected virtual seam consumers may override) is unchanged, or the change is
+- [x] A test per operation, seen red first
+- [x] `TenantFilter`'s signature (a protected virtual seam consumers may override) is unchanged, or the change is
       recorded as breaking in `CLAUDE.md` § Recent Updates
 
 ## Out of scope
@@ -44,4 +44,21 @@ N/A — fully covered by automated tests.
 
 ## Implementation plan
 
-_Populated by `/tasks plan TASK-1034` — leave empty until then._
+Drafted 2026-12-02 at pick: `TenantWriteFilter` already knows the operation. It runs the strict check under that name
+before delegating to `TenantFilter`, whose own check then passes. `EnsureTenantForStrict` gains an optional `operation`
+(default `"read"`), and `TenantFilter`'s signature is unchanged.
+
+## Outcome (2026-12-02)
+
+- `TenantStoreWrapper` / `AsyncTenantStoreWrapper`:
+  - `TenantWriteFilter(operation, filter)` calls `EnsureTenantForStrict(operation)` first.
+  - `EnsureTenantForStrict(string operation = "read")` names the operation it is given. Existing callers compile
+    unchanged.
+  - `TenantFilter` is untouched, so no Recent Updates entry is needed. The `Operation` list is noted in
+    `Birko.Data.Tenant/CLAUDE.md`.
+- Tests: `Task1034StrictOperationTests` (3). Covered: a filtered update via `PropertyUpdate` and via `Action`, and a
+  filtered delete, sync and async; a count and a read still say `"read"`. Red first: both write tests reported
+  `"read"`.
+- Green: Tenant 119. Every suite importing Birko.Data.Tenant also passes: Composition 28, SQL.Caching 43, SQL 1284,
+  SQL.ViewModel 20, Sync.RavenDB 5, Sync.Tenant 41, EventBus.Tenant 26, Security.AspNetCore 199, Security.Grants 187.
+  Symbio.Birko builds.
