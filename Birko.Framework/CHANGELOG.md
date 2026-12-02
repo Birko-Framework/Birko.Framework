@@ -4,6 +4,17 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-01 — The OAuth factory stores index what they look up, through a new store-factory capability
+
+[[TASK-1023]], the user's choice of a factory capability. `IIndexingStoreFactory.EnsureIndexesAsync(type, indexes)`
+(Birko.Data.Patterns) creates missing indexes on a type's table or collection, returning failures rather than throwing;
+the SQL providers' and MongoDB's factories implement it. The OAuth stores ensure their eight lookup indexes on first use
+and report a failure to `AddOAuthServerStores(factory, onIndexFailure)`; `OAuthServerStoreIndexes.EnsureAsync` throws.
+OAuth.Server now imports Birko.Data.Patterns (its consumers already did). The code, device and consent strings are
+`[MaxLength(200)]`, so SQL Server and MySQL can index them.
+
+---
+
 ## 2026-12-01 — MongoDB, Cosmos DB and Elasticsearch name a [Table] type by its table name, as SQL does — breaking
 
 [[TASK-1024]], the user's choice: on by default. A type carrying the BCL `[Table("name")]` is stored under that name on

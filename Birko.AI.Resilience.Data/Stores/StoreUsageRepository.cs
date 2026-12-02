@@ -101,12 +101,54 @@ namespace Birko.AI.Resilience.Data.Stores
             };
         }
 
+        public async Task<Dictionary<string, double>> GetSpendByProjectAsync(CancellationToken ct = default)
+        {
+            var rows = await AggregateAsync(x => x.ProjectId != null, groupBy: nameof(UsageRecordModel.ProjectId), ct).ConfigureAwait(false);
+            var spend = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var r in rows)
+            {
+                if (r.GetValue<string>(nameof(UsageRecordModel.ProjectId)) is { Length: > 0 } project) spend[project] = r.GetValue<double>(Cost);
+            }
+            return spend;
+        }
+
+        public async Task<List<ProviderProjectUsageSummary>> GetUsageByProviderAndProjectAsync(DateTime from, DateTime to, CancellationToken ct = default)
+        {
+            var rows = await AggregateGroupedAsync(x => x.RecordedAt >= from && x.RecordedAt < to,
+                [nameof(UsageRecordModel.Provider), nameof(UsageRecordModel.ProjectId)], ct).ConfigureAwait(false);
+            return rows
+                .Select(r => new ProviderProjectUsageSummary
+                {
+                    Provider = r.GetValue<string>(nameof(UsageRecordModel.Provider)) ?? string.Empty,
+                    ProjectId = r.GetValue<string>(nameof(UsageRecordModel.ProjectId)) is { Length: > 0 } project ? project : null,
+                    TotalRequests = r.GetValue<int>(Requests),
+                    TotalTokens = r.GetValue<int>(Tokens),
+                    TotalCostUsd = r.GetValue<double>(Cost),
+                })
+                .OrderBy(s => s.Provider, StringComparer.Ordinal)
+                .ThenBy(s => s.ProjectId, StringComparer.Ordinal)
+                .ToList();
+        }
+
+        /// <summary>One project's records, oldest first: a filtered read, not an aggregate, since its history is what is asked for.</summary>
+        public async Task<List<UsageRecordEntity>> GetProjectRecordsAsync(string projectId, CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(projectId);
+            var rows = await _store.ReadAsync(x => x.ProjectId == projectId, OrderBy<UsageRecordModel>.By(x => x.RecordedAt), ct: ct)
+                .ConfigureAwait(false);
+            return rows.Select(r => r.ToEntity()).ToList();
+        }
+
         private Task<IReadOnlyList<AggregateResult>> AggregateAsync(
             Expression<Func<UsageRecordModel, bool>> filter, string? groupBy, CancellationToken ct)
+            => AggregateGroupedAsync(filter, groupBy == null ? [] : [groupBy], ct);
+
+        private Task<IReadOnlyList<AggregateResult>> AggregateGroupedAsync(
+            Expression<Func<UsageRecordModel, bool>> filter, string[] groupBy, CancellationToken ct)
             => _aggregator.AggregateAsync(new AggregateQuery<UsageRecordModel>
             {
                 Filter = filter,
-                GroupByFields = groupBy == null ? [] : [groupBy],
+                GroupByFields = groupBy,
                 Aggregates = Totals,
             }, ct);
     }

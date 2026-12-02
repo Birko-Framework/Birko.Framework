@@ -18,6 +18,10 @@ Core data layer foundation for the Birko Framework. Contains base models, view m
 ### Models (`Birko.Data.Models`)
 - **AbstractModel** — Base entity with Guid property, implements `IGuidEntity`, `ICopyable<AbstractModel>`, `ILoadable<IGuidEntity>`
 - **AbstractLogModel** — Extends AbstractModel with CreatedAt/UpdatedAt/PrevUpdatedAt timestamps, implements `ITimestamped`, `ILoadable<ILogEntity>`
+- **UtcFieldAttribute** (`[UtcField]`, property) — declares one `DateTime` property an instant, not a wall clock: on SQL a
+  timezone-aware column read back as UTC. Moved here from `Birko.Data.SQL.Attributes` (2026-12-02, the user's decision),
+  same name and meaning, so a backend-neutral model can declare one without a SQL dependency; the SQL loader turns it into
+  its internal `UtcInstantField`. Code naming the type (not the attribute) writes `UtcFieldAttribute`.
 - **UtcTimestampsAttribute** (`[UtcTimestamps]`, class, inherited) — declares a model's three audit times instants, not wall
   clocks (TASK-1037); the SQL loader maps them as `[UtcField]` does. Backend-neutral, so a model free of SQL attributes can
   carry it, and it needs no mapping. The Users, Tagging, Customers, Inventory, Pricing and Product models carry it, as do the

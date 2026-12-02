@@ -292,7 +292,7 @@ namespace Birko.Data.SQL.Fields
             int? scale = null;
             int? precision = null;
             int? maxLength = null;
-            // TASK-263: switches a DateTime property from a wall clock to an instant. See Attributes.UtcField.
+            // TASK-263: switches a DateTime property from a wall clock to an instant. See Birko.Data.Models.UtcFieldAttribute.
             bool utc = false;
 
             // Read Birko.Data.SQL.Attributes
@@ -333,7 +333,7 @@ namespace Birko.Data.SQL.Fields
                     {
                         scale = scaleField.Scale;
                     }
-                    if (field is Birko.Data.SQL.Attributes.UtcField)
+                    if (field is Birko.Data.SQL.Attributes.UtcInstantField)
                     {
                         utc = true;
                     }
@@ -406,7 +406,7 @@ namespace Birko.Data.SQL.Fields
             //                   property, never from a DateTimeOffset CLR property. There is no DateTimeOffset
             //                   arm and that is deliberate: the offset cannot survive on MySQL or SQLite, so a
             //                   DateTimeOffset property would advertise something two of four providers cannot
-            //                   honour. See Attributes.UtcField. TASK-150 (the user's decision, 2026-11-28): it stays
+            //                   honour. See Birko.Data.Models.UtcFieldAttribute. TASK-150 (the user's decision, 2026-11-28): it stays
             //                   unmapped until a consumer needs one (none persists one); a DateTimeOffset property is
             //                   refused at table load and [NotMapped] / [IgnoreField] is the way out, or a [UtcField]
             //                   DateTime for an instant.

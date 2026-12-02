@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### [UtcField] moved to Birko.Data.Models; AI usage queries and UTC times for DraCode (2026-12-02)
+[[TASK-1047]], the user's decisions. `[UtcField]` is now `Birko.Data.Models.UtcFieldAttribute`, backend-neutral, same name
+and SQL meaning; the loader's mark is the internal `UtcInstantField`. Code naming the type writes `UtcFieldAttribute`.
+`IUsageRepository` gains `GetSpendByProjectAsync`, `GetUsageByProviderAndProjectAsync` and `GetProjectRecordsAsync`
+(defaults refuse). The AI resilience models' times read back as UTC; existing PostgreSQL / SQL Server tables need
+`PlanRepair`'s type change.
 ### HybridCache absorbs an L2 outage, not a refusal, and reports what it absorbs (2026-12-02)
 [[TASK-206]], the user's decision. `FallbackToL1OnL2Failure` absorbed every L2 exception, so a Redis L2 refusing an
 unprefixed clear looked like a successful clear (L1 cleared, L2 not). A `CacheRefusedException` (new in Birko.Caching;
@@ -364,13 +370,6 @@ workspace pointing outside it (`workspace/escape -> C:\Windows`) read as safe, a
 list and search tools reached outside their sandbox. It now judges the path `ResolveLinks` gives: every link on the way
 followed, a not-yet-existing file by its resolved parent, `..` applied as the OS does. Red first on Windows
 (junctions) and Linux (symlinks).
-### The OAuth factory stores index what they look up, through a new store-factory capability (2026-12-01)
-[[TASK-1023]], the user's choice of a factory capability. `IIndexingStoreFactory.EnsureIndexesAsync(type, indexes)`
-(Birko.Data.Patterns) creates missing indexes on a type's table or collection, returning failures rather than throwing;
-the SQL providers' and MongoDB's factories implement it. The OAuth stores ensure their eight lookup indexes on first use
-and report a failure to `AddOAuthServerStores(factory, onIndexFailure)`; `OAuthServerStoreIndexes.EnsureAsync` throws.
-OAuth.Server now imports Birko.Data.Patterns (its consumers already did). The code, device and consent strings are
-`[MaxLength(200)]`, so SQL Server and MySQL can index them.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

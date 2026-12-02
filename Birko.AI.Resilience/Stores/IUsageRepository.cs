@@ -14,6 +14,24 @@ namespace Birko.AI.Resilience.Stores
         Task<double> GetProjectSpendAsync(string projectId, CancellationToken ct = default);
         Task<List<ProviderUsageSummary>> GetUsageByProviderAsync(DateTime from, DateTime to, CancellationToken ct = default);
         Task<ProjectUsageSummary?> GetUsageByProjectAsync(string projectId, DateTime from, DateTime to, CancellationToken ct = default);
+
+        // TASK-1047, for DraCode (its TASK-128). The default bodies refuse, so an existing implementation keeps compiling and
+        // says it cannot answer rather than answering empty.
+
+        /// <summary>Each project's total estimated cost over all time; usage with no project is left out.</summary>
+        Task<Dictionary<string, double>> GetSpendByProjectAsync(CancellationToken ct = default)
+            => Task.FromException<Dictionary<string, double>>(NotImplemented(nameof(GetSpendByProjectAsync)));
+
+        /// <summary>The usage in the window, totalled per provider and project (<c>ProjectId</c> null for usage with no project).</summary>
+        Task<List<ProviderProjectUsageSummary>> GetUsageByProviderAndProjectAsync(DateTime from, DateTime to, CancellationToken ct = default)
+            => Task.FromException<List<ProviderProjectUsageSummary>>(NotImplemented(nameof(GetUsageByProviderAndProjectAsync)));
+
+        /// <summary>One project's usage records over all time, oldest first.</summary>
+        Task<List<UsageRecordEntity>> GetProjectRecordsAsync(string projectId, CancellationToken ct = default)
+            => Task.FromException<List<UsageRecordEntity>>(NotImplemented(nameof(GetProjectRecordsAsync)));
+
+        private NotSupportedException NotImplemented(string method)
+            => new($"{GetType().Name} does not implement IUsageRepository.{method}.");
     }
 
     public class UsageRecordEntity
@@ -36,6 +54,16 @@ namespace Birko.AI.Resilience.Stores
     public class ProviderUsageSummary
     {
         public string Provider { get; set; } = "";
+        public int TotalRequests { get; set; }
+        public int TotalTokens { get; set; }
+        public double TotalCostUsd { get; set; }
+    }
+
+    /// <summary>One provider's usage for one project in a window (TASK-1047); <see cref="ProjectId"/> is null for usage with no project.</summary>
+    public class ProviderProjectUsageSummary
+    {
+        public string Provider { get; set; } = "";
+        public string? ProjectId { get; set; }
         public int TotalRequests { get; set; }
         public int TotalTokens { get; set; }
         public double TotalCostUsd { get; set; }

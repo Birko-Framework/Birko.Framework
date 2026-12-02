@@ -34,9 +34,17 @@ await breaker.LoadPersistedStateAsync(ct);   // once, at startup
 var costs = new CostTrackingService(config, logger, new StoreUsageRepository(usageStore));
 ```
 
-The models carry only `[Table]` from `System.ComponentModel.DataAnnotations`, so the project depends on no SQL
-package; every property maps by convention. `RecordedAt` is stored as written (a wall clock on SQL, no `[UtcField]`);
+The models carry `[Table]` from `System.ComponentModel.DataAnnotations` and the backend-neutral `[UtcTimestamps]` /
+`[UtcField]` from Birko.Data.Models, so the project depends on no SQL package. Their times are instants (TASK-1047, for
+DraCode): `RecordedAt`, `OpenedAt`, `LastFailureAt` and the audit times are stored timezone-aware on SQL and read back
+as UTC. An `AiUsageRecords` / `AiCircuitBreakerStates` table created before keeps its wall-clock column type until
+`PlanRepair` changes it (PostgreSQL `timestamptz`, SQL Server `datetimeoffset`; SQLite and MySQL need none).
 `CostTrackingService` writes UTC, so pass UTC windows.
+
+`IUsageRepository` also answers `GetSpendByProjectAsync` (all time, no-project usage left out),
+`GetUsageByProviderAndProjectAsync` (the window, per provider and project) and `GetProjectRecordsAsync` (one project's
+records, oldest first) (TASK-1047). Their default bodies refuse with `NotSupportedException`, so an implementation
+written before compiles and says it cannot answer.
 
 ## Dependencies
 - Birko.AI.Resilience (`ICircuitBreakerStore`, `IUsageRepository` and their DTOs) and Birko.AI.Contracts

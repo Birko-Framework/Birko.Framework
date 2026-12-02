@@ -87,10 +87,13 @@ public class CrossAssemblyFieldAttributeTests
     [Fact]
     public void Every_field_attribute_type_is_exercised_cross_assembly()
     {
+        // UtcInstantField is the loader's own mark, never put on a model: a model says [UtcField], which moved to
+        // Birko.Data.Models (2026-12-02, TASK-1047) and is matched by full name, so that is what must be exercised instead.
         var declared = typeof(Birko.Data.SQL.Attributes.Field).Assembly.GetTypes()
             .Where(t => t.IsSubclassOf(typeof(Birko.Data.SQL.Attributes.Field)) && !t.IsAbstract
-                     && t.Namespace == "Birko.Data.SQL.Attributes")
-            .Select(t => t.Name);
+                     && t.Namespace == "Birko.Data.SQL.Attributes" && t.Name != "UtcInstantField")
+            .Select(t => t.Name)
+            .Append("UtcFieldAttribute");
         var exercised = typeof(ForeignModel).GetProperties()
             .SelectMany(p => p.GetCustomAttributes(true))
             .Select(a => a.GetType().Name)

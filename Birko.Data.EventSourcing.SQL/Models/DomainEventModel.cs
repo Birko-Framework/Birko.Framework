@@ -37,7 +37,7 @@ namespace Birko.Data.EventSourcing.SQL.Models
         public string EventType { get; set; } = string.Empty;
 
         [Birko.Data.SQL.Attributes.NamedField("OccurredAt")]
-        [Birko.Data.SQL.Attributes.UtcField]
+        [Birko.Data.Models.UtcField]
         [Birko.Data.SQL.Attributes.IndexedField("IX___Events_OccurredAt")]
         public DateTime OccurredAt { get; set; }
 

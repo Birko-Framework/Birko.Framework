@@ -683,7 +683,10 @@ TimeOnly column, which the drift check reports as a TypeMismatch with no generat
 - `Task1027LogModel*Tests` on SQLite and live PostgreSQL (UTC and non-UTC), SQL Server, MySQL.
 
 ### Instants without a SQL attribute on the model (TASK-1037)
-- `LoadField` appends a `UtcField` for an audit time (`CreatedAt`, `UpdatedAt`, `PrevUpdatedAt`) of a model marked
+- **`[UtcField]` lives in Birko.Data.Models (2026-12-02).** It moved there from `Birko.Data.SQL.Attributes`, same name and
+  meaning, so a backend-neutral model can carry it. `LoadField` turns it into the internal `UtcInstantField` (matched by full
+  name, so a split-aggregator copy counts), renamed so `[UtcField]` is not ambiguous in a file importing both namespaces.
+- `LoadField` appends a `UtcInstantField` for an audit time (`CreatedAt`, `UpdatedAt`, `PrevUpdatedAt`) of a model marked
   `[UtcTimestamps]` (Birko.Data.Core; matched by full name, so a split-aggregator copy counts), and for a property registered
   with `DataBase.RegisterUtc(type, property, true)` (the fluent `IsUtc()`; false removes it, same lifetime and inheritance as
   `RegisterMaxLength`). Both then behave as `[UtcField]` above, existing tables and `PlanRepair` included.
@@ -717,7 +720,7 @@ uniqueness and direction), scope MySQL to `DATABASE()` and PostgreSQL to the vis
 every provider.
 
 ### Attributes compiled into another assembly (TASK-577)
-In the split-aggregator layout a model's `[MaxLengthField]`, `[UtcField]` etc. have a different CLR identity from the
+In the split-aggregator layout a model's `[MaxLengthField]`, `[IndexedField]` etc. have a different CLR identity from the
 copy `Birko.Data.SQL` was compiled with, so `DataBase.LoadField` rebuilds them by type name
 (`RebuildForeignFieldAttribute`). Every value is read as the member the attribute declares, property or field
 (`MaxLength`, `Precision` and `Scale` are fields), and an attribute type the rebuild does not know throws

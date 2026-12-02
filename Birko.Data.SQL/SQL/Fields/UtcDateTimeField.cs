@@ -11,7 +11,7 @@ namespace Birko.Data.SQL.Fields
     /// <remarks>
     /// <para>
     /// The sibling of <see cref="DateTimeField"/>, which is a wall clock (TASK-256). See the
-    /// <c>Birko.Data.SQL.Attributes.UtcField</c> attribute for the two rules and why a caller's original offset
+    /// <c>Birko.Data.Models.UtcFieldAttribute</c> for the two rules and why a caller's original offset
     /// is normalised away on every provider rather than preserved on the two that could.
     /// </para>
     /// <para>

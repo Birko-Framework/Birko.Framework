@@ -14,6 +14,8 @@
   <ItemGroup>
     <Compile Include="..\..\Birko.Data.SQL\Attributes\Field.cs" Link="Linked\Field.cs" />
     <Compile Include="..\..\Birko.Data.SQL\Attributes\Table.cs" Link="Linked\Table.cs" />
+    <!-- [UtcField] moved to Birko.Data.Models (2026-12-02); linked so it is foreign here too, as the SQL ones are. -->
+    <Compile Include="..\..\Birko.Data.Core\Models\UtcFieldAttribute.cs" Link="Linked\UtcFieldAttribute.cs" />
   </ItemGroup>
 
 </Project>

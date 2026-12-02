@@ -231,11 +231,12 @@ namespace Birko.Data.SQL
                 if (flags.Required) fieldAttrs = fieldAttrs.Append(new Birko.Data.SQL.Attributes.RequiredField()).ToArray();
                 if (flags.Ignored) fieldAttrs = fieldAttrs.Append(new Birko.Data.SQL.Attributes.IgnoreField()).ToArray();
             }
-            // TASK-1037: the two routes to an instant without a SQL attribute on the model, the fluent IsUtc and the
-            // model's [UtcTimestamps], become the attribute here, so CreateAbstractField stays the one producer of the field.
-            if ((Registered(_utcOverrides, field, modelType) ?? false) || IsUtcTimestamp(field, modelType))
+            // TASK-1037: the routes to an instant, the property's [UtcField] (Birko.Data.Models, backend-neutral since
+            // 2026-12-02), the fluent IsUtc and the model's [UtcTimestamps], become the loader's mark here, so
+            // CreateAbstractField stays the one producer of the field.
+            if (HasUtcField(field) || (Registered(_utcOverrides, field, modelType) ?? false) || IsUtcTimestamp(field, modelType))
             {
-                fieldAttrs = fieldAttrs.Append(new Birko.Data.SQL.Attributes.UtcField()).ToArray();
+                fieldAttrs = fieldAttrs.Append(new Birko.Data.SQL.Attributes.UtcInstantField()).ToArray();
             }
 
             var tableField = Fields.AbstractField.CreateAbstractField(field, fieldAttrs);
@@ -261,7 +262,7 @@ namespace Birko.Data.SQL
                 case "RequiredField": return new Birko.Data.SQL.Attributes.RequiredField();
                 case "IncrementField": return new Birko.Data.SQL.Attributes.IncrementField();
                 case "IgnoreField": return new Birko.Data.SQL.Attributes.IgnoreField();
-                case "UtcField": return new Birko.Data.SQL.Attributes.UtcField();
+                case "UtcInstantField": return new Birko.Data.SQL.Attributes.UtcInstantField();
                 case "NamedField": return new Birko.Data.SQL.Attributes.NamedField((string?)ForeignValue(attr, "Name", property));
                 case "MaxLengthField": return new Birko.Data.SQL.Attributes.MaxLengthField((int)ForeignValue(attr, "MaxLength", property)!);
                 case "PrecisionField": return new Birko.Data.SQL.Attributes.PrecisionField((int)ForeignValue(attr, "Precision", property)!);
@@ -319,6 +320,13 @@ namespace Birko.Data.SQL
         /// given. Matched by the attribute's full name, as a foreign field attribute is: in a split-aggregator layout
         /// Birko.Data.Core is compiled into another assembly, and a type test would miss the marker there.
         /// </summary>
+        /// <summary>
+        /// Whether the property carries <c>[UtcField]</c>. Matched by full name, as <c>[UtcTimestamps]</c> is, so an attribute
+        /// compiled into another assembly of the split-aggregator layout counts too (TASK-577).
+        /// </summary>
+        private static bool HasUtcField(PropertyInfo field) => field.GetCustomAttributes(true)
+            .Any(a => a.GetType().FullName == "Birko.Data.Models.UtcFieldAttribute");
+
         private static bool IsUtcTimestamp(PropertyInfo field, Type? modelType)
         {
             if (!AuditTimes.Contains(field.Name))

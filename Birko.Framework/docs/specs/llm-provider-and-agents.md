@@ -1,7 +1,7 @@
 ---
 area: llm-provider-and-agents
-generated-at: 50828c68d6f35ca2096600381c2d0c4481132330
-generated-on: 2026-10-21
+generated-at: 5bd2fc3fb3d5ad40fa48078a37bfb7da5d5301ae
+generated-on: 2026-12-02
 sources:
   - ../Birko.AI.Agents/Agents/AgentRegistration.cs
   - ../Birko.AI.Agents/Agents/Coding/DebugAgent.cs
@@ -98,6 +98,8 @@ shaped-by: [FEATURE-006, FEATURE-014]
 # Evidence pass ran 2026-10-21 (TASK-696) over 376 feature-linked tasks: 117 resolved, 259 did not —
 # polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
 # task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
+# 2026-12-02 (TASK-1047): a scoped regen; the evidence pass was NOT re-run, so the two keys below are carried
+# from before. TASK-1047 has no feature, so it adds no shaped-by entry.
 shaped-by-derived: true
 shaped-by-unresolved: 259
 ---
@@ -2006,6 +2008,15 @@ refusing any other store at construction with `ArgumentException`; every total S
 summaries grouped by `Provider` and ordered ordinally, and a project with no calls in the window SHALL yield `null`.
 Both interfaces take a `CancellationToken`.
 
+The system SHALL also answer, on `IUsageRepository` (TASK-1047, for DraCode): `GetSpendByProjectAsync`, each project's
+total cost over all time as one aggregate grouped by `ProjectId`, usage with no project left out;
+`GetUsageByProviderAndProjectAsync(from, to)`, one aggregate grouped by `Provider` and `ProjectId` over the half-open
+window, a missing project as `null`, ordered ordinally by provider then project; and `GetProjectRecordsAsync(projectId)`,
+that project's records over all time, oldest first by `RecordedAt`. The interface's default bodies SHALL refuse with
+`NotSupportedException` naming the implementation, so an implementation written before them compiles and does not answer
+empty. `UsageRecordModel` and `CircuitBreakerStateModel` SHALL carry `[UtcTimestamps]`, and `RecordedAt`, `OpenedAt` and
+`LastFailureAt` `[UtcField]`, so on SQL every time is stored timezone-aware and read back as `DateTimeKind.Utc`.
+
 #### Scenario: A second save replaces the first
 
 - **Given** a `StoreCircuitBreakerStore` over InMemory
@@ -2017,6 +2028,18 @@ Both interfaces take a `CancellationToken`.
 - **Given** an `IAsyncBulkStore<UsageRecordModel>` that does not implement `IAsyncAggregatableStore`
 - **When** `new StoreUsageRepository(store)` runs
 - **Then** `ArgumentException` naming the store type is thrown
+
+#### Scenario: Spend by project
+
+- **Given** usage for projects `"p1"` and `"p2"` across several days, and usage with no project
+- **When** `GetSpendByProjectAsync()` is called
+- **Then** each project maps to its all-time cost and the no-project usage is not in the result
+
+#### Scenario: Usage read back as UTC on SQL
+
+- **Given** a `StoreUsageRepository` over a SQLite store and a record whose times are UTC
+- **When** it is read back through `GetProjectRecordsAsync`
+- **Then** `RecordedAt`, `CreatedAt` and `UpdatedAt` have `Kind` `Utc`; before TASK-1047 they read back `Unspecified`
 
 #### Scenario: Spend for one provider
 

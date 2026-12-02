@@ -1,7 +1,7 @@
 ---
 area: schema-index-and-ddl
-generated-at: e8913b4b196922f56bc3dbff9e1ddc7f061d1264
-generated-on: 2026-11-28
+generated-at: 5bd2fc3fb3d5ad40fa48078a37bfb7da5d5301ae
+generated-on: 2026-12-02
 sources:
   - ../Birko.Data.CosmosDB/IndexManagement/CosmosDBIndexManager.cs
   - ../Birko.Data.ElasticSearch/IndexManagement/ElasticSearchIndexManagerAdapter.cs
@@ -79,6 +79,8 @@ shaped-by: [FEATURE-014]
 # Evidence pass ran 2026-11-28 over 439 feature-linked tasks: 190 resolved, 249 did not -
 # polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
 # task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
+# 2026-12-02 (TASK-1047): a scoped regen; the evidence pass was NOT re-run, so the two keys below are carried
+# from before. TASK-1047 has no feature, so it adds no shaped-by entry.
 shaped-by-derived: true
 shaped-by-unresolved: 249
 ---
@@ -929,18 +931,21 @@ type's caches, the same one changes nothing. The flags add to the attributes and
 The system SHALL, when a property carries no directly castable `Birko.Data.SQL.Attributes.Field`, collect
 the attributes whose full type name starts with `"Birko.Data.SQL.Attributes."` and rebuild local equivalents
 by short type name: `PrimaryField`, `UniqueField`, `RequiredField`, `IncrementField`, `IgnoreField`,
-`UtcField`, `NamedField` (name), `MaxLengthField`, `PrecisionField`, `ScaleField` and `IndexedField` (name,
+`UtcInstantField`, `NamedField` (name), `MaxLengthField`, `PrecisionField`, `ScaleField` and `IndexedField` (name,
 order, descending, unique, `WhereNotNull`, `WhereNull`). Every carried value SHALL be read as whichever public
 instance member the foreign attribute declares — a property, else a field — and a member it lacks SHALL throw
 `Exceptions.FieldAttributeException` stating it was compiled from different Birko.Data.SQL sources. Any other
 subtype under that namespace SHALL throw `FieldAttributeException` naming the property, the attribute type and its
-assembly, rather than being skipped.
+assembly, rather than being skipped. `[UtcField]` is not a SQL attribute: it lives in Birko.Data.Models
+(`UtcFieldAttribute`, moved there 2026-12-02 so a backend-neutral model can carry it) and SHALL be recognised by its full
+type name, so a copy compiled into another assembly counts; `LoadField` turns it into the internal `UtcInstantField`, as
+it does the fluent `IsUtc()` and a `[UtcTimestamps]` model's audit times.
 
 #### Scenario: A foreign-assembly UtcField keeps the column an instant
 
-- **Given** a `DateTime` property carrying a `UtcField` compiled into a different assembly
+- **Given** a `DateTime` property carrying a `[UtcField]` (`Birko.Data.Models.UtcFieldAttribute`) compiled into a different assembly
 - **When** `LoadField` runs
-- **Then** a local `UtcField` is rebuilt and the property maps to a `UtcDateTimeField`
+- **Then** it is recognised by its full type name, a local `UtcInstantField` is added, and the property maps to a `UtcDateTimeField`
 
 #### Scenario: A foreign-assembly MaxLengthField keeps its width
 

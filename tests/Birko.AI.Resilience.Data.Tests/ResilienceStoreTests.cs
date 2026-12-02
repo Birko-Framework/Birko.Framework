@@ -192,6 +192,103 @@ public abstract class ResilienceStoreTests
         act.Should().Throw<ArgumentException>().WithMessage("*does not aggregate*");
     }
 
+    // ── TASK-1047: DraCode's three queries, and instants that read back as UTC ──
+
+    [Fact]
+    public async Task Spend_by_project_is_all_time_and_leaves_out_usage_with_no_project()
+    {
+        var repo = await Seeded();
+
+        var spend = await repo.GetSpendByProjectAsync();
+
+        spend.Should().BeEquivalentTo(new Dictionary<string, double> { ["p1"] = 9.25, ["p2"] = 0.50 },
+            "p1 counts its out-of-window day too, and the no-project 16.00 is left out");
+    }
+
+    [Fact]
+    public async Task Usage_by_provider_and_project_groups_the_window_and_keeps_no_project_as_null()
+    {
+        var repo = await Seeded();
+        await repo.RecordUsageAsync(Usage("claude", 2.00, 50, Day.AddHours(4), null));
+
+        var rows = await repo.GetUsageByProviderAndProjectAsync(Day, Day.AddDays(1));
+
+        rows.Select(r => (r.Provider, r.ProjectId, r.TotalRequests, r.TotalTokens, r.TotalCostUsd)).Should().Equal(
+            ("claude", (string?)null, 1, 50, 2.00),
+            ("claude", "p1", 1, 300, 1.00),
+            ("openai", "p1", 1, 100, 0.25),
+            ("openai", "p2", 1, 200, 0.50));
+    }
+
+    [Fact]
+    public async Task A_projects_records_are_its_own_oldest_first_with_every_field()
+    {
+        var repo = await Seeded();
+
+        var records = await repo.GetProjectRecordsAsync("p1");
+
+        records.Select(r => r.EstimatedCostUsd).Should().Equal(0.25, 1.00, 8.00);
+        records.Should().OnlyContain(r => r.ProjectId == "p1");
+        records[0].Provider.Should().Be("openai");
+        records[0].TotalTokens.Should().Be(100);
+        records[0].RecordedAt.Should().Be(Day.AddHours(1));
+        (await repo.GetProjectRecordsAsync("nobody")).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Usage_times_read_back_as_utc_instants()
+    {
+        var repo = await Seeded();
+
+        var records = await repo.GetProjectRecordsAsync("p2");
+
+        records.Should().ContainSingle();
+        records[0].RecordedAt.Kind.Should().Be(DateTimeKind.Utc, "RecordedAt is [UtcField]; on SQL it read back Unspecified before");
+        records[0].CreatedAt.Kind.Should().Be(DateTimeKind.Utc, "the model is [UtcTimestamps]");
+        records[0].UpdatedAt.Kind.Should().Be(DateTimeKind.Utc);
+        records[0].RecordedAt.Should().Be(Day.AddHours(2));
+    }
+
+    [Fact]
+    public async Task Circuit_breaker_times_read_back_as_utc_instants()
+    {
+        var store = new StoreCircuitBreakerStore(BreakerStore());
+        var opened = new DateTime(2026, 10, 17, 9, 0, 0, DateTimeKind.Utc);
+        await store.SaveAsync(new CircuitBreakerState
+        {
+            Provider = "claude", State = 1, ConsecutiveFailures = 3,
+            OpenedAt = opened, LastFailureAt = opened.AddMinutes(1), UpdatedAt = opened.AddMinutes(2),
+        });
+
+        var state = (await new StoreCircuitBreakerStore(BreakerStore()).LoadAllAsync()).Single();
+
+        state.OpenedAt!.Value.Kind.Should().Be(DateTimeKind.Utc);
+        state.LastFailureAt!.Value.Kind.Should().Be(DateTimeKind.Utc);
+        state.UpdatedAt.Kind.Should().Be(DateTimeKind.Utc);
+        state.OpenedAt.Should().Be(opened);
+    }
+
+    /// <summary>An implementation written before TASK-1047: the new queries refuse rather than answer empty.</summary>
+    private sealed class OlderUsageRepository : IUsageRepository
+    {
+        public Task RecordUsageAsync(UsageRecordEntity entity, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<double> GetTotalSpendAsync(DateTime from, DateTime to, string? provider = null, CancellationToken ct = default) => Task.FromResult(0d);
+        public Task<double> GetProjectSpendAsync(string projectId, CancellationToken ct = default) => Task.FromResult(0d);
+        public Task<List<ProviderUsageSummary>> GetUsageByProviderAsync(DateTime from, DateTime to, CancellationToken ct = default) => Task.FromResult(new List<ProviderUsageSummary>());
+        public Task<ProjectUsageSummary?> GetUsageByProjectAsync(string projectId, DateTime from, DateTime to, CancellationToken ct = default) => Task.FromResult<ProjectUsageSummary?>(null);
+    }
+
+    [Fact]
+    public async Task An_older_implementation_refuses_the_new_queries()
+    {
+        IUsageRepository older = new OlderUsageRepository();
+
+        await FluentActions.Awaiting(() => older.GetSpendByProjectAsync()).Should().ThrowAsync<NotSupportedException>()
+            .WithMessage("*OlderUsageRepository does not implement IUsageRepository.GetSpendByProjectAsync*");
+        await FluentActions.Awaiting(() => older.GetUsageByProviderAndProjectAsync(Day, Day)).Should().ThrowAsync<NotSupportedException>();
+        await FluentActions.Awaiting(() => older.GetProjectRecordsAsync("p")).Should().ThrowAsync<NotSupportedException>();
+    }
+
     [Fact]
     public void Null_arguments_are_refused()
     {

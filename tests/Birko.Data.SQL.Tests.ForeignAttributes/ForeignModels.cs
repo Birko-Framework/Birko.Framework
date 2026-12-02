@@ -1,4 +1,5 @@
 using System;
+using Birko.Data.Models;
 using Birko.Data.SQL.Attributes;
 
 namespace Birko.Data.SQL.Tests.ForeignAttributes

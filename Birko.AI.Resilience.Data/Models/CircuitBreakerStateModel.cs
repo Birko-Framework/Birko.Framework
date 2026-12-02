@@ -12,12 +12,17 @@ namespace Birko.AI.Resilience.Data.Models
     /// instead of adding one.
     /// </summary>
     [System.ComponentModel.DataAnnotations.Schema.Table("AiCircuitBreakerStates")]
+    [UtcTimestamps]
     public class CircuitBreakerStateModel : AbstractModel
     {
         public string Provider { get; set; } = string.Empty;
         public int State { get; set; }
         public int ConsecutiveFailures { get; set; }
+        /// <summary>An instant (TASK-1047): stored timezone-aware on SQL and read back as UTC.</summary>
+        [UtcField]
         public DateTime? OpenedAt { get; set; }
+        /// <summary>An instant (TASK-1047): stored timezone-aware on SQL and read back as UTC.</summary>
+        [UtcField]
         public DateTime? LastFailureAt { get; set; }
         public DateTime UpdatedAt { get; set; }
 

@@ -6,6 +6,7 @@ namespace Birko.AI.Resilience.Data.Models
 {
     /// <summary>One row per LLM call: the persisted <see cref="UsageRecordEntity"/> (TASK-530).</summary>
     [System.ComponentModel.DataAnnotations.Schema.Table("AiUsageRecords")]
+    [UtcTimestamps]
     public class UsageRecordModel : AbstractModel
     {
         public string Provider { get; set; } = string.Empty;
@@ -18,6 +19,8 @@ namespace Birko.AI.Resilience.Data.Models
         public string? TaskId { get; set; }
         public string? AgentType { get; set; }
         public string? CallerContext { get; set; }
+        /// <summary>An instant (TASK-1047): stored timezone-aware on SQL and read back as UTC, as the audit times are.</summary>
+        [UtcField]
         public DateTime RecordedAt { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
@@ -37,6 +40,23 @@ namespace Birko.AI.Resilience.Data.Models
             RecordedAt = entity.RecordedAt,
             CreatedAt = entity.CreatedAt,
             UpdatedAt = entity.UpdatedAt,
+        };
+
+        public UsageRecordEntity ToEntity() => new()
+        {
+            Provider = Provider,
+            Model = Model,
+            PromptTokens = PromptTokens,
+            CompletionTokens = CompletionTokens,
+            TotalTokens = TotalTokens,
+            EstimatedCostUsd = EstimatedCostUsd,
+            ProjectId = ProjectId,
+            TaskId = TaskId,
+            AgentType = AgentType,
+            CallerContext = CallerContext,
+            RecordedAt = RecordedAt,
+            CreatedAt = CreatedAt,
+            UpdatedAt = UpdatedAt,
         };
     }
 }
