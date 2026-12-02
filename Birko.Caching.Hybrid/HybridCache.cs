@@ -71,6 +71,7 @@ public sealed class HybridCache : ICache
         }
         catch (Exception ex) when (IsL2FailureToAbsorb(ex, ct))
         {
+            ReportL2Failure("Get", key, ex);
             return CacheResult<T>.Miss();
         }
 
@@ -115,6 +116,7 @@ public sealed class HybridCache : ICache
             }
             catch (Exception ex) when (IsL2FailureToAbsorb(ex, ct))
             {
+                ReportL2Failure("Set", key, ex);
                 // Fallback enabled: tolerate the L2 failure (L1 still observed in finally).
             }
             finally
@@ -134,6 +136,7 @@ public sealed class HybridCache : ICache
             }
             catch (Exception ex) when (IsL2FailureToAbsorb(ex, ct))
             {
+                ReportL2Failure("Set", key, ex);
                 // L2 failed, still populate L1
             }
 
@@ -155,6 +158,7 @@ public sealed class HybridCache : ICache
         }
         catch (Exception ex) when (IsL2FailureToAbsorb(ex, ct))
         {
+            ReportL2Failure("Remove", key, ex);
             // L2 unavailable: the local copy is still removed below.
         }
         finally
@@ -178,6 +182,7 @@ public sealed class HybridCache : ICache
         }
         catch (Exception ex) when (IsL2FailureToAbsorb(ex, ct))
         {
+            ReportL2Failure("Exists", key, ex);
             return false;
         }
     }
@@ -204,6 +209,7 @@ public sealed class HybridCache : ICache
         }
         catch (Exception ex) when (IsL2FailureToAbsorb(ex, ct))
         {
+            ReportL2Failure("GetOrSet", key, ex);
             // L2 unavailable, proceed to factory
         }
         if (l2Hit.HasValue)
@@ -266,6 +272,7 @@ public sealed class HybridCache : ICache
         }
         catch (Exception ex) when (IsL2FailureToAbsorb(ex, ct))
         {
+            ReportL2Failure("RemoveByPrefix", prefix, ex);
             // L2 unavailable: the local copies are still removed below.
         }
         finally
@@ -285,6 +292,7 @@ public sealed class HybridCache : ICache
         }
         catch (Exception ex) when (IsL2FailureToAbsorb(ex, ct))
         {
+            ReportL2Failure("Clear", null, ex);
             // L2 unavailable: the local copies are still removed below.
         }
         finally
@@ -295,12 +303,44 @@ public sealed class HybridCache : ICache
     }
 
     /// <summary>
-    /// Whether an L2 failure is absorbed under <see cref="HybridCacheOptions.FallbackToL1OnL2Failure"/>. The
-    /// caller's own cancellation never is (SH-M037): absorbed, a cancelled read looked like a miss and a
-    /// cancelled Remove or Clear reported success without having run.
+    /// Whether an L2 failure is absorbed under <see cref="HybridCacheOptions.FallbackToL1OnL2Failure"/>: an outage is,
+    /// a refusal is not.
     /// </summary>
+    /// <remarks>
+    /// <para>The caller's own cancellation never is (SH-M037): absorbed, a cancelled read looked like a miss and a
+    /// cancelled Remove or Clear reported success without having run. A cancellation the caller did not ask for (an L2
+    /// timeout) is an outage and is absorbed.</para>
+    /// <para>A refusal never is either (TASK-206, the user's decision): a <see cref="CacheRefusedException"/> (a cache
+    /// refusing what its configuration cannot do safely, such as an unprefixed Redis clear), an
+    /// <see cref="ArgumentException"/> or a <see cref="NotSupportedException"/> is a misconfiguration or a misuse, which
+    /// no retry fixes. Absorbed, a refused L2 clear looked like a successful one: L1 cleared, L2 not, no error. The cost
+    /// of the other direction is accepted: an L2 that reports an outage with one of these types now throws.</para>
+    /// </remarks>
     private bool IsL2FailureToAbsorb(Exception ex, CancellationToken ct) =>
-        _options.FallbackToL1OnL2Failure && !(ex is OperationCanceledException && ct.IsCancellationRequested);
+        _options.FallbackToL1OnL2Failure
+        && !(ex is OperationCanceledException && ct.IsCancellationRequested)
+        && ex is not (CacheRefusedException or ArgumentException or NotSupportedException);
+
+    /// <summary>
+    /// Reports an absorbed L2 failure (TASK-206): the call goes on with L1 and reports success, so without this an L2
+    /// that never answers is invisible. To <see cref="HybridCacheOptions.OnL2Failure"/>, else a
+    /// <see cref="System.Diagnostics.Trace"/> warning. A handler that throws does not fail the cache call (rule 25: a
+    /// diagnostic channel survives its own subscriber).
+    /// </summary>
+    private void ReportL2Failure(string operation, string? key, Exception ex)
+    {
+        var failure = new HybridCacheL2Failure(operation, key, ex);
+        try
+        {
+            if (_options.OnL2Failure is { } handler) handler(failure);
+            else System.Diagnostics.Trace.TraceWarning(
+                $"HybridCache: L2 {operation}{(key is null ? "" : $" '{key}'")} failed and was absorbed (L1 only): {ex.GetType().Name}: {ex.Message}");
+        }
+        catch (Exception handlerError)
+        {
+            System.Diagnostics.Trace.TraceWarning($"HybridCache: the OnL2Failure handler threw {handlerError.GetType().Name}: {handlerError.Message}");
+        }
+    }
 
     private static int Stripe(string key) => (key.GetHashCode() & int.MaxValue) % 256;
 

@@ -22,7 +22,7 @@ No additional NuGet packages required. L1 and L2 cache instances are injected by
 ## Key Design Decisions
 - **L1 TTL capping** — L1 entries have a configurable max expiration (`L1MaxExpiration`, default 5 min) to limit staleness when L2 is invalidated by another node
 - **Write-through** — SetAsync writes both L1 and L2 in parallel by default
-- **Fallback resilience** — L2 failures fall back to L1 silently when `FallbackToL1OnL2Failure` is true (default)
+- **Fallback resilience** — an L2 outage falls back to L1 when `FallbackToL1OnL2Failure` is true (default), and is reported to `OnL2Failure` (a `HybridCacheL2Failure` with the operation, key and exception; null writes a `Trace` warning; a throwing handler does not fail the call). A refusal is never absorbed (TASK-206): a `CacheRefusedException` (Redis's `WholeDatabaseDeleteException`), `ArgumentException` or `NotSupportedException` propagates, and so does the caller's own cancellation (SH-M037). Before, a Redis L2 refusing an unprefixed clear looked like a successful clear.
 - **Stampede prevention** — Per-key `SemaphoreSlim` locks in `GetOrSetAsync` with double-check after lock acquisition
 - **No ownership** — HybridCache does NOT dispose L1/L2 caches. The caller owns their lifetime
 - **L2-first reads** — GetAsync checks L1 first, falls back to L2, populates L1 on L2 hit

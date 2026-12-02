@@ -13,7 +13,8 @@ Birko.Caching/
 ├── Core/
 │   ├── ICache.cs              - Get/Set/Remove/Exists/GetOrSet/RemoveByPrefix/Clear async
 │   ├── CacheEntryOptions.cs   - AbsoluteExpiration, SlidingExpiration, CachePriority
-│   └── CacheResult.cs         - CacheResult<T>: Hit(value) / Miss()
+│   ├── CacheResult.cs         - CacheResult<T>: Hit(value) / Miss()
+│   └── CacheRefusedException.cs - a refusal its caller must fix, not an outage (TASK-206)
 ├── Memory/
 │   ├── MemoryCache.cs         - ConcurrentDictionary-based, background eviction timer
 │   └── MemoryCacheEntry.cs    - Internal entry with expiration tracking
@@ -54,6 +55,7 @@ await cache.RemoveByPrefixAsync("product:");  // Invalidate all product cache en
 - CachePriority is only carried (no memory-pressure eviction): an expired entry is removed whatever its priority (TASK-184). Expiry runs on an optional TimeProvider (monotonic timestamps); a non-positive TTL is refused (CacheEntryOptions.Validate); every operation after Dispose throws ObjectDisposedException
 - CacheResult<T> struct distinguishes "not found" from "found null value"
 - CacheSerializer is static — used by Redis and other distributed backends
+- A cache refusing what its configuration cannot do safely throws a `CacheRefusedException` subclass (Redis's `WholeDatabaseDeleteException`). A `HybridCache` lets it through even with `FallbackToL1OnL2Failure` on, where an outage is absorbed (TASK-206). It derives from `InvalidOperationException`, so earlier catches still match
 
 ## Maintenance
 

@@ -153,7 +153,8 @@ var product = await cache.GetOrSetAsync("product:99",
 | `L1DefaultExpiration` | 30 seconds | Default TTL for L1 entries when no options are specified |
 | `L1MaxExpiration` | 5 minutes | Maximum absolute TTL for L1 entries. Set to `null` to use original options |
 | `WriteThrough` | `true` | Write both tiers in parallel (`true`) or L2-first then L1 (`false`) |
-| `FallbackToL1OnL2Failure` | `true` | Fall back to L1 when L2 throws; the caller's own cancellation still propagates (TASK-169) |
+| `FallbackToL1OnL2Failure` | `true` | Fall back to L1 when L2 is unreachable or times out; the caller's own cancellation (TASK-169) and a refusal (`CacheRefusedException` such as Redis's unprefixed-clear refusal, `ArgumentException`, `NotSupportedException`; TASK-206) still propagate |
+| `OnL2Failure` | `null` | Called with each absorbed L2 failure (`HybridCacheL2Failure`: operation, key, exception); null writes a `Trace` warning (TASK-206) |
 
 ## Serialization
 

@@ -13,6 +13,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Core\ICache.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Core\CacheEntryOptions.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Core\CacheResult.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Core\CacheRefusedException.cs" />
     <!-- Memory -->
     <Compile Include="$(MSBuildThisFileDirectory)Memory\MemoryCache.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Memory\MemoryCacheEntry.cs" />

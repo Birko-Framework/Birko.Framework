@@ -55,7 +55,7 @@ namespace Birko.Caching.Redis
     /// something wider than they said — not a server fault.
     /// </para>
     /// </summary>
-    public class WholeDatabaseDeleteException : InvalidOperationException
+    public class WholeDatabaseDeleteException : CacheRefusedException
     {
         /// <summary>The refused operation — the name of the cache method that would have over-deleted.</summary>
         public string Operation { get; }

@@ -4,6 +4,16 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-01 — MongoDB, Cosmos DB and Elasticsearch name a [Table] type by its table name, as SQL does — breaking
+
+[[TASK-1024]], the user's choice: on by default. A type carrying the BCL `[Table("name")]` is stored under that name on
+MongoDB, Cosmos DB and Elasticsearch (`{prefix}_name`), not its class name, so a model has one name on every backend (the
+OAuth stores: `oauth_clients`). One resolver, `Birko.Data.Models.StorageName.Of`, serves the stores, views and index
+helpers; a schema gives `schema.name`; an explicit name (Mongo collection, Cosmos container, ES `IndexSettings`) wins. **Breaking:** data a
+`[Table]` type wrote earlier under its class name reads as empty; no consumer has such data (checked). RavenDB unchanged.
+
+---
+
 ## 2026-12-01 — The OAuth server can log out one session by its refresh token
 
 [[TASK-678]], for DraCode's `/auth/logout`. `TokenEndpointHandler.RevokeRefreshTokenAsync(clientId, refreshToken)` ends

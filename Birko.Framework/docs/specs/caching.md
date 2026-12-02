@@ -1,13 +1,15 @@
 ---
 area: caching
-generated-at: 4b5bf7e6a33b66aa46da5e6adc40ff88e547da43
-generated-on: 2026-10-16
+generated-at: de2a35307559d1d923abdc28ce57b62777bc2885
+generated-on: 2026-12-02
 sources:
   - ../Birko.Caching.Hybrid/HybridCache.cs
+  - ../Birko.Caching.Hybrid/HybridCacheL2Failure.cs
   - ../Birko.Caching.Hybrid/HybridCacheOptions.cs
   - ../Birko.Caching.Redis/Exceptions/WholeDatabaseDeleteException.cs
   - ../Birko.Caching.Redis/RedisCache.cs
   - ../Birko.Caching/Core/CacheEntryOptions.cs
+  - ../Birko.Caching/Core/CacheRefusedException.cs
   - ../Birko.Caching/Core/CacheResult.cs
   - ../Birko.Caching/Core/ICache.cs
   - ../Birko.Caching/Memory/MemoryCache.cs
@@ -22,6 +24,8 @@ shaped-by: []
 # Evidence pass ran 2026-10-12 over 325 feature-linked tasks: 59 resolved, 266 did not —
 # polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
 # task id; 9 of those are refused by the state gate (todo/cancelled). Earlier entries kept append-only.
+# 2026-12-02 (TASK-206): a scoped regen of the HybridCache fallback requirement; the evidence pass was NOT re-run, so
+# the two keys below are carried from before. TASK-206 has no feature, so it adds no shaped-by entry.
 shaped-by-derived: true
 shaped-by-unresolved: 266
 ---
@@ -893,6 +897,12 @@ cancelled Remove or Clear reported success without having run). `RemoveAsync`, `
 `ClearAsync` SHALL always clear L1, from a `finally` and with `CancellationToken.None`, whether L2
 succeeded, was absorbed or propagated.
 
+A refusal SHALL NOT be absorbed under either setting either (TASK-206): a `CacheRefusedException` (the base of
+`RedisCache`'s `WholeDatabaseDeleteException`), an `ArgumentException` or a `NotSupportedException` propagates,
+because it is a misconfiguration or a misuse that no retry fixes. Every failure that IS absorbed SHALL be reported
+as a `HybridCacheL2Failure(Operation, Key, Exception)` to `HybridCacheOptions.OnL2Failure`, or as a `Trace` warning
+when no handler is set; a handler that throws SHALL NOT fail the cache call.
+
 #### Scenario: Unreachable L2 degrades reads to a miss
 
 - **Given** default options and an L2 whose `GetAsync` throws `RedisConnectionException`
@@ -917,11 +927,23 @@ succeeded, was absorbed or propagated.
 - **When** the call is awaited
 - **Then** the `OperationCanceledException` propagates, and L1 has still been cleared of the key by the uncancellable L1 removal in the `finally` (SH-M037)
 
-#### Scenario: A refusing L2 clear degrades to an L1-only clear
+#### Scenario: A refusing L2 clear is not absorbed
 
 - **Given** default options and an L2 `RedisCache` with no `KeyPrefix`, whose `ClearAsync` throws `WholeDatabaseDeleteException`
 - **When** `HybridCache.ClearAsync` is awaited
-- **Then** the filter catches it and only L1 is cleared — the L2 entries remain and the caller sees no exception, because the fallback filter exempts only the caller's cancellation and does not distinguish a misconfiguration from an outage
+- **Then** the exception propagates to the caller and L1 has still been cleared by the `finally`; before TASK-206 it was absorbed, so only L1 was cleared, the L2 entries remained and the caller saw a successful clear
+
+#### Scenario: An absorbed outage is reported
+
+- **Given** default options with an `OnL2Failure` handler, and an L2 whose operations throw a connection or timeout exception
+- **When** `GetAsync` (a key not in L1), `SetAsync`, `RemoveAsync`, `ExistsAsync`, `GetOrSetAsync`, `RemoveByPrefixAsync` and `ClearAsync` are awaited
+- **Then** each degrades as above and the handler receives one report per absorbed L2 failure, naming the operation and the key (the prefix for `RemoveByPrefix`, none for `Clear`); `GetOrSetAsync` reports its read and the write of the value its factory made
+
+#### Scenario: A misuse is not absorbed
+
+- **Given** default options and an L2 that throws `ArgumentException` or `NotSupportedException`
+- **When** a cache call reaches it
+- **Then** the exception propagates and nothing is reported
 
 #### Scenario: Removal keeps L1 consistent when L2 is down
 

@@ -28,9 +28,19 @@ public class HybridCacheOptions
     public bool WriteThrough { get; set; } = true;
 
     /// <summary>
-    /// When true, a failed L2 operation falls back to L1 silently.
+    /// When true, an L2 outage (an unreachable L2, a timeout) falls back to L1 and is reported to
+    /// <see cref="OnL2Failure"/>. A refusal still propagates: a <see cref="CacheRefusedException"/>, an
+    /// <see cref="ArgumentException"/> or a <see cref="NotSupportedException"/> (TASK-206), as does the caller's own
+    /// cancellation (SH-M037).
     /// When false, L2 failures propagate as exceptions.
     /// Default: true.
     /// </summary>
     public bool FallbackToL1OnL2Failure { get; set; } = true;
+
+    /// <summary>
+    /// Called for each L2 failure absorbed under <see cref="FallbackToL1OnL2Failure"/>, whose call carried on with L1 and
+    /// reported success (TASK-206). Null writes a <see cref="System.Diagnostics.Trace"/> warning. A handler that throws
+    /// does not fail the cache call.
+    /// </summary>
+    public Action<HybridCacheL2Failure>? OnL2Failure { get; set; }
 }

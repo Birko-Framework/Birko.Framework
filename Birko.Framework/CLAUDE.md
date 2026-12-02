@@ -296,6 +296,11 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### HybridCache absorbs an L2 outage, not a refusal, and reports what it absorbs (2026-12-02)
+[[TASK-206]], the user's decision. `FallbackToL1OnL2Failure` absorbed every L2 exception, so a Redis L2 refusing an
+unprefixed clear looked like a successful clear (L1 cleared, L2 not). A `CacheRefusedException` (new in Birko.Caching;
+Redis's `WholeDatabaseDeleteException` derives from it), `ArgumentException` or `NotSupportedException` now propagates.
+An outage is still absorbed and reported to `HybridCacheOptions.OnL2Failure` (default a `Trace` warning).
 ### MongoDB stores an unspecified DateTime as the clock reading given (2026-12-02)
 [[TASK-1045]], the user's decisions. The driver took an `Unspecified` value as the machine's local time, so off UTC
 10:00 was stored and read back as 09:00 (08:00 in summer); the other ten backends keep 10:00 (measured). Birko's MongoDB
@@ -366,12 +371,6 @@ the SQL providers' and MongoDB's factories implement it. The OAuth stores ensure
 and report a failure to `AddOAuthServerStores(factory, onIndexFailure)`; `OAuthServerStoreIndexes.EnsureAsync` throws.
 OAuth.Server now imports Birko.Data.Patterns (its consumers already did). The code, device and consent strings are
 `[MaxLength(200)]`, so SQL Server and MySQL can index them.
-### MongoDB, Cosmos DB and Elasticsearch name a [Table] type by its table name, as SQL does — breaking (2026-12-01)
-[[TASK-1024]], the user's choice: on by default. A type carrying the BCL `[Table("name")]` is stored under that name on
-MongoDB, Cosmos DB and Elasticsearch (`{prefix}_name`), not its class name, so a model has one name on every backend (the
-OAuth stores: `oauth_clients`). One resolver, `Birko.Data.Models.StorageName.Of`, serves the stores, views and index
-helpers; a schema gives `schema.name`; an explicit name (Mongo collection, Cosmos container, ES `IndexSettings`) wins. **Breaking:** data a
-`[Table]` type wrote earlier under its class name reads as empty; no consumer has such data (checked). RavenDB unchanged.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

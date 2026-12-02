@@ -61,7 +61,8 @@ await cache.RemoveAsync("user:42");
 | `L1DefaultExpiration` | 30 seconds | Default TTL for L1 entries when no options are specified |
 | `L1MaxExpiration` | 5 minutes | Maximum absolute TTL for L1 entries (caps requested TTL). Set to `null` to use original options |
 | `WriteThrough` | `true` | Write both tiers in parallel (`true`) or L2-first then L1 (`false`) |
-| `FallbackToL1OnL2Failure` | `true` | Silently fall back to L1 when L2 throws an exception |
+| `FallbackToL1OnL2Failure` | `true` | Fall back to L1 when L2 is unreachable or times out. A refusal (`CacheRefusedException`, `ArgumentException`, `NotSupportedException`) and the caller's own cancellation still throw |
+| `OnL2Failure` | `null` | Called with each absorbed L2 failure (operation, key, exception); null writes a `Trace` warning |
 
 ## Architecture
 

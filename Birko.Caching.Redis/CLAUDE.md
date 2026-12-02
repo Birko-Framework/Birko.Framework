@@ -48,6 +48,8 @@ var result = await cache.GetAsync<User>("user:42");
   unprefixed cache is the same delete through a second door and refuses identically. An unprefixed cache
   writes bare keys, so it has no key space of its own — "this cache's entries" is not a set that exists, which
   is why this refuses instead of deleting selectively or no-op'ing.
+  `WholeDatabaseDeleteException` is a `CacheRefusedException` (TASK-206), so a `HybridCache` over this cache passes it
+  to the caller instead of absorbing it as an L2 outage.
 - **`FLUSHDB` lives on `RedisCache.FlushDatabaseAsync`, not on `ICache`** — a cache-shaped contract must not be
   able to empty a database. Reaching it needs the concrete type and the operation's real name.
 - All values serialized via CacheSerializer (JSON)
