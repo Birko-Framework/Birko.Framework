@@ -3,7 +3,7 @@ id: TASK-1024
 parent: EPIC-019
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: verify
+status: done
 # blocked: <reason> — set by /tasks block, never by hand; status stays as it is; /tasks unblock removes it
 priority: P3
 # assignee — one of: agent (default), unassigned, human, or an installed agent type's name; ai is read as agent, never written
@@ -107,3 +107,9 @@ Listed as breaking all the same. RavenDB is unchanged.
   budget, so TASK-942's entry rolled into CHANGELOG.md.
 - At `verify`: the human test plan (DraCode's store factory on MongoDB, the client found in `oauth_clients`) has not
   been run. DraCode was asked to run it.
+- **Human test passed (2026-12-02, DraCode, run by its session on DraCode main 808d353 against Birko 55d20fb0):** a
+  throwaway server with `KoboldLair:Data:Provider=MongoDB` on a fresh database. `POST /api/v1/keys` returned 201, and
+  `db.getCollectionNames()` showed `["ServiceKeyEntity", "oauth_clients"]`. The client document carried its fields, `GET
+  /api/v1/keys` listed it, and a `client_credentials` token request with it returned 200, so the factory store also reads
+  it back. The database was dropped afterwards. `ServiceKeyEntity` is DraCode's own registry type without `[Table]`, so
+  DraCode files that on its side. Done.
