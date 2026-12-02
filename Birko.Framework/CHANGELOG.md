@@ -4,6 +4,14 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-11-29 — The touch-target token is 44px under the shipped reset
+
+[[TASK-601]], from Reps. `--b-control-min-height-lg` was `2.75rem`, documented as 44px, but `reset.css` sets a 14px root,
+so it computed 38.5px. It is `max(2.75rem, 44px)` in `Birko.DesignTokens/tokens.json` now (the user's choice: still rem,
+44px as a floor); `-sm` and the default keep their values with true comments (24.5px / 33.25px). The AXAML emitter
+resolves `max()` of lengths to its largest part, so `BControlMinHeightLg` stays 44 in the Avalonia themes instead of
+being dropped. Ships as Birko.Web v0.5.12. `b-button` is not sized from these tokens; its floor is [[TASK-139]].
+
 ## 2026-11-29 — The log model's CreatedAt / UpdatedAt read back as UTC
 
 [[TASK-1027]], from DraCode's report. `AbstractDatabaseLogModel.CreatedAt` / `UpdatedAt` / `PrevUpdatedAt` are stamped

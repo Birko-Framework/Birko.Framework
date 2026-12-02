@@ -26,6 +26,8 @@ Birko.Models.Contracts (zero deps: ICatalogItem, IPriceable, IVariantable, ICate
 Birko.Time.Abstractions (zero deps: IDateTimeProvider, SystemDateTimeProvider, TestDateTimeProvider)
   -> Birko.Time (calendars, working hours, time zones)
 
+Birko.Logging.File (zero Birko deps; NuGet Microsoft.Extensions.Logging: AddBirkoRollingFile, RollingFileLoggerProvider)
+
 Birko.Data.Patterns + Birko.Data.Tenant + Birko.Time.Abstractions
   -> Birko.Data.Composition (StoreWrapperBuilder — runtime decorator chains)
 
@@ -279,6 +281,7 @@ Birko.Workflow (WorkflowBuilder, WorkflowEngine, guards, actions, Mermaid/DOT)
 - **Birko.Storage.AzureBlob** - Azure Blob Storage (REST API, OAuth2, SAS)
 - **Birko.Telemetry** - Store metrics, distributed tracing, correlation ID middleware
 - **Birko.Telemetry.OpenTelemetry** - OTLP + Console exporters, ASP.NET Core instrumentation
+- **Birko.Logging.File** - Size-rolling file `ILoggerProvider` (`AddBirkoRollingFile`); depends only on Microsoft.Extensions.Logging
 
 ## Time & Localization
 - **Birko.Time.Abstractions** - IDateTimeProvider (zero deps)
@@ -321,7 +324,7 @@ All test projects use xUnit + FluentAssertions. Each `*.Tests` project has its o
 - Birko.EventBus.Tests, Birko.CQRS.Tests, Birko.Workflow.Tests
 - Birko.Security.AspNetCore.Tests, Birko.Security.BCrypt.Tests, Birko.Security.Vault.Tests, Birko.Security.AzureKeyVault.Tests, Birko.Security.NFC.Tests, Birko.Security.OAuth.Server.Tests, Birko.Security.OAuth.Server.InMemory.Tests, Birko.Security.OAuth.Server.StoreFactory.Tests, Birko.Security.OAuth.Server.AspNetCore.Tests, Birko.Security.Grants.Tests, Birko.Security.Grants.SQL.Tests (Vault.Tests also covers Vault.Configuration)
 - Birko.Storage.Tests, Birko.Storage.AzureBlob.Tests
-- Birko.Telemetry.Tests, Birko.Telemetry.OpenTelemetry.Tests
+- Birko.Telemetry.Tests, Birko.Telemetry.OpenTelemetry.Tests, Birko.Logging.File.Tests
 - Birko.Rules.Tests, Birko.Data.Processors.Tests, Birko.Data.Aggregates.Tests
 - Birko.Health.Tests, Birko.Health.Azure.Tests, Birko.Health.Data.SQL.Tests, Birko.Health.Data.ElasticSearch.Tests, Birko.Health.Data.IndexManagement.Tests, Birko.Health.Security.Grants.Tests
 - Birko.Messaging.Tests, Birko.Messaging.Razor.Tests

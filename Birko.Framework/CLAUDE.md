@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Birko.Logging.File: a size-rolling file logger (2026-12-02)
+[[TASK-1044]], asked for by DraCode for a daemon with no console. New project, zero Birko dependencies.
+`builder.Logging.AddBirkoRollingFile(path, o => { o.MaxFileBytes = …; o.RetainedFiles = 3; })` writes one line per entry
+(UTC timestamp, level, category, message, then any exception) and rolls the file by size, keeping `RetainedFiles`
+generations. One writer per file per process, each line flushed. A file it cannot write drops the line and is reported
+once (`OnWriteError`, else `Trace`); the host keeps running. Filtered by `Logging:LogLevel` (alias `BirkoRollingFile`).
 ### An Elasticsearch view reads the index its store writes (2026-12-02)
 [[TASK-1036]] (CR-M276). An on-the-fly or Auto `ElasticSearchViewStore` named its source index itself (the bare storage
 name), while every store prefixes it with `Settings.Name`, so over a Birko store it read an index nobody wrote. Construct
@@ -364,12 +370,6 @@ start event. Its exceptions
 are swallowed, a same-key `Publish` from inside it does not call it again, and `Publish` still never waits, so two first
 publishes may both call it: it must subscribe at most once (a `Lazy` inside `GetOrAdd`; the factory alone can run twice).
 Swallowed failures are counted in `UnwatchedFailures`.
-### The touch-target token is 44px under the shipped reset (2026-11-29)
-[[TASK-601]], from Reps. `--b-control-min-height-lg` was `2.75rem`, documented as 44px, but `reset.css` sets a 14px root,
-so it computed 38.5px. It is `max(2.75rem, 44px)` in `Birko.DesignTokens/tokens.json` now (the user's choice: still rem,
-44px as a floor); `-sm` and the default keep their values with true comments (24.5px / 33.25px). The AXAML emitter
-resolves `max()` of lengths to its largest part, so `BControlMinHeightLg` stays 44 in the Avalonia themes instead of
-being dropped. Ships as Birko.Web v0.5.12. `b-button` is not sized from these tokens; its floor is [[TASK-139]].
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

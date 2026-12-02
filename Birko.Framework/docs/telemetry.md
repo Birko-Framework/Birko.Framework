@@ -183,3 +183,25 @@ Incremented once per operation (success or failure). Same tags as duration.
 
 ### birko.store.operation.errors (Counter)
 Incremented only on exception. Same tags as duration.
+
+## File logging — Birko.Logging.File
+
+A size-rolling file `ILoggerProvider` for hosts with no console, such as a detached daemon (TASK-1044, for DraCode).
+It is separate from Birko.Telemetry and depends only on `Microsoft.Extensions.Logging`.
+
+```csharp
+builder.Logging.AddBirkoRollingFile("logs/daemon.log", o => { o.MaxFileBytes = 10 * 1024 * 1024; o.RetainedFiles = 3; });
+```
+
+- **Rolling:** one file, rolled when a line would pass `MaxFileBytes`. `daemon.log` becomes `.1`, `.1` becomes `.2`,
+  and the oldest beyond `RetainedFiles` is deleted.
+- **Line format:** `2026-12-02T08:30:15.123Z INFO  Category: message`, with an exception on the lines after it.
+- **Writing:** one writer per file per process (a second provider on an open path is refused). Each line is flushed as
+  it is written.
+- **Filtering:** `Logging:LogLevel`, or `Logging:BirkoRollingFile:LogLevel` for this provider alone.
+- **Failures:** a file it cannot write drops the line and is reported once (`OnWriteError`, else `Trace`). The host keeps
+  running.
+
+| Project | Depends on |
+|---|---|
+| Birko.Logging.File | `Microsoft.Extensions.Logging` (NuGet) |

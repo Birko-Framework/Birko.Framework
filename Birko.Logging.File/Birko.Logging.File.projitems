@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+    <HasSharedItems>true</HasSharedItems>
+    <SharedGUID>8da4cc12-6bbb-493c-bb29-334278f5bc54</SharedGUID>
+  </PropertyGroup>
+  <PropertyGroup Label="Configuration">
+    <Import_RootNamespace>Birko.Logging.File</Import_RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Two forms, one dependency, as Birko.Telemetry.OpenTelemetry: under Central Package Management a PackageReference
+         must NOT carry a Version (NU1008); the consumer's Directory.Packages.props owns it. -->
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.0" Condition="'$(ManagePackageVersionsCentrally)' != 'true'" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Condition="'$(ManagePackageVersionsCentrally)' == 'true'" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)RollingFileLoggerOptions.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)RollingFileWriter.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)RollingFileLogger.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)RollingFileLoggerProvider.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)RollingFileLoggingBuilderExtensions.cs" />
+  </ItemGroup>
+</Project>

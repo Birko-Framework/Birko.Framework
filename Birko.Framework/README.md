@@ -311,6 +311,7 @@ A modular .NET framework providing data access, communication, AI, and model inf
 | Birko.Storage.AzureBlob | Azure Blob Storage (REST API, OAuth2, SAS) |
 | Birko.Telemetry | Store instrumentation (metrics, tracing), correlation ID middleware |
 | Birko.Telemetry.OpenTelemetry | OpenTelemetry SDK integration (OTLP, Console exporters) |
+| Birko.Logging.File | Size-rolling file `ILoggerProvider` (`AddBirkoRollingFile`; one file, generations kept, never throws into the host) |
 | Birko.CQRS | Command/Query (ICommand, IQuery, IRequestHandler, IPipelineBehavior, IMediator) |
 | Birko.Rules | Data-driven rule engine (rules, groups, contexts, evaluator) |
 | Birko.Data.Processors | Generic stream processors (XML, CSV, HTTP, ZIP, decorator composition) |
@@ -364,6 +365,7 @@ A modular .NET framework providing data access, communication, AI, and model inf
 | Birko.Rules.Tests | Rule engine tests (core types, contexts, evaluator) |
 | Birko.Data.Processors.Tests | Data processor tests (CSV parser, XML/CSV/ZIP processors, HTTP transport) |
 | Birko.Telemetry.OpenTelemetry.Tests | OpenTelemetry integration tests (options, DI, providers) |
+| Birko.Logging.File.Tests | Rolling file logger tests (rolling, generations, concurrent writers, write failures, filtering) |
 | Birko.Communication.Modbus.Tests | Modbus communication tests (RTU/TCP framing, CRC, error handling) |
 | Birko.Communication.OAuth.Tests | OAuth2 client tests (settings, token, PKCE, flows) |
 | Birko.Communication.IR.Tests | IR communication tests (NEC/Samsung/RC5 encode/decode, IrTiming) |

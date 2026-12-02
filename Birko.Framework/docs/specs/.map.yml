@@ -925,6 +925,8 @@ ignore:
   - "../Birko.Structures/**"
   - "../Birko.Time/**"
   - "../Birko.Telemetry.OpenTelemetry/**"
+  # new at TASK-1044 (2026-12-02), one consumer: its contract lives in its tests until an area earns a spec
+  - "../Birko.Logging.File/**"
   - "../Birko.Helpers/**"
   - "../Birko.Data.Processors/**"
   - "../Birko.VersionControl.Git/**"

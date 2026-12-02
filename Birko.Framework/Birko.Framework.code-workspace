@@ -721,6 +721,10 @@
 			"path": "../Birko.Storage.AzureBlob"
 		},
 		{
+			"name": "Telemetry / Birko.Logging.File",
+			"path": "../Birko.Logging.File"
+		},
+		{
 			"name": "Telemetry / Birko.Telemetry",
 			"path": "../Birko.Telemetry"
 		},
@@ -1231,6 +1235,10 @@
 		{
 			"name": "Tests / Birko.Localization.Tests",
 			"path": "../tests/Birko.Localization.Tests"
+		},
+		{
+			"name": "Tests / Birko.Logging.File.Tests",
+			"path": "../tests/Birko.Logging.File.Tests"
 		},
 		{
 			"name": "Tests / Birko.MessageQueue.InMemory.Tests",
