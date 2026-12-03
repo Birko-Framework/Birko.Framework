@@ -21,6 +21,8 @@ app.MapOAuthServer(o =>
 {
     o.AllowDynamicRegistration = true;
     o.ConfigureRegistration = b => b.RequireAuthorization("admin");
+    // Optional: record who registered a client (before the 201; if it throws, the client is removed and no 201 is sent).
+    o.OnClientRegistered = (client, http, ct) => keys.RecordOwnerAsync(client.ClientId, http.User, ct);
     o.AuthorizeResponseMode = OAuthAuthorizeResponseMode.Redirect;
 });
 ```

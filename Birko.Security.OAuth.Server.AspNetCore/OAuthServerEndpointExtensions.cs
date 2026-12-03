@@ -59,7 +59,7 @@ public static class OAuthServerEndpointExtensions
 
         if (options.AllowDynamicRegistration)
         {
-            var register = app.MapPost(options.RegistrationPath, Handler(HandleRegisterAsync))
+            var register = app.MapPost(options.RegistrationPath, Handler(http => HandleRegisterAsync(http, options)))
                 .RequireAuthorization();
             options.ConfigureRegistration?.Invoke(register);
             var disable = app.MapPost(options.RegistrationPath.TrimEnd('/') + "/{clientId}/disable",
@@ -244,7 +244,7 @@ public static class OAuthServerEndpointExtensions
         Converters = { new JsonStringEnumConverter() },
     };
 
-    private static async Task<IResult> HandleRegisterAsync(HttpContext http)
+    private static async Task<IResult> HandleRegisterAsync(HttpContext http, OAuthServerEndpointOptions options)
     {
         ClientRegistrationRequest? body;
         try
@@ -261,6 +261,8 @@ public static class OAuthServerEndpointExtensions
         try
         {
             var r = await Server(http).ClientRegistration.RegisterAsync(body, http.RequestAborted).ConfigureAwait(false);
+            if (options.OnClientRegistered != null)
+                await NotifyRegisteredAsync(options.OnClientRegistered, r, http).ConfigureAwait(false);
             NoStore(http); // the response carries the client secret
             return Results.Json(new
             {
@@ -277,6 +279,35 @@ public static class OAuthServerEndpointExtensions
         catch (OAuthServerException ex)
         {
             return Error(ex);
+        }
+    }
+
+    /// <summary>
+    /// TASK-1059 — runs the app's <see cref="OAuthServerEndpointOptions.OnClientRegistered"/>. When it throws, the client
+    /// just registered is removed again before the exception propagates: its id and secret are never sent, so a client the
+    /// app failed to record must not stay in the store either. A failed removal does not replace the app's exception.
+    /// </summary>
+    private static async Task NotifyRegisteredAsync(
+        Func<ClientRegistrationResponse, HttpContext, CancellationToken, Task> onRegistered,
+        ClientRegistrationResponse registered, HttpContext http)
+    {
+        try
+        {
+            await onRegistered(registered, http, http.RequestAborted).ConfigureAwait(false);
+        }
+        catch
+        {
+            try
+            {
+                var clients = http.RequestServices.GetRequiredService<IOAuthClientStore>();
+                var client = await clients.GetByClientIdAsync(registered.ClientId, CancellationToken.None).ConfigureAwait(false);
+                if (client != null) await clients.DeleteAsync(client, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch
+            {
+                // The app's exception is the one that matters; this removal was a courtesy.
+            }
+            throw;
         }
     }
 

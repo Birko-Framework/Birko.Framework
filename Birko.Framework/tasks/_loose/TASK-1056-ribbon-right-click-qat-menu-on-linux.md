@@ -41,7 +41,7 @@ too.
 - [x] If it is the event order: the menu stays open after the release on every platform; Mac / Linux order covered by a
       check that runs on Windows too.
 - [x] If it is the runner: why, recorded, and the check made to run there.
-- [ ] keyboard-check back in build-and-test's matrix, passing on the runner.
+- [x] keyboard-check back in build-and-test's matrix, passing on the runner.
 
 ## Human test plan
 
@@ -66,3 +66,4 @@ a command. The "Add to Quick Access Toolbar" menu must stay open; choosing it ad
 - Birko.Web branch `task/TASK-1056`; the Playground check is committed on merge.
 
 - Signed off by the user on 2026-12-03.
+- Confirmed on the runner: the push's CI ran the right-click steps green; one other keyboard-check line (after Undo, focus on the page) had never run on Linux and failed on a race in the check (read before the restore moved focus). Fixed in the Playground (fa18661: wait until focus leaves the toast and <body>; the restored-row wait 3 s); the rerun of build-and-test was green, 23 of 23 jobs. CPU-throttled key-tip fragility filed as TASK-1058.

@@ -20,7 +20,10 @@ hands one grant type to the app.
     - `POST /device/approve` and `GET /authorize`, which always `RequireAuthorization()` and take the user from the
       principal (`sub`, else NameIdentifier).
     - When `AllowDynamicRegistration` is set, `POST /register` and `POST /register/{clientId}/disable`, which always
-      require authorization and add `ConfigureRegistration`'s policy.
+      require authorization and add `ConfigureRegistration`'s policy. `OnClientRegistered` (TASK-1059, for DraCode), when
+      set, is awaited after a client is registered and before the 201, with the registration and the request (the caller
+      is `http.User`); not called on a refused registration. If it throws, the client is deleted again and the exception
+      propagates, so no 201 goes out for a client the app did not record.
   - **Resolved from DI per request:** `OAuthServer`, and `IOAuthClientStore` for the disable endpoint.
   - **RFC behaviour:**
     - Token and device responses carry `Cache-Control: no-store` / `Pragma: no-cache` (§5.1).
@@ -35,7 +38,7 @@ hands one grant type to the app.
     on that path.
   - **Registration body:** read camelCase with string or numeric `clientType`, since the response names it as a string.
 - `OAuthServerEndpointOptions`: paths, `AllowDynamicRegistration` (false), `ConfigureRegistration`,
-  `ConfigureUserEndpoints`, `GrantHandlers`, `AuthorizeResponseMode`, `ResolveUserId`.
+  `ConfigureUserEndpoints`, `GrantHandlers`, `AuthorizeResponseMode`, `ResolveUserId`, `OnClientRegistered`.
 
 ⚠ The handlers are passed to `MapPost`/`MapGet` typed as `Delegate`. An `HttpContext => Task<IResult>` lambda otherwise
 binds the `RequestDelegate` overload, which never writes the returned `IResult`.

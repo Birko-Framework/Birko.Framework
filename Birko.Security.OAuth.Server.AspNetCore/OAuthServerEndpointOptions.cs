@@ -55,6 +55,15 @@ public sealed class OAuthServerEndpointOptions
     public Action<RouteHandlerBuilder>? ConfigureRegistration { get; set; }
 
     /// <summary>
+    /// TASK-1059 (for DraCode): called after <c>POST {RegistrationPath}</c> has registered a client and before its 201 is
+    /// written, with the registration (client id and secret included) and the request, whose <see cref="HttpContext.User"/>
+    /// is the caller: an app records who registered the client (an owner), say. Not called on a refused registration.
+    /// When it throws, the client just registered is removed again and the exception propagates (the app's own error
+    /// handling answers it), so no 201 is sent for a client the app did not record.
+    /// </summary>
+    public Func<Endpoints.ClientRegistration.ClientRegistrationResponse, HttpContext, CancellationToken, Task>? OnClientRegistered { get; set; }
+
+    /// <summary>
     /// Applied to <c>/authorize</c> and the device approval, which act for the signed-in user and always require
     /// authorization; this adds the app's own policy.
     /// </summary>
