@@ -62,3 +62,20 @@ Done together with TASK-1055 and TASK-139 (the owner: "prepare it and we push it
 - **Locally:** all 26 pass, once each, judged by exit code as the job judges them.
 - **Still to do:** the runner measurement, 20 runs of each (`workflow_dispatch`, `repeat: 20`) after the push. A
   check that is not 20 / 20 there is either fixed or moved to the local-only list with its rate; the rates go here.
+
+## Runner measurement (2026-12-03, run 47121040775, 20 runs each)
+
+The push to main (run 47120984010) and the measurement both went red on the same seven; every failure was 20 of 20,
+deterministic, none a flake.
+
+| Check | Runner | Now |
+|---|---|---|
+| 19 checks, device-fix-check included | 20 / 20 pass | in CI |
+| category-ribbon-check | 0 / 20: Chrome refused to start ("No usable sandbox"); it was the one check launched without `--no-sandbox` | fixed (Playground af3e887), in CI |
+| leave-guard, escape-in-modal, country-select-po, testing-smoke | 0 / 20: "Cannot find Playwright" (found in a Reps checkout or BIRKO_PLAYWRIGHT locally) | local only; installing Playwright in the job would bring them in |
+| a11y-description-check | 0 / 20: "Could not find Firefox" | local only |
+| keyboard-check | 0 / 20: the right-click Quick Access menu is not open after the click on Linux | local only until [[TASK-1056]] |
+
+Birko.Web dc0f928 moves the six to the local-only list with these reasons, so main goes green with 20 checks in CI. The
+fine-pointer declaration (Playground 4425944) is confirmed on the runner: device-fix-check passed 20 of 20 there.
+Still open: confirm the next push's CI green on 20 checks; then done.
