@@ -1,9 +1,10 @@
 ---
 area: filter-expression-translation
-generated-at: e8913b4b196922f56bc3dbff9e1ddc7f061d1264
-generated-on: 2026-11-28
+generated-at: df80dcfaddecc16033186028c0c6e353616cb660
+generated-on: 2026-12-03
 sources:
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
+  - ../Birko.Data.Core/Expressions/CharComparison.cs
   - ../Birko.Data.Core/Expressions/DateTruncation.cs
   - ../Birko.Data.Core/Expressions/ExpressionNormalizer.cs
   - ../Birko.Data.Core/Expressions/ExpressionParameterReplacer.cs
@@ -60,6 +61,8 @@ shaped-by: [FEATURE-014]
 # Evidence pass ran 2026-11-28 over 439 feature-linked tasks: 190 resolved, 249 did not -
 # polyrepo-era `pr:` values that are not commits of this repo, or no reachable commit whose subject leads with the
 # task id; 1 task the state gate refuses has commits leading with its id. Earlier entries kept append-only.
+# 2026-12-03 (TASK-1025): a scoped regen; the evidence pass was NOT re-run, so the two keys below are carried
+# from before. TASK-1025 has no feature, so it adds no shaped-by entry.
 shaped-by-derived: true
 shaped-by-unresolved: 249
 # 2026-11-15 (TASK-917): SqlValueFragmentDialect gained SqlValueFragmentDialect_View.cs (CreateOrReplaceViewSql,
@@ -955,6 +958,10 @@ provider rejects a spelling every other backend accepts:
   synonym — SHALL become **no predicate**, judged by `PredicateScope.IsExplicitAllRows` so that this and
   the destructive guards cannot disagree about what "explicitly everything" means.
 
+After the normalizer it SHALL refuse a `char` ordering (`CharComparison.RequireNoOrdering`), and every RavenDB query
+SHALL take the rewritten filter through `RavenFilterRewriter.Apply`, which runs it exact when it reads a `char`
+(§ *A char comparison answers what C# answers*, TASK-1025).
+
 It SHALL NOT rewrite `x.CollectionMember.Contains(constValue)`, which is the opposite direction of
 membership and already translates, nor `string.Contains`, which RavenDB refuses deliberately with
 guidance naming `Search()`.
@@ -1244,8 +1251,8 @@ exception and no log entry. An operand `RenderValueFragment` cannot express SHAL
 
 ### Requirement: SQL string equality and IN compare ordinally
 
-`DataBase.MarkOrdinalText` SHALL mark as `StringComparison.Ordinal` every string `Equal` or `In` leaf the
-condition parser builds — a column, case fold or value fragment compared with a value, two columns
+`DataBase.MarkOrdinalText` SHALL mark as `StringComparison.Ordinal` every string or `char` `Equal` or `In` leaf the
+condition parser builds (a `char` is stored as one-character text; TASK-1025) — a column, case fold or value fragment compared with a value, two columns
 compared, a `Contains` on a list of strings, an `Equals` rewritten to `==`. `EqualConditionStrategy` and `InConditionStrategy` SHALL render a marked leaf through
 the dialect's `OrdinalTextEquality`: `(plain AND exact)`, where the plain `=` / `IN` keeps the index seek and
 the exact term compares UTF-16 code units, and a negation (`!=`, `NOT IN`) as `NOT (plain AND exact)`
@@ -1267,6 +1274,13 @@ string list, a `char` list and a `NOT IN` past the limit SHALL still be refused.
 - **Then** only `abc` is returned. Before TASK-873 `=` followed the collation: SQL Server matched all three (and
   `ß` for `"ss"`), MySQL also `cafe` for `café`; SQLite and PostgreSQL differed on none
   (`tests/Shared/StoreContract/StringEqualityContract.cs`)
+
+#### Scenario: A char equality and a list of chars are exact
+
+- **Given** rows whose `char` column holds `h` and `H`, and `x => x.Letter == 'h'` or `x => lowerH.Contains(x.Letter)`
+- **When** the read is issued on SQL Server or MySQL
+- **Then** only the `h` row is returned. Before TASK-1025 the equality was refused and the list's `IN` followed the
+  collation and matched `H` too (`tests/Shared/StoreContract/CharFilterContract.cs`)
 
 #### Scenario: The exact form keeps the index
 
@@ -1516,13 +1530,68 @@ providers render the portable operators, with the steps the next requirements na
   `Contains` and `==` matched nothing, `<` every row, and `COALESCE` / `CASE` compared byte-wise
   (`tests/Birko.Data.SQL.SqLite.Tests/DecimalValueFragmentComparisonTests.cs`)
 
+### Requirement: A char comparison answers what C# answers
+
+C# has no comparison operators on `char`, so `x.Letter == 'h'` is compiled as `Convert(x.Letter, Int32) == 104` (`Int32?`
+for a `char?`; a `char` met by a `char?` is widened twice). `CharComparison.NarrowEquality` (Birko.Data.Core) SHALL be
+the one producer that turns such an equality back into a comparison of the characters: both widening levels undone, the
+non-nullable side lifted when the other is nullable, a constant code converted to its character, and a code no char has
+(below 0, above U+FFFF) folded to the constant C# gives (`== -1` is `false`, `!= 70000` is `true`). `ExpressionNormalizer`
+SHALL apply it to every `==` / `!=` (so SQL, Elasticsearch and RavenDB receive the narrowed form), and Cosmos DB's
+`CosmosFilterRewrite.Prepare` SHALL apply `CharComparison.Narrow` to the whole filter first, since Cosmos DB does not run
+the normalizer (TASK-1025).
+
+A narrowed equality SHALL match the **exact** character on every backend (the user's decision): SQL through TASK-873's
+ordinal equality (`MarkOrdinalText` treats a `char` as a `string`), RavenDB through `RavenFilterRewriter.Apply`, which
+runs a filter that reads a `char` member with `exact: true` (any string comparison in that filter is then exact too), and
+Elasticsearch and Cosmos DB as they compare the stored text already.
+
+An **ordering** of a widened `char` (`<`, `<=`, `>`, `>=`) SHALL be left widened by the normalizer and refused with
+`NotSupportedException` naming the char (`CharComparison.RefuseOrdering` / `RequireNoOrdering`) on the backends that
+store a char as text: Elasticsearch, RavenDB and Cosmos DB through `CharComparison`, the SQL four as a lossy conversion
+(§ *A conversion over the row is translated only when it is exact*). None of them orders text by character code by
+default, so a translated ordering would give other rows than C#. MongoDB (which stores a char as its number) and the
+in-memory and file stores answer it.
+
+Two char columns (`x.Opt == x.Letter`) SHALL be compared where the backend compares two fields; Elasticsearch and
+RavenDB refuse any field-to-field comparison, and still refuse this one.
+
+#### Scenario: A char equality on a document store
+
+- **Given** rows whose `Letter` is `a`, `h`, `H`, `z`, and `x => x.Letter == 'h'`
+- **When** it is read on Elasticsearch, RavenDB or Cosmos DB
+- **Then** only the `h` row is returned. Before TASK-1025 the stored text was compared with 104: `== 'h'` matched no
+  row and `!= 'h'` every row, with no error, and a filtered update by it reached no row or every row
+  (`tests/Shared/StoreContract/CharFilterContract.cs`, all eleven backends)
+
+#### Scenario: A char equality on SQL
+
+- **Given** the same rows and `x => x.Letter == 'h'` or `x => x.Opt != 'h'` on SQLite, PostgreSQL, MySQL or SQL Server
+- **When** it is read
+- **Then** C#'s rows are returned, `H` not matching `h`. Before TASK-1025 the conversion of `char` to `Int32` was refused
+
+#### Scenario: A code no char has
+
+- **Given** `x => x.Letter == -1`
+- **When** it is normalized
+- **Then** the filter is the constant `false`, as C# answers for every row (`Task1025CharComparisonTests`)
+
+#### Scenario: A char ordering is refused by name
+
+- **Given** `x => x.Letter < 'b'` on Elasticsearch, RavenDB, Cosmos DB or a SQL provider
+- **When** it is read
+- **Then** `NotSupportedException` naming the char is thrown before any request (on Elasticsearch as the inner
+  exception of its translation error); on MongoDB and the in-memory and file stores C#'s rows are returned
+
 ### Requirement: A conversion over the row is translated only when it is exact
 
 `SqlConversion.Classify` SHALL be the one classification of a C# conversion the SQL parsers meet (TASK-860):
 **transparent** — the same type, a nullable lift, an enum to its integer, a widening integer cast, `float` to
 `double`, a reference conversion to a base type or interface; **widening** — an integer to `decimal`, `double`
 or `float`; **lossy** — everything else (a narrowing integer, a fraction to an integer, `char`, `bool`, an
-unboxing). A lossy conversion over the row SHALL be refused with `NotSupportedException` naming both types,
+unboxing). A `char` equality never reaches this classification: the normalizer has narrowed it to a comparison of the
+characters (TASK-1025, § *A char comparison answers what C# answers*); a `char` ordering still does, and is refused as
+lossy. A lossy conversion over the row SHALL be refused with `NotSupportedException` naming both types,
 in a predicate, a comparison operand, a value fragment and a SET value (`RequireTranslatableConversion`); a
 parameter-free lossy one inside a fragment SHALL be computed by C#. Inside a fragment a widening SHALL be an
 explicit cast — `CAST(x AS DECIMAL(p,0))` with `p` the integer type's digits, `CAST(x AS DOUBLE PRECISION)` or
@@ -2719,8 +2788,10 @@ and SHALL unwrap `Convert`, translate any parameter-free `bool` expression to `M
 
 ### Requirement: An ElasticSearch ordering comparison never emits a range it could not bound
 
-`ParseComparison` SHALL route `>`, `>=`, `<`, `<=` through `BuildRangeComparison`, which selects the
-query type from the **value** rather than forcing every value through `double`:
+`ParseComparison` SHALL first refuse an ordering of a widened `char` with `CharComparison.RefuseOrdering` (TASK-1025:
+the widened number was the range bound over a text field), then route `>`, `>=`, `<`, `<=` through
+`BuildRangeComparison`, which selects the query type from the **value** rather than forcing every value through
+`double`:
 
 - a `DateTime` (and a `DateTimeOffset`, normalised to its `UtcDateTime`) SHALL become a `DateRangeQuery`;
 - a value `Convert.ToDouble` accepts SHALL become a `NumericRangeQuery`, unchanged;

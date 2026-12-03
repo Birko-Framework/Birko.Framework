@@ -1,7 +1,7 @@
 ---
 area: backend-store-implementations
-generated-at: 6317c278f867a48eadd3f1690be4603d1ab0291d
-generated-on: 2026-11-28
+generated-at: df80dcfaddecc16033186028c0c6e353616cb660
+generated-on: 2026-12-03
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
   - ../Birko.Data.CosmosDB/Repositories/CosmosDBModelRepository.cs
@@ -149,6 +149,8 @@ shaped-by: [FEATURE-014]
 # Evidence pass ran 2026-11-27 over 439 feature-linked tasks: 187 resolved, 252 did not -
 # polyrepo-era `pr:` values that are not commits of this repo, or no reachable commit whose subject leads with the
 # task id; 2 tasks the state gate refuses have commits leading with their id. Earlier entries kept append-only.
+# 2026-12-03 (TASK-1025): a scoped regen; the evidence pass was NOT re-run, so the two keys below are carried
+# from before. TASK-1025 has no feature, so it adds no shaped-by entry.
 shaped-by-derived: true
 shaped-by-unresolved: 252
 ---
@@ -802,6 +804,28 @@ RavenDB matched every non-null `Score`, Cosmos DB missed rows under `!`, measure
 - **Given** an `AsyncRavenDBStore<T>` whose documents hold `Score` values and nulls, and `int? nul = null`
 - **When** `ReadAsync(x => x.Score > nul)` runs
 - **Then** an empty list is returned without a query
+
+### Requirement: A char filter on Cosmos DB and RavenDB compares the characters
+
+`CosmosFilterRewrite.Prepare` SHALL, right after `SpanContains`, narrow every char equality the compiler widened to int
+(`CharComparison.Narrow`) and refuse a char ordering (`CharComparison.RequireNoOrdering`) with `NotSupportedException`
+before any request. Every RavenDB query that takes a filter — `ReadFirst`, `Count`, the filtered read, the aggregate's
+read in `RavenDBStore` and `AsyncRavenDBStore`, and `RavenDBIndexManager`'s index query and count — SHALL apply it
+through `RavenFilterRewriter.Apply`, the one place a RavenDB query takes a filter, which runs a filter that reads a `char`
+member with exact matching (TASK-1025; the rule itself is in filter-expression-translation, § *A char comparison answers
+what C# answers*).
+
+#### Scenario: A char equality on Cosmos DB
+
+- **Given** documents whose `Letter` is `h` and `H`, and `x => x.Letter == 'h'`
+- **When** `ReadAsync` runs on a Cosmos DB store
+- **Then** only the `h` document is returned. Before TASK-1025 none was: the stored string was compared with 104
+
+#### Scenario: A list of chars on RavenDB is exact
+
+- **Given** documents whose `Letter` is `h` and `H`, and `x => lowerH.Contains(x.Letter)`
+- **When** `ReadAsync` runs on a RavenDB store
+- **Then** only the `h` document is returned. Before TASK-1025 RavenDB's matching ignored case and returned both
 
 ### Requirement: Cosmos DB filters answer null and missing members as C# does
 
