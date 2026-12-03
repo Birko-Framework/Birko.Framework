@@ -3,7 +3,7 @@ id: TASK-1053
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: verify
+status: done
 priority: P2
 assignee: agent
 created: 2026-12-03
@@ -57,3 +57,5 @@ N/A — fully covered by automated tests.
   orderings against a value and of non-nullables left alone; TASK-867's fold unchanged. TASK-1025's char contract gets
   back its full `Letter > Opt` case (narrowed to non-null rows while this was open). TASK-867's
   `NullOrderingFoldTests` no longer lists `Score > Score` as untouched: it is now guarded, on purpose.
+
+- Signed off by the user on 2026-12-03.

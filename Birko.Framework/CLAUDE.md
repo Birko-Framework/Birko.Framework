@@ -370,15 +370,6 @@ name), while every store prefixes it with `Settings.Name`, so over a Birko store
 it with the store's settings, `new ElasticSearchViewStore<TView>(client, definition, storeSettings)`: it names the index
 through `Settings.IndexNameFor(type)`, the store's own producer. The two-argument constructor is `[Obsolete]`. Persistent
 named views are unchanged. Symbio's `ViewStoreFactory` uses the old constructor (told).
-### The framework's domain models store their CreatedAt / UpdatedAt as UTC instants (2026-12-02)
-[[TASK-1037]], from the FlowerFur deploy; the user's choices: both routes, all domains. The Users, Tagging, Customers,
-Inventory, Pricing and Product models (33) derive from the plain `AbstractLogModel`, so TASK-1027 missed them. They carry
-the new backend-neutral `[UtcTimestamps]` (Birko.Data.Core), which the SQL loader maps as `[UtcField]`, and so do the
-Birko.Models bases (`AbstractTree`, `AbstractPercentage`, `ValueData`, so their SQL subclasses and consumers' models on
-them) and `OAuthClientEntity`; a fluent `IsUtc()` marks any `DateTime` a mapping names. Other models are unchanged.
-Existing tables read correctly and need `PlanRepair`'s type change: Symbio's 11 Users and Tagging tables (Users,
-UserLogins, UserProfiles, UserSessions, UserTenants, UserRoles, Roles, RolePermissions, Tenants, Tags, EntityTags) and
-DraCode's `oauth_clients`.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh
