@@ -296,6 +296,11 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### RavenDB compares a string exactly, like every other backend (2026-12-03)
+[[TASK-1054]], the user's decision. Measured on all eleven backends: only RavenDB ignored case, so `x.Code == "abc"` also
+matched `ABC`, `!=` missed it and a list's `Contains` matched it. Every RavenDB query (`RavenFilterRewriter.Apply`) now
+runs with exact matching, as C# and SQL (TASK-873) compare; a case-insensitive match is no longer expressible there.
+`StringExactContract` runs on all eleven backends. Symbio can run on RavenDB (told).
 ### An ordering of two nullable columns matches no null row on MongoDB and Cosmos DB (2026-12-03)
 [[TASK-1053]], found by TASK-1025. In C#, `x.A > x.B` is false when either is null. MongoDB ranks null below every value,
 so it matched the rows whose `B` is null (and `!(x.A > x.B)` missed them), for ints and chars alike; Cosmos DB's `>=` /

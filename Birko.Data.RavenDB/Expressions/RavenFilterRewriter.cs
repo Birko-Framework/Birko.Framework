@@ -110,35 +110,15 @@ public static class RavenFilterRewriter
     public static bool MatchesNothing(LambdaExpression? filter) => NullOrderingFold.MatchesNothing(filter);
 
     /// <summary>
-    /// TASK-1025 — <paramref name="query"/> filtered by <paramref name="filter"/> (already <see cref="Rewrite{T}"/>n): the one
-    /// place a RavenDB query takes a filter. RavenDB compares text ignoring case unless the query asks for exact matching,
-    /// so a char equality (<c>x.Letter == 'h'</c>, a list of chars' <c>Contains</c>) matched <c>H</c> too (measured). A filter
-    /// that reads a char therefore runs exact; a string comparison in the same filter is then exact too, which is C#'s
-    /// answer. Every other filter keeps RavenDB's matching (string equality ignoring case is its own task, the user's
-    /// decision).
+    /// <paramref name="query"/> filtered by <paramref name="filter"/> (already <see cref="Rewrite{T}"/>n): the one place a
+    /// RavenDB query takes a filter (TASK-1025), and it always asks for **exact** matching (TASK-1054, the user's decision).
+    /// RavenDB compares text ignoring case unless asked, so <c>x.Code == "abc"</c> also matched <c>ABC</c>, <c>!=</c> missed it,
+    /// and a list's <c>Contains</c> matched it (measured; accents and a trailing space were already exact). Every other
+    /// backend, and C#, compare a string exactly, as SQL has since TASK-873. A case-insensitive match is therefore not
+    /// expressible on RavenDB, as on SQL (<c>ToLower()</c> is a recorded RavenDB refusal).
     /// </summary>
     public static IRavenQueryable<T> Apply<T>(IRavenQueryable<T> query, Expression<Func<T, bool>> filter)
-        => ReadsChar(filter.Body) ? query.Where(filter, exact: true) : query.Where(filter);
-
-    private static bool ReadsChar(Expression body)
-    {
-        var finder = new CharMemberFinder();
-        finder.Visit(body);
-        return finder.Found;
-    }
-
-    private sealed class CharMemberFinder : ExpressionVisitor
-    {
-        public bool Found { get; private set; }
-
-        public override Expression? Visit(Expression? node) => Found || node == null ? node : base.Visit(node);
-
-        protected override Expression VisitMember(MemberExpression node)
-        {
-            if (node.Type == typeof(char) || node.Type == typeof(char?)) Found = true;
-            return base.VisitMember(node);
-        }
-    }
+        => query.Where(filter, exact: true);
 
     private sealed class Rewriter : ExpressionVisitor
     {

@@ -3,7 +3,7 @@ id: TASK-1054
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: todo
+status: verify
 priority: P2
 assignee: agent
 created: 2026-12-03
@@ -33,11 +33,26 @@ RavenDB-backed consumer's queries return: Symbio can run on RavenDB (`Symbio.Dat
 
 ## Acceptance criteria
 
-- [ ] Measured: `==`, `!=`, a list's `Contains`, on strings that differ by case, accent and trailing space; red first.
-- [ ] The user decides: exact as C# (as SQL since TASK-873), or RavenDB's matching kept and documented.
-- [ ] If exact: through `RavenFilterRewriter.Apply`; `StringEqualityContract` (or a sibling) runs on RavenDB.
+- [x] Measured: `==`, `!=`, a list's `Contains`, on strings that differ by case, accent and trailing space; red first.
+- [x] The user decides: exact as C# (as SQL since TASK-873), or RavenDB's matching kept and documented.
+- [x] If exact: through `RavenFilterRewriter.Apply`; `StringEqualityContract` (or a sibling) runs on RavenDB.
 - [ ] Symbio told, if what its RavenDB queries return changes.
 
 ## Human test plan
 
 N/A — fully covered by automated tests.
+
+## Outcome (2026-12-03)
+
+- **Measured on all eleven backends** (strings differing by case, accent and a trailing space; `==`, `!=`, a captured
+  value, a list's `Contains`, `string.Equals(…, Ordinal)`, two columns): **only RavenDB was wrong**: `== "abc"` also
+  matched `ABC`, `!= "abc"` missed it, `{"abc"}.Contains` matched it. Accents and the trailing space were already exact
+  there. Every other backend was exact. (Elasticsearch and Cosmos DB refuse `string.Equals(…, Ordinal)` by name, and
+  Elasticsearch and RavenDB any two-field comparison: refusals, not wrong answers.)
+- **The user's decision (2026-12-03): exact, as C#.** Symbio's production runs PostgreSQL, exact since TASK-873, so this
+  brings RavenDB in line with it and with the other ten backends.
+- **Fix:** `RavenFilterRewriter.Apply`, the one place a RavenDB query takes a filter (TASK-1025), now always runs it with
+  `exact: true` (before: only a filter that read a char). A case-insensitive match is no longer expressible on RavenDB,
+  as on SQL; `ToLower()` was already a recorded RavenDB refusal.
+- **Tests:** `StringExactContract` (`tests/Shared/StoreContract`), 11 cases on all eleven backends, red first on RavenDB
+  with the fix stashed (8 failing), green on all eleven after (live).
