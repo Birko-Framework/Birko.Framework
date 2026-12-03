@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A filter comparing a char answers what C# answers on every backend (2026-12-03)
+[[TASK-1025]], the user's decisions. C# compiles `x.Letter == 'h'` as an int comparison: SQL refused it, and Elasticsearch,
+RavenDB and Cosmos DB matched nothing (`!= 'h'` every row), with no error. `CharComparison` (Birko.Data.Core) narrows an
+equality back to the characters, and it matches the exact character everywhere: on SQL Server, MySQL and RavenDB a list
+of chars' `Contains` no longer matches the other case. A char ordering (`<`, `>`) is refused by name on the seven backends
+that store a char as text; MongoDB and the in-memory and file stores answer it. No model in any consumer has a char.
 ### GitService can merge with uncommitted local changes, as an opt-in (2026-12-02)
 [[TASK-1051]], for DraCode, whose project folder always holds changing tracked files. `GitServiceOptions.
 MergeWithLocalChanges` (off by default) lets git judge them: unrelated changes stay, and a change the merge or the target's
@@ -368,12 +374,6 @@ them) and `OAuthClientEntity`; a fluent `IsUtc()` marks any `DateTime` a mapping
 Existing tables read correctly and need `PlanRepair`'s type change: Symbio's 11 Users and Tagging tables (Users,
 UserLogins, UserProfiles, UserSessions, UserTenants, UserRoles, Roles, RolePermissions, Tenants, Tags, EntityTags) and
 DraCode's `oauth_clients`.
-### search_code and list_files judge every link they meet, not just their starting folder (2026-12-01)
-[[TASK-1039]] (P1), found at TASK-1038's review. Both tools checked only the folder they were given, then read and listed
-what the enumeration yielded, so a file link or a folder link pointing outside the workspace still leaked through them.
-They now walk the tree through one producer, `SandboxedFiles` (Birko.AI): a link is judged by `IsPathSafe` and skipped
-when refused, a folder link pointing inside is walked, and a link back to a folder on the way is a cycle and not walked.
-Red first on Windows (junctions) and Linux (file and folder symlinks).
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

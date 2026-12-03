@@ -207,7 +207,9 @@ public abstract class CallCastFilterContract
             ["(int)Big == 3"] = (x => (int)x.Big == 3, "Int32"),
             ["(short)Hits == 3"] = (x => (short)x.Hits == 3, "Int16"),
             ["checked((int)Big) == 3"] = (x => checked((int)x.Big) == 3, "Int32"),
-            ["Letter == 'a'"] = (x => x.Letter == 'a', "Char"),
+            // TASK-1025: a char equality is narrowed back to the characters and translated (CharFilterContract); an
+            // ordering stays a char widened to a number, which a column storing text has no exact form of.
+            ["Letter < 'b'"] = (x => x.Letter < 'b', "Char"),
             ["OpenOrClosed.Contains((int)Amount)"] = (x => OpenOrClosed.Contains((int)x.Amount), "Int32"),
             // DateTime members and methods over the column.
             ["At.Year == 2026"] = (x => x.At.Year == 2026, "Year"),

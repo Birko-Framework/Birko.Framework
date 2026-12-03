@@ -277,7 +277,7 @@ public class AsyncRavenDBStore<T>
         {
             if (filter != null)
             {
-                return await RavenQueryRetry.RunAsync(() => Session.Query<T>().Where(filter).FirstOrDefaultAsync(ct));
+                return await RavenQueryRetry.RunAsync(() => Expressions.RavenFilterRewriter.Apply(Session.Query<T>(), filter).FirstOrDefaultAsync(ct));
             }
             return await RavenQueryRetry.RunAsync(() => Session.Query<T>().FirstOrDefaultAsync(ct));
         }
@@ -286,7 +286,7 @@ public class AsyncRavenDBStore<T>
 
         if (filter != null)
         {
-            return await RavenQueryRetry.RunAsync(() => session.Query<T>().Where(filter).FirstOrDefaultAsync(ct));
+            return await RavenQueryRetry.RunAsync(() => Expressions.RavenFilterRewriter.Apply(session.Query<T>(), filter).FirstOrDefaultAsync(ct));
         }
 
         return await RavenQueryRetry.RunAsync(() => session.Query<T>().FirstOrDefaultAsync(ct));
@@ -421,7 +421,7 @@ public class AsyncRavenDBStore<T>
         {
             if (filter != null)
             {
-                return await RavenQueryRetry.RunAsync(() => Session.Query<T>().CountAsync(filter, ct));
+                return await RavenQueryRetry.RunAsync(() => Expressions.RavenFilterRewriter.Apply(Session.Query<T>(), filter).CountAsync(ct));
             }
             return await RavenQueryRetry.RunAsync(() => Session.Query<T>().CountAsync(ct));
         }
@@ -430,7 +430,7 @@ public class AsyncRavenDBStore<T>
 
         if (filter != null)
         {
-            return await RavenQueryRetry.RunAsync(() => session.Query<T>().CountAsync(filter, ct));
+            return await RavenQueryRetry.RunAsync(() => Expressions.RavenFilterRewriter.Apply(session.Query<T>(), filter).CountAsync(ct));
         }
 
         return await RavenQueryRetry.RunAsync(() => session.Query<T>().CountAsync(ct));
@@ -499,7 +499,7 @@ public class AsyncRavenDBStore<T>
 
             if (filter != null)
             {
-                query = query.Where(filter);
+                query = Expressions.RavenFilterRewriter.Apply(query, filter);
             }
 
             if (orderBy?.Fields.Count > 0)
@@ -859,9 +859,7 @@ public class AsyncRavenDBStore<T>
         try
         {
             // TASK-877: every GROUP BY shape aggregates client-side — see RavenDBStore.Aggregate.
-            IQueryable<T> q = session.Query<T>();
-            if (filter != null)
-                q = q.Where(filter);
+            IQueryable<T> q = filter != null ? Expressions.RavenFilterRewriter.Apply(session.Query<T>(), filter) : session.Query<T>();
 
             var data = await RavenQueryRetry.RunAsync(() => q.ToListAsync(ct));
             return await AggregateHelper.LinqAggregateAsync(data, query, ct);

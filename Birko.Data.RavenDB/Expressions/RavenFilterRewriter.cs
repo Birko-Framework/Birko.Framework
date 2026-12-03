@@ -4,6 +4,7 @@ using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
 using Birko.Data.Expressions;
+using Raven.Client.Documents;
 using Raven.Client.Documents.Linq;
 
 namespace Birko.Data.RavenDB.Expressions;
@@ -90,6 +91,10 @@ public static class RavenFilterRewriter
             filter = Expression.Lambda<Func<T, bool>>(normalized, filter.Parameters);
         }
 
+        // TASK-1025: a char is stored as text and RQL orders text by its collation, not by character code; before, the
+        // widened number was compared with the stored text and the rows were wrong. An equality was narrowed above.
+        CharComparison.RequireNoOrdering(filter.Body, "RavenDB");
+
         if (InMethod == null) return filter;
 
         var body = new Rewriter().Visit(filter.Body);
@@ -103,6 +108,37 @@ public static class RavenFilterRewriter
     /// a constant predicate, so the store answers empty without a query (TASK-867).
     /// </summary>
     public static bool MatchesNothing(LambdaExpression? filter) => NullOrderingFold.MatchesNothing(filter);
+
+    /// <summary>
+    /// TASK-1025 — <paramref name="query"/> filtered by <paramref name="filter"/> (already <see cref="Rewrite{T}"/>n): the one
+    /// place a RavenDB query takes a filter. RavenDB compares text ignoring case unless the query asks for exact matching,
+    /// so a char equality (<c>x.Letter == 'h'</c>, a list of chars' <c>Contains</c>) matched <c>H</c> too (measured). A filter
+    /// that reads a char therefore runs exact; a string comparison in the same filter is then exact too, which is C#'s
+    /// answer. Every other filter keeps RavenDB's matching (string equality ignoring case is its own task, the user's
+    /// decision).
+    /// </summary>
+    public static IRavenQueryable<T> Apply<T>(IRavenQueryable<T> query, Expression<Func<T, bool>> filter)
+        => ReadsChar(filter.Body) ? query.Where(filter, exact: true) : query.Where(filter);
+
+    private static bool ReadsChar(Expression body)
+    {
+        var finder = new CharMemberFinder();
+        finder.Visit(body);
+        return finder.Found;
+    }
+
+    private sealed class CharMemberFinder : ExpressionVisitor
+    {
+        public bool Found { get; private set; }
+
+        public override Expression? Visit(Expression? node) => Found || node == null ? node : base.Visit(node);
+
+        protected override Expression VisitMember(MemberExpression node)
+        {
+            if (node.Type == typeof(char) || node.Type == typeof(char?)) Found = true;
+            return base.VisitMember(node);
+        }
+    }
 
     private sealed class Rewriter : ExpressionVisitor
     {

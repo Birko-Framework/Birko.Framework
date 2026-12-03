@@ -334,6 +334,12 @@ namespace Birko.Data.ElasticSearch
 
         private static QueryBase? ParseComparison(BinaryExpression binary, Type? exprType, string? fieldPrefix, int termsLimit)
         {
+            // TASK-1025: a char is stored as text, and a range over text is not C#'s order by character code. Before, the
+            // widened number (98 for 'b') was the range bound and the rows were wrong; an equality is narrowed to the
+            // character by the normalizer and reaches the term query below.
+            if (Birko.Data.Expressions.CharComparison.IsOrdering(binary))
+                throw Birko.Data.Expressions.CharComparison.RefuseOrdering(binary, "Elasticsearch");
+
             // Value-expression operand — column arithmetic (x.A + x.B > 5), value null-coalescing
             // ((x.Score ?? 0) > 5) or a value-position ternary ((x.Vip ? x.A : x.B) > 5, i.e. CASE compared
             // to something). These cannot be expressed as a term/range query, so emit a Painless script

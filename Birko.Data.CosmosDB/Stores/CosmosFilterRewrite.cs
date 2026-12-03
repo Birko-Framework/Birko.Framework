@@ -59,7 +59,8 @@ namespace Birko.Data.CosmosDB.Stores;
 public static partial class CosmosFilterRewrite
 {
     /// <summary>
-    /// Every rewrite a Cosmos DB filter takes before rendering, in order: <c>SpanContains</c>, <c>DateTruncation</c>,
+    /// Every rewrite a Cosmos DB filter takes before rendering, in order: <c>SpanContains</c>, <c>CharComparison</c> (an
+    /// equality narrowed, an ordering refused; TASK-1025), <c>DateTruncation</c>,
     /// <c>NullOrderingFold</c>, <see cref="TimeSpanShapes{T}"/>, <see cref="NullSemantics{T}"/>, <see cref="DateTimeKeys{T}"/>,
     /// then <see cref="TimeSpanKeys{T}"/>. Returns
     /// <paramref name="filter"/> by reference when none applies.
@@ -68,6 +69,11 @@ public static partial class CosmosFilterRewrite
     public static Expression<Func<T, bool>>? Prepare<T>(Expression<Func<T, bool>>? filter)
     {
         filter = Birko.Data.Expressions.SpanContains.Rewrite(filter);
+        // TASK-1025: a char is stored as a one-character string, and C# compares chars as widened ints. Before, the stored
+        // string was compared with the number (== 'h' matched nothing). An equality compares the characters again; an
+        // ordering is refused, since a string order is not C#'s order by character code everywhere it must be.
+        filter = Birko.Data.Expressions.CharComparison.Narrow(filter);
+        if (filter != null) Birko.Data.Expressions.CharComparison.RequireNoOrdering(filter.Body, "Cosmos DB");
         filter = Birko.Data.Expressions.DateTruncation.Rewrite(filter);   // TASK-224
         filter = Birko.Data.Expressions.NullOrderingFold.Rewrite(filter);   // TASK-867
         filter = TimeSpanShapes(filter);   // TASK-905

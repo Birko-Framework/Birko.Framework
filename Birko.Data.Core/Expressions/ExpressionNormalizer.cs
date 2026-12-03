@@ -154,7 +154,11 @@ public sealed class ExpressionNormalizer : ExpressionVisitor
             return node.Update(left, node.Conversion, right);
         }
 
-        return base.VisitBinary(node);
+        // TASK-1025: a char equality, widened to int by the compiler, compares the characters again.
+        var visited = base.VisitBinary(node);
+        return visited is BinaryExpression { NodeType: ExpressionType.Equal or ExpressionType.NotEqual } equality
+            ? CharComparison.NarrowEquality(equality)
+            : visited;
     }
 
     protected override Expression VisitConditional(ConditionalExpression node)

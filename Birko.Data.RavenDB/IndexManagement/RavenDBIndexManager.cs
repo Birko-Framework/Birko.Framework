@@ -363,7 +363,7 @@ namespace Birko.Data.RavenDB.IndexManagement
 
             if (filter != null)
             {
-                query = query.Where(filter);
+                query = Expressions.RavenFilterRewriter.Apply(query, filter);
             }
 
             IQueryable<TResult> sorted = query;
@@ -405,7 +405,7 @@ namespace Birko.Data.RavenDB.IndexManagement
 
             if (filter != null)
             {
-                query = query.Where(filter);
+                query = Expressions.RavenFilterRewriter.Apply(query, filter);
             }
 
             return await query.FirstOrDefaultAsync(ct).ConfigureAwait(false);
@@ -428,7 +428,7 @@ namespace Birko.Data.RavenDB.IndexManagement
 
             if (filter != null)
             {
-                return await query.CountAsync(filter, ct).ConfigureAwait(false);
+                return await Expressions.RavenFilterRewriter.Apply(query, filter).CountAsync(ct).ConfigureAwait(false);
             }
 
             return await query.CountAsync(ct).ConfigureAwait(false);

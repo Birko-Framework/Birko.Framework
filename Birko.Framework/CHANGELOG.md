@@ -4,6 +4,16 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-01 — search_code and list_files judge every link they meet, not just their starting folder
+
+[[TASK-1039]] (P1), found at TASK-1038's review. Both tools checked only the folder they were given, then read and listed
+what the enumeration yielded, so a file link or a folder link pointing outside the workspace still leaked through them.
+They now walk the tree through one producer, `SandboxedFiles` (Birko.AI): a link is judged by `IsPathSafe` and skipped
+when refused, a folder link pointing inside is walked, and a link back to a folder on the way is a cycle and not walked.
+Red first on Windows (junctions) and Linux (file and folder symlinks).
+
+---
+
 ## 2026-12-01 — The AI file tools' sandbox check follows symlinks and junctions
 
 [[TASK-1038]] (P1), from DraCode's report. `PathHelper.IsPathSafe` compared `GetFullPath` text, so a link inside the

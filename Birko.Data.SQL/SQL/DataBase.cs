@@ -2257,12 +2257,17 @@ namespace Birko.Data.SQL
         /// <c>ABC</c>, <c>abc </c> and, for <c>"ss"</c>, <c>ß</c>; on MySQL also <c>cafe</c> for <c>café</c> and <c>K</c> for the Kelvin
         /// sign. A condition built by hand keeps <c>=</c>, which follows the collation; a rule's string equality is marked here
         /// too (<see cref="MarkRuleOrdinalText"/>, TASK-895).
+        /// <para>
+        /// TASK-1025: a <see cref="char"/> too, stored as one-character text. C# compares chars by code, so <c>x.Letter == 'h'</c>
+        /// (narrowed from the compiler's int comparison by the normalizer) and a <c>Contains</c> on a list of chars must not
+        /// match <c>H</c>; before, on SQL Server and MySQL a list of chars did (measured).
+        /// </para>
         /// </summary>
         internal static void MarkOrdinalText(Condition condition, Type comparedType)
         {
             if (condition.Type is not (ConditionType.Equal or ConditionType.In) || condition.SubConditions?.Any() == true)
                 return;
-            if (condition.Comparison != null || UnwrapNullable(comparedType) != typeof(string))
+            if (condition.Comparison != null || UnwrapNullable(comparedType) is var compared && compared != typeof(string) && compared != typeof(char))
                 return;
             condition.Comparison = StringComparison.Ordinal;
         }

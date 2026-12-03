@@ -281,7 +281,7 @@ public class RavenDBStore<T>
         {
             if (filter != null)
             {
-                return RavenQueryRetry.Run(() => Session.Query<T>().FirstOrDefault(filter));
+                return RavenQueryRetry.Run(() => Expressions.RavenFilterRewriter.Apply(Session.Query<T>(), filter).FirstOrDefault());
             }
             return RavenQueryRetry.Run(() => Session.Query<T>().FirstOrDefault());
         }
@@ -290,7 +290,7 @@ public class RavenDBStore<T>
 
         if (filter != null)
         {
-            return RavenQueryRetry.Run(() => session.Query<T>().FirstOrDefault(filter));
+            return RavenQueryRetry.Run(() => Expressions.RavenFilterRewriter.Apply(session.Query<T>(), filter).FirstOrDefault());
         }
 
         return RavenQueryRetry.Run(() => session.Query<T>().FirstOrDefault());
@@ -357,7 +357,7 @@ public class RavenDBStore<T>
         {
             if (filter != null)
             {
-                return RavenQueryRetry.Run(() => Session.Query<T>().Count(filter));
+                return RavenQueryRetry.Run(() => Expressions.RavenFilterRewriter.Apply(Session.Query<T>(), filter).Count());
             }
             return RavenQueryRetry.Run(() => Session.Query<T>().Count());
         }
@@ -366,7 +366,7 @@ public class RavenDBStore<T>
 
         if (filter != null)
         {
-            return RavenQueryRetry.Run(() => session.Query<T>().Count(filter));
+            return RavenQueryRetry.Run(() => Expressions.RavenFilterRewriter.Apply(session.Query<T>(), filter).Count());
         }
 
         return RavenQueryRetry.Run(() => session.Query<T>().Count());
@@ -390,7 +390,7 @@ public class RavenDBStore<T>
 
             if (filter != null)
             {
-                query = query.Where(filter);
+                query = Expressions.RavenFilterRewriter.Apply(query, filter);
             }
 
             if (orderBy?.Fields.Count > 0)
@@ -674,9 +674,7 @@ public class RavenDBStore<T>
             // such query ("Facet query must be executed against static index", measured live for every filter). By the
             // user's decision it takes this LINQ path, as several GROUP BY fields already did. The whole matching set is
             // loaded (no paging, no streaming) and aggregated in memory.
-            IQueryable<T> q = session.Query<T>();
-            if (filter != null)
-                q = q.Where(filter);
+            IQueryable<T> q = filter != null ? Expressions.RavenFilterRewriter.Apply(session.Query<T>(), filter) : session.Query<T>();
 
             var data = RavenQueryRetry.Run(() => q.ToList());
             return AggregateHelper.LinqAggregate(data, query);

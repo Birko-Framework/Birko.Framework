@@ -86,8 +86,10 @@ public abstract class TimeSpanCharContract
             ["OptSpan < 1 hour"] = x => x.OptSpan < OneHour,
             ["OptSpan != 1 hour"] = x => x.OptSpan != OneHour,
             ["{1h, 0, 5m}.Contains(Span)"] = x => SomeSpans.Contains(x.Span),
-            // A char compared with a char is compiled as an int comparison, which the parser refuses (TASK-860): TASK-1025.
             ["Initial == null"] = x => x.Initial == null,
+            // TASK-1025: a char equality is narrowed back from the compiler's int comparison; CharFilterContract covers the rest.
+            ["Initial == 'ž'"] = x => x.Initial == 'ž',
+            ["Initial == 't' (only 'T' is stored)"] = x => x.Initial == 't',
         };
 
     [Theory]
