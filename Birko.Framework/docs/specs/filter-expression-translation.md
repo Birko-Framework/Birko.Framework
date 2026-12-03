@@ -1,6 +1,6 @@
 ---
 area: filter-expression-translation
-generated-at: df80dcfaddecc16033186028c0c6e353616cb660
+generated-at: f698866d03c13bb5ecac6a4bf4fa90162ebee986
 generated-on: 2026-12-03
 sources:
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
@@ -63,6 +63,8 @@ shaped-by: [FEATURE-014]
 # task id; 1 task the state gate refuses has commits leading with its id. Earlier entries kept append-only.
 # 2026-12-03 (TASK-1025): a scoped regen; the evidence pass was NOT re-run, so the two keys below are carried
 # from before. TASK-1025 has no feature, so it adds no shaped-by entry.
+# 2026-12-03 (TASK-1053): a scoped regen; the evidence pass was NOT re-run, so the two keys below are carried
+# from before. TASK-1053 has no feature, so it adds no shaped-by entry.
 shaped-by-derived: true
 shaped-by-unresolved: 249
 # 2026-11-15 (TASK-917): SqlValueFragmentDialect gained SqlValueFragmentDialect_View.cs (CreateOrReplaceViewSql,
@@ -157,6 +159,37 @@ throws, the node SHALL be left unchanged rather than propagating the exception.
 - **When** `ExpressionNormalizer.Normalize(null)` is called
 - **Then** it returns `null`
 
+### Requirement: A lifted ordering of two values read from the row is guarded against null
+
+`NullOrderingFold` SHALL also rewrite a lifted `<`, `<=`, `>` or `>=` both of whose operands read the entity
+(`x.A > x.B`, `x.N > x.B`) into the same ordering behind a `!= null` test of each operand that can be null:
+`x.A != null && x.B != null && x.A > x.B`. That is what C# means by it, since a lifted ordering with a null operand is
+`false` (TASK-1053). An operand widened from a non-nullable type (`Convert(x.N, Int32?)`) SHALL NOT be guarded, because
+it is never null; an ordering against a value, and an ordering that is not lifted, SHALL be left as they are. Every
+translator that runs the fold receives the guarded form: MongoDB and its views, Cosmos DB, Elasticsearch and RavenDB.
+
+#### Scenario: MongoDB no longer matches the null rows
+
+- **Given** rows whose `A` / `B` are 5 / 3, 1 / 3, 3 / 3, 5 / null, null / 3 and null / null, and `x => x.A > x.B`
+- **When** it is read on MongoDB
+- **Then** only the 5 / 3 row is returned, and `!(x.A > x.B)` returns the other five. Before TASK-1053 MongoDB ranked
+  null below every value and returned 5 / null too (and missed it under the negation), for nullable ints, an int against
+  a nullable one and nullable chars alike (`tests/Shared/StoreContract/NullPairOrderingContract.cs`, all eleven backends)
+
+#### Scenario: Cosmos DB no longer matches two nulls
+
+- **Given** the same rows and `x => x.A >= x.B`
+- **When** it is read on Cosmos DB
+- **Then** the 5 / 3 and 3 / 3 rows are returned. Before TASK-1053 the null / null row matched too
+
+#### Scenario: Only an operand that can be null is guarded
+
+- **Given** `x => x.A > x.B`, `x => x.N > x.B` (`N` an `int`) and `x => x.A > 3`
+- **When** `NullOrderingFold.Rewrite` runs
+- **Then** the first gains two `!= null` tests, the second one (on `B`), and the third is returned by reference; each
+  rewritten filter selects the same rows as the original compiled delegate
+  (`tests/Birko.Data.Core.Tests/Task1053NullPairOrderingTests.cs`)
+
 ### Requirement: Desugaring boolean ternary and boolean null-coalescing
 
 `ExpressionNormalizer` SHALL rewrite a parameter-dependent `ConditionalExpression` of type `bool` into
@@ -220,7 +253,8 @@ whose operands is null — the null constant, or a subtree that does not read th
 `Constant(false)`, the value C# defines it as, and SHALL then reduce the boolean constants that leaves (`&&`, `||`,
 `!`, a conditional whose test became constant, and `==` / `!=` / `^` of two constants). `IsNullOrdering` SHALL NOT
 claim `==` / `!=` against null (an ordinary filter on the null rows), an ordering that is not lifted or is lifted to
-null, or an operand whose evaluation throws. A filter with no null ordering SHALL be returned by reference.
+null, or an operand whose evaluation throws. A filter with no null ordering and no ordering of two values read from
+the row (§ *A lifted ordering of two values read from the row is guarded against null*) SHALL be returned by reference.
 `MatchesNothing` SHALL be true only for a filter whose body is the constant `false`.
 
 It is the one producer of "which comparison is a null ordering": `PredicateScope` asks `IsNullOrdering` (TASK-865), and
@@ -241,7 +275,7 @@ translation*).
 
 #### Scenario: A filter with no null ordering is untouched
 
-- **Given** `x.Score == nul`, `x.Score != nul`, `x.Score > 3` or `x.Score > x.Score`
+- **Given** `x.Score == nul`, `x.Score != nul` or `x.Score > 3`
 - **When** the fold runs
 - **Then** the same lambda instance is returned
 
