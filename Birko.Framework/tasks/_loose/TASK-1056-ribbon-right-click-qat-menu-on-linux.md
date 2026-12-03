@@ -3,7 +3,7 @@ id: TASK-1056
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: todo
+status: verify
 priority: P2
 assignee: agent
 created: 2026-12-03
@@ -36,14 +36,31 @@ too.
 
 ## Acceptance criteria
 
-- [ ] Reproduced, red first: by dispatching the Linux order (mouse down, `contextmenu`, mouse up) on Windows, or on
+- [x] Reproduced, red first: by dispatching the Linux order (mouse down, `contextmenu`, mouse up) on Windows, or on
       Linux (WSL / a container), whichever shows it.
-- [ ] If it is the event order: the menu stays open after the release on every platform; Mac / Linux order covered by a
+- [x] If it is the event order: the menu stays open after the release on every platform; Mac / Linux order covered by a
       check that runs on Windows too.
-- [ ] If it is the runner: why, recorded, and the check made to run there.
+- [x] If it is the runner: why, recorded, and the check made to run there.
 - [ ] keyboard-check back in build-and-test's matrix, passing on the runner.
 
 ## Human test plan
 
 On a Mac (or Linux) with a mouse: in an app with a b-ribbon and a Quick Access Toolbar (the Playground's ribbon), right-click
 a command. The "Add to Quick Access Toolbar" menu must stay open; choosing it adds the command to the toolbar.
+
+## Outcome (2026-12-03)
+
+- **Cause, confirmed:** the Quick Access menu is an auto popover. Linux and macOS (Ctrl+click too) fire `contextmenu` on the
+  button going **down**, so `b-ribbon` opened the menu while the button was held; the release then completed a press that
+  had started outside the menu, and the browser light-dismissed it. Windows fires `contextmenu` after the release, so
+  nothing closed it there. A real bug for every Mac and Linux user with a mouse, not a CI artifact.
+- **Reproduced on Windows, red first:** keyboard-check plays the Linux order (a real right press, `contextmenu` with
+  `buttons: 2`, a real release; the browser's own later `contextmenu` held back): failed with the runner's exact symptom
+  (no menu, focus still on the command).
+- **Fix:** `contextmenu` carries `buttons`, non-zero exactly when a button is still held. Then the menu opens once that
+  button is released (`pointerup` / `pointercancel`, after the browser's own handling); with none held (Windows, the menu
+  key, Shift+F10) it opens at once, as before.
+- **Tests:** keyboard-check 265 / 265, three runs; full verify 0 failing; ribbon-a11y, ribbon-mixed, contextual-ribbon,
+  category-ribbon, rerender-leak pass. keyboard-check is back in build-and-test's matrix (21 checks); the runner confirms
+  it on the push.
+- Birko.Web branch `task/TASK-1056`; the Playground check is committed on merge.
