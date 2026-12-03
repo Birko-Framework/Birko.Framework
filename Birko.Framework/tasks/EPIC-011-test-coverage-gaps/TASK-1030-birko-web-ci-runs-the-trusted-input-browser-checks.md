@@ -3,7 +3,7 @@ id: TASK-1030
 parent: EPIC-011
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: in-progress
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P3
 assignee: unassigned
@@ -45,3 +45,20 @@ represent) into CI.
 ## Human test plan
 
 N/A — covered by automated checks.
+
+## Progress (2026-12-03)
+
+Done together with TASK-1055 and TASK-139 (the owner: "prepare it and we push it with the changes").
+
+- **The runner's missing pointer, reproduced and fixed here.** Launching Chrome with the pointer type set to none
+  reproduced pages.yml's measurement exactly: desktop → phone → desktop read fine, coarse, none. Declaring a fine
+  pointer at launch (`--blink-settings=primaryPointerType=4,…`) reads fine, coarse, fine. The Playground's shared
+  `launch-browser.mjs` now declares it; a machine with a mouse reports fine anyway.
+- **The job:** Birko.Web's build-and-test gains `browser-checks`, one job per check (26), each run once per push; a
+  manual run with `repeat` runs each that many times and writes "<check>: N of M runs failed" to the job summary.
+  device-fix-check is among them. Local only, each with its reason in the workflow: cross-engine-check (Firefox) and
+  webkit-check (WebKit) need browsers the job does not install; subpath-check is the Pages deploy's gate;
+  entry-points-check and verify.mjs already run in the playground job.
+- **Locally:** all 26 pass, once each, judged by exit code as the job judges them.
+- **Still to do:** the runner measurement, 20 runs of each (`workflow_dispatch`, `repeat: 20`) after the push. A
+  check that is not 20 / 20 there is either fixed or moved to the local-only list with its rate; the rates go here.

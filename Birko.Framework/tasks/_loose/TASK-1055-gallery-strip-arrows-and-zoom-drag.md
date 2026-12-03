@@ -3,7 +3,7 @@ id: TASK-1055
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: verify
+status: done
 priority: P1
 assignee: agent
 created: 2026-12-03
@@ -43,7 +43,7 @@ Generic behaviour, not shop-specific.
       while the pane has focus.
 - [x] Component checklist: tokens, shared sheet, i18n, the component table and Recent Updates in
       Birko.Web.Components/CLAUDE.md.
-- [ ] Signed off, merged and released; FlowerFurStudio told.
+- [x] Signed off (the owner, 2026-12-03), merged and released as v0.5.16; FlowerFurStudio told.
 
 ## Human test plan
 

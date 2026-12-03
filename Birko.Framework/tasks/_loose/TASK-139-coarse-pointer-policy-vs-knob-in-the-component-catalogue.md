@@ -5,7 +5,7 @@ id: TASK-139
 # convention as TASK-059, TASK-106 and TASK-127.
 parent: null
 feature: null
-status: todo
+status: done
 priority: P2
 assignee: human
 created: 2026-08-04
@@ -114,16 +114,47 @@ the floor has to hold either way.
 
 ## Acceptance
 
-- [ ] One option chosen, with the reasoning recorded here — including why the rejected ones were rejected,
+- [x] One option chosen, with the reasoning recorded here — including why the rejected ones were rejected,
       so this is not re-proposed from first principles (the failure mode CLAUDE.md names for `b-button`'s
       `type` default).
-- [ ] The chosen convention written into `Birko.Web.Components/CLAUDE.md` § Conventions, so it applies to
+- [x] The chosen convention written into `Birko.Web.Components/CLAUDE.md` § Conventions, so it applies to
       the next component rather than to these two.
-- [ ] `b-button`'s and `b-segmented`'s comments reconciled — whichever way it goes, they must not keep
+- [x] `b-button`'s and `b-segmented`'s comments reconciled — whichever way it goes, they must not keep
       contradicting each other with neither citing the other.
-- [ ] If option 1 or 3: the knobs added and the framework-side coarse-pointer checks in
+- [x] If option 1 or 3: the knobs added and the framework-side coarse-pointer checks in
       `Birko.Web.Playground/device-fix-check.mjs` (§ 6) extended to cover the override path, not just the
       default.
+
+## Decision (the owner, 2026-12-03)
+
+Asked to choose for b-segmented, the owner asked for **a general rule** instead. Measured first: the catalogue held two
+kinds of coarse-pointer rule. Six are platform repairs (the iOS 16px focus-zoom floor in the shared input sheet,
+b-tag-input, b-multi-select, b-markdown-editor; b-date-picker's native width), which nobody disputes. Five are tap-target
+floors at 44px with no way out: b-segmented, b-rating's stars, b-qty-stepper's buttons, the shared `.round-btn`
+(carousel and gallery arrows) and the time stepper's buttons. b-button alone has none, by the 2026-12-01 decision.
+
+**The rule, chosen:** under a coarse pointer a component may repair a platform defect unconditionally, and may floor
+its own tap targets, always through **one shared token, `--b-touch-target`**. Unset, each floor is exactly what it was
+(no consumer changes); a value raises it; `0px`, on `:root` or on one component, gives back the component's desktop
+size, never less. b-button stays the exception: its size is the app's call through `--b-button-padding-y`.
+
+Rejected, and why: **per-component tokens** (option 1 as written) are more names for an app to find for one decision;
+**dropping the floors** (option 2, b-button's way everywhere) re-opens the too-small-target defect for every consumer
+that does not know to opt in, Reps included, where it was reported; **flooring b-button too** (option 3) would reopen a
+decided call. A one-token rule keeps option 1's default and gives every floor the escape it lacked.
+
+## Outcome (2026-12-03)
+
+- Birko.Web `45806ca` (on the TASK-1055 branch, released together as v0.5.16): the five floors read the token. Two
+  needed `max(<desktop size>, …)` because their desktop size is not zero (b-qty-stepper's buttons, the time stepper's);
+  device-fix-check caught both declining to less than the desktop size. b-segmented's raised label follows the token
+  too (`clamp()`), so declining it gives back the 11.4px desktop label.
+- The rule is in Birko.Web.Components/CLAUDE.md § Critical rules (Touch sizing) and item 12 of the new-component
+  checklist; README documents the token. b-button's and b-segmented's notes cite each other's side of the rule, and
+  b-button's example is Reps' measured padding rule (the old one reached 38.9px, not 44).
+- device-fix-check § 6b: each floor on a fine pointer, then coarse unset, at 48px, declined on `:root` and on the
+  component alone (25 checks), 340 / 340. Full verify 0 failing; keyboard, a11y-name, rerender-leak, locale checks pass.
+- Signed off by the owner on 2026-12-03.
 
 ## Provenance
 
