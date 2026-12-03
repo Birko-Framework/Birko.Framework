@@ -3,7 +3,7 @@ id: TASK-1057
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: verify
+status: done
 priority: P1
 assignee: agent
 created: 2026-12-03
@@ -36,7 +36,7 @@ every default unchanged.
       too the dots stay, so a keyboard can always move it (off-screen slides are inert; the owner's call).
 - [x] Arrows beside the viewport: the owner chose **both** an `arrows="beside"` option and a style hook (2026-12-03).
 - [x] Component checklist: shared sheet, tokens, i18n (en, sk, cs), the component table and Recent Updates.
-- [ ] Signed off, merged and released; FlowerFurStudio told.
+- [x] Signed off (the owner, 2026-12-03, after trying it in the Playground), released as v0.5.17; FlowerFurStudio told.
 
 ## Human test plan
 
