@@ -3,7 +3,7 @@ id: TASK-1059
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: verify
+status: done
 priority: P2
 assignee: agent
 created: 2026-12-03
@@ -52,3 +52,4 @@ N/A — covered by tests over a real TestServer.
 - Found writing the test: registration accepts an unknown grant type (201), consistent with extension grants being
   allowed; not a defect, recorded in the test.
 - Docs: the project's CLAUDE.md and README.
+- Signed off by the user on 2026-12-03.
