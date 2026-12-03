@@ -3,7 +3,7 @@ id: TASK-1058
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: verify
+status: done
 priority: P3
 assignee: agent
 created: 2026-12-03
@@ -57,3 +57,4 @@ N/A — covered by automated checks.
 - **Not this task, filed:** the rows page's Undo focus (TASK-989) is intermittently wrong at normal speed, with or without
   this change: the committed version failed it in 3 of 3 runs on a busy machine (focus on the restored row's Edit button,
   or a cascade from the toast), and the changed one in 3 of 8. [[TASK-1060]].
+- Signed off by the user on 2026-12-03.
