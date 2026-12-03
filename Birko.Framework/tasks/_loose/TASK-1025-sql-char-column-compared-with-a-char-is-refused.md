@@ -3,7 +3,7 @@ id: TASK-1025
 parent: null
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: verify
+status: done
 # blocked: <reason> — set by /tasks block, never by hand; status stays as it is; /tasks unblock removes it
 priority: P2
 # assignee — one of: agent (default), unassigned, human, or an installed agent type's name; ai is read as agent, never written
@@ -109,3 +109,5 @@ N/A — fully covered by automated tests.
   same way on unchanged `main` (3 of 3 runs, a clean worktree), so it is not this change; it passed in CI yesterday.
 - **Found on the way:** MongoDB matches a null row in a two-column ordering ([[TASK-1053]]); RavenDB string equality
   ignores case ([[TASK-1054]]).
+
+- Signed off by the user on 2026-12-03 (no visible surface; covered by the 11-backend contract).
