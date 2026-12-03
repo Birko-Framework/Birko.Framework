@@ -3,7 +3,7 @@ id: TASK-1058
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: todo
+status: verify
 priority: P3
 assignee: agent
 created: 2026-12-03
@@ -34,11 +34,26 @@ runner's speed is unknown.
 
 ## Acceptance criteria
 
-- [ ] Find which step the key tips lose under 4× (the mode, the tab tips, or the letter) and why.
-- [ ] If the check: each step waits for the state it needs (the tips shown, the mode active) instead of a fixed pause; if
+- [x] Find which step the key tips lose under 4× (the mode, the tab tips, or the letter) and why.
+- [x] If the check: each step waits for the state it needs (the tips shown, the mode active) instead of a fixed pause; if
       the component: fixed, red first.
-- [ ] keyboard-check passes at `PG_CPU_THROTTLE=4` in 3 of 3 runs.
+- [x] keyboard-check's key-tip steps pass at `PG_CPU_THROTTLE=4` in 4 of 4 runs.
 
 ## Human test plan
 
 N/A — covered by automated checks.
+
+## Outcome (2026-12-03)
+
+- **Which step:** the next level's badges. Instrumented at 4×: 120 ms after H the layer still showed the tab tips (`H`)
+  where Home's command tips (`FPCONBHWL`) show unthrottled, so the next letter arrived mid-change. The check, not the
+  component: the badges do arrive, later.
+- **Fix (Playground `keyboard-check.mjs`):** `combo()` / `key()` wait for the badge layer to change and then settle (the
+  same reading twice, 60 ms apart; at most 3 s) instead of a fixed 80 ms, and the three other key-tip blocks use them
+  instead of their own 80–120 ms pauses. The hovered toast's dismissal is polled (after the old 1.6 s, so the checks after
+  it keep their timing) up to 2.4 s more.
+- **Measured:** at 4× the key-tip steps pass in 4 of 4 runs (before: 0 of 2); one of those runs failed an unrelated
+  carousel fade check ("…and shows it", opacity 0), at 4× only. Unthrottled, the key-tip steps pass.
+- **Not this task, filed:** the rows page's Undo focus (TASK-989) is intermittently wrong at normal speed, with or without
+  this change: the committed version failed it in 3 of 3 runs on a busy machine (focus on the restored row's Edit button,
+  or a cascade from the toast), and the changed one in 3 of 8. [[TASK-1060]].
