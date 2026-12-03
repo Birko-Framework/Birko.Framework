@@ -74,4 +74,19 @@ On the Playground's gallery (or FlowerFurStudio's product page) with a mouse:
   pane name, a click vs a drag, cursor, no selection, arrow keys, Enter / Space); `device-fix-check` 3 new checks with a
   real mouse (strip button, click to magnify, drag 60x40px exactly), 313 / 313. Full `verify.mjs` 0 failing;
   locale-keys, a11y-name, rerender-leak, keyboard, i18n-gaps all pass. Birko.Web.Components typechecks.
-- Birko.Web branch `task/TASK-1055` (`a700ab9`); the Playground changes are committed on merge.
+- **Human test (2026-12-03), run by the agent in the user's Chrome at the user's request, real mouse and keys:** steps
+  1, 3 and 4 passed (the strip, the zoom, the keyboard), and it found two defects the headless smoke had missed, each
+  fixed red first (`7385aa4`):
+  - the strip's buttons measured the fit on the strip they narrow, so once shown they stayed when every thumbnail fit
+    the row; narrowed to dots, the first dot was clipped out of reach. Now measured on the row, and the dot row uses
+    `safe center`. Checks: thumbnails that fit the row but not the row less the buttons; an overflowing dot row's first dot.
+  - the arrow keys scrolled smoothly, so the next key cancelled the last: a quick `→ ↓` moved only down. Now an instant
+    step per key; checked by reading the position at once (headless does not animate a smooth scroll, so a wait hid it).
+  - One apparent defect was not one: a click on `›` once showed the main photo change, but the event log showed focus on
+    a button the agent had not clicked (someone else was using the tab); repeated real clicks never changed the photo.
+  - Step 5 (touch) cannot be done by hand in that tool, so `device-fix-check` drives real touch on an emulated phone:
+    a finger swipes the strip, and a sideways finger pans the magnified zoom (a mostly vertical swipe moved nothing, the
+    same on main: on a tall phone the photo has no vertical room and Chrome locks a touch scroll to its main axis).
+- Final: `gallery-smoke` 70 / 70, `device-fix-check` 315 / 315 (real mouse and touch), full `verify.mjs` 0 failing.
+- Birko.Web branch `task/TASK-1055` (`a700ab9`, `7385aa4`); the Playground changes (tests, ten photos in its gallery
+  demo so the strip overflows) are committed on merge.
