@@ -161,9 +161,8 @@ public abstract class CharFilterContract
             ["Letter > 'Z'"] = x => x.Letter > 'Z',
             ["Letter >= 'e'"] = x => x.Letter >= 'e',
             ["Opt < 'b'"] = x => x.Opt < 'b',
-            // Non-null rows only: MongoDB ranks a null below every value, so a two-column ordering over a null row is a
-            // separate defect of its own (not a char one), filed apart.
-            ["Opt != null && Letter > Opt"] = x => x.Opt != null && x.Letter > x.Opt,
+            // Over every row, the null one included: MongoDB matched it until TASK-1053 guarded a two-column ordering.
+            ["Letter > Opt"] = x => x.Letter > x.Opt,
         };
 
     public static IEnumerable<object[]> OrderingNames() => Orderings.Keys.Select(k => new object[] { k });

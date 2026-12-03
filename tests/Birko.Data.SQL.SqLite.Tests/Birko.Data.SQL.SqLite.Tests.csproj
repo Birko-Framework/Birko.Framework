@@ -39,6 +39,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\StoreContract\UpdateMissContract.cs" Link="Shared\UpdateMissContract.cs" />
+    <Compile Include="..\Shared\StoreContract\NullPairOrderingContract.cs" Link="Shared\NullPairOrderingContract.cs" />
     <Compile Include="..\Shared\StoreContract\CharFilterContract.cs" Link="Shared\CharFilterContract.cs" />
     <Compile Include="..\Shared\StoreContract\AggregateEdgeContract.cs" Link="Shared\AggregateEdgeContract.cs" />
     <Compile Include="..\Shared\StoreContract\AggregateStringOrderContract.cs" Link="Shared\AggregateStringOrderContract.cs" />

@@ -3,7 +3,7 @@ id: TASK-1030
 parent: EPIC-011
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: in-progress
+status: done
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
 priority: P3
 assignee: unassigned
@@ -39,8 +39,8 @@ represent) into CI.
 
 ## Acceptance criteria
 
-- [ ] Each Playground check is either in Birko.Web's CI or listed in the workflow file as local-only, with its reason.
-- [ ] The flake rate of each check added is measured on the runner and recorded here.
+- [x] Each Playground check is either in Birko.Web's CI or listed in the workflow file as local-only, with its reason.
+- [x] The flake rate of each check added is measured on the runner and recorded here.
 
 ## Human test plan
 
@@ -79,3 +79,4 @@ deterministic, none a flake.
 Birko.Web dc0f928 moves the six to the local-only list with these reasons, so main goes green with 20 checks in CI. The
 fine-pointer declaration (Playground 4425944) is confirmed on the runner: device-fix-check passed 20 of 20 there.
 Still open: confirm the next push's CI green on 20 checks; then done.
+- Confirmed: the push of dc0f928 ran green, 22 of 22 jobs (run 47130702082), 20 browser checks in CI. Done.

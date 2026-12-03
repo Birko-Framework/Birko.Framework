@@ -59,7 +59,8 @@ public class NullOrderingFoldTests
         ("Score > five", x => x.Score > Five),
         ("Score > 3", x => x.Score > 3),
         ("A > 3 && Flag", x => x.A > 3 && x.Flag),
-        ("Score > Score", x => x.Score > x.Score),
+        // Not "Score > Score": since TASK-1053 an ordering of two nullable values read from the row is guarded
+        // (Task1053NullPairOrderingTests), so it is no longer returned by reference.
     }.Select(c => new object[] { c.Item1, c.Item2 });
 
     [Theory]

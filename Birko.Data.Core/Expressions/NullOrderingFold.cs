@@ -75,6 +75,49 @@ namespace Birko.Data.Expressions
             return IsNull(ordering.Left) || IsNull(ordering.Right);
         }
 
+        /// <summary>
+        /// TASK-1053 — a lifted ordering of two values read from the row (<c>x.A &gt; x.B</c>, <c>x.N &gt; x.B</c>) with each
+        /// operand that can be null guarded: <c>x.A != null &amp;&amp; x.B != null &amp;&amp; x.A &gt; x.B</c>. That is what C# means
+        /// by it (a lifted ordering with a null operand is false), stated so a backend whose own null semantics differ cannot
+        /// get it wrong. Measured live before: MongoDB ranks null below every value, so <c>x.A &gt; x.B</c> matched the rows whose
+        /// <c>B</c> is null (and <c>!(x.A &gt; x.B)</c> missed them), for nullable ints and chars alike; Cosmos DB's <c>&gt;=</c> /
+        /// <c>&lt;=</c> matched a row where both are null. Null when <paramref name="ordering"/> is no such ordering. An ordering
+        /// against a value is left alone: every backend answers it as C# does, and a guard on it would only add a term.
+        /// An operand widened from a non-nullable type (<c>Convert(x.N, Int32?)</c>) is never null, so it gets no guard.
+        /// </summary>
+        private static Expression? GuardedRowOrdering(BinaryExpression ordering)
+        {
+            if (ordering.NodeType is not (ExpressionType.LessThan or ExpressionType.LessThanOrEqual
+                    or ExpressionType.GreaterThan or ExpressionType.GreaterThanOrEqual))
+            {
+                return null;
+            }
+            if (!ordering.IsLifted || ordering.IsLiftedToNull) return null;
+            if (!ReferencesParameter(ordering.Left) || !ReferencesParameter(ordering.Right)) return null;
+
+            Expression result = ordering;
+            foreach (var operand in new[] { ordering.Right, ordering.Left })
+            {
+                if (!CanBeNull(operand)) continue;
+                var hasValue = Expression.NotEqual(operand, Expression.Constant(null, operand.Type));
+                result = Expression.AndAlso(hasValue, result);
+            }
+            return ReferenceEquals(result, ordering) ? null : result;
+        }
+
+        /// <summary>A nullable operand that is not a non-nullable value widened to its nullable type.</summary>
+        private static bool CanBeNull(Expression operand)
+        {
+            if (Nullable.GetUnderlyingType(operand.Type) == null) return false;
+            var inner = operand;
+            while (inner is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } convert)
+            {
+                if (Nullable.GetUnderlyingType(convert.Operand.Type) == null && convert.Operand.Type.IsValueType) return false;
+                inner = convert.Operand;
+            }
+            return true;
+        }
+
         private static bool IsNull(Expression operand)
         {
             var unwrapped = SpanContains.UnwrapConvert(operand);
@@ -127,6 +170,7 @@ namespace Birko.Data.Expressions
             protected override Expression VisitBinary(BinaryExpression node)
             {
                 if (IsNullOrdering(node)) return Expression.Constant(false);
+                if (GuardedRowOrdering(node) is { } guarded) return guarded;
 
                 var visited = base.VisitBinary(node);
                 if (ReferenceEquals(visited, node) || visited is not BinaryExpression binary || binary.Type != typeof(bool))

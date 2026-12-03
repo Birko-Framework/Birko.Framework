@@ -296,6 +296,11 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### An ordering of two nullable columns matches no null row on MongoDB and Cosmos DB (2026-12-03)
+[[TASK-1053]], found by TASK-1025. In C#, `x.A > x.B` is false when either is null. MongoDB ranks null below every value,
+so it matched the rows whose `B` is null (and `!(x.A > x.B)` missed them), for ints and chars alike; Cosmos DB's `>=` /
+`<=` matched a row where both are null. `NullOrderingFold` (TASK-867) now guards each operand that can be null
+(`x.A != null && x.B != null && x.A > x.B`) before the filter reaches MongoDB, Cosmos DB, Elasticsearch or RavenDB.
 ### A filter comparing a char answers what C# answers on every backend (2026-12-03)
 [[TASK-1025]], the user's decisions. C# compiles `x.Letter == 'h'` as an int comparison: SQL refused it, and Elasticsearch,
 RavenDB and Cosmos DB matched nothing (`!= 'h'` every row), with no error. `CharComparison` (Birko.Data.Core) narrows an
