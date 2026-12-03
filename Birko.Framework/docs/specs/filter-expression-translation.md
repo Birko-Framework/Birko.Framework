@@ -1,6 +1,6 @@
 ---
 area: filter-expression-translation
-generated-at: f698866d03c13bb5ecac6a4bf4fa90162ebee986
+generated-at: e8e99d223537ec8a828a3b15529636c9e785abb0
 generated-on: 2026-12-03
 sources:
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
@@ -65,6 +65,8 @@ shaped-by: [FEATURE-014]
 # from before. TASK-1025 has no feature, so it adds no shaped-by entry.
 # 2026-12-03 (TASK-1053): a scoped regen; the evidence pass was NOT re-run, so the two keys below are carried
 # from before. TASK-1053 has no feature, so it adds no shaped-by entry.
+# 2026-12-03 (TASK-1054): a scoped regen; the evidence pass was NOT re-run, so the two keys below are carried
+# from before. TASK-1054 has no feature, so it adds no shaped-by entry.
 shaped-by-derived: true
 shaped-by-unresolved: 249
 # 2026-11-15 (TASK-917): SqlValueFragmentDialect gained SqlValueFragmentDialect_View.cs (CreateOrReplaceViewSql,
@@ -993,8 +995,8 @@ provider rejects a spelling every other backend accepts:
   the destructive guards cannot disagree about what "explicitly everything" means.
 
 After the normalizer it SHALL refuse a `char` ordering (`CharComparison.RequireNoOrdering`), and every RavenDB query
-SHALL take the rewritten filter through `RavenFilterRewriter.Apply`, which runs it exact when it reads a `char`
-(§ *A char comparison answers what C# answers*, TASK-1025).
+SHALL take the rewritten filter through `RavenFilterRewriter.Apply`, which runs every filter with exact matching
+(§ *RavenDB compares a string exactly*, TASK-1054; before, only a filter that read a `char`, TASK-1025).
 
 It SHALL NOT rewrite `x.CollectionMember.Contains(constValue)`, which is the opposite direction of
 membership and already translates, nor `string.Contains`, which RavenDB refuses deliberately with
@@ -1282,6 +1284,22 @@ exception and no log entry. An operand `RenderValueFragment` cannot express SHAL
 - **Given** an `In` condition with three values and `IsField = false`
 - **When** `BuildInClause` runs
 - **Then** the SQL is `Name IN (@WHEREName0_n, @WHEREName1_n, @WHEREName2_n)` with one bound parameter per element
+
+### Requirement: RavenDB compares a string exactly
+
+`RavenFilterRewriter.Apply`, the one place a RavenDB query takes a filter, SHALL run every filter with RavenDB's exact
+matching (`Where(filter, exact: true)`), so `==`, `!=` and a list's `Contains` on a string answer what C# answers, as
+on every other backend (TASK-1054, the user's decision). RavenDB compares text ignoring case unless asked; accents and a
+trailing space were already compared exactly. A case-insensitive match is therefore not expressible on RavenDB, as on
+SQL (§ *SQL string equality and IN compare ordinally*); `ToLower()` is a recorded RavenDB refusal.
+
+#### Scenario: A string equality does not match the other case
+
+- **Given** documents whose `Code` is `abc`, `ABC`, `abc `, `cafe`, `café` and `CAFÉ`, and `x => x.Code == "abc"`
+- **When** it is read on RavenDB
+- **Then** only `abc` is returned, `x.Code != "abc"` returns the other five, and `{"abc"}.Contains(x.Code)` only `abc`.
+  Before TASK-1054 RavenDB returned `ABC` with `abc` and left it out of the `!=`
+  (`tests/Shared/StoreContract/StringExactContract.cs`, all eleven backends)
 
 ### Requirement: SQL string equality and IN compare ordinally
 
@@ -1577,8 +1595,7 @@ the normalizer (TASK-1025).
 
 A narrowed equality SHALL match the **exact** character on every backend (the user's decision): SQL through TASK-873's
 ordinal equality (`MarkOrdinalText` treats a `char` as a `string`), RavenDB through `RavenFilterRewriter.Apply`, which
-runs a filter that reads a `char` member with `exact: true` (any string comparison in that filter is then exact too), and
-Elasticsearch and Cosmos DB as they compare the stored text already.
+runs every filter with `exact: true` (TASK-1054), and Elasticsearch and Cosmos DB as they compare the stored text already.
 
 An **ordering** of a widened `char` (`<`, `<=`, `>`, `>=`) SHALL be left widened by the normalizer and refused with
 `NotSupportedException` naming the char (`CharComparison.RefuseOrdering` / `RequireNoOrdering`) on the backends that

@@ -3,7 +3,7 @@ id: TASK-1056
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: verify
+status: done
 priority: P2
 assignee: agent
 created: 2026-12-03
@@ -64,3 +64,5 @@ a command. The "Add to Quick Access Toolbar" menu must stay open; choosing it ad
   category-ribbon, rerender-leak pass. keyboard-check is back in build-and-test's matrix (21 checks); the runner confirms
   it on the push.
 - Birko.Web branch `task/TASK-1056`; the Playground check is committed on merge.
+
+- Signed off by the user on 2026-12-03.

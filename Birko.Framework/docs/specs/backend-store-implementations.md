@@ -1,6 +1,6 @@
 ---
 area: backend-store-implementations
-generated-at: df80dcfaddecc16033186028c0c6e353616cb660
+generated-at: e8e99d223537ec8a828a3b15529636c9e785abb0
 generated-on: 2026-12-03
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
@@ -151,6 +151,8 @@ shaped-by: [FEATURE-014]
 # task id; 2 tasks the state gate refuses have commits leading with their id. Earlier entries kept append-only.
 # 2026-12-03 (TASK-1025): a scoped regen; the evidence pass was NOT re-run, so the two keys below are carried
 # from before. TASK-1025 has no feature, so it adds no shaped-by entry.
+# 2026-12-03 (TASK-1054): a scoped regen; the evidence pass was NOT re-run, so the two keys below are carried
+# from before. TASK-1054 has no feature, so it adds no shaped-by entry.
 shaped-by-derived: true
 shaped-by-unresolved: 252
 ---
@@ -811,9 +813,9 @@ RavenDB matched every non-null `Score`, Cosmos DB missed rows under `!`, measure
 (`CharComparison.Narrow`) and refuse a char ordering (`CharComparison.RequireNoOrdering`) with `NotSupportedException`
 before any request. Every RavenDB query that takes a filter — `ReadFirst`, `Count`, the filtered read, the aggregate's
 read in `RavenDBStore` and `AsyncRavenDBStore`, and `RavenDBIndexManager`'s index query and count — SHALL apply it
-through `RavenFilterRewriter.Apply`, the one place a RavenDB query takes a filter, which runs a filter that reads a `char`
-member with exact matching (TASK-1025; the rule itself is in filter-expression-translation, § *A char comparison answers
-what C# answers*).
+through `RavenFilterRewriter.Apply`, the one place a RavenDB query takes a filter, which runs every filter with exact
+matching (TASK-1054; before, only a filter that read a `char`, TASK-1025; the rule is in filter-expression-translation,
+§ *RavenDB compares a string exactly*).
 
 #### Scenario: A char equality on Cosmos DB
 

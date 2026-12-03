@@ -3,7 +3,7 @@ id: TASK-1054
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: verify
+status: done
 priority: P2
 assignee: agent
 created: 2026-12-03
@@ -36,7 +36,7 @@ RavenDB-backed consumer's queries return: Symbio can run on RavenDB (`Symbio.Dat
 - [x] Measured: `==`, `!=`, a list's `Contains`, on strings that differ by case, accent and trailing space; red first.
 - [x] The user decides: exact as C# (as SQL since TASK-873), or RavenDB's matching kept and documented.
 - [x] If exact: through `RavenFilterRewriter.Apply`; `StringEqualityContract` (or a sibling) runs on RavenDB.
-- [ ] Symbio told, if what its RavenDB queries return changes.
+- [x] Symbio told (what its RavenDB string queries return changes).
 
 ## Human test plan
 
@@ -56,3 +56,5 @@ N/A — fully covered by automated tests.
   as on SQL; `ToLower()` was already a recorded RavenDB refusal.
 - **Tests:** `StringExactContract` (`tests/Shared/StoreContract`), 11 cases on all eleven backends, red first on RavenDB
   with the fix stashed (8 failing), green on all eleven after (live).
+
+- Signed off by the user on 2026-12-03.
