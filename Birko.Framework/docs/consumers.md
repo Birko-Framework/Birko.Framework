@@ -81,7 +81,8 @@ Cross-cutting infrastructure: security, messaging, caching, telemetry.
 | Birko.EventBus.Outbox | Transactional outbox pattern |
 | Birko.Messaging | Email, SMS, Push, templates |
 | Birko.Storage | File/blob storage abstraction |
-| Birko.Telemetry | Metrics, tracing, correlation |
+| Birko.Telemetry | Store metrics and tracing |
+| Birko.Telemetry.AspNetCore | Correlation-ID middleware (`AddBirkoTelemetry`, `UseBirkoCorrelationId`) |
 | Birko.Health | Health check framework |
 | Birko.Health.Data | Database health checks |
 | + shared | Data.Tenant, Serialization, Helpers |

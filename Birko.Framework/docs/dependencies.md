@@ -277,6 +277,7 @@ Only 4 projitems-level import chains exist:
 | Project | Dependencies |
 |---------|-------------|
 | **Birko.Telemetry** | Birko.Data.Core, Birko.Data.Stores |
+| **Birko.Telemetry.AspNetCore** | Birko.Telemetry; Microsoft.AspNetCore.App (consumer-supplied) |
 | **Birko.Telemetry.OpenTelemetry** | Birko.Telemetry |
 
 ## Health

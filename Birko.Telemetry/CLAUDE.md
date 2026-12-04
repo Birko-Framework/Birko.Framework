@@ -24,10 +24,11 @@ Thin instrumentation layer over .NET built-in telemetry APIs (`System.Diagnostic
 - **AsyncInstrumentedStoreWrapper.cs** — Wraps `IAsyncStore<T>`
 - **AsyncInstrumentedBulkStoreWrapper.cs** — Extends above, wraps `IAsyncBulkStore<T>`
 
-### ASP.NET Core
-- **BirkoTelemetryOptions.cs** — Options: `EnableCorrelationId`, `CorrelationIdHeaderName`
-- **CorrelationIdMiddleware.cs** — Reads/generates `X-Correlation-Id`, sets Activity baggage, echoes in response
-- **TelemetryServiceExtensions.cs** — `AddBirkoTelemetry()` and `UseBirkoCorrelationId()` extensions
+### ASP.NET Core — not here
+The correlation-ID middleware, `BirkoTelemetryOptions`, `AddBirkoTelemetry()` and `UseBirkoCorrelationId()` moved to
+`Birko.Telemetry.AspNetCore` (TASK-1062, same namespace), so this project compiles without `Microsoft.AspNetCore.App`
+(DraCode's data library is shared with a single-file CLI). Keep it that way: `tests/Birko.Telemetry.Tests` has no ASP.NET
+Core reference, so an ASP.NET type added here fails its build.
 
 ### Extensions
 - **StoreInstrumentationExtensions.cs** — Fluent `.WithInstrumentation()`, `.WithBulkInstrumentation()`, `.WithAsyncInstrumentation()`, `.WithAsyncBulkInstrumentation()`
@@ -35,7 +36,6 @@ Thin instrumentation layer over .NET built-in telemetry APIs (`System.Diagnostic
 ## Dependencies
 - Birko.Data.Core (AbstractModel)
 - Birko.Data.Stores (IStore, IAsyncStore, IBulkStore, IAsyncBulkStore, IStoreWrapper, StoreDataDelegate, OrderBy)
-- Microsoft.AspNetCore.Http (FrameworkReference)
 - System.Diagnostics.DiagnosticSource (BCL built-in)
 
 ## Maintenance

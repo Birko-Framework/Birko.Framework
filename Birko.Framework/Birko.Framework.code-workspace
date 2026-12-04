@@ -1,4 +1,4 @@
-﻿{
+{
 	"folders": [
 		{
 			"name": "AI / Birko.AI",
@@ -701,6 +701,10 @@
 			"path": "../Birko.Telemetry"
 		},
 		{
+			"name": "Telemetry / Birko.Telemetry.AspNetCore",
+			"path": "../Birko.Telemetry.AspNetCore"
+		},
+		{
 			"name": "Telemetry / Birko.Telemetry.OpenTelemetry",
 			"path": "../Birko.Telemetry.OpenTelemetry"
 		},
@@ -1351,6 +1355,10 @@
 		{
 			"name": "Tests / Birko.Structures.Tests",
 			"path": "../tests/Birko.Structures.Tests"
+		},
+		{
+			"name": "Tests / Birko.Telemetry.AspNetCore.Tests",
+			"path": "../tests/Birko.Telemetry.AspNetCore.Tests"
 		},
 		{
 			"name": "Tests / Birko.Telemetry.OpenTelemetry.Tests",

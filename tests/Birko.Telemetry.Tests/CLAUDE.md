@@ -5,7 +5,7 @@
 <!-- /spec-links -->
 
 ## Overview
-Unit tests for Birko.Telemetry — verifies metrics, tracing, store wrappers, and middleware.
+Unit tests for Birko.Telemetry — verifies metrics, tracing and store wrappers. The middleware tests are in `Birko.Telemetry.AspNetCore.Tests`.
 
 ## Project Location
 `tests/Birko.Telemetry.Tests/` — .csproj (net10.0, xUnit + FluentAssertions)
@@ -15,13 +15,12 @@ Unit tests for Birko.Telemetry — verifies metrics, tracing, store wrappers, an
 - **StoreInstrumentationTests.cs** — MeterListener-based metric verification, Activity creation
 - **InstrumentedStoreWrapperTests.cs** — Sync store wrapper delegation and metrics
 - **AsyncInstrumentedStoreWrapperTests.cs** — Async store wrapper delegation and metrics
-- **CorrelationIdMiddlewareTests.cs** — HTTP middleware behavior
 
 ## Dependencies
 - Birko.Data.Core (.projitems)
 - Birko.Data.Stores (.projitems)
 - Birko.Telemetry (.projitems)
-- Microsoft.AspNetCore.App (FrameworkReference)
+- Microsoft.Extensions.DependencyInjection.Abstractions (Birko.Data.Localization needs it). **No `Microsoft.AspNetCore.App`, on purpose** (TASK-1062): the build proves Birko.Telemetry needs no ASP.NET Core.
 
 ## Maintenance
 When adding new telemetry features, add corresponding tests here.

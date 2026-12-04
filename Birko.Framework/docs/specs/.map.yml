@@ -965,6 +965,7 @@ ignore:
   - "../Birko.Messaging*/**"
   - "../Birko.Localization.Data/**"
   - "../Birko.Telemetry/**"
+  - "../Birko.Telemetry.AspNetCore/**"
   # per-backend bodies with no cross-backend contract of their own
   - "../Birko.Data.EventSourcing.SQL/**"
   - "../Birko.Data.EventSourcing.ElasticSearch/**"

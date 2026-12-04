@@ -297,7 +297,8 @@ A modular .NET framework providing data access, communication, AI, and model inf
 | Birko.Messaging.Razor | Razor template engine (RazorLight-based, .cshtml templates) |
 | Birko.Storage | File/blob storage abstraction (local filesystem) |
 | Birko.Storage.AzureBlob | Azure Blob Storage (REST API, OAuth2, SAS) |
-| Birko.Telemetry | Store instrumentation (metrics, tracing), correlation ID middleware |
+| Birko.Telemetry | Store instrumentation (metrics, tracing) |
+| Birko.Telemetry.AspNetCore | Correlation ID middleware (ASP.NET Core) |
 | Birko.Telemetry.OpenTelemetry | OpenTelemetry SDK integration (OTLP, Console exporters) |
 | Birko.Logging.File | Size-rolling file `ILoggerProvider` (`AddBirkoRollingFile`; one file, generations kept, never throws into the host) |
 | Birko.CQRS | Command/Query (ICommand, IQuery, IRequestHandler, IPipelineBehavior, IMediator) |
@@ -341,7 +342,8 @@ A modular .NET framework providing data access, communication, AI, and model inf
 | Birko.Security.AspNetCore.Tests | ASP.NET Core security integration tests (JWT, permissions, tenants) |
 | Birko.Storage.Tests | File storage tests (core types, LocalFileStorage, extensions) |
 | Birko.Messaging.Tests | Messaging tests (core types, email, templates) |
-| Birko.Telemetry.Tests | Telemetry tests (conventions, store wrappers, metrics, middleware) |
+| Birko.Telemetry.Tests | Telemetry tests (conventions, store wrappers, metrics), built without ASP.NET Core |
+| Birko.Telemetry.AspNetCore.Tests | Correlation ID middleware and its registration |
 | Birko.Security.BCrypt.Tests | BCrypt password hashing tests |
 | Birko.Security.Vault.Tests | Vault secret provider tests |
 | Birko.Security.AzureKeyVault.Tests | Azure Key Vault secret provider tests |

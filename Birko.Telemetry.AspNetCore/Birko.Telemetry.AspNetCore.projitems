@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+    <HasSharedItems>true</HasSharedItems>
+    <SharedGUID>d6cf5949-7d49-4e82-8fb5-5ffafd53c486</SharedGUID>
+  </PropertyGroup>
+  <PropertyGroup Label="Configuration">
+    <Import_RootNamespace>Birko.Telemetry</Import_RootNamespace>
+  </PropertyGroup>
+  <!-- Needs Birko.Telemetry (BirkoTelemetryConventions). The types keep the Birko.Telemetry namespace, so code that
+       called AddBirkoTelemetry / UseBirkoCorrelationId before the split (TASK-1062) compiles unchanged once this
+       projitems is imported.
+
+       Framework dependency: Microsoft.AspNetCore.App, CONSUMER-SUPPLIED and never declared by a Birko project (TASK-234):
+       an ASP.NET Core host already has it from Microsoft.NET.Sdk.Web, and a duplicate FrameworkReference is NETSDK1087,
+       a hard error. A non-web host that imports this projitems adds <FrameworkReference Include="Microsoft.AspNetCore.App" />. -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)BirkoTelemetryOptions.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)CorrelationIdMiddleware.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)TelemetryServiceExtensions.cs" />
+  </ItemGroup>
+</Project>

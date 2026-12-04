@@ -296,6 +296,11 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Birko.Telemetry needs no ASP.NET Core; the correlation-ID middleware moved — breaking (2026-12-04)
+[[TASK-1062]], for DraCode's TASK-124 (the user's decision). `CorrelationIdMiddleware`, `BirkoTelemetryOptions`,
+`AddBirkoTelemetry` and `UseBirkoCorrelationId` moved to the new Birko.Telemetry.AspNetCore, same namespace. Birko.Telemetry
+(store metrics, tracing, wrappers) now has no dependency, so a plain library or a single-file CLI can import it. A host
+calling either method imports the new projitems: Symbio (told).
 ### The WebSocket proxy can forward named client query parameters (2026-12-04)
 [[TASK-1061]], for DraCode's TASK-140 (the user's decision). `WebSocketProxyOptions.ForwardQueryParameters` (empty by
 default) names client query parameters `MapWebSocketProxy` passes upstream: non-empty values, URL-encoded, after the

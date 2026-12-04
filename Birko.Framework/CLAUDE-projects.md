@@ -285,7 +285,8 @@ Birko.EventBus.Outbox (IOutboxStore, OutboxEventBus, OutboxProcessor, InMemoryOu
 ## Storage & Telemetry
 - **Birko.Storage** - IFileStorage, LocalFileStorage, presigned URLs
 - **Birko.Storage.AzureBlob** - Azure Blob Storage (REST API, OAuth2, SAS)
-- **Birko.Telemetry** - Store metrics, distributed tracing, correlation ID middleware
+- **Birko.Telemetry** - Store metrics and distributed tracing (no ASP.NET Core)
+- **Birko.Telemetry.AspNetCore** - Correlation ID middleware, `AddBirkoTelemetry` / `UseBirkoCorrelationId`
 - **Birko.Telemetry.OpenTelemetry** - OTLP + Console exporters, ASP.NET Core instrumentation
 - **Birko.Logging.File** - Size-rolling file `ILoggerProvider` (`AddBirkoRollingFile`); depends only on Microsoft.Extensions.Logging
 
@@ -330,7 +331,7 @@ All test projects use xUnit + FluentAssertions. Each `*.Tests` project has its o
 - Birko.EventBus.Tests, Birko.CQRS.Tests, Birko.Workflow.Tests
 - Birko.Security.AspNetCore.Tests, Birko.Security.BCrypt.Tests, Birko.Security.Vault.Tests, Birko.Security.AzureKeyVault.Tests, Birko.Security.NFC.Tests, Birko.Security.OAuth.Server.Tests, Birko.Security.OAuth.Server.InMemory.Tests, Birko.Security.OAuth.Server.StoreFactory.Tests, Birko.Security.OAuth.Server.AspNetCore.Tests, Birko.Security.Grants.Tests, Birko.Security.Grants.Stores.Tests (Vault.Tests also covers Vault.Configuration)
 - Birko.Storage.Tests, Birko.Storage.AzureBlob.Tests
-- Birko.Telemetry.Tests, Birko.Telemetry.OpenTelemetry.Tests, Birko.Logging.File.Tests
+- Birko.Telemetry.Tests, Birko.Telemetry.AspNetCore.Tests, Birko.Telemetry.OpenTelemetry.Tests, Birko.Logging.File.Tests
 - Birko.Rules.Tests, Birko.Data.Processors.Tests, Birko.Data.Aggregates.Tests
 - Birko.Health.Tests, Birko.Health.Azure.Tests, Birko.Health.Data.SQL.Tests, Birko.Health.Data.ElasticSearch.Tests, Birko.Health.Data.IndexManagement.Tests, Birko.Health.Security.Grants.Tests
 - Birko.Messaging.Tests, Birko.Messaging.Razor.Tests

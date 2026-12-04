@@ -1,13 +1,12 @@
 # Birko.Telemetry
 
-Thin instrumentation layer for the Birko framework, providing metrics, distributed tracing, and correlation ID support for store operations. Built on .NET built-in APIs (`System.Diagnostics.Metrics`, `System.Diagnostics.Activity`) with zero external NuGet dependencies.
+Thin instrumentation layer for the Birko framework, providing metrics and distributed tracing for store operations. Built on .NET built-in APIs (`System.Diagnostics.Metrics`, `System.Diagnostics.Activity`) with zero external NuGet dependencies.
 
 ## Features
 
 - **Store Metrics** — Histogram for operation duration, counters for operation count and errors, with tags for store type, entity type, operation name, and bulk flag
 - **Distributed Tracing** — Automatic `Activity` creation for every store operation with proper status codes
 - **Store Wrappers** — Decorator wrappers for `IStore<T>`, `IBulkStore<T>`, `IAsyncStore<T>`, and `IAsyncBulkStore<T>`
-- **Correlation ID Middleware** — ASP.NET Core middleware that reads/generates `X-Correlation-Id` header and propagates via `Activity` baggage
 - **Fluent API** — Extension methods to easily wrap any store with instrumentation
 
 ## Usage
@@ -30,23 +29,11 @@ var instrumentedAsync = myAsyncStore.WithAsyncInstrumentation<MyAsyncStoreType, 
 var instrumentedAsyncBulk = myAsyncBulkStore.WithAsyncBulkInstrumentation<MyAsyncBulkStoreType, MyEntity>();
 ```
 
-### ASP.NET Core Integration
+### ASP.NET Core: correlation ID
 
-```csharp
-var builder = WebApplication.CreateBuilder(args);
-
-// Register telemetry options
-builder.Services.AddBirkoTelemetry(options =>
-{
-    options.EnableCorrelationId = true;
-    options.CorrelationIdHeaderName = "X-Correlation-Id";
-});
-
-var app = builder.Build();
-
-// Add correlation ID middleware
-app.UseBirkoCorrelationId();
-```
+The correlation-ID middleware, its options, `AddBirkoTelemetry` and `UseBirkoCorrelationId` are in
+[Birko.Telemetry.AspNetCore](../Birko.Telemetry.AspNetCore/README.md) (TASK-1062), so this project needs no ASP.NET Core
+and a plain library or a single-file CLI can import it.
 
 ### Consuming Metrics
 
@@ -72,7 +59,6 @@ All telemetry names are defined in `BirkoTelemetryConventions`:
 
 - Birko.Data.Core (AbstractModel)
 - Birko.Data.Stores (IStore, IAsyncStore, IBulkStore, IAsyncBulkStore, IStoreWrapper)
-- Microsoft.AspNetCore.Http (FrameworkReference, for middleware)
 - No external NuGet packages
 
 ## Filter-Based Bulk Operations

@@ -1,4 +1,4 @@
-﻿<Solution>
+<Solution>
   <Folder Name="/BackgroundJobs/">
     <Project Path="../Birko.BackgroundJobs/Birko.BackgroundJobs.shproj" />
     <Project Path="../Birko.BackgroundJobs.Hosting/Birko.BackgroundJobs.Hosting.shproj" />
@@ -176,6 +176,7 @@
   </Folder>
   <Folder Name="/Telemetry/">
     <Project Path="../Birko.Telemetry/Birko.Telemetry.shproj" />
+    <Project Path="../Birko.Telemetry.AspNetCore/Birko.Telemetry.AspNetCore.shproj" />
     <Project Path="../Birko.Telemetry.OpenTelemetry/Birko.Telemetry.OpenTelemetry.shproj" />
     <Project Path="../Birko.Logging.File/Birko.Logging.File.shproj" />
   </Folder>
@@ -249,6 +250,7 @@
     <Project Path="../tests/Birko.Storage.Tests/Birko.Storage.Tests.csproj" />
     <Project Path="../tests/Birko.Storage.AzureBlob.Tests/Birko.Storage.AzureBlob.Tests.csproj" />
     <Project Path="../tests/Birko.Telemetry.Tests/Birko.Telemetry.Tests.csproj" />
+    <Project Path="../tests/Birko.Telemetry.AspNetCore.Tests/Birko.Telemetry.AspNetCore.Tests.csproj" />
     <Project Path="../tests/Birko.Security.BCrypt.Tests/Birko.Security.BCrypt.Tests.csproj" />
     <Project Path="../tests/Birko.Security.Jwt.Tests/Birko.Security.Jwt.Tests.csproj" />
     <Project Path="../tests/Birko.Security.Vault.Tests/Birko.Security.Vault.Tests.csproj" />

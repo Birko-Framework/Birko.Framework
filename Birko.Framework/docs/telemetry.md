@@ -78,9 +78,9 @@ var asyncInstrumented = myAsyncStore.WithAsyncInstrumentation<MyAsyncStore, MyEn
 var asyncBulkInstrumented = myAsyncBulkStore.WithAsyncBulkInstrumentation<MyAsyncBulkStore, MyEntity>();
 ```
 
-### Correlation ID Middleware
+### Correlation ID Middleware (Birko.Telemetry.AspNetCore)
 
-ASP.NET Core middleware that:
+In `Birko.Telemetry.AspNetCore` since TASK-1062 (same `Birko.Telemetry` namespace; import its projitems). ASP.NET Core middleware that:
 1. Reads `X-Correlation-Id` from request headers (or generates a GUID)
 2. Sets `Activity.Current?.SetBaggage("correlation-id", value)`
 3. Writes the correlation ID to the response header
@@ -107,7 +107,7 @@ instrumented.Update(product);
 instrumented.Delete(product);
 ```
 
-### ASP.NET Core Integration
+### ASP.NET Core Integration (Birko.Telemetry.AspNetCore)
 
 ```csharp
 // Program.cs
@@ -168,7 +168,6 @@ var instrumented = audited.WithInstrumentation<AuditStoreWrapper<MyStore<Product
 
 - `Birko.Data.Core` — `AbstractModel`
 - `Birko.Data.Stores` — `IStore<T>`, `IAsyncStore<T>`, `IBulkStore<T>`, `IAsyncBulkStore<T>`, `IStoreWrapper<T>`, `StoreDataDelegate<T>`, `OrderBy<T>`
-- `Microsoft.AspNetCore.Http` — FrameworkReference (for middleware)
 - `System.Diagnostics.DiagnosticSource` — BCL built-in
 
 No external NuGet packages required.

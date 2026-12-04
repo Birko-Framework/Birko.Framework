@@ -14,7 +14,6 @@ Unit tests for the Birko.Telemetry project.
 - **StoreInstrumentationTests** — Verifies metrics are emitted via `MeterListener` and Activities are created
 - **InstrumentedStoreWrapperTests** — Verifies sync store wrapper delegates all methods and emits metrics
 - **AsyncInstrumentedStoreWrapperTests** — Verifies async store wrapper delegates all methods and emits metrics
-- **CorrelationIdMiddlewareTests** — Verifies correlation ID header read/write and Activity baggage
 
 ## Running Tests
 

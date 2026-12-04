@@ -7,7 +7,7 @@ using System.Diagnostics;
 using System.Threading.Tasks;
 using Xunit;
 
-namespace Birko.Telemetry.Tests;
+namespace Birko.Telemetry.AspNetCore.Tests;
 
 public class CorrelationIdMiddlewareTests
 {

@@ -5,13 +5,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Xunit;
 
-namespace Birko.Telemetry.Tests;
+namespace Birko.Telemetry.AspNetCore.Tests;
 
 /// <summary>
 /// CR-L379: the DI/middleware registration extensions (AddBirkoTelemetry / UseBirkoCorrelationId) had no
 /// tests. They are the primary way consumers wire telemetry into an app.
 /// </summary>
-[Collection(StoreMeterCollection.Name)]
 public class TelemetryServiceExtensionsTests
 {
     [Fact]
