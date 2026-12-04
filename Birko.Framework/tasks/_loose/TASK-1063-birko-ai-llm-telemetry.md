@@ -3,7 +3,7 @@ id: TASK-1063
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: verify
+status: done
 priority: P2
 assignee: agent
 created: 2026-12-04
@@ -50,3 +50,8 @@ Verified by DraCode when its ServiceDefaults call `AddBirkoOpenTelemetry`: run D
 request, and in the Aspire dashboard's Traces see one `chat <model>` span under it with the provider, model and token
 tags; force a failure (a wrong API key) and see an Error span with `error.type = Unauthorized`; Metrics shows
 `gen_ai.client.operation.duration` and `gen_ai.client.token.usage` under the `Birko.AI` meter.
+
+## Outcome (2026-12-04)
+
+Done; signed off by the user. Verified by DraCode in its Aspire dashboard (TASK-124): a Dragon reply shows a `chat glm-5.3`
+span (1.75 s) with its HTTP POST to api.z.ai as a child.

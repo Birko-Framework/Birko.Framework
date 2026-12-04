@@ -3,7 +3,7 @@ id: TASK-1062
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: verify
+status: done
 priority: P2
 assignee: agent
 created: 2026-12-04
@@ -46,3 +46,7 @@ Birko.Telemetry, which under central package management needs a version pin in e
 ## Human test plan
 
 N/A — a build-time split covered by both test projects building and passing, and by the Sandbox and Symbio builds.
+
+## Outcome (2026-12-04)
+
+Done; signed off by the user.
