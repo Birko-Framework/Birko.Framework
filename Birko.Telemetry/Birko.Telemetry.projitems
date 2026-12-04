@@ -19,5 +19,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)AsyncInstrumentedStoreWrapper.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)AsyncInstrumentedBulkStoreWrapper.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)StoreInstrumentationExtensions.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)StoreTypeNames.cs" />
   </ItemGroup>
 </Project>

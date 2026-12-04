@@ -30,6 +30,11 @@ The correlation-ID middleware, `BirkoTelemetryOptions`, `AddBirkoTelemetry()` an
 (DraCode's data library is shared with a single-file CLI). Keep it that way: `tests/Birko.Telemetry.Tests` has no ASP.NET
 Core reference, so an ASP.NET type added here fails its build.
 
+### Names (TASK-1064)
+- **StoreTypeNames.cs** — `Readable(Type)`: `AsyncInMemoryStore<Order>`, no namespace, arity or assembly. The wrappers tag
+  the inner store's runtime type and the entity with it; spans are `"{Entity}.{Operation}"`. Never `FullName`: for a
+  closed generic it carries every argument's assembly and version (DraCode's dashboard showed exactly that).
+
 ### Extensions
 - **StoreInstrumentationExtensions.cs** — Fluent `.WithInstrumentation()`, `.WithBulkInstrumentation()`, `.WithAsyncInstrumentation()`, `.WithAsyncBulkInstrumentation()`
 

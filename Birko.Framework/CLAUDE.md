@@ -296,6 +296,11 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Store spans and metrics carry readable names (2026-12-04)
+[[TASK-1064]], for DraCode's TASK-124 (the user's decision). A store wrapped through its interface named its span
+`IAsyncBulkStore`1[[…, Version=1.0.0.0, …]].Read`. Spans are now `"{Entity}.{Operation}"` (`Order.Read`), and
+`birko.store.type` is the inner store's runtime type, short (`AsyncInMemoryStore<Order>`), in spans and metrics alike.
+Dashboards keyed on the old names need the new ones (Symbio told).
 ### Birko.AI traces and measures every LLM call; providers implement *CoreAsync (2026-12-04)
 [[TASK-1063]], for DraCode's TASK-124 (the user's decision). Every `LlmProviderBase` call is one `chat {model}` span
 (source `Birko.AI`, retries included, a stream until it ends) with OpenTelemetry GenAI tags (provider, model, tokens,
@@ -367,12 +372,6 @@ Birko.Security.Grants.Stores) run over `IStoreFactory`; `GrantStoreIndexes.Ensur
 Invitations are now claimed through the store's compare-and-set (`UpdateIfAsync`), so single use holds on SQL, MongoDB,
 RavenDB, Cosmos DB, Elasticsearch and InMemory (measured, 8 of 8). JSON and XML are refused. Old SQL tables read as
 they are. Presenter (the only user) migrated.
-### One sync knowledge store over the store factory replaces seven packages — breaking (2026-12-02)
-[[TASK-1041]], the user's decisions (replace; async only). `AsyncSyncKnowledgeStore(IStoreFactory)` with one
-`SyncKnowledgeItem` model (Birko.Data.Sync) keeps sync knowledge on every factory backend. **Removed:**
-`Birko.Data.Sync.{Sql,ElasticSearch,MongoDb,RavenDB,Json,Xml,CosmosDB}` and their tests, sync stores included; no
-consumer used them. An old SQL `SyncKnowledge` table reads as is; drop its `Id` column to write. Live on all eleven
-backends. Found on the way: MongoDB shifts a wall-clock `DateTime` by the machine offset ([[TASK-1045]]).
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

@@ -19,8 +19,10 @@ public class InstrumentedStoreWrapper<TStore, T> : IStore<T>, IStoreWrapper<T>
     public InstrumentedStoreWrapper(TStore innerStore)
     {
         _innerStore = innerStore ?? throw new ArgumentNullException(nameof(innerStore));
-        _storeType = typeof(TStore).FullName ?? typeof(TStore).Name;
-        _entityType = typeof(T).FullName ?? typeof(T).Name;
+        // TASK-1064: the inner store's runtime type, readable; TStore is often the interface it was wrapped through, and
+        // a FullName carries every generic argument's assembly and version.
+        _storeType = StoreTypeNames.Readable(_innerStore.GetType());
+        _entityType = StoreTypeNames.Readable(typeof(T));
     }
 
     public void Init() => StoreInstrumentation.Execute(_storeType, _entityType, "Init", false, () => _innerStore.Init());

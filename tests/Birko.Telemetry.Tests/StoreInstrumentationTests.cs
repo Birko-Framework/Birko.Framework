@@ -165,6 +165,6 @@ public class StoreInstrumentationTests : IDisposable
         });
 
         captured.Should().NotBeNull();
-        captured!.OperationName.Should().Be("TestStore.Read");
+        captured!.OperationName.Should().Be($"{_entity}.Read", "TASK-1064: spans are named {Entity}.{Operation}");
     }
 }

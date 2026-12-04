@@ -65,7 +65,7 @@ The consuming project must add these packages (shared projects cannot declare Nu
 | Signal | Source | Instruments |
 |--------|--------|-------------|
 | **Metrics** | `Birko.Data.Store` meter | `birko.store.operation.duration` (histogram), `birko.store.operation.count` (counter), `birko.store.operation.errors` (counter) |
-| **Traces** | `Birko.Data.Store` activity source | Per-operation spans with store type, entity type, operation, tenant tags |
+| **Traces** | `Birko.Data.Store` activity source | Per-operation spans named `{Entity}.{Operation}` (e.g. `Order.Read`), tagged with store type (`AsyncInMemoryStore<Order>`), entity type, operation and bulk flag |
 | **Metrics** | `Birko.AI` meter (TASK-1063) | `gen_ai.client.operation.duration` (histogram, s), `gen_ai.client.token.usage` (histogram, input / output), `birko.ai.client.errors` (counter) |
 | **Traces** | `Birko.AI` activity source | One `chat {model}` span per LLM provider call, retries included, with GenAI tags (provider, model, tokens, finish reason, `error.type`); no prompt or response text |
 | **Traces** | ASP.NET Core (optional) | HTTP request spans |

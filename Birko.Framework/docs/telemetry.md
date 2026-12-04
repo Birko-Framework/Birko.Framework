@@ -64,7 +64,10 @@ Follow the same decorator pattern as `AuditStoreWrapper` and `SoftDeleteStoreWra
 
 All wrappers implement `IStoreWrapper<T>` to allow unwrapping the inner store.
 
-Constructor caches `typeof(TStore).FullName` and `typeof(T).FullName` for metric tags (no per-call reflection).
+The constructor caches readable names once (no per-call reflection, TASK-1064): the store type is the **inner store's
+runtime type** (`AsyncInMemoryStore<Order>`), not `TStore`, which is often the interface a factory store was wrapped
+through; the entity type is `Order`. Neither carries a namespace, generic arity or assembly. Spans are named
+`"{Entity}.{Operation}"` (`Order.Read`), and the metrics carry the same tag values.
 
 ### Fluent Extensions
 

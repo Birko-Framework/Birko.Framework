@@ -132,7 +132,8 @@ internal static class StoreInstrumentation
 
     private static Activity? StartActivity(string operation, string storeType, string entityType, bool isBulk)
     {
-        var activity = StoreActivitySource.StartActivity($"{storeType}.{operation}");
+        // TASK-1064: "{Entity}.{Operation}"; the store type is a tag.
+        var activity = StoreActivitySource.StartActivity($"{entityType}.{operation}");
         if (activity != null)
         {
             activity.SetTag(BirkoTelemetryConventions.StoreTypeTag, storeType);
