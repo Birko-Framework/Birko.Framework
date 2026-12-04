@@ -1,7 +1,7 @@
 ---
 area: llm-provider-and-agents
-generated-at: 5bd2fc3fb3d5ad40fa48078a37bfb7da5d5301ae
-generated-on: 2026-12-02
+generated-at: e8ef5e2136d86f50cdf5972a640674743ed5002e
+generated-on: 2026-12-04
 sources:
   - ../Birko.AI.Agents/Agents/AgentRegistration.cs
   - ../Birko.AI.Agents/Agents/Coding/DebugAgent.cs
@@ -28,6 +28,7 @@ sources:
   - ../Birko.AI.Contracts/AgentOptions.cs
   - ../Birko.AI.Contracts/LlmProviderFactory.cs
   - ../Birko.AI.Contracts/Models/ContentBlock.cs
+  - ../Birko.AI.Contracts/Telemetry/LlmTelemetryConventions.cs
   - ../Birko.AI.Contracts/Models/ConversationCheckpoint.cs
   - ../Birko.AI.Contracts/Models/LlmFailure.cs
   - ../Birko.AI.Contracts/Models/LlmResponse.cs
@@ -83,6 +84,7 @@ sources:
   - ../Birko.AI/Agents/AgentRunResult.cs
   - ../Birko.AI/Factories/AgentFactory.cs
   - ../Birko.AI/Providers/LlmProviderBase.cs
+  - ../Birko.AI/Telemetry/LlmInstrumentation.cs
   - ../Birko.AI/Tools/AppendToFileTool.cs
   - ../Birko.AI/Tools/AskUserTool.cs
   - ../Birko.AI/Tools/DisplayTextTool.cs
@@ -100,6 +102,8 @@ shaped-by: [FEATURE-006, FEATURE-014]
 # task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
 # 2026-12-02 (TASK-1047): a scoped regen; the evidence pass was NOT re-run, so the two keys below are carried
 # from before. TASK-1047 has no feature, so it adds no shaped-by entry.
+# 2026-12-04 (TASK-1063): a scoped regen (provider telemetry, the *CoreAsync seam); the evidence pass was NOT re-run,
+# so the two keys below are carried from before. TASK-1063 has no feature, so it adds no shaped-by entry.
 shaped-by-derived: true
 shaped-by-unresolved: 259
 ---
@@ -136,7 +140,10 @@ in-process task dispatcher that multi-agent hosts build on.
 The system SHALL expose every LLM provider through `ILlmProvider`, which declares a `Name`,
 a settable `MessageCallback` of shape `Action<string, string>` (type, content), a
 `SendMessageAsync(List<Message>, List<Tool>, string systemPrompt, CancellationToken)` returning
-`LlmResponse`, and a `SendMessageStreamingAsync(...)` returning `LlmStreamingResponse`.
+`LlmResponse`, and a `SendMessageStreamingAsync(...)` returning `LlmStreamingResponse`. On `LlmProviderBase` the two
+public methods SHALL be non-virtual: they record the call's telemetry and delegate to the provider's
+`SendMessageCoreAsync` / `SendMessageStreamingCoreAsync`, which a provider implements instead (TASK-1063), so no provider
+can bypass the telemetry. A provider MAY override `RequestModel` and `TelemetryProviderName` for it.
 
 #### Scenario: Provider is addressed only through the interface
 
@@ -154,14 +161,14 @@ a settable `MessageCallback` of shape `Action<string, string>` (type, content), 
 
 ### Requirement: Streaming is optional and degrades through an error field
 
-The system SHALL provide a default `LlmProviderBase.SendMessageStreamingAsync` implementation
+The system SHALL provide a default `LlmProviderBase.SendMessageStreamingCoreAsync` implementation
 that returns an `LlmStreamingResponse` whose `Error` is `"Streaming not supported"` and whose
 `GetStreamAsync` delegate returns a faulted task carrying
 `NotSupportedException($"Streaming is not supported by {Name} provider")`.
 
 #### Scenario: Provider that has not overridden streaming
 
-- **Given** a provider deriving from `LlmProviderBase` without overriding `SendMessageStreamingAsync`
+- **Given** a provider deriving from `LlmProviderBase` without overriding `SendMessageStreamingCoreAsync`
 - **When** `SendMessageStreamingAsync` is awaited
 - **Then** the returned `LlmStreamingResponse` has `Error = "Streaming not supported"`,
   `FinalResponse = null` and `IsComplete = false`
@@ -347,6 +354,50 @@ an `OperationCanceledException` raised while the caller's token is cancelled, so
   cancelled)
 - **When** the provider catches it
 - **Then** `Failure.Kind = Timeout` and `IsTransient = true`
+
+### Requirement: Every provider call is traced and measured without its text
+
+The system SHALL record every call through `LlmProviderBase.SendMessageAsync` / `SendMessageStreamingAsync` as one
+`ActivityKind.Client` span from the `Birko.AI` ActivitySource, named `"chat {model}"` (`"chat"` when the provider has no
+`RequestModel`), covering every retry attempt. A streamed call's span SHALL end when its stream is fully read or throws,
+when the response is disposed (with what it holds then), or at once when the response comes back with `Error` set; it
+ends once. The span SHALL carry `gen_ai.operation.name = "chat"`, `gen_ai.provider.name` (`TelemetryProviderName`: the
+provider's `Name`, except Ollama, Z.AI and the OpenAI-compatible base, whose `Name` includes the model and which report
+`"Ollama"`, `"Z.AI"` and `ProviderName`), `gen_ai.request.model`, `birko.ai.streaming`, and from the result
+`gen_ai.response.model` (`TokenUsage.Model`), `gen_ai.usage.input_tokens` / `output_tokens` and
+`gen_ai.response.finish_reasons` (the stop reason). A failure SHALL set `error.type` to the `LlmFailureKind` name (a
+streamed failure with no `FinalResponse` reads `NotConfigured` when the provider is not configured, else `Unknown`), or
+to the exception's full type name when the call threw (the caller's cancellation included, which still propagates), and
+status `Error`. The `Birko.AI` meter SHALL record `gen_ai.client.operation.duration` (seconds),
+`gen_ai.client.token.usage` (once per `gen_ai.token.type`, `input` and `output`, when usage was reported) and
+`birko.ai.client.errors` (one per failed call, with `error.type`). No tag SHALL carry prompt, system prompt or response
+text. `LlmTelemetryConventions` (Birko.AI.Contracts) is the producer of every name;
+`BirkoTelemetryConventions.AiSourceName` mirrors the source and meter name, and `AddBirkoOpenTelemetry` collects both.
+
+#### Scenario: A retried call is one span
+
+- **Given** a `ClaudeProvider` whose first attempt gets 503 and second 200 with usage 12 / 3
+- **When** `SendMessageAsync` returns
+- **Then** one `chat {model}` span exists with input 12, output 3, finish reason `end_turn` and no `error.type`, and
+  the token histogram has one input and one output measurement
+
+#### Scenario: A failed call is an Error span
+
+- **Given** a provider answered 401
+- **When** `SendMessageAsync` returns its `Unauthorized` failure
+- **Then** the span's status is `Error` with `error.type = "Unauthorized"`, and `birko.ai.client.errors` counts one
+
+#### Scenario: A streamed call ends with its stream
+
+- **Given** a streaming response that connected
+- **When** it is returned and not yet read
+- **Then** no span has ended; after the stream is read to the end the span ends with the usage the stream reported
+
+#### Scenario: A stream disposed unread still ends once
+
+- **Given** a streaming response that connected
+- **When** it is disposed twice without being read
+- **Then** exactly one span and one duration measurement are recorded
 
 ### Requirement: Provider error messages are extracted from the response body
 
@@ -1635,7 +1686,7 @@ treat an absent, null-config or blank value as the provider's default (`openai` 
 ### Requirement: Every HTTP provider follows one request/response shape
 
 The system SHALL have every concrete HTTP provider (OpenAI, Azure OpenAI, Claude, Gemini, Ollama, Z.AI, GitHub
-Copilot and `OpenAiCompatibleProviderBase`) answer `SendMessageAsync` by: returning `NotConfigured()` when its
+Copilot and `OpenAiCompatibleProviderBase`) answer `SendMessageCoreAsync` (reached through `SendMessageAsync`) by: returning `NotConfigured()` when its
 `IsConfigured()` fails, sending through `SendWithRetryAsync`, answering a null response with
 `LlmResponse.Error("{Name}: No response received")` (an `Unknown` failure), answering a non-success status with
 `"{Name} API Error ({status}): {detail or raw body}"` emitted as `"error"` and classified by `ClassifyResponse`, and
@@ -1643,7 +1694,8 @@ answering any other exception except the caller's cancellation with `"Error call
 by `ClassifyException`. A non-success status therefore emits two `"error"` messages: one from the retry loop and one
 from the provider. Its streaming path SHALL return an `LlmStreamingResponse` with `Error = "Not configured"` (and no
 `FinalResponse`) when not configured, a `StreamingFailure` when the connection fails, and otherwise a response whose
-`Resource` is the live HTTP response and whose `GetStreamAsync` parses the body lazily. `IsConfigured()` SHALL check:
+`Resource` disposes the live HTTP response (wrapped by the base class so that disposing it also ends the call's span) and
+whose `GetStreamAsync` parses the body lazily. `IsConfigured()` SHALL check:
 API key and model (OpenAI, Claude, Gemini), API key and deployment (Azure — the endpoint is not checked), API key
 (Z.AI), model (Ollama, Copilot streaming), base URL (OpenAI-compatible — an empty API key is never refused).
 

@@ -577,6 +577,7 @@ areas:
       - ../Birko.Data.EventSourcing/**/*.cs
       - ../Birko.Telemetry/*Instrumented*StoreWrapper.cs
       - ../Birko.Telemetry/StoreInstrumentation*.cs
+      - ../Birko.Telemetry/StoreTypeNames.cs
 
   - name: tenant-isolation
     title: Multi-tenant isolation across stores, HTTP and events

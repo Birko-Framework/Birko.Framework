@@ -1,7 +1,7 @@
 ---
 area: store-decorator-composition
-generated-at: 3fcf0271c9a70ced1d60886ae47ca3ad13ef1c6e
-generated-on: 2026-11-27
+generated-at: e8ef5e2136d86f50cdf5972a640674743ed5002e
+generated-on: 2026-12-04
 sources:
   - ../Birko.Data.Composition/StoreWrapperBuilder.cs
   - ../Birko.Data.EventSourcing/Events/DomainEvent.cs
@@ -55,6 +55,7 @@ sources:
   - ../Birko.Telemetry/InstrumentedStoreWrapper.cs
   - ../Birko.Telemetry/StoreInstrumentation.cs
   - ../Birko.Telemetry/StoreInstrumentationExtensions.cs
+  - ../Birko.Telemetry/StoreTypeNames.cs
   - ../Birko.Time.Abstractions/Core/IDateTimeProvider.cs
   - ../Birko.Time.Abstractions/Providers/SystemDateTimeProvider.cs
   - ../Birko.Time.Abstractions/Providers/TestDateTimeProvider.cs
@@ -63,6 +64,8 @@ shaped-by: [FEATURE-014]
 # Evidence pass ran 2026-11-27 over 439 feature-linked tasks: 187 resolved, 252 did not -
 # polyrepo-era `pr:` values that are not commits of this repo, or no reachable commit whose subject leads with the
 # task id; 2 tasks the state gate refuses have commits leading with their id. Earlier entries kept append-only.
+# 2026-12-04 (TASK-1064): a scoped regen of the telemetry wrappers' names only; the evidence pass was NOT re-run, so
+# the two keys below are carried from before. TASK-1064 has no feature, so it adds no shaped-by entry.
 shaped-by-derived: true
 shaped-by-unresolved: 252
 ---
@@ -1394,13 +1397,14 @@ The system SHALL provide `InstrumentedStoreWrapper`, `InstrumentedBulkStoreWrapp
 inner store unchanged (arguments, store delegates and return value) while timing it: on success it records the
 duration histogram and operation counter and sets the activity status to Ok; on any exception (cancellation
 included) it additionally increments the error counter, sets the activity status to Error with the exception's
-message, and rethrows the original exception. Each measurement SHALL be tagged with the store type
-(`typeof(TStore).FullName`), the entity type (`typeof(T).FullName`), the operation name (`Init`, `Destroy`,
+message, and rethrows the original exception. Each measurement SHALL be tagged with the store type (the inner
+store's runtime type, read once at construction), the entity type (`T`), both as `StoreTypeNames.Readable` gives them
+(`AsyncInMemoryStore<Order>`, `Order`: no namespace, generic arity or assembly), the operation name (`Init`, `Destroy`,
 `Count`, `Read`, `Create`, `Update`, `Delete`, `Save`) and whether the call is a bulk one, and each activity SHALL
-be named `"{storeType}.{operation}"`. `CreateInstance` SHALL be forwarded uninstrumented, and the bulk wrappers'
+be named `"{entityType}.{operation}"` (TASK-1064). `CreateInstance` SHALL be forwarded uninstrumented, and the bulk wrappers'
 `ReadFirst` / `ReadFirstAsync` SHALL call the inner store's own `ReadFirst` (CR-M252). The constructors SHALL
-refuse a null inner store with `ArgumentNullException`. The wrappers SHALL implement `IStoreWrapper<T>` and
-SHALL NOT implement `IAsyncAggregatableStore<T>`. `StoreWrapperBuilder` SHALL NOT add them; the
+refuse a null inner store with `ArgumentNullException`. The wrappers SHALL implement `IStoreWrapper<T>`, and
+the bulk ones `IAggregatableStore<T>` / `IAsyncAggregatableStore<T>`, forwarding through the chain (TASK-724). `StoreWrapperBuilder` SHALL NOT add them; the
 `WithInstrumentation` / `WithBulkInstrumentation` / `WithAsyncInstrumentation` / `WithAsyncBulkInstrumentation`
 extensions construct them.
 
@@ -1410,11 +1414,12 @@ extensions construct them.
 - **When** `DeleteAsync(filter)` is called
 - **Then** the duration and count are recorded with `operation = Delete` and the bulk tag true, the error counter is incremented, the activity status is Error, and the same exception reaches the caller
 
-#### Scenario: Store type tag names the type argument
+#### Scenario: Store type tag names the concrete store, readably (TASK-1064)
 
-- **Given** a wrapper constructed as `AsyncInstrumentedBulkStoreWrapper<IAsyncBulkStore<T>, T>`
-- **When** any operation is recorded
-- **Then** the store-type tag is the full name of `IAsyncBulkStore<T>`, not of the concrete store behind it
+- **Given** an `AsyncInMemoryStore<Order>` wrapped as `AsyncInstrumentedBulkStoreWrapper<IAsyncBulkStore<Order>, Order>`
+- **When** `ReadAsync` is recorded
+- **Then** the activity is named `Order.Read`, and the span and every measurement carry store type
+  `AsyncInMemoryStore<Order>` and entity type `Order`, not the type argument's assembly-qualified full name
 
 #### Scenario: Instrumentation forwards aggregation (TASK-724)
 
