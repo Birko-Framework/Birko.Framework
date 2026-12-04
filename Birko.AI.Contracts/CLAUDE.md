@@ -54,6 +54,12 @@ Zero-dependency shared project with LLM provider interface, message models, tool
 ### Tools/Tool.cs
 - `Tool` — Base class for agent tools (name, description, input schema, execution)
 
+### Telemetry/LlmTelemetryConventions.cs
+- `LlmTelemetryConventions` — the names LLM calls are traced and measured under (TASK-1063): source and meter `Birko.AI`,
+  OpenTelemetry GenAI tags (`gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.usage.input_tokens`, …) and metrics
+  (`gen_ai.client.operation.duration`, `gen_ai.client.token.usage`, `birko.ai.client.errors`). The one producer;
+  `BirkoTelemetryConventions.AiSourceName` mirrors it, pinned by a test.
+
 ### AgentOptions.cs
 - `AgentOptions` — Configuration options for agent behavior
 

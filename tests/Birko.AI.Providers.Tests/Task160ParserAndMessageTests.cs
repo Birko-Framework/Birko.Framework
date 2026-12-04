@@ -19,7 +19,7 @@ public class Task160ParserAndMessageTests
     {
         public override string Name => "probe";
         protected override bool IsConfigured() => true;
-        public override Task<LlmResponse> SendMessageAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        protected override Task<LlmResponse> SendMessageCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken)
             => throw new NotSupportedException();
 
         public static LlmResponse Parse(string json) => ParseOpenAiStyleResponse(json);

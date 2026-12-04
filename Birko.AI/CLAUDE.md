@@ -23,6 +23,16 @@ Core AI agent framework with LLM provider base class, agent run loop, factories,
   it). **A provider's catch-all is `catch (Exception ex) when (!IsCallerCancellation(ex, cancellationToken))`**: the
   caller's cancellation propagates, it is not an error response.
 
+### Telemetry/LlmInstrumentation.cs (TASK-1063)
+- `LlmProviderBase.SendMessageAsync` / `SendMessageStreamingAsync` are **not virtual**: they record each call as one
+  `chat` span (source `Birko.AI`, retries included; for streaming, until the stream ends, the response is disposed, or at
+  once when it failed to connect) plus `gen_ai.client.operation.duration`, `gen_ai.client.token.usage` and
+  `birko.ai.client.errors` (meter `Birko.AI`), then call the provider's **`SendMessageCoreAsync` /
+  `SendMessageStreamingCoreAsync`**. A provider implements those, never the public methods (rule 12), so none can leave
+  the telemetry out. Names: `LlmTelemetryConventions` (Birko.AI.Contracts).
+- A provider overrides `RequestModel` (its model or deployment) and, when its `Name` carries the model,
+  `TelemetryProviderName`. Tags hold names, counts and the `LlmFailureKind` only, **never prompt or response text**.
+
 ### Agents/Agent.cs
 - `Agent` — Core agent run loop with streaming support and tool execution. **One** private loop (`RunLoopAsync`)
   serves the streaming and non-streaming paths (only iteration 1 streams) — never reintroduce a second copy, it is

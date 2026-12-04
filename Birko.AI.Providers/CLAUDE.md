@@ -48,6 +48,13 @@
 ### GitHubCopilotProvider.cs
 - `GitHubCopilotProvider` — GitHub Copilot API (OAuth device flow)
 
+## Implementing a provider: the *CoreAsync methods (TASK-1063)
+
+A provider overrides `SendMessageCoreAsync` and `SendMessageStreamingCoreAsync`, not the public send methods, which
+`LlmProviderBase` keeps non-virtual to trace and measure every call. It overrides `RequestModel` (`_model`, Azure's
+`_deployment`, the compatible base's `Model`), and `TelemetryProviderName` when `Name` includes the model (Ollama, Z.AI,
+the OpenAI-compatible base, which answers `ProviderName`).
+
 ## Response parsing (TASK-716)
 
 One OpenAI-style parser: `OpenAiCompatibleProviderBase.ParseResponse` is `LlmProviderBase.ParseOpenAiStyleResponse`

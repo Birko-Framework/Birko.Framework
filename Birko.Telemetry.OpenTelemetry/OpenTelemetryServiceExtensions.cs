@@ -52,6 +52,8 @@ public static class OpenTelemetryServiceExtensions
             {
                 // Birko activity source
                 tracing.AddSource(BirkoTelemetryConventions.ActivitySourceName);
+                // Birko.AI's LLM provider calls (TASK-1063)
+                tracing.AddSource(BirkoTelemetryConventions.AiSourceName);
 
                 foreach (var source in options.AdditionalActivitySourceNames)
                 {
@@ -80,6 +82,7 @@ public static class OpenTelemetryServiceExtensions
             {
                 // Birko meter
                 metrics.AddMeter(BirkoTelemetryConventions.MeterName);
+                metrics.AddMeter(BirkoTelemetryConventions.AiSourceName);
 
                 foreach (var meter in options.AdditionalMeterNames)
                 {

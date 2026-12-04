@@ -14,6 +14,8 @@ namespace Birko.AI.Providers
 
         public override string Name => "OpenAI";
 
+        protected override string? RequestModel => _model;
+
         public OpenAiProvider(string apiKey, string model = "gpt-4o", string baseUrl = "https://api.openai.com/v1/chat/completions", HttpMessageHandler? handler = null)
         {
             _apiKey = apiKey;
@@ -24,7 +26,7 @@ namespace Birko.AI.Providers
             _httpClient.DefaultRequestHeaders.Add("Authorization", $"Bearer {apiKey}");
         }
 
-        public override async Task<LlmResponse> SendMessageAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        protected override async Task<LlmResponse> SendMessageCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken)
         {
             if (!IsConfigured()) return NotConfigured();
 
@@ -114,7 +116,7 @@ namespace Birko.AI.Providers
             return llmResponse;
         }
 
-        public override async Task<LlmStreamingResponse> SendMessageStreamingAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        protected override async Task<LlmStreamingResponse> SendMessageStreamingCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken)
         {
             if (!IsConfigured())
             {

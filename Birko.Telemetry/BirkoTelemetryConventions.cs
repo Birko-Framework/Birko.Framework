@@ -39,4 +39,11 @@ public static class BirkoTelemetryConventions
 
     /// <summary>Default HTTP header name for correlation IDs.</summary>
     public const string DefaultCorrelationIdHeader = "X-Correlation-Id";
+
+    /// <summary>
+    /// The ActivitySource and Meter of Birko.AI's LLM provider calls (TASK-1063), registered by <c>AddBirkoOpenTelemetry</c>.
+    /// Birko.AI's <c>LlmTelemetryConventions.SourceName</c> / <c>MeterName</c> produce them; neither project can import the
+    /// other, so Birko.Telemetry.OpenTelemetry.Tests pins the two equal.
+    /// </summary>
+    public const string AiSourceName = "Birko.AI";
 }

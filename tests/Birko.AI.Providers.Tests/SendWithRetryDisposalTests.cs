@@ -47,7 +47,7 @@ public class SendWithRetryDisposalTests
         public TestProvider(HttpClient client) { _client = client; }
         public override string Name => "test";
         protected override bool IsConfigured() => true;
-        public override Task<LlmResponse> SendMessageAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        protected override Task<LlmResponse> SendMessageCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken)
             => Task.FromResult(new LlmResponse { StopReason = "end_turn", Content = [] });
 
         public Task<(HttpResponseMessage? Response, string? ResponseBody)> CallSendWithRetry(CancellationToken ct = default)

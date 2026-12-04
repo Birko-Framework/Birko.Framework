@@ -4,6 +4,26 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-02 — One workflow instance store over the store factory replaces seven packages — breaking
+
+[[TASK-1032]], the user's decision. `FactoryWorkflowInstanceStore<TData>(IStoreFactory)` (new Birko.Workflow.Stores)
+persists workflow instances on every factory backend, SQLite included. **Removed:** `Birko.Workflow.{SQL,JSON,XML,
+MongoDB,RavenDB,ElasticSearch,CosmosDB}` and their tests; no consumer called `IWorkflowInstanceStore`. A SQL
+`__WorkflowInstances` table they wrote reads as is (tested); their document-store data is not read. TASK-446's contract
+passes on all eleven backends, live.
+
+---
+
+## 2026-12-02 — Birko.Logging.File: a size-rolling file logger
+
+[[TASK-1044]], asked for by DraCode for a daemon with no console. New project, zero Birko dependencies.
+`builder.Logging.AddBirkoRollingFile(path, o => { o.MaxFileBytes = …; o.RetainedFiles = 3; })` writes one line per entry
+(UTC timestamp, level, category, message, then any exception) and rolls the file by size, keeping `RetainedFiles`
+generations. One writer per file per process, each line flushed. A file it cannot write drops the line and is reported
+once (`OnWriteError`, else `Trace`); the host keeps running. Filtered by `Logging:LogLevel` (alias `BirkoRollingFile`).
+
+---
+
 ## 2026-12-02 — An Elasticsearch view reads the index its store writes
 
 [[TASK-1036]] (CR-M276). An on-the-fly or Auto `ElasticSearchViewStore` named its source index itself (the bare storage

@@ -13,6 +13,10 @@ namespace Birko.AI.Providers
 
         public override string Name => $"Ollama ({_model})";
 
+        protected override string? RequestModel => _model;
+
+        protected override string TelemetryProviderName => "Ollama";
+
         public OllamaProvider(string model = "llama3.2", string baseUrl = "http://localhost:11434", HttpMessageHandler? handler = null)
         {
             _model = model;
@@ -24,7 +28,7 @@ namespace Birko.AI.Providers
             };
         }
 
-        public override async Task<LlmResponse> SendMessageAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        protected override async Task<LlmResponse> SendMessageCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken)
         {
             if (!IsConfigured()) return NotConfigured();
 
@@ -131,7 +135,7 @@ namespace Birko.AI.Providers
                 : JsonSerializer.Deserialize<Dictionary<string, object>>(json) ?? new Dictionary<string, object>();
         }
 
-        public override async Task<LlmStreamingResponse> SendMessageStreamingAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        protected override async Task<LlmStreamingResponse> SendMessageStreamingCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken)
         {
             if (!IsConfigured())
             {

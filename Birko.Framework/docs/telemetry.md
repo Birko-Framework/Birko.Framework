@@ -183,6 +183,11 @@ Incremented once per operation (success or failure). Same tags as duration.
 ### birko.store.operation.errors (Counter)
 Incremented only on exception. Same tags as duration.
 
+## LLM calls — Birko.AI (TASK-1063)
+
+`AddBirkoOpenTelemetry` also collects the `Birko.AI` source and meter: one span per LLM provider call with GenAI tags,
+and duration, token and error metrics. See [ai.md § Telemetry](ai.md#telemetry-task-1063).
+
 ## File logging — Birko.Logging.File
 
 A size-rolling file `ILoggerProvider` for hosts with no console, such as a detached daemon (TASK-1044, for DraCode).

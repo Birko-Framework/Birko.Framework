@@ -38,6 +38,7 @@ Birko.AI.Resilience (rate limiting, circuit breaker, cost tracking)
 Core interfaces, models, and provider factory with zero dependencies:
 
 - **ILlmProvider** — Interface for all LLM providers (`SendMessageAsync`, `SendMessageStreamingAsync`)
+- **LlmTelemetryConventions** — names of the LLM call telemetry (below)
 - **LlmProviderFactory** — Registration-based factory for creating provider instances: `Register()`, `Create()`, `IsRegistered()`, `GetRegisteredProviders()`
 - **Message** — Conversation message with role and content
 - **ContentBlock** — Content types: text, tool_use (with Id, Name, Input)
@@ -224,3 +225,13 @@ foreach (var group in groups)
 - **Registration at edges** — `ProviderRegistration` and `AgentRegistration` are the only places that know about concrete types
 - **Custom extensibility** — Register your own agents/providers alongside built-in ones using the same `Register()` API
 - **Namespace consistency** — Both factories live in `Birko.AI.Factories` namespace regardless of which project defines them
+
+## Telemetry (TASK-1063)
+
+Every call through `LlmProviderBase` (all built-in providers) is one `chat {model}` span from the `Birko.AI`
+ActivitySource, retries included; a streamed call's span ends when its stream ends. Tags follow the OpenTelemetry GenAI
+conventions: `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.usage.input_tokens` /
+`output_tokens`, `gen_ai.response.finish_reasons`, `birko.ai.streaming`, and on failure `error.type` (the `LlmFailureKind`,
+or the exception type) with status Error. The `Birko.AI` meter records `gen_ai.client.operation.duration`,
+`gen_ai.client.token.usage` (input / output) and `birko.ai.client.errors`. No prompt or response text is recorded.
+`AddBirkoOpenTelemetry` collects both; otherwise `AddSource("Birko.AI")` and `AddMeter("Birko.AI")`.

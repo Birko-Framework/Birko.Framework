@@ -14,6 +14,8 @@ namespace Birko.AI.Providers
 
         public override string Name => "Claude";
 
+        protected override string? RequestModel => _model;
+
         public ClaudeProvider(string apiKey, string model, string baseUrl = "https://api.anthropic.com/v1/messages", HttpMessageHandler? handler = null)
         {
             _apiKey = apiKey;
@@ -25,7 +27,7 @@ namespace Birko.AI.Providers
             _httpClient.DefaultRequestHeaders.Add("anthropic-version", "2023-06-01");
         }
 
-        public override async Task<LlmResponse> SendMessageAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        protected override async Task<LlmResponse> SendMessageCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken)
         {
             if (!IsConfigured()) return NotConfigured();
 
@@ -195,7 +197,7 @@ namespace Birko.AI.Providers
             _ => LlmFailureKind.Unknown,
         });
 
-        public override async Task<LlmStreamingResponse> SendMessageStreamingAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        protected override async Task<LlmStreamingResponse> SendMessageStreamingCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken)
         {
             if (!IsConfigured())
             {

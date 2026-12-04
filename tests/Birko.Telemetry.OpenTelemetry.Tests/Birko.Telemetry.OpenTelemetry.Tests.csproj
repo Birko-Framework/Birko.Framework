@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -31,5 +31,7 @@
   <Import Project="..\..\Birko.Data.Stores\Birko.Data.Stores.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Telemetry\Birko.Telemetry.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Telemetry.OpenTelemetry\Birko.Telemetry.OpenTelemetry.projitems" Label="Shared" />
+  <!-- TASK-1063: only to pin BirkoTelemetryConventions.AiSourceName to the name Birko.AI produces. -->
+  <Import Project="..\..\Birko.AI.Contracts\Birko.AI.Contracts.projitems" Label="Shared" />
 
 </Project>

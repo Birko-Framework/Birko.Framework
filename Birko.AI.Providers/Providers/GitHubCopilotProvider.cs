@@ -21,6 +21,8 @@ namespace Birko.AI.Providers
 
         public override string Name => "GitHub Copilot";
 
+        protected override string? RequestModel => _model;
+
         /// <summary>
         /// Creates a GitHub Copilot provider using a pre-configured IOAuthClient.
         /// Use GitHubOAuthProvider.CreateDeviceFlowClient() from Birko.Communication.OAuth.Providers.
@@ -38,7 +40,7 @@ namespace Birko.AI.Providers
             _httpClient = new HttpClient(handler ?? new HttpClientHandler());
         }
 
-        public override async Task<LlmResponse> SendMessageAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        protected override async Task<LlmResponse> SendMessageCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken)
         {
             try
             {
@@ -119,7 +121,7 @@ namespace Birko.AI.Providers
 
         protected override bool IsConfigured() => !string.IsNullOrWhiteSpace(_model);
 
-        public override async Task<LlmStreamingResponse> SendMessageStreamingAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        protected override async Task<LlmStreamingResponse> SendMessageStreamingCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken)
         {
             if (!IsConfigured())
             {

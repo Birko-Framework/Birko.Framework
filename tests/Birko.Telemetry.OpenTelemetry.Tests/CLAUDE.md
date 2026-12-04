@@ -13,6 +13,7 @@ Unit tests for Birko.Telemetry.OpenTelemetry integration.
 ## Test Classes
 - **BirkoOpenTelemetryOptionsTests** — Default values, property mutability
 - **OpenTelemetryServiceExtensionsTests** — DI registration, TracerProvider/MeterProvider resolution, console/OTLP exporters, additional sources, service resource, chaining
+- **Task1063AiSourceTests** — the `Birko.AI` source and meter are collected, and `AiSourceName` equals Birko.AI.Contracts' `LlmTelemetryConventions` names (the reason this project imports Birko.AI.Contracts)
 
 ## Dependencies
 - Birko.Telemetry, Birko.Telemetry.OpenTelemetry (shared project imports)

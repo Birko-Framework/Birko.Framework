@@ -14,6 +14,8 @@ namespace Birko.AI.Providers
 
         public override string Name => "Gemini";
 
+        protected override string? RequestModel => _model;
+
         public GeminiProvider(string apiKey, string model = "gemini-2.0-flash-exp", string baseUrl = "https://generativelanguage.googleapis.com/v1beta/models/", HttpMessageHandler? handler = null)
         {
             _apiKey = apiKey;
@@ -23,7 +25,7 @@ namespace Birko.AI.Providers
             _baseUrl = baseUrl;
         }
 
-        public override async Task<LlmResponse> SendMessageAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        protected override async Task<LlmResponse> SendMessageCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken)
         {
             if (!IsConfigured()) return NotConfigured();
 
@@ -341,7 +343,7 @@ namespace Birko.AI.Providers
             }
         }
 
-        public override async Task<LlmStreamingResponse> SendMessageStreamingAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        protected override async Task<LlmStreamingResponse> SendMessageStreamingCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken)
         {
             if (!IsConfigured())
             {

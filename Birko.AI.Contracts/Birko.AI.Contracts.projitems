@@ -21,5 +21,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)Models\LlmStreamingResponse.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Providers\ILlmProvider.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\Tool.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Telemetry\LlmTelemetryConventions.cs" />
   </ItemGroup>
 </Project>

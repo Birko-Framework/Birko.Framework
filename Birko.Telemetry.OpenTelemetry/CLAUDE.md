@@ -17,7 +17,10 @@ OpenTelemetry SDK integration for Birko.Telemetry. Auto-wires Birko meters and a
 
 ## How It Works
 
-The OpenTelemetry .NET SDK subscribes to `System.Diagnostics.Metrics.Meter` and `System.Diagnostics.ActivitySource` instances by name. This project calls `AddMeter("Birko.Data.Store")` and `AddSource("Birko.Data.Store")` — the names defined in `BirkoTelemetryConventions` — so all Birko store instrumentation flows to the configured exporters.
+The OpenTelemetry .NET SDK subscribes to `System.Diagnostics.Metrics.Meter` and `System.Diagnostics.ActivitySource` instances by name. This project calls `AddMeter("Birko.Data.Store")` and `AddSource("Birko.Data.Store")` — the names defined in `BirkoTelemetryConventions` — so all Birko store instrumentation flows to the configured exporters. It also adds
+`BirkoTelemetryConventions.AiSourceName` ("Birko.AI") as a source and a meter (TASK-1063), so Birko.AI's LLM calls are
+exported with no `AddSource` / `AddMeter` of the host's own. That name is produced by Birko.AI.Contracts'
+`LlmTelemetryConventions`; this project's tests import it only to pin the two equal.
 
 ## Dependencies
 - `Birko.Telemetry` — `BirkoTelemetryConventions` (meter/activity source names)

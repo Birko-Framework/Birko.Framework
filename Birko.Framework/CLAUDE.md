@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Birko.AI traces and measures every LLM call; providers implement *CoreAsync (2026-12-04)
+[[TASK-1063]], for DraCode's TASK-124 (the user's decision). Every `LlmProviderBase` call is one `chat {model}` span
+(source `Birko.AI`, retries included, a stream until it ends) with OpenTelemetry GenAI tags (provider, model, tokens,
+`error.type`), plus duration, token and error metrics (meter `Birko.AI`); never prompt or response text.
+`AddBirkoOpenTelemetry` collects them. The public send methods are now non-virtual: a provider overrides
+`SendMessageCoreAsync` / `SendMessageStreamingCoreAsync` (no consumer derived from the base).
 ### Birko.Telemetry needs no ASP.NET Core; the correlation-ID middleware moved — breaking (2026-12-04)
 [[TASK-1062]], for DraCode's TASK-124 (the user's decision). `CorrelationIdMiddleware`, `BirkoTelemetryOptions`,
 `AddBirkoTelemetry` and `UseBirkoCorrelationId` moved to the new Birko.Telemetry.AspNetCore, same namespace. Birko.Telemetry
@@ -367,18 +373,6 @@ they are. Presenter (the only user) migrated.
 `Birko.Data.Sync.{Sql,ElasticSearch,MongoDb,RavenDB,Json,Xml,CosmosDB}` and their tests, sync stores included; no
 consumer used them. An old SQL `SyncKnowledge` table reads as is; drop its `Id` column to write. Live on all eleven
 backends. Found on the way: MongoDB shifts a wall-clock `DateTime` by the machine offset ([[TASK-1045]]).
-### One workflow instance store over the store factory replaces seven packages — breaking (2026-12-02)
-[[TASK-1032]], the user's decision. `FactoryWorkflowInstanceStore<TData>(IStoreFactory)` (new Birko.Workflow.Stores)
-persists workflow instances on every factory backend, SQLite included. **Removed:** `Birko.Workflow.{SQL,JSON,XML,
-MongoDB,RavenDB,ElasticSearch,CosmosDB}` and their tests; no consumer called `IWorkflowInstanceStore`. A SQL
-`__WorkflowInstances` table they wrote reads as is (tested); their document-store data is not read. TASK-446's contract
-passes on all eleven backends, live.
-### Birko.Logging.File: a size-rolling file logger (2026-12-02)
-[[TASK-1044]], asked for by DraCode for a daemon with no console. New project, zero Birko dependencies.
-`builder.Logging.AddBirkoRollingFile(path, o => { o.MaxFileBytes = …; o.RetainedFiles = 3; })` writes one line per entry
-(UTC timestamp, level, category, message, then any exception) and rolls the file by size, keeping `RetainedFiles`
-generations. One writer per file per process, each line flushed. A file it cannot write drops the line and is reported
-once (`OnWriteError`, else `Trace`); the host keeps running. Filtered by `Logging:LogLevel` (alias `BirkoRollingFile`).
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

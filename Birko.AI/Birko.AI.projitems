@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)Providers\LlmProviderBase.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Telemetry\LlmInstrumentation.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Agents\Agent.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Agents\AgentHooks.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Agents\AgentRunResult.cs" />

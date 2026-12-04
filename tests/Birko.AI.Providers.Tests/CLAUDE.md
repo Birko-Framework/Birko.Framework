@@ -20,3 +20,6 @@ xUnit + FluentAssertions
   closes the CR-H006 "no test project" gap for the provider library.
 - `OllamaProviderTests` — regression for CR-C01: the streaming request must POST to `/api/chat`
   (not the server root); also asserts the non-streaming path hits the same endpoint.
+- `Task1063LlmTelemetryTests` — every call is one `chat` span with GenAI tags and metrics (TASK-1063): retries in one
+  span, a failure kind as `error.type` with status Error, a streamed span ending with its stream, never prompt or
+  response text. Each test filters on a model name of its own, so parallel tests do not see each other's spans.

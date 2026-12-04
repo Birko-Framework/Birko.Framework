@@ -38,6 +38,10 @@ namespace Birko.AI.Providers
 
         public override string Name => $"{ProviderName} ({Model})";
 
+        protected override string? RequestModel => Model;
+
+        protected override string TelemetryProviderName => ProviderName;
+
         protected OpenAiCompatibleProviderBase(string model, string baseUrl, string? apiKey = null, HttpMessageHandler? handler = null)
         {
             Model = model;
@@ -67,7 +71,7 @@ namespace Birko.AI.Providers
                 ? BaseUrl
                 : $"{BaseUrl}/v1/chat/completions";
 
-        public override async Task<LlmResponse> SendMessageAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        protected override async Task<LlmResponse> SendMessageCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken)
         {
             if (!IsConfigured()) return NotConfigured();
 
@@ -145,7 +149,7 @@ namespace Birko.AI.Providers
         protected virtual LlmResponse ParseResponse(string responseJson)
             => ParseOpenAiStyleResponse(responseJson, MessageCallback, ProviderName);
 
-        public override async Task<LlmStreamingResponse> SendMessageStreamingAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        protected override async Task<LlmStreamingResponse> SendMessageStreamingCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken)
         {
             if (!IsConfigured())
             {

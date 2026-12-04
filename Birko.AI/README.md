@@ -10,7 +10,7 @@ Birko.AI provides the foundational infrastructure for building AI agents — a b
 
 | Type | Namespace | Description |
 |------|-----------|-------------|
-| `LlmProviderBase` | `Birko.AI.Providers` | Base class with retry logic, SSE parsing, OpenAI helpers |
+| `LlmProviderBase` | `Birko.AI.Providers` | Base class with retry logic, SSE parsing, OpenAI helpers; traces and measures every call (`Birko.AI` source and meter, TASK-1063). Providers implement `SendMessageCoreAsync` / `SendMessageStreamingCoreAsync` |
 | `Agent` | `Birko.AI.Agents` | Core run loop with streaming and tool execution; `ResumeAsync`, `CurrentSystemPrompt` |
 | `IAgentHooks` / `AgentHooks` | `Birko.AI.Agents` | Per-iteration and tool-call hooks, attached via `Agent.Hooks` |
 | `ListFilesTool` | `Birko.AI.Tools` | List files in a directory |

@@ -18,7 +18,7 @@ public class Task173ProviderBaseTests
         public List<string> Messages { get; } = [];
         public override string Name => "probe";
         protected override bool IsConfigured() => true;
-        public override Task<LlmResponse> SendMessageAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        protected override Task<LlmResponse> SendMessageCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken)
             => throw new NotSupportedException();
 
         public Task<(HttpResponseMessage? Response, string? Body)> Send(HttpClient client)

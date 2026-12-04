@@ -1,4 +1,5 @@
 using Birko.AI.Models;
+using Birko.AI.Telemetry;
 using Birko.AI.Tools;
 using System.Net;
 using System.Runtime.CompilerServices;
@@ -22,9 +23,63 @@ namespace Birko.AI.Providers
             AddJitter = true
         };
 
-        public abstract Task<LlmResponse> SendMessageAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default);
+        /// <summary>
+        /// The model (or deployment) this provider requests, for telemetry's <c>gen_ai.request.model</c>; null when unknown.
+        /// </summary>
+        protected virtual string? RequestModel => null;
 
-        public virtual Task<LlmStreamingResponse> SendMessageStreamingAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        /// <summary>
+        /// The provider for telemetry's <c>gen_ai.provider.name</c>: <see cref="Name"/> unless that carries the model too
+        /// (Ollama, Z.AI and the OpenAI-compatible providers), which <see cref="RequestModel"/> already records.
+        /// </summary>
+        protected virtual string TelemetryProviderName => Name;
+
+        // TASK-1063: the two public sends are NOT virtual. They trace and measure the call around the provider's *CoreAsync,
+        // so every provider is instrumented and none can bypass it by overriding the public method (rule 12).
+
+        /// <summary>Sends one request (retries included) and records it as one <c>chat</c> span and its metrics.</summary>
+        public async Task<LlmResponse> SendMessageAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        {
+            var call = LlmCall.Start(TelemetryProviderName, RequestModel, streaming: false);
+            LlmResponse response;
+            try
+            {
+                response = await SendMessageCoreAsync(messages, tools, systemPrompt, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                call.Fail(ex);
+                throw;
+            }
+
+            call.End(response.Usage, response.StopReason, response.Failure);
+            return response;
+        }
+
+        /// <summary>
+        /// Opens a streaming request. Its <c>chat</c> span ends when the stream ends (usage and stop reason are read then),
+        /// when the response is disposed unread, or at once when it failed before a stream existed.
+        /// </summary>
+        public async Task<LlmStreamingResponse> SendMessageStreamingAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken = default)
+        {
+            var call = LlmCall.Start(TelemetryProviderName, RequestModel, streaming: true);
+            LlmStreamingResponse response;
+            try
+            {
+                response = await SendMessageStreamingCoreAsync(messages, tools, systemPrompt, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                call.Fail(ex);
+                throw;
+            }
+
+            return call.Observe(response, IsConfigured());
+        }
+
+        protected abstract Task<LlmResponse> SendMessageCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken);
+
+        protected virtual Task<LlmStreamingResponse> SendMessageStreamingCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken)
         {
             return Task.FromResult(new LlmStreamingResponse
             {
