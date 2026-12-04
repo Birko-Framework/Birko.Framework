@@ -374,12 +374,6 @@ passes on all eleven backends, live.
 (UTC timestamp, level, category, message, then any exception) and rolls the file by size, keeping `RetainedFiles`
 generations. One writer per file per process, each line flushed. A file it cannot write drops the line and is reported
 once (`OnWriteError`, else `Trace`); the host keeps running. Filtered by `Logging:LogLevel` (alias `BirkoRollingFile`).
-### An Elasticsearch view reads the index its store writes (2026-12-02)
-[[TASK-1036]] (CR-M276). An on-the-fly or Auto `ElasticSearchViewStore` named its source index itself (the bare storage
-name), while every store prefixes it with `Settings.Name`, so over a Birko store it read an index nobody wrote. Construct
-it with the store's settings, `new ElasticSearchViewStore<TView>(client, definition, storeSettings)`: it names the index
-through `Settings.IndexNameFor(type)`, the store's own producer. The two-argument constructor is `[Obsolete]`. Persistent
-named views are unchanged. Symbio's `ViewStoreFactory` uses the old constructor (told).
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

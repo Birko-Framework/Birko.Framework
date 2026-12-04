@@ -4,6 +4,16 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-02 — An Elasticsearch view reads the index its store writes
+
+[[TASK-1036]] (CR-M276). An on-the-fly or Auto `ElasticSearchViewStore` named its source index itself (the bare storage
+name), while every store prefixes it with `Settings.Name`, so over a Birko store it read an index nobody wrote. Construct
+it with the store's settings, `new ElasticSearchViewStore<TView>(client, definition, storeSettings)`: it names the index
+through `Settings.IndexNameFor(type)`, the store's own producer. The two-argument constructor is `[Obsolete]`. Persistent
+named views are unchanged. Symbio's `ViewStoreFactory` uses the old constructor (told).
+
+---
+
 ## 2026-12-02 — The framework's domain models store their CreatedAt / UpdatedAt as UTC instants
 
 [[TASK-1037]], from the FlowerFur deploy; the user's choices: both routes, all domains. The Users, Tagging, Customers,
