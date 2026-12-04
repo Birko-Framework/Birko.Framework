@@ -3,7 +3,7 @@ id: TASK-1064
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: verify
+status: done
 priority: P2
 assignee: agent
 created: 2026-12-04
@@ -45,3 +45,8 @@ uses the wrappers (told).
 
 DraCode, in its Aspire dashboard: a Dragon reply's store spans read `DragonHistoryEntity.Read` (or the entity concerned),
 with `birko.store.type` a short store name and no assembly version anywhere in the span or the store metrics.
+
+## Outcome (2026-12-04)
+
+Done; signed off by the user. Checked in DraCode's Aspire dashboard: store spans read `UserEntity.Read`,
+`DragonHistoryEntity.Update` and so on, with no assembly version, under the /dragon request beside its `chat glm-5.3` span.
