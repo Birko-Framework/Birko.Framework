@@ -6,6 +6,7 @@ feature: null
 status: todo
 priority: P2
 assignee: agent
+blocked: waits for a failure with the focus trace armed (keyboard-check prints it), not reproducible on demand
 created: 2026-12-03
 depends-on: []
 blocks: []
@@ -31,6 +32,26 @@ Measured on a busy machine: the committed keyboard-check (`fa18661`) failed in 3
 8; on a quiet machine earlier the same day, 5 of 5 passed. GitHub's runner passed it twice. So timing-dependent; whether
 the test or `base-crud-page`'s restore path (`_focusRestored`: focus the row, else a frame later, else the table) is at
 fault is not known yet.
+
+## Reproduction attempt (2026-12-04): not reproducible on demand
+
+155 of 155 passes, none failing:
+
+- **23 full keyboard-checks:** 5 and then 10 in parallel at normal speed, and 8 in parallel at `PG_CPU_THROTTLE=4`.
+- **132 runs of the block alone, in a loop:** at normal speed, with the mouse resting where the earlier pointer step left
+  it, and with 6 or 10 loops in parallel.
+- **Some of those loops recreated the earlier step's leftover menu.** The pointer-started delete clicks row Bravo's ⋮,
+  which opens its action menu (Edit / Delete) in `<body>`. Its row is then deleted by script, so the menu stays open and
+  keeps focus on its Edit until the rows page takes focus. The recorded `button[data-id=edit]` is that menu's item, or a
+  new one's. Leaving it open did not reproduce the failure.
+
+The failures of 2026-12-03 came while the machine was busy with something other than browsers. That is a different load
+from parallel Chromes or throttling, so the cause stays **unnamed** (rule 54: recorded, not adopted).
+
+**Armed instead (the user's decision):** keyboard-check records focusin/out, keydown, click and toggle events, with
+their targets, for this block. It prints them only when the move to Undo or the restored-row check fails. Next failure:
+read that trace, name the cause, then work the criteria below. Event listeners only: a first version that wrapped
+`HTMLElement.prototype.focus` (stack per call) broke the key-tip blocks in 17 of 18 runs.
 
 ## Acceptance criteria
 
