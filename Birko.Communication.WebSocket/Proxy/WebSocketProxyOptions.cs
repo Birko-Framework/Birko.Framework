@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Http;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net.WebSockets;
+using System.Text;
 
 namespace Birko.Communication.WebSocket.Proxy
 {
@@ -57,6 +60,15 @@ namespace Birko.Communication.WebSocket.Proxy
         public string CredentialQueryParameter { get; set; } = "token";
 
         /// <summary>
+        /// Query parameters of the client's request passed on to the upstream (TASK-1061), e.g. a session id a reconnecting
+        /// client resumes with. Empty by default: nothing of the client's query is forwarded. Each named parameter's non-empty
+        /// values are appended, URI-escaped, after the upstream URI's own query; an absent or empty one is left out. Under the
+        /// QueryString transport a name equal to <see cref="CredentialQueryParameter"/> is refused, so a client cannot send a
+        /// second credential upstream.
+        /// </summary>
+        public ICollection<string> ForwardQueryParameters { get; } = new List<string>();
+
+        /// <summary>
         /// UNSAFE: accept any upstream TLS certificate — expired, self-signed, or issued for another host — which leaves the
         /// upstream connection open to interception. Off by default; meant for a local development certificate only.
         /// </summary>
@@ -79,21 +91,50 @@ namespace Birko.Communication.WebSocket.Proxy
                 throw new ArgumentException("CredentialHeaderName is required for the Header transport.", nameof(CredentialHeaderName));
             if (CredentialTransport == WebSocketProxyCredentialTransport.QueryString && string.IsNullOrWhiteSpace(CredentialQueryParameter))
                 throw new ArgumentException("CredentialQueryParameter is required for the QueryString transport.", nameof(CredentialQueryParameter));
+            foreach (var name in ForwardQueryParameters)
+            {
+                if (string.IsNullOrWhiteSpace(name))
+                    throw new ArgumentException("A forwarded query parameter needs a name.", nameof(ForwardQueryParameters));
+                // Case-insensitive, as ASP.NET reads a query: "TOKEN" would reach an upstream reading "token" just the same.
+                if (CredentialTransport == WebSocketProxyCredentialTransport.QueryString
+                    && string.Equals(name, CredentialQueryParameter, StringComparison.OrdinalIgnoreCase))
+                    throw new ArgumentException(
+                        $"'{name}' is the credential's query parameter ({nameof(CredentialQueryParameter)} = '{CredentialQueryParameter}') and cannot also be forwarded from the client.",
+                        nameof(ForwardQueryParameters));
+            }
         }
 
-        /// <summary>The URI to connect to for a request presenting <paramref name="credential"/>.</summary>
-        internal Uri BuildUpstreamUri(string? credential)
+        /// <summary>
+        /// The URI to connect to for a request presenting <paramref name="credential"/>: the upstream's own query, then the
+        /// <see cref="ForwardQueryParameters"/> taken from <paramref name="clientQuery"/>, then a QueryString credential.
+        /// </summary>
+        internal Uri BuildUpstreamUri(string? credential, IQueryCollection? clientQuery = null)
         {
-            if (string.IsNullOrEmpty(credential) || CredentialTransport != WebSocketProxyCredentialTransport.QueryString)
+            var query = new StringBuilder(Upstream.Query.TrimStart('?'));
+            void Append(string name, string value)
             {
-                return Upstream;
+                if (query.Length > 0) query.Append('&');
+                query.Append(Uri.EscapeDataString(name)).Append('=').Append(Uri.EscapeDataString(value));
             }
 
-            var builder = new UriBuilder(Upstream) { Port = Upstream.IsDefaultPort ? -1 : Upstream.Port };
-            var parameter = Uri.EscapeDataString(CredentialQueryParameter) + "=" + Uri.EscapeDataString(credential);
-            var existing = builder.Query.TrimStart('?');
-            builder.Query = existing.Length == 0 ? parameter : existing + "&" + parameter;
-            return builder.Uri;
+            if (clientQuery != null)
+            {
+                foreach (var name in ForwardQueryParameters.Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    foreach (var value in clientQuery[name])
+                    {
+                        if (!string.IsNullOrEmpty(value)) Append(name, value);
+                    }
+                }
+            }
+
+            if (!string.IsNullOrEmpty(credential) && CredentialTransport == WebSocketProxyCredentialTransport.QueryString)
+            {
+                Append(CredentialQueryParameter, credential);
+            }
+
+            if (query.ToString() == Upstream.Query.TrimStart('?')) return Upstream;
+            return new UriBuilder(Upstream) { Port = Upstream.IsDefaultPort ? -1 : Upstream.Port, Query = query.ToString() }.Uri;
         }
 
         /// <summary>Applies the certificate policy, the header credential and <see cref="ConfigureClient"/> to an upstream client.</summary>

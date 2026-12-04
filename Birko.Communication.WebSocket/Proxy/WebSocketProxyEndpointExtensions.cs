@@ -50,7 +50,7 @@ namespace Birko.Communication.WebSocket.Proxy
 
             var logger = context.RequestServices.GetService<ILoggerFactory>()?.CreateLogger(typeof(WebSocketProxyEndpointExtensions).FullName!);
             var credential = options.Credential?.Invoke(context);
-            var upstreamUri = options.BuildUpstreamUri(credential);
+            var upstreamUri = options.BuildUpstreamUri(credential, context.Request.Query);
 
             using var upstream = new ClientWebSocket();
             options.ConfigureUpstream(upstream.Options, credential);

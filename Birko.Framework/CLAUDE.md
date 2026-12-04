@@ -296,6 +296,11 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### The WebSocket proxy can forward named client query parameters (2026-12-04)
+[[TASK-1061]], for DraCode's TASK-140 (the user's decision). `WebSocketProxyOptions.ForwardQueryParameters` (empty by
+default) names client query parameters `MapWebSocketProxy` passes upstream: non-empty values, URL-encoded, after the
+upstream URI's own query; absent or empty ones are left out. Under the QueryString transport the credential's own name is
+refused at startup, so a client cannot send a second token.
 ### RavenDB compares a string exactly, like every other backend (2026-12-03)
 [[TASK-1054]], the user's decision. Measured on all eleven backends: only RavenDB ignored case, so `x.Code == "abc"` also
 matched `ABC`, `!=` missed it and a list's `Contains` matched it. Every RavenDB query (`RavenFilterRewriter.Apply`) now

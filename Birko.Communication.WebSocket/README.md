@@ -143,6 +143,10 @@ closed with `EndpointUnavailable`.
   development certificate only.
 - `Credential` is sent as an `Authorization: Bearer …` header by default, or URL-encoded as `?token=` with
   `CredentialTransport = QueryString` (Birko's own static-token gate reads the query).
+- Nothing of the client's query reaches the upstream unless named in `ForwardQueryParameters` (TASK-1061): each named
+  parameter's non-empty values are appended, URL-encoded, after the upstream URI's own query; absent or empty ones are
+  left out. Under `QueryString` the credential's parameter name cannot be forwarded (refused at startup), so a client
+  cannot send a second token.
 - The endpoint has no authentication of its own: chain `.RequireAuthorization()`. A constant `Credential` gives every
   admitted client the upstream access of that credential.
 
@@ -151,6 +155,7 @@ app.MapWebSocketProxy("/dragon", new Uri("wss://server.example/dragon"), o =>
 {
     o.Credential = context => context.Request.Query["token"];
     o.CredentialTransport = WebSocketProxyCredentialTransport.QueryString;
+    o.ForwardQueryParameters.Add("sessionId"); // a reconnecting client resumes its session
 }).RequireAuthorization();
 ```
 
