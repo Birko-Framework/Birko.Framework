@@ -53,6 +53,17 @@ their targets, for this block. It prints them only when the move to Undo or the 
 read that trace, name the cause, then work the criteria below. Event listeners only: a first version that wrapped
 `HTMLElement.prototype.focus` (stack per call) broke the key-tip blocks in 17 of 18 runs.
 
+## Soak under non-browser load (2026-12-05): still not reproduced
+
+The failures came on a machine busy with something other than browsers, so this soak recreated that: 30 full
+keyboard-checks in a row (trace armed, Playground `ae3edc8` against Birko.Web `7736566`) while the framework solution
+rebuilt in a loop (`dotnet build Birko.Framework.slnx --no-incremental`, 32 builds alongside). The rows-page Undo block
+passed **30 of 30**; no run printed the trace. Total now **185 of 185**. CI had not run since the trace was armed
+(Birko.Web's last `build-and-test`, 2026-12-03 18:56, predates `ae3edc8`), and no CI run ever failed this block.
+
+The soak did surface two other check-timing flakes, filed separately: [[TASK-1065]] (kanban Escape, 3 of 30) and
+[[TASK-1066]] (carousel stop button, 1 of 30). Stays parked with the trace armed.
+
 ## Acceptance criteria
 
 - [ ] Reproduced on demand (CPU throttling, or the block run alone in a loop) and the cause named: the check's timing,
