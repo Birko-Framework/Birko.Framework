@@ -32,10 +32,7 @@ namespace Birko.AI.Tools
                 }
                 else
                 {
-                    var combinedPath = relDir!.StartsWith('/') && !relDir.StartsWith("//")
-                        ? relDir.Substring(1)
-                        : relDir;
-                    targetDir = Path.GetFullPath(Path.Combine(normalizedWorkingDir, combinedPath));
+                    targetDir = WorkspacePath.Resolve(normalizedWorkingDir, relDir!, Options?.AllowedExternalPaths).FullPath;
                 }
 
                 if (!PathHelper.IsPathSafe(targetDir, normalizedWorkingDir, Options?.AllowedExternalPaths))

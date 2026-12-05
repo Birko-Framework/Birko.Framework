@@ -74,6 +74,14 @@ Core AI agent framework with LLM provider base class, agent run loop, factories,
 ### Tools/SearchCodeTool.cs
 - `SearchCodeTool` — Search code with pattern matching
 
+### Tools/WorkspacePath.cs
+- `WorkspacePath.Resolve` (internal) — the one producer of a model-supplied path's full path, used by all six file tools
+  (`list_files` and `search_code` since TASK-1067). A single leading `/` is ambiguous on Linux, where every absolute
+  path starts with it, so it reads as: absolute when that lands in the workspace or an allowed external path;
+  workspace-relative when its first segment exists in the workspace (`/src/a.ts`); absolute when that segment exists at
+  the file-system root (`/etc/passwd`, then refused by `IsPathSafe`); otherwise workspace-relative (`/newdir/a.ts`).
+  `//`, drive-rooted and plain relative paths are unchanged
+
 ### Tools/SandboxedFiles.cs
 - `SandboxedFiles.Enumerate` (internal) — the files `list_files` and `search_code` may list or read (TASK-1039): walks one
   folder at a time, judges every file or folder link with `PathHelper.IsPathSafe` and skips a refused one, walks a folder

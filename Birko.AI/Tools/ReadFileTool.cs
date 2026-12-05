@@ -24,7 +24,7 @@ namespace Birko.AI.Tools
                 if (string.IsNullOrEmpty(filePath))
                     throw new ArgumentException("file_path is required");
 
-                var (normalizedWorkingDir, fullPath) = WorkspacePath.Resolve(workingDirectory, filePath);
+                var (normalizedWorkingDir, fullPath) = WorkspacePath.Resolve(workingDirectory, filePath, Options?.AllowedExternalPaths);
 
                 if (!PathHelper.IsPathSafe(fullPath, normalizedWorkingDir, Options?.AllowedExternalPaths))
                     return Task.FromResult("Error: Access denied. Path must be in workspace or an allowed external path.");

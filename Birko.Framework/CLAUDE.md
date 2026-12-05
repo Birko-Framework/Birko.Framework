@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### On Linux the file tools take an absolute path as absolute (2026-12-05)
+[[TASK-1067]], for DraCode's TASK-008 (the user's decision). A leading `/` meant "relative to the workspace", so on Linux
+every absolute path was re-rooted into it: an allowed external path was unreachable, and `/etc/passwd` read as a missing
+workspace file instead of being refused. `WorkspacePath.Resolve`: absolute when it lands in the workspace or an allowed
+path; relative when its first segment exists in the workspace (`/src/a.ts`); absolute when it exists at the root (then
+refused); else relative (`/newdir/a.ts`). `list_files` and `search_code` now resolve paths the same way.
 ### Store spans and metrics carry readable names (2026-12-04)
 [[TASK-1064]], for DraCode's TASK-124 (the user's decision). A store wrapped through its interface named its span
 `IAsyncBulkStore`1[[…, Version=1.0.0.0, …]].Read`. Spans are now `"{Entity}.{Operation}"` (`Order.Read`), and

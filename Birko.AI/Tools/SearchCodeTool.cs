@@ -39,7 +39,8 @@ namespace Birko.AI.Tools
                 if (string.IsNullOrWhiteSpace(query))
                     throw new ArgumentException("query is required");
 
-                var targetDir = string.IsNullOrWhiteSpace(relDir) ? workingDirectory : Path.Combine(workingDirectory, relDir!);
+                // TASK-1067: a leading '/' is read as by every other file tool (WorkspacePath); Path.Combine made it absolute.
+                var targetDir = string.IsNullOrWhiteSpace(relDir) ? workingDirectory : WorkspacePath.Resolve(workingDirectory, relDir!.Trim(), Options?.AllowedExternalPaths).FullPath;
 
                 // SH-M167: the same allow-list every other file tool honours.
                 if (!PathHelper.IsPathSafe(targetDir, workingDirectory, Options?.AllowedExternalPaths))
