@@ -3,7 +3,7 @@ id: TASK-1067
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: verify
+status: done
 priority: P2
 assignee: agent
 created: 2026-12-05
@@ -66,3 +66,7 @@ A name in both the workspace and the root reads as the workspace's. On Windows, 
 
 In DraCode's Linux Docker image: ask an agent to read a file by its absolute path inside the project, to read `/src/...`
 relative, and to read `/etc/passwd`. The first two return the file; the third answers "Access denied".
+
+## Done (2026-12-05)
+
+Signed off by the user. Spec `llm-provider-and-agents` regenerated for the new rule (scoped; evidence pass not re-run).

@@ -1,7 +1,7 @@
 ---
 area: llm-provider-and-agents
-generated-at: e8ef5e2136d86f50cdf5972a640674743ed5002e
-generated-on: 2026-12-04
+generated-at: 88a6c913b1bd96325122552580fe129613f749d1
+generated-on: 2026-12-05
 sources:
   - ../Birko.AI.Agents/Agents/AgentRegistration.cs
   - ../Birko.AI.Agents/Agents/Coding/DebugAgent.cs
@@ -104,6 +104,8 @@ shaped-by: [FEATURE-006, FEATURE-014]
 # from before. TASK-1047 has no feature, so it adds no shaped-by entry.
 # 2026-12-04 (TASK-1063): a scoped regen (provider telemetry, the *CoreAsync seam); the evidence pass was NOT re-run,
 # so the two keys below are carried from before. TASK-1063 has no feature, so it adds no shaped-by entry.
+# 2026-12-05 (TASK-1067): a scoped regen (file-tool path resolution, WorkspacePath); the evidence pass was NOT re-run,
+# so the two keys below are carried from before. TASK-1067 has no feature, so it adds no shaped-by entry.
 shaped-by-derived: true
 shaped-by-unresolved: 259
 ---
@@ -1355,19 +1357,18 @@ the check fails.
 - **When** `search_code` executes
 - **Then** the directory is searched, as every other file tool would read it
 
-#### Scenario: A single leading slash is workspace-relative for every path-taking file tool
+#### Scenario: A single-slash path outside the workspace and the allow-list is denied
 
-- **Given** `file_path = "/etc/passwd"` (or `directory = "/etc"` for `list_files`)
-- **When** `read_file`, `write_file`, `edit_file`, `append_to_file` or `list_files` runs
-- **Then** the leading `/` is stripped and the path is resolved under the workspace (`etc/passwd`); a `//` prefix or a
-  drive-rooted path stays absolute and must pass the allow-list (TASK-173, SH-L171: the three write tools used a bare
-  `Path.Combine`, so a rooted path discarded the workspace and was denied). `search_code` still joins `directory` with
-  a bare `Path.Combine`
+- **Given** `file_path = "/etc/passwd"` (or `directory = "/etc"`), where the workspace has no `etc` and the file-system
+  root does
+- **When** any of the six file tools runs
+- **Then** the path is read as absolute and the access-denied error string is returned (TASK-1067: on Linux it was
+  re-rooted into the workspace and failed as a missing file)
 
 ### Requirement: read_file returns raw content or an error string
 
 The system SHALL require a non-empty `file_path`, normalise the workspace with
-`Path.GetFullPath`, strip a single leading `/`, resolve the full path, apply the safety check and
+`Path.GetFullPath`, resolve the full path through `WorkspacePath.Resolve`, apply the safety check and
 return the file's entire text; any exception SHALL be returned as
 `"Error: reading file failed: {message}"`.
 
@@ -1411,16 +1412,50 @@ lexicographically, and render them as a header line, the indented paths and a
 
 ### Requirement: Every file tool resolves a path the same way
 
-The system SHALL resolve a model-supplied path through `WorkspacePath.Resolve` in `read_file`, `write_file`,
-`edit_file` and `append_to_file` (TASK-173, SH-L171): a single leading `/` is workspace-relative, and the result is
-a full path checked against the workspace and the allow-list. `write_file` and the other two used a bare
-`Path.Combine`, so `/src/x.cs` was read but denied for writing.
+The system SHALL resolve a model-supplied path through `WorkspacePath.Resolve(workingDirectory, path,
+Options?.AllowedExternalPaths)` in `read_file`, `write_file`, `edit_file`, `append_to_file`, `list_files` and
+`search_code` (TASK-173, SH-L171; `list_files` and `search_code` since TASK-1067), and the result is a full path checked
+against the workspace and the allow-list. A path with a single leading `/` SHALL read, in order:
+
+1. as absolute, when that lands in the workspace or under an allowed external path;
+2. as workspace-relative, when its first segment exists in the workspace;
+3. as absolute, when its first segment exists at the file-system root (then refused by the safety check);
+4. otherwise as workspace-relative, so a new folder can be created.
+
+A `//` prefix, a drive-rooted path and a plain relative path are unchanged. On Linux every absolute path starts with
+`/`, so the earlier rule (a single leading `/` is always workspace-relative) re-rooted them all into the workspace
+(TASK-1067, for DraCode); `search_code` joined `directory` with a bare `Path.Combine`, which made `/src` absolute.
 
 #### Scenario: Read and write agree on a slash-prefixed path
 
-- **Given** `file_path = "/src/x.cs"` in workspace `C:\repo`
+- **Given** `file_path = "/src/x.cs"` in workspace `C:\repo`, which has a `src` folder
 - **When** `write_file` creates it and `read_file` then reads it
 - **Then** both resolve `C:\repo\src\x.cs`, the write returns `"OK"` and the read returns the written content
+
+#### Scenario: An absolute path into the workspace is taken as absolute
+
+- **Given** the workspace's own absolute path written with a single leading `/` (on Linux,
+  `/data/projects/shop/workspace/src/a.ts`)
+- **When** `read_file` runs
+- **Then** the file inside the workspace is read, not a copy nested under the workspace
+
+#### Scenario: An allowed external path is reachable with a leading slash
+
+- **Given** `Options.AllowedExternalPaths` holding a folder outside the workspace, and a single-`/` path under it
+- **When** `read_file` runs
+- **Then** that file is read
+
+#### Scenario: A new top-level folder is created in the workspace
+
+- **Given** `file_path = "/newdir/b.ts"`, where neither the workspace nor the file-system root has `newdir`
+- **When** `write_file` runs
+- **Then** the file is created at `{workspace}/newdir/b.ts`
+
+#### Scenario: list_files and search_code read a slash-prefixed directory as the other tools do
+
+- **Given** `directory = "/src"` in a workspace with a `src` folder
+- **When** `list_files` or `search_code` runs
+- **Then** the workspace's `src` is listed or searched
 
 ### Requirement: write_file refuses to clobber by default
 
