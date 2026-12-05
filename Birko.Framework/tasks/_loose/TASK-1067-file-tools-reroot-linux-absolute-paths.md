@@ -56,7 +56,8 @@ A name in both the workspace and the root reads as the workspace's. On Windows, 
 - [x] Tests on this machine's real absolute paths written with a leading `/` (`Task1067WorkspacePathTests`, 6): into the
       workspace, into an allowed path, outside both (Access denied), `/src/a.ts`, a new `/newdir`, list and search.
       4 of 6 red on the old code (the two convention tests pass on both).
-- [ ] Green on Linux: CI's ubuntu job (the case DraCode hit).
+- [x] Green on Linux: CI's ubuntu job (the case DraCode hit). build-and-test run 47555635843 on 0a404382,
+      ubuntu-latest: Birko.AI.Tests 90 of 90, every suite green (2026-12-05).
 - [x] DraCode's `AdHocSandboxTests` passes on Linux: DraCode's full suite 1053 of 1053 on ubuntu, .NET 10, in the
       koboldlair-server image, with 4e8f6465 in the working tree (DraCode, 2026-12-05); that test and the absolute-path
       cases failed before it.
