@@ -56,9 +56,11 @@ A person needs to press within ~33 ms on a normal machine, longer on a slow or b
 
 N/A: a timing window too short to hit by hand reliably; covered by the slowed-frame check.
 
-## Done, awaiting sign-off (2026-12-06)
+## Done (2026-12-06, Birko.Web v0.5.20)
 
 Birko.Web branch `task/TASK-1070` `b396067` (`_keytipAfterFrames` replaces the four `requestAnimationFrame` level
 changes and the Escape-out-of-menu one); Playground `6202b20`. On the fix build: keyboard-check 266/266 (also 266/266
 with frames slowed to 100 ms), ribbon-a11y 22/22, ribbon-mixed 18/18, category-ribbon 19/19, contextual-ribbon 13/13.
 Type-check not run locally (no `tsc`); CI runs it on push.
+
+Signed off by the user. Merged into Birko.Web main as `07b1a9d` (versions and CHANGELOG `f913f77`), tagged `v0.5.20`.
