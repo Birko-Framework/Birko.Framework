@@ -46,7 +46,7 @@ That leaves two gaps:
       revoked over redeemed over expired. Redeems nothing.
 - [x] Decided with the user (2026-12-06): the listing checks no caller, like `ListGranteesAsync` (the host gates the
       dialog); the description reveals the state and what is offered, never the email, the inviter or the hash.
-- [x] Tests: `Task1046InvitationLookupTests` (11 tests, 13 cases) and a contract test on every backend; Recent Updates; Presenter told.
+- [x] Tests: `Task1046InvitationLookupTests` (11 tests, 13 cases) and a contract test on every backend; Recent Updates. Presenter: no session running on 2026-12-06, so not told yet; its TASK-062 already depends on this task.
 
 ## Out of scope
 
