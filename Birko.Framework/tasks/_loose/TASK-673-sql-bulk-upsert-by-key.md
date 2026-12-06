@@ -60,6 +60,13 @@ So on PostgreSQL, Symbio's production provider, an idempotent import today means
 6. **Decorators.** Timestamp, audit, tenant, soft-delete and slug decorators must see an upsert as a create or an
    update per row. Otherwise it becomes a path around their guards (rules 12 and 39).
 
+## Parked (2026-12-06, the user's decision)
+
+Picked, then parked on question 1. Measured today in Symbio: TASK-784 is still `todo`, post-v1, with no plan; it
+depends on TASK-783 (external offers on products), also `todo`; and Symbio's products have no `ExternalId` (only
+`CustomerAccount` has one, from Symbio TASK-481), so there is no key an upsert could match on yet. No API is designed
+before its caller exists. Pick this again when Symbio plans TASK-784; the open questions above stand.
+
 ## Acceptance criteria (if it proceeds)
 
 - [ ] `UpsertAsync(IEnumerable<T>, key)` (name and shape decided) on the bulk store contract, native on PostgreSQL,
