@@ -8,7 +8,7 @@ description: Prune the "Recent Updates" section in `Birko.Framework/CLAUDE.md` b
 The `## Recent Updates` section at the bottom of `C:\Source\Birko\Framework\Birko.Framework\CLAUDE.md` is a rolling log of architectural changes. It grows on every change and bloats the project instructions, which Claude reads on every invocation. **Roll the oldest entries into `CHANGELOG.md` whenever the ENTRIES exceed ~10 KB** — the same trigger CLAUDE.md § Recent Updates records:
 
 ```sh
-awk '/^## Recent Updates/{s=1} s&&/^### /{f=1} f' CLAUDE.md | wc -c
+awk '/^## Recent Updates/{s=1} s&&/^### /{f=1} f&&/^The rolling per-change log/{exit} f' CLAUDE.md | wc -c
 ```
 
 ⚠ **Measure the entries — not the whole section, and never the entry COUNT.** This replaced a *"more than ~5–8 entries"* trigger on 2026-09-19, when **7 entries, inside that limit, were 31 KB and 52% of CLAUDE.md**, because an entry had grown from a paragraph to a 36–59 line essay since the count was chosen. A first attempt at the byte budget measured the whole section, counted its own rule text as log content, and tripped immediately. See CLAUDE.md § Recent Updates for the full measurement.
