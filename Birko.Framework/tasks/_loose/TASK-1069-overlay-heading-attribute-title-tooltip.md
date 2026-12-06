@@ -3,7 +3,7 @@ id: TASK-1069
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: in-progress
+status: done
 priority: P2
 assignee: agent
 created: 2026-12-05
@@ -43,12 +43,21 @@ taken: `heading` is cleaner and needs no hidden mutation of the consumer's eleme
 - [x] Shell pages, `dialogs` helpers and `b-data-table` set `heading`, not `title`.
 - [x] Docs: README, API.md, the component table and Recent Updates in Birko.Web.Components/CLAUDE.md say `heading`
       and why `title` is deprecated.
-- [ ] Playground `overlay-heading-check.mjs`: with `heading` nothing inside the dialog has a tooltip, on all three
+- [x] Playground `overlay-heading-check.mjs`: with `heading` nothing inside the dialog has a tooltip, on all three
       components and every dialogs helper; passes, and is in build-and-test's browser-checks matrix.
-- [ ] FlowerFurStudio's `client/src/islands/login-modal.ts` sets `heading` (its session; told once this is on main).
+- [x] FlowerFurStudio's `client/src/islands/login-modal.ts` sets `heading` (its session; told 2026-12-06, once
+      this was on Birko.Web main; the change itself is tracked there).
 
 ## Human test plan
 
 In the Playground (or FlowerFurStudio's sign-in): open a modal set with `heading`, hover a field, a button and a link
 inside it. No tooltip appears; the heading reads as before. In Symbio, open any Shell page's New/Edit modal and hover a
 field: no tooltip.
+
+## Done (2026-12-06, Birko.Web v0.5.19)
+
+Signed off by the user in the browser (the new modals show no tooltip on hover). Birko.Web `76f6135` + `a515eef`
+(CHANGELOG, versions), merged as `b009853`, tagged `v0.5.19`; Playground `8236c67` (overlay-heading-check 18/18 on the
+fix, 7/18 on v0.5.18; locale-switch-check reads `heading`). Not pushed yet: the Playground goes up with Birko.Web, whose
+browser-checks matrix runs the new check from the Playground's `main`. Type-check not run locally (no `tsc`); CI runs it
+on push.
