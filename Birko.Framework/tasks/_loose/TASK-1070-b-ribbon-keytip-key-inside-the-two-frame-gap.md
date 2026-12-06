@@ -2,7 +2,7 @@
 id: TASK-1070
 parent: null
 feature: null
-# status: todo | in-progress | verify | done | cancelled
+# status: verify | in-progress | verify | done | cancelled
 status: todo
 priority: P3
 assignee: agent
@@ -39,12 +39,14 @@ A person needs to press within ~33 ms on a normal machine, longer on a slow or b
 
 ## Acceptance criteria
 
-- [ ] A level change pending in a frame is cancelled when the mode ends or moves to another level before it runs (a
-      generation counter, or cancelAnimationFrame), so Escape in the gap leaves the mode off.
-- [ ] A key in the gap does not act on the old level: either it waits for the new level, or the level is set (and the
-      targets cleared) when the key is accepted.
-- [ ] A Playground check reproduces both with `requestAnimationFrame` slowed in the page (as TASK-1068's proof did), red
-      on the current b-ribbon.
+- [x] A level change pending in a frame is cancelled when the mode ends or moves to another level before it runs (a
+      generation counter: `_exitKeytips` and `_showKeytips` bump it), so a click in the gap leaves the mode off.
+- [x] A key in the gap does not act on the old level: it is queued and replayed on the new level once it shows, as if
+      the person had waited. **Escape in the gap** therefore goes back one level from the level it was heading for (A,
+      Escape → the tab tips), not off as first written here: the defect was that it acted on the old level, and the
+      command tips no longer appear after the mode ended.
+- [x] Playground `keytip-gap-check.mjs` reproduces both with `requestAnimationFrame` slowed to 100 ms in the page: 4/15
+      on Birko.Web v0.5.19, 15/15 on the fix. Tab, menu and Escape-out-of-menu gaps; in build-and-test's matrix.
 
 ## Out of scope
 
@@ -53,3 +55,10 @@ A person needs to press within ~33 ms on a normal machine, longer on a slow or b
 ## Human test plan
 
 N/A: a timing window too short to hit by hand reliably; covered by the slowed-frame check.
+
+## Done, awaiting sign-off (2026-12-06)
+
+Birko.Web branch `task/TASK-1070` `b396067` (`_keytipAfterFrames` replaces the four `requestAnimationFrame` level
+changes and the Escape-out-of-menu one); Playground `6202b20`. On the fix build: keyboard-check 266/266 (also 266/266
+with frames slowed to 100 ms), ribbon-a11y 22/22, ribbon-mixed 18/18, category-ribbon 19/19, contextual-ribbon 13/13.
+Type-check not run locally (no `tsc`); CI runs it on push.
