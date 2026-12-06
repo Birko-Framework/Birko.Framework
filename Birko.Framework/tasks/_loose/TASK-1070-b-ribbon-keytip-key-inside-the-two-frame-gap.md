@@ -2,8 +2,8 @@
 id: TASK-1070
 parent: null
 feature: null
-# status: verify | in-progress | verify | done | cancelled
-status: todo
+# status: todo | in-progress | verify | done | cancelled
+status: done
 priority: P3
 assignee: agent
 created: 2026-12-06
