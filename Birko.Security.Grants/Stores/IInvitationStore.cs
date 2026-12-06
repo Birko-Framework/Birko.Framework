@@ -17,4 +17,11 @@ public interface IInvitationStore : IAsyncBulkStore<Invitation>
     /// <summary>Invitations for a normalized email that are neither redeemed, revoked nor expired at <paramref name="now"/>.</summary>
     Task<IEnumerable<Invitation>> ListPendingForEmailAsync(string normalizedEmail, DateTime now, CancellationToken ct = default)
         => ReadAsync(i => i.Email == normalizedEmail && i.RedeemedAt == null && i.RevokedAt == null && i.ExpiresAt > now, null, null, null, ct);
+
+    /// <summary>
+    /// Invitations that apply to one resource — on it, or type-wide — in tenant scope, and are neither redeemed, revoked
+    /// nor expired at <paramref name="now"/> (TASK-1046): the same scope as <see cref="IResourceGrantStore.ListForResourceAsync"/>.
+    /// </summary>
+    Task<IEnumerable<Invitation>> ListPendingForResourceAsync(string resourceType, Guid resourceId, Guid? tenantGuid, DateTime now, CancellationToken ct = default)
+        => ReadAsync(GrantPredicates.PendingInvitationsForResource(resourceType, resourceId, tenantGuid, now), null, null, null, ct);
 }

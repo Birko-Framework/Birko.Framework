@@ -3,7 +3,7 @@ id: TASK-1046
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: todo
+status: verify
 priority: P3
 assignee: agent
 created: 2026-12-02
@@ -37,15 +37,16 @@ That leaves two gaps:
 
 ## Acceptance criteria
 
-- [ ] A: a way to list a resource's pending invitations (not redeemed, not revoked, not expired at `now`), for
-      example `IInvitationStore.ListPendingForResourceAsync(resourceType, resourceId, now)` with a default
-      implementation, served by an index on the factory stores (`GrantStoreIndexes`).
-- [ ] B: a way to describe an invitation from its raw token without redeeming it, for example
-      `IInvitationService.DescribeAsync(token)`, returning the invitation (or none) and its state: pending, expired,
-      redeemed or revoked. It never reveals more than the link's holder may know.
-- [ ] Decide with the user at planning whether the listing is authorised (the caller must be able to share the
-      resource) and what B may reveal to an anonymous caller.
-- [ ] Tests on the factory stores on every backend (TASK-1042's contract), Recent Updates entry, Presenter told.
+- [x] A: `IInvitationStore.ListPendingForResourceAsync(resourceType, resourceId, tenantGuid, now)` (default method) and
+      `IInvitationService.ListPendingForResourceAsync(resourceType, resourceId, tenantGuid)` returning
+      `PendingInvitationEntry(Invitation, IsTypeWide)`: on the resource or type-wide, in tenant scope, as
+      `ListGranteesAsync`. Served by the new index `IX_BirkoInvitations_Resource` (ResourceType, ResourceId).
+- [x] B: `IInvitationService.DescribeAsync(token)` returns `InvitationDescription(State, ResourceType, ResourceId, Role,
+      TenantGuid, ExpiresAt)` or null (unknown or blank token); `InvitationState` Pending / Expired / Redeemed / Revoked,
+      revoked over redeemed over expired. Redeems nothing.
+- [x] Decided with the user (2026-12-06): the listing checks no caller, like `ListGranteesAsync` (the host gates the
+      dialog); the description reveals the state and what is offered, never the email, the inviter or the hash.
+- [x] Tests: `Task1046InvitationLookupTests` (11 tests, 13 cases) and a contract test on every backend; Recent Updates; Presenter told.
 
 ## Out of scope
 
@@ -59,3 +60,12 @@ page.
 ## Implementation plan
 
 _Populated by `/tasks plan TASK-1046` — leave empty until then._
+
+## Done, awaiting sign-off (2026-12-06)
+
+Measured on all nine backends that can hold grants (InMemory, SQLite, PostgreSQL, MySQL, SQL Server, MongoDB, RavenDB,
+Elasticsearch, Cosmos DB), live on Docker: the first run found SQL Server and MySQL refusing the new index, because
+`Invitation.ResourceType` was unbounded (`nvarchar(max)` / `longtext`); it is now `[MaxLength(255)]` like
+`ResourceGrant.ResourceType`. A `BirkoInvitations` table either of them created earlier needs that type change; no
+consumer has one (Presenter runs SQLite). Grants.Tests 199/199, Grants.Stores.Tests 69/69 live, Health.Security.Grants
+5/5; the framework solution and Presenter build.

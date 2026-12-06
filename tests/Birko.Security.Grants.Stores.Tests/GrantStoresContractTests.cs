@@ -148,6 +148,34 @@ public abstract class GrantStoresContract : IAsyncLifetime
         (await invitations.ListPendingForEmailAsync("jana@example.com", _clock.UtcNow)).Should().ContainSingle();
     }
 
+    /// <summary>
+    /// TASK-1046 — a resource's pending invitations, untenanted and in a tenant (the null branch is the one SQL answers
+    /// "match nothing" if rendered as a comparison, rule 5), and a link read by its token without redeeming it.
+    /// </summary>
+    [Fact]
+    public async Task A_resources_pending_invitations_are_listed_and_a_link_is_described_without_redeeming_it()
+    {
+        if (!Ready()) return;
+        IInvitationStore invitations = new FactoryInvitationStore(First);
+        var grants = new GrantService(new FactoryResourceGrantStore(First), _table, _clock);
+        var service = new InvitationService(invitations, grants, _table, _clock);
+        var tenant = Guid.NewGuid();
+        await grants.GrantOwnerOnCreateAsync(_owner, "doc", _doc);
+        await grants.GrantOwnerOnCreateAsync(_owner, "doc", _doc, tenant);
+        var plain = await service.CreateAsync(_owner, "plain@example.com", "doc", _doc, "editor");
+        await service.CreateAsync(_owner, "tenant@example.com", "doc", _doc, "viewer", tenant);
+        var revoked = await service.CreateAsync(_owner, "revoked@example.com", "doc", _doc, "viewer");
+        await service.RevokeAsync(_owner, revoked.Invitation.Guid!.Value);
+
+        (await service.ListPendingForResourceAsync("doc", _doc)).Select(e => e.Invitation.Email).Should().Equal("plain@example.com");
+        (await service.ListPendingForResourceAsync("doc", _doc, tenant)).Select(e => e.Invitation.Email)
+            .Should().BeEquivalentTo("plain@example.com", "tenant@example.com");
+
+        (await service.DescribeAsync(plain.Token))!.State.Should().Be(InvitationState.Pending);
+        (await service.DescribeAsync(revoked.Token))!.State.Should().Be(InvitationState.Revoked);
+        (await invitations.ReadAsync(plain.Invitation.Guid!.Value))!.RedeemedAt.Should().BeNull();
+    }
+
     [Fact]
     public async Task TwoUsersWithOneEmail_OnTwoInstances_OneGetsTheGrant()
     {

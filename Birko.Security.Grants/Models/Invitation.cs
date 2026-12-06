@@ -25,7 +25,9 @@ public class Invitation : AbstractModel
     [MaxLength(255)]
     public string Email { get; set; } = string.Empty;
 
+    /// <summary>Bounded to 255 since TASK-1046 indexes it (with <see cref="ResourceId"/>): SQL Server and MySQL cannot index an unbounded string.</summary>
     [Required]
+    [MaxLength(255)]
     public string ResourceType { get; set; } = string.Empty;
 
     /// <summary>The resource, or <c>null</c> for a type-wide grant.</summary>

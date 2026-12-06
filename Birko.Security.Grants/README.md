@@ -59,6 +59,14 @@ var result = await signIn.OnSignInAsync(new SignInContext(
     localUserGuid, "github", subject, email,
     EmailVerified: emailVerifiedFromProvider,   // the provider's flag — NOT UserLogin.IsVerified
     InvitationToken: tokenFromLink));
+
+// A share dialog: who has access, and who is invited. Neither checks a caller; show the dialog only to those who may share.
+var grantees = await grants.ListGranteesAsync("presentation", presentationId);
+var pending = await invitations.ListPendingForResourceAsync("presentation", presentationId);   // IsTypeWide marks a type-wide one
+
+// The link page, before sign-in: the state and what is offered, never the email or the inviter. null: no such link.
+var described = await invitations.DescribeAsync(tokenFromLink);
+// described.State: Pending, Expired, Redeemed or Revoked; plus ResourceType, ResourceId, Role, TenantGuid, ExpiresAt.
 ```
 
 ## Running tests

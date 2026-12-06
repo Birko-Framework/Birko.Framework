@@ -35,12 +35,12 @@ Birko.Security.Grants/
 │   ├── IGrantAdminSource.cs        — "admin everywhere?" seam
 │   ├── BootstrapAdminGrantSource.cs — admin = holder of the reserved grant {"*", null, "*"}
 │   ├── GrantedResources.cs         — GrantedResources (AllOfType + Ids), GrantEntry (Grant + IsTypeWide)
-│   ├── IInvitationService.cs / InvitationService.cs — Create (token returned once), Revoke; internal Redeem
+│   ├── IInvitationService.cs / InvitationService.cs — Create (token returned once), Revoke, ListPendingForResource, Describe; internal Redeem
 │   ├── IGrantSignInService.cs / GrantSignInService.cs — OnSignInAsync(SignInContext): bootstrap, then invitations
 │   └── IAdminGrantService.cs / AdminGrantService.cs — RevokeAdminAsync; internal EnsureBootstrapAdmin
 ├── GrantSignInOptions.cs           — BootstrapAdmins ("provider:subject"), InvitationLifetime (default 7 days)
 ├── Models/Invitation.cs            — Email (normalized), resource, role, tenant, TokenHash, InvitedBy, expiry, redeemed / revoked
-├── Stores/IInvitationStore.cs      — GetByTokenHash, ListPendingForEmail
+├── Stores/IInvitationStore.cs      — GetByTokenHash, ListPendingForEmail, ListPendingForResource
 └── Internal/
     ├── KeyedLock.cs                — per-key async mutex; entries removed on last release
     └── TokenHasher.cs              — 32 random bytes base64url; SHA-256 hex is what is stored
@@ -103,6 +103,12 @@ No NuGet packages, no ASP.NET, no `Birko.Models.Users`: the host maps its login 
   `$set`). `AbstractAsyncBulkStore`'s portable fallback reads and then writes, so file and in-memory stores get single
   use within one process only, from the lock. SQL is measured by TASK-593. A claim whose grant then fails is released. Revoke claims the same way,
   so a revoke and a redemption can't both succeed. The per-invitation `KeyedLock` covers a single process.
+- **A share dialog and a link page (TASK-1046, the user's decisions).** `ListPendingForResourceAsync` lists the
+  pending invitations that apply to a resource, in the same scope as `ListGranteesAsync` (on it or type-wide, in tenant
+  scope), and like it checks no caller: the host shows the dialog only to those who may share. `DescribeAsync(token)`
+  reads a link without redeeming it and returns `InvitationDescription` (state; resource type and id; role; tenant;
+  expiry), never the email, the inviter or the hash: holding the token is what the link page may know. Revoked wins
+  over redeemed, redeemed over expired, as at redemption.
 - **A stale invitation never breaks sign-in.** If its role or type has been retired, it is reported as
   `Invitation.Invalid` and nothing is thrown. Redemptions found by email report failures. Only the explicit token
   throws, and it is processed **last**, so a dead link costs nothing but its own redemption.

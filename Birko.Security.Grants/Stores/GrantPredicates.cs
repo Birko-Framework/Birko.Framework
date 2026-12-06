@@ -47,6 +47,20 @@ internal static class GrantPredicates
             && (g.TenantGuid == null || g.TenantGuid == tenant);
     }
 
+    /// <summary>
+    /// Pending invitations that apply to one resource — on it, or type-wide — in tenant scope (as <see cref="ForResource"/>),
+    /// at <paramref name="now"/>: not redeemed, not revoked, not expired.
+    /// </summary>
+    public static Expression<Func<Invitation, bool>> PendingInvitationsForResource(string resourceType, Guid resourceId, Guid? tenantGuid, DateTime now)
+    {
+        if (tenantGuid is not Guid tenant)
+            return i => i.ResourceType == resourceType && (i.ResourceId == null || i.ResourceId == resourceId) && i.TenantGuid == null
+                && i.RedeemedAt == null && i.RevokedAt == null && i.ExpiresAt > now;
+        return i => i.ResourceType == resourceType && (i.ResourceId == null || i.ResourceId == resourceId)
+            && (i.TenantGuid == null || i.TenantGuid == tenant)
+            && i.RedeemedAt == null && i.RevokedAt == null && i.ExpiresAt > now;
+    }
+
     /// <summary>The user's global admin grant (<see cref="GrantRoleTable.Wildcard"/> type and role), in tenant scope.</summary>
     public static Expression<Func<ResourceGrant, bool>> Admin(Guid userGuid, Guid? tenantGuid)
     {

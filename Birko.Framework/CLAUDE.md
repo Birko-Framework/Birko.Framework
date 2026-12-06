@@ -296,6 +296,12 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Grants list a resource's pending invitations and describe a link without redeeming it (2026-12-06)
+[[TASK-1046]], for Presenter's TASK-062 (the user's decisions). `IInvitationService.ListPendingForResourceAsync` lists the
+pending invitations on a resource or type-wide, in tenant scope, and checks no caller, like `ListGranteesAsync`.
+`DescribeAsync(token)` returns the state (pending, expired, redeemed, revoked) and what is offered, never the email or
+inviter. New index `IX_BirkoInvitations_Resource`; `Invitation.ResourceType` is now `[MaxLength(255)]` (SQL Server and
+MySQL could not index it). Tested on all nine backends. Presenter told.
 ### On Linux the file tools take an absolute path as absolute (2026-12-05)
 [[TASK-1067]], for DraCode's TASK-008 (the user's decision). A leading `/` meant "relative to the workspace", so on Linux
 every absolute path was re-rooted into it: an allowed external path was unreachable, and `/etc/passwd` read as a missing

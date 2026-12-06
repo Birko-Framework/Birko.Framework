@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Birko.Data.Stores;
@@ -95,6 +97,30 @@ public sealed class InvitationService : IInvitationService
         // A redemption on another instance may have claimed it first: report what the store says, not what we meant.
         var after = await _invitations.ReadAsync(invitationGuid, CancellationToken.None).ConfigureAwait(false);
         return after != null && after.RedeemedAt == null && after.RevokedAt != null;
+    }
+
+    public async Task<IReadOnlyList<PendingInvitationEntry>> ListPendingForResourceAsync(string resourceType, Guid resourceId, Guid? tenantGuid = null, CancellationToken ct = default)
+    {
+        _table.RequireResourceType(resourceType);
+        var pending = await _invitations.ListPendingForResourceAsync(resourceType, resourceId, tenantGuid, _clock.UtcNow, ct).ConfigureAwait(false);
+        return pending.Select(i => new PendingInvitationEntry(i, i.ResourceId == null)).ToList();
+    }
+
+    public async Task<InvitationDescription?> DescribeAsync(string token, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+            return null;
+        var invitation = await _invitations.GetByTokenHashAsync(TokenHasher.Hash(token.Trim()), ct).ConfigureAwait(false);
+        if (invitation == null)
+            return null;
+        var state = StateOf(invitation) switch
+        {
+            null => InvitationState.Pending,
+            GrantErrorCodes.InvitationRevoked => InvitationState.Revoked,
+            GrantErrorCodes.InvitationUsed => InvitationState.Redeemed,
+            _ => InvitationState.Expired,
+        };
+        return new InvitationDescription(state, invitation.ResourceType, invitation.ResourceId, invitation.Role, invitation.TenantGuid, invitation.ExpiresAt);
     }
 
     /// <summary>

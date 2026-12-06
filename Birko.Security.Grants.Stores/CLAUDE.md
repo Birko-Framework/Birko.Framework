@@ -24,8 +24,11 @@ Elasticsearch through the compare-and-set).
   `Invitation` store has no compare-and-set (JSON, XML).
 - **GrantStoreIndexes** - `EnsureAsync(factory)`, called at startup, throws on a failure (rule 49).
   - It initialises both stores and creates, through `IIndexingStoreFactory` (SQL, MongoDB), any missing lookup index.
-  - The indexes are `IX_BirkoResourceGrants_User`, `IX_BirkoResourceGrants_Resource`, `IX_BirkoInvitations_Email` and
-    the unique `UX_BirkoInvitations_TokenHash`.
+  - The indexes are `IX_BirkoResourceGrants_User`, `IX_BirkoResourceGrants_Resource`, `IX_BirkoInvitations_Email`,
+    `IX_BirkoInvitations_Resource` (TASK-1046) and the unique `UX_BirkoInvitations_TokenHash`.
+  - `Invitation.ResourceType` is bounded to 255 since TASK-1046 indexes it: SQL Server and MySQL refused the index on
+    the unbounded column (measured). A `BirkoInvitations` table those two created before has `nvarchar(max)` /
+    `longtext` there and needs the type change first; no consumer has one (Presenter runs SQLite).
 
 The storage shape is on the models in Birko.Security.Grants, as BCL `[Table]`, `[Key]`, `[Required]` and
 `[MaxLength(255)]` attributes. These are the old SQL mapping's tables and columns, so a database it wrote reads as it is

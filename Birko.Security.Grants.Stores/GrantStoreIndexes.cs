@@ -24,6 +24,9 @@ public static class GrantStoreIndexes
     /// <summary>(Email): pending invitations at sign-in.</summary>
     public const string InvitationsByEmail = "IX_BirkoInvitations_Email";
 
+    /// <summary>(ResourceType, ResourceId): a resource's pending invitations (TASK-1046).</summary>
+    public const string InvitationsByResource = "IX_BirkoInvitations_Resource";
+
     /// <summary>(TokenHash), unique: a token hash names exactly one invitation.</summary>
     public const string InvitationsByToken = "UX_BirkoInvitations_TokenHash";
 
@@ -43,6 +46,7 @@ public static class GrantStoreIndexes
             {
                 Index(InvitationsByEmail, false, nameof(Invitation.Email)),
                 Index(InvitationsByToken, true, nameof(Invitation.TokenHash)),
+                Index(InvitationsByResource, false, nameof(Invitation.ResourceType), nameof(Invitation.ResourceId)),
             },
         };
 
