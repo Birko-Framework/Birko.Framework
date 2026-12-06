@@ -3,7 +3,7 @@ id: TASK-1046
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: verify
+status: done
 priority: P3
 assignee: agent
 created: 2026-12-02
@@ -61,7 +61,7 @@ page.
 
 _Populated by `/tasks plan TASK-1046` — leave empty until then._
 
-## Done, awaiting sign-off (2026-12-06)
+## Done (2026-12-06), signed off by the user
 
 Measured on all nine backends that can hold grants (InMemory, SQLite, PostgreSQL, MySQL, SQL Server, MongoDB, RavenDB,
 Elasticsearch, Cosmos DB), live on Docker: the first run found SQL Server and MySQL refusing the new index, because
