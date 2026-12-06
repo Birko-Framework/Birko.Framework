@@ -48,3 +48,5 @@ Signed off by the user in the browser demo. Birko.Web `1b26083` + `fb1d2d8` (CHA
 tagged `v0.5.21`; Playground `ed4f581` (chat-busy-check 22/22 on the fix, 15/22 on v0.5.20). On the fix build:
 i18n-gaps 10/10, locale-keys 26/26, locale-switch 51/51, a11y-name 43, rerender-leak passes. API.md has no b-chat
 section, so the README carries it. Type-check runs in CI on push. DraCode told.
+
+In use in DraCode TASK-250 (its PR 160); DraCode's session reports its human test passed in Chrome (Stop during a reply, back to Send, typing still sends), 2026-12-06.
