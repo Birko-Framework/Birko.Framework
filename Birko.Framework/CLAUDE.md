@@ -301,7 +301,7 @@ immediately).
 pending invitations on a resource or type-wide, in tenant scope, and checks no caller, like `ListGranteesAsync`.
 `DescribeAsync(token)` returns the state (pending, expired, redeemed, revoked) and what is offered, never the email or
 inviter. New index `IX_BirkoInvitations_Resource`; `Invitation.ResourceType` is now `[MaxLength(255)]` (SQL Server and
-MySQL could not index it). Tested on all nine backends. Presenter told.
+MySQL could not index it). Tested on all nine backends. Presenter to be told.
 ### On Linux the file tools take an absolute path as absolute (2026-12-05)
 [[TASK-1067]], for DraCode's TASK-008 (the user's decision). A leading `/` meant "relative to the workspace", so on Linux
 every absolute path was re-rooted into it: an allowed external path was unreachable, and `/etc/passwd` read as a missing
