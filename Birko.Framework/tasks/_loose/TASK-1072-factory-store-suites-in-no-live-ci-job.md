@@ -3,7 +3,7 @@ id: TASK-1072
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: in-progress
+status: done
 priority: P3
 assignee: agent
 created: 2026-12-07
@@ -32,7 +32,7 @@ tests on SQL Server and MySQL found a real defect that way (an index on an unbou
 - [x] The `sql`, `mongo`, `cosmos` and `raven` jobs run these three suites filtered to their own backends' classes, as
       they already do for `Birko.Workflow.Stores.Tests` and `Birko.Data.Sync.StoreFactory.Tests`.
 - [x] Each class name pattern is checked against the suite (a filter matching nothing passes silently).
-- [ ] Green on GitHub, the run linked here; a suite that fails there is filed, not removed.
+- [x] Green on GitHub, the run linked here; a suite that fails there is filed, not removed.
 
 ## Human test plan
 
@@ -44,4 +44,7 @@ Each of the four jobs runs the three suites filtered to its classes: SQL `Postgr
 already uses), MongoDB / Cosmos DB / RavenDB by each suite's own class name (`MongoDBGrantStores`,
 `MongoDBOutboxStore`, `MongoDBFactoryOAuth`, likewise for the other two). Every pattern run locally with
 `BIRKO_REQUIRE_LIVE=1` against the live containers, all green and none empty: SQL 21 + 54 + 87, MongoDB, Cosmos DB and
-RavenDB 7 + 18 + 29 each (339 tests). Waits on the first run on GitHub (needs a push).
+RavenDB 7 + 18 + 29 each (339 tests). ## Done (2026-12-07)
+
+Green on GitHub: live-tests run 47884170945 (commit 0e99804e). The three suites ran in all four jobs with the same counts
+as locally (SQL 21 + 54 + 87; MongoDB, Cosmos DB and RavenDB 7 + 18 + 29 each), none skipped, none empty.
