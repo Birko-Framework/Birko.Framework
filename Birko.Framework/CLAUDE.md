@@ -387,12 +387,6 @@ MongoDB job runs on `TZ=Europe/Bratislava`.
 and RavenDB the outbox entry rolls back with the business write in one unit of work. Cosmos DB, Elasticsearch and
 InMemory cannot, so they need `allowNonTransactional: true`. JSON and XML are refused. The `__Outbox` table reads as it
 is. Symbio (the only user) migrates in its own session; until then it does not build.
-### Grants on any backend that can claim atomically; Birko.Security.Grants.SQL replaced — breaking (2026-12-02)
-[[TASK-1042]], the user's decisions. `FactoryResourceGrantStore` / `FactoryInvitationStore` (new
-Birko.Security.Grants.Stores) run over `IStoreFactory`; `GrantStoreIndexes.EnsureAsync(factory)` makes the indexes.
-Invitations are now claimed through the store's compare-and-set (`UpdateIfAsync`), so single use holds on SQL, MongoDB,
-RavenDB, Cosmos DB, Elasticsearch and InMemory (measured, 8 of 8). JSON and XML are refused. Old SQL tables read as
-they are. Presenter (the only user) migrated.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

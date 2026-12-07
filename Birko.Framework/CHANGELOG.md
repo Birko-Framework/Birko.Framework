@@ -4,6 +4,16 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-02 — Grants on any backend that can claim atomically; Birko.Security.Grants.SQL replaced — breaking
+
+[[TASK-1042]], the user's decisions. `FactoryResourceGrantStore` / `FactoryInvitationStore` (new
+Birko.Security.Grants.Stores) run over `IStoreFactory`; `GrantStoreIndexes.EnsureAsync(factory)` makes the indexes.
+Invitations are now claimed through the store's compare-and-set (`UpdateIfAsync`), so single use holds on SQL, MongoDB,
+RavenDB, Cosmos DB, Elasticsearch and InMemory (measured, 8 of 8). JSON and XML are refused. Old SQL tables read as
+they are. Presenter (the only user) migrated.
+
+---
+
 ## 2026-12-02 — One sync knowledge store over the store factory replaces seven packages — breaking
 
 [[TASK-1041]], the user's decisions (replace; async only). `AsyncSyncKnowledgeStore(IStoreFactory)` with one

@@ -3,7 +3,7 @@ id: TASK-1073
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: verify
+status: done
 priority: P2
 assignee: agent
 created: 2026-12-07
@@ -38,6 +38,6 @@ on reload.
 
 N/A: a stored field, covered by the round-trip tests; DraCode's TASK-258 exercises the reassignment.
 
-## Done, awaiting sign-off (2026-12-07)
+## Done (2026-12-07), signed off by the user
 
-Then push, and reply to dracode-f7 with the commit.
+Pushed with the next framework push; dracode-f7 told the commit (27a02538).
