@@ -2,7 +2,7 @@
 id: TASK-1031
 parent: null
 # status: todo | in-progress | verify | done | cancelled
-status: todo
+status: in-progress
 priority: P3
 assignee: agent
 created: 2026-12-01
@@ -28,11 +28,11 @@ Elasticsearch suites under `Birko.Data.ElasticSearch.Tests` and its siblings.
 
 ## Acceptance criteria
 
-- [ ] `live-tests.yml` has an Elasticsearch job: `elasticsearch:7.17.25`, `discovery.type=single-node`,
+- [x] `live-tests.yml` has an Elasticsearch job: `elasticsearch:7.17.25`, `discovery.type=single-node`,
       `xpack.security.enabled=false`, waiting on `/_cluster/health` before the tests, `BIRKO_ES_URL` set
-- [ ] The job runs every test project that reads `BIRKO_ES_URL` (find them with a grep, list them in the job)
+- [x] The job runs every test project that reads `BIRKO_ES_URL` (find them with a grep, list them in the job)
 - [ ] The job is green on GitHub, its run linked here; a suite that fails there is filed, not removed from the list
-- [ ] The job's `paths:` trigger covers the projects it runs
+- [x] The job's `paths:` trigger covers the projects it runs
 
 ## Out of scope
 
@@ -45,3 +45,21 @@ N/A — the CI run is the test.
 ## Implementation plan
 
 _Populated by `/tasks plan TASK-1031` — leave empty until then._
+
+## Progress (2026-12-07)
+
+`live-tests.yml` job `elasticsearch`: `elasticsearch:7.17.25` single-node, security off, 1 GB heap, ready on
+`/_cluster/health?wait_for_status=yellow`. Every project that reads `BIRKO_ES_URL` (grep, 12):
+- whole: Birko.Data.ElasticSearch.Tests, .Views.Tests, Birko.Data.EventSourcing.ElasticSearch.Tests,
+  Birko.Data.Migrations.ElasticSearch.Tests, Birko.BackgroundJobs.ElasticSearch.Tests, Birko.Health.Data.ElasticSearch.Tests;
+- filtered to their Elasticsearch classes (they span every backend): Birko.Data.StoreFactory.Tests,
+  Birko.Data.Sync.StoreFactory.Tests, Birko.EventBus.Outbox.Stores.Tests, Birko.Security.Grants.Stores.Tests,
+  Birko.Security.OAuth.Server.StoreFactory.Tests, Birko.Workflow.Stores.Tests.
+`paths:` gains Outbox, Grants, OAuth.Server and Health.Data (sources and tests). Run locally first, the same commands
+against the local birko-live-es (same image and settings) with `BIRKO_REQUIRE_LIVE=1`: all 12 green, 998 tests.
+
+Found on the way, not in scope: the Outbox, Grants and OAuth.Server factory suites run in no live job for any other
+backend either (the SQL, MongoDB, Cosmos DB and RavenDB jobs do not list them), so their live classes for those backends
+run only on a developer machine.
+
+Waits on the first run on GitHub (needs a push).

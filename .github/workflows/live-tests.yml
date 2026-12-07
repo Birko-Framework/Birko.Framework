@@ -28,9 +28,18 @@ on:
       - 'Birko.Workflow*/**'
       - 'Birko.Contracts/**'
       - 'Birko.Configuration/**'
+      # TASK-1031: the factory-store suites the elasticsearch job runs.
+      - 'Birko.EventBus.Outbox*/**'
+      - 'Birko.Security.Grants*/**'
+      - 'Birko.Security.OAuth.Server*/**'
+      - 'Birko.Health.Data*/**'
       - 'tests/Birko.Data.*/**'
       - 'tests/Birko.BackgroundJobs*/**'
       - 'tests/Birko.Workflow*/**'
+      - 'tests/Birko.EventBus.Outbox*/**'
+      - 'tests/Birko.Security.Grants*/**'
+      - 'tests/Birko.Security.OAuth.Server*/**'
+      - 'tests/Birko.Health.Data*/**'
       - '.github/workflows/live-tests.yml'
 
 env:
@@ -198,6 +207,48 @@ jobs:
             --filter "FullyQualifiedName~CosmosDBFactoryWorkflow" || { echo "::error::Birko.Workflow.Stores.Tests (Cosmos DB) failed"; fail=1; }
           dotnet test tests/Birko.Data.Sync.StoreFactory.Tests --nologo -v q --logger "console;verbosity=minimal" \
             --filter "FullyQualifiedName~CosmosDBSyncKnowledge" || { echo "::error::Birko.Data.Sync.StoreFactory.Tests (Cosmos DB) failed"; fail=1; }
+          exit $fail
+
+  # ELASTICSEARCH (TASK-1031, 2026-12-07): the version and settings of the local birko-live-es every Elasticsearch suite
+  # was developed against. All twelve projects below passed against it before this job was added (998 tests). Six are
+  # Elasticsearch only; the other six span every backend and run their Elasticsearch classes, as the jobs above do.
+  elasticsearch:
+    name: Elasticsearch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Start Elasticsearch
+        run: |
+          docker run -d --name es -p 9200:9200 -e discovery.type=single-node -e xpack.security.enabled=false \
+            -e ES_JAVA_OPTS='-Xms1g -Xmx1g' elasticsearch:7.17.25
+          # The cluster's health, not the port: the port answers before the node can take an index.
+          for i in $(seq 1 60); do
+            curl -sf 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null 2>&1 && { echo "elasticsearch ready"; exit 0; }
+            sleep 3
+          done
+          echo "::error::elasticsearch never became ready"; docker logs es 2>&1 | tail -30; exit 1
+      - name: Run Elasticsearch suites
+        env:
+          BIRKO_ES_URL: http://localhost:9200
+        run: |
+          fail=0
+          for p in Birko.Data.ElasticSearch.Tests Birko.Data.ElasticSearch.Views.Tests Birko.Data.EventSourcing.ElasticSearch.Tests \
+                   Birko.Data.Migrations.ElasticSearch.Tests Birko.BackgroundJobs.ElasticSearch.Tests Birko.Health.Data.ElasticSearch.Tests; do
+            dotnet test "tests/$p" --nologo -v q --logger "console;verbosity=minimal" || { echo "::error::$p failed"; fail=1; }
+          done
+          for pf in Birko.Data.StoreFactory.Tests:ElasticSearch_runs_the_suite_live \
+                    Birko.Data.Sync.StoreFactory.Tests:ElasticSearchSyncKnowledge \
+                    Birko.EventBus.Outbox.Stores.Tests:ElasticSearchOutboxStore \
+                    Birko.Security.Grants.Stores.Tests:ElasticSearchGrantStores \
+                    Birko.Security.OAuth.Server.StoreFactory.Tests:ElasticSearchFactoryOAuth \
+                    Birko.Workflow.Stores.Tests:ElasticSearchFactoryWorkflow; do
+            p=${pf%%:*}; f=${pf##*:}
+            dotnet test "tests/$p" --nologo -v q --logger "console;verbosity=minimal" --filter "FullyQualifiedName~$f" \
+              || { echo "::error::$p (Elasticsearch) failed"; fail=1; }
+          done
           exit $fail
 
   # UNVERIFIED FIXTURES (2026-09-18)
