@@ -18,6 +18,12 @@ namespace Birko.AI.Orchestration.Models
         public string AgentType { get; set; } = "";
         public EscalationSource Source { get; set; }
         public EscalationType Type { get; set; }
+
+        /// <summary>
+        /// For <see cref="EscalationType.WrongAgentType"/>: the agent type the worker suggests should take the task; null
+        /// otherwise or when it named none. Stored with the plan's escalations, so a plan written before it reads as null.
+        /// </summary>
+        public string? SuggestedAgentType { get; set; }
         public string Summary { get; set; } = "";
         public List<ReflectionEntry> ReflectionHistory { get; set; } = new();
         public EscalationStatus Status { get; set; } = EscalationStatus.Pending;

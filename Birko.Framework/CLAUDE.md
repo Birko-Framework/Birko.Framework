@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### An escalation names the agent type the worker suggests (2026-12-07)
+[[TASK-1073]], for DraCode's TASK-258 (asked by its session). `EscalationAlert.SuggestedAgentType` (`string?`): for a
+`WrongAgentType` escalation, the agent type the worker suggests should take the task. It is stored with the plan's
+`Escalations`, so it survives a reload; a plan written before it reads it as null.
 ### An HTML-only mail's inline image is related to the HTML, so cid: resolves (2026-12-07)
 [[TASK-587]], found at TASK-585. With HTML and no plain body, `SmtpEmailSender` put an inline `ContentId` image beside
 the HTML in `multipart/mixed`, where `cid:` has no defined resolution (some clients show a broken image plus an

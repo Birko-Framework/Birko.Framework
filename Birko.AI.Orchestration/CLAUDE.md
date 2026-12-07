@@ -36,7 +36,7 @@ Multi-agent task orchestration — dispatch, planning, dependency analysis, esca
 - `TaskAssignment` — Assignment of a task to a specific agent type
 
 ### Models/EscalationAlert.cs
-- `EscalationAlert` — Alert raised when a task fails or requires human intervention
+- `EscalationAlert` — Alert raised when a task fails or requires human intervention. `SuggestedAgentType` (TASK-1073): for `WrongAgentType`, the agent type the worker suggests; null otherwise, and in plans stored before it
 
 ### Dispatch/ITaskDispatcher.cs
 - `ITaskDispatcher` — Interface for dispatching tasks to agents

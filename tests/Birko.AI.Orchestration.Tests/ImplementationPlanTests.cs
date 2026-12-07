@@ -281,5 +281,29 @@ namespace Birko.AI.Orchestration.Tests
             var back = JsonSerializer.Deserialize<EscalationAlert>(JsonSerializer.Serialize(alert))!;
             back.WorkerId.Should().Be("w2");
         }
+
+        [Fact]
+        public void A_wrong_agent_type_escalation_keeps_the_suggested_agent_type_through_the_plan()
+        {
+            // TASK-1073 (DraCode TASK-258): alerts are persisted inside the plan, so the suggestion must survive its JSON.
+            var plan = new ImplementationPlan();
+            plan.Escalations.Add(new EscalationAlert { Type = EscalationType.WrongAgentType, SuggestedAgentType = "csharp" });
+            plan.Escalations.Add(new EscalationAlert { Type = EscalationType.NeedsSplit });
+
+            var back = JsonSerializer.Deserialize<ImplementationPlan>(JsonSerializer.Serialize(plan))!;
+
+            back.Escalations.Select(e => e.SuggestedAgentType).Should().Equal("csharp", null);
+        }
+
+        [Fact]
+        public void A_plan_stored_before_the_suggested_agent_type_reads_it_as_null()
+        {
+            const string stored = "{\"Escalations\":[{\"Type\":4,\"Summary\":\"needs a frontend agent\"}]}";
+
+            var plan = JsonSerializer.Deserialize<ImplementationPlan>(stored)!;
+
+            plan.Escalations.Should().ContainSingle().Which.SuggestedAgentType.Should().BeNull();
+            plan.Escalations[0].Type.Should().Be(EscalationType.WrongAgentType);
+        }
     }
 }
