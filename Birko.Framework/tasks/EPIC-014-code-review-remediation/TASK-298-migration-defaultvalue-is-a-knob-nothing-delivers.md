@@ -2,7 +2,8 @@
 id: TASK-298
 parent: EPIC-014
 feature: FEATURE-014
-status: todo
+status: done
+picked-by: fix-next
 priority: P2
 assignee: ai
 created: 2026-09-07
@@ -57,13 +58,15 @@ Option 1 if the attribute path honours defaults (the two doors must agree); othe
 
 ## Acceptance criteria
 
-- [ ] Established whether the attribute path (`[DefaultValue]` or equivalent) honours a default, so the
-      two doors are made to agree rather than diverge.
-- [ ] `DefaultValue` either reaches the emitted column on all four providers, or is refused with a message
-      naming what to do instead — not accepted and discarded.
-- [ ] If emitting: the literal goes through `SqlLiteral.EscapeLiteral`, and an *expression* default is
-      either refused or given a structured form rather than interpolated raw (§ TASK-260).
-- [ ] Proven able to fail, with a named revert per provider.
+Rescoped 2026-12-07, before the code, by the user's decision (option 3 below the original three: remove the option).
+
+- [x] Established whether the attribute path honours a default: it does not (no `[DefaultValue]` reader anywhere in
+      Birko.Data.*), so the two doors now agree on "no declared default".
+- [x] `DefaultValue` is no longer accepted and discarded: `ICollectionBuilder.WithField`'s `defaultValue` parameter and
+      `FieldDescriptor.DefaultValue` are removed from the interface, `SchemaBuildLedger` and all six builders (SQL,
+      CosmosDB, Elasticsearch, InfluxDB, MongoDB, RavenDB), so a migration that sets one does not compile.
+- [x] ~~If emitting: `SqlLiteral.EscapeLiteral`, expression defaults refused~~: not emitting, so not applicable.
+- [x] Proven able to fail: `Task298NoColumnDefaultTests` (2 tests) fail with the option restored.
 
 ## Out of scope
 
@@ -78,3 +81,53 @@ Option 1 if the attribute path honours defaults (the two doors must agree); othe
 ## Implementation plan
 
 _Populated by `/tasks plan TASK-298` — leave empty until then._
+
+## Decision (the user's, 2026-12-07)
+
+Asked with the three options above. The user asked what separates "refuse at runtime" from "delete the option" when
+nothing uses it: nothing today, only when a caller finds out (when the migration runs, or when it compiles). With every
+consumer in reach and none passing a default, deleting is the simpler and clearer of the two. Decided: **delete it**.
+
+## Outcome
+
+A migration could write `WithField(..., defaultValue: x)`, and every schema builder accepted the value and silently
+threw it away, so the column got no default and nobody was told. The option is now gone: the parameter is removed from
+`ICollectionBuilder.WithField` (and `SchemaBuildLedger` and all six builders), and the `DefaultValue` property from
+`FieldDescriptor`, so code that sets one no longer compiles.
+
+- **Proof (step 6):** with the old code restored (the nine production files and the old test fake), 2 of 37 in
+  Birko.Data.Migrations.Tests fail: fix-dependent = `Task298NoColumnDefaultTests.WithField_takes_no_default_value`,
+  `Task298NoColumnDefaultTests.A_field_descriptor_carries_no_default_value`. The other 35 pass either way: contract
+  pins, not evidence.
+- **Judgement calls:** emitting a SQL `DEFAULT` was rejected because the model path declares no default, so the two
+  doors would disagree (the task's own rule). A runtime refusal was rejected for deletion: no caller exists, and a
+  compile error is the earlier, clearer signal. TASK-510's `DEFAULT` for a NOT NULL column added to a populated table
+  (`default(T)`, the back-fill) is a different value and is untouched.
+- **Checked:** the whole solution builds; Birko.Data.Migrations.* and Birko.Data.Patterns.Tests, 9 suites, 750/750.
+  No consumer passes the parameter (DraCode's one `defaultValue:` is another API).
+- **Spec:** `schema-index-and-ddl` no longer lists `DefaultValue` on `FieldDescriptor` (one requirement, one scenario);
+  scoped edit, evidence pass not re-run.
+- **Flagged, not fixed:** none.
+
+## Progress log
+
+- step 2 — picked; ranked above TASK-327 because a declared column default is silently discarded (key 3, silence: a
+  migration author gets a column of nulls or a failed ALTER, no error), where TASK-327's three verified lows change no
+  behaviour; the 21 triage tasks are finding bundles, and TASK-146/233/330/478 (decisions) and TASK-148 (blocked) are
+  excluded
+- step 3 — verified: held. 2026-12-07: `FieldDescriptor.DefaultValue` is assigned (SqlSchemaBuilder) and read nowhere;
+  all six `ICollectionBuilder`s (SQL, CosmosDB, Elasticsearch, InfluxDB, MongoDB, RavenDB) accept `defaultValue` and
+  drop it. TASK-510's `AddColumnDefinition` `DEFAULT` is a different value, `default(T)` for a NOT NULL column added to
+  a populated table, not a declared one. Attribute path: no `[DefaultValue]` reader anywhere in Birko.Data.*, so the
+  model path honours no declared default. No caller passes `defaultValue:` to a schema builder (Consumers grep:
+  DraCode's one hit is `GetMaxParallel`, another API).
+- step 3b — not planned: the change is one mechanical removal across nine files, criteria rescoped by the decision,
+  no unknowns left after step 3; decision asked and answered in the session
+- step 4 — layer: local
+- step 5 — fix in ICollectionBuilder, SchemaBuildLedger, FieldDescriptor and the six schema builders; tests in
+  Task298NoColumnDefaultTests; solution builds; 9 suites 750/750 green
+- step 6 — reverted fix: 2/37 failed; fix-dependent = the two Task298NoColumnDefaultTests; contract pins = the other 35
+- step 7 — respecced schema-index-and-ddl; requirements changed: Portable field descriptor (and its default-constructed
+  scenario)
+- step 8 — closed inline (single-branch): diff reviewed against the rulebook, one commit; outcome in status:, commit in
+  git log

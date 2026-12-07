@@ -27,7 +27,7 @@ public class SchemaBuildLedgerTests
         public List<string> Calls { get; } = new();
         public ICollectionBuilder WithField(string name, FieldType type, bool isPrimary = false, bool isUnique = false,
             bool isRequired = false, int? maxLength = null, int? precision = null, int? scale = null,
-            bool isAutoIncrement = false, object? defaultValue = null) { Calls.Add("field:" + name + (isPrimary ? ":pk" : "")); return this; }
+            bool isAutoIncrement = false) { Calls.Add("field:" + name + (isPrimary ? ":pk" : "")); return this; }
         public ICollectionBuilder WithField(FieldDescriptor field) { Calls.Add("descriptor:" + field.Name); return this; }
         public void Build() => Calls.Add("build");
     }

@@ -2,11 +2,15 @@ namespace Birko.Data.Patterns.Schema
 {
     public interface ICollectionBuilder
     {
+        /// <remarks>
+        /// No column default (TASK-298, the user's decision): a <c>defaultValue</c> was accepted here and dropped by every
+        /// builder, and nothing on the model side declares one either. Set a value in a data step of the migration.
+        /// </remarks>
         ICollectionBuilder WithField(string name, FieldType type,
             bool isPrimary = false, bool isUnique = false,
             bool isRequired = false, int? maxLength = null,
             int? precision = null, int? scale = null,
-            bool isAutoIncrement = false, object? defaultValue = null);
+            bool isAutoIncrement = false);
 
         ICollectionBuilder WithField(FieldDescriptor field);
 

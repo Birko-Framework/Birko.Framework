@@ -109,7 +109,7 @@ the flag do not apply to it). Tenant scoping and soft delete are unchanged. `Tas
 ### Schema (Birko.Data.Patterns.Schema)
 Provider-agnostic field and schema abstractions. Used by both the migration system and the SQL model mapping framework.
 - `FieldType` - Enum: String, Integer, Long, Decimal, Double, Boolean, DateTime, Guid, Binary, Json
-- `FieldDescriptor` - Mutable field metadata: Name, Type, ColumnName, IsPrimary, IsUnique, IsRequired, IsIgnored, MaxLength, Precision, Scale, IsAutoIncrement, DefaultValue, IndexName, IndexOrder, IndexDescending. Used by migrations (ISchemaBuilder.AddField) and SQL mapping (FieldBuilder<T>).
+- `FieldDescriptor` - Mutable field metadata: Name, Type, ColumnName, IsPrimary, IsUnique, IsRequired, IsIgnored, MaxLength, Precision, Scale, IsAutoIncrement, IsUtc, IndexName, IndexOrder, IndexDescending. Used by migrations (ISchemaBuilder.AddField) and SQL mapping (FieldBuilder<T>).
 - `ISchemaBuilder` - CreateCollection, DropCollection, CollectionExists, CreateIndex, DropIndex, AddField, DropField, RenameField
 - `ICollectionBuilder` - Fluent: WithField(name, type) and WithField(FieldDescriptor)
 - `IIndexBuilder` - Fluent: WithField (uses IndexFieldType from IndexManagement), Unique, Sparse, WithProperty

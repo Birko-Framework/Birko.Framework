@@ -102,7 +102,7 @@ namespace Birko.Data.Migrations.InfluxDB.Context
                 bool isPrimary = false, bool isUnique = false,
                 bool isRequired = false, int? maxLength = null,
                 int? precision = null, int? scale = null,
-                bool isAutoIncrement = false, object? defaultValue = null)
+                bool isAutoIncrement = false)
             {
                 return this;
             }

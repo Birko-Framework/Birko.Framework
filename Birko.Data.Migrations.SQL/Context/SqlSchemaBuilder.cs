@@ -254,7 +254,7 @@ namespace Birko.Data.Migrations.SQL.Context
                 bool isPrimary = false, bool isUnique = false,
                 bool isRequired = false, int? maxLength = null,
                 int? precision = null, int? scale = null,
-                bool isAutoIncrement = false, object? defaultValue = null)
+                bool isAutoIncrement = false)
             {
                 var descriptor = new FieldDescriptor
                 {
@@ -266,8 +266,7 @@ namespace Birko.Data.Migrations.SQL.Context
                     MaxLength = maxLength,
                     Precision = precision,
                     Scale = scale,
-                    IsAutoIncrement = isAutoIncrement,
-                    DefaultValue = defaultValue
+                    IsAutoIncrement = isAutoIncrement
                 };
                 _fields.Add(descriptor);
                 if (isPrimary)

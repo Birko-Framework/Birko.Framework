@@ -1,7 +1,7 @@
 ---
 area: schema-index-and-ddl
-generated-at: 5bd2fc3fb3d5ad40fa48078a37bfb7da5d5301ae
-generated-on: 2026-12-02
+generated-at: 7db5c9f8ccc625610d4c479f2603b93a8a1a7f66
+generated-on: 2026-12-07
 sources:
   - ../Birko.Data.CosmosDB/IndexManagement/CosmosDBIndexManager.cs
   - ../Birko.Data.ElasticSearch/IndexManagement/ElasticSearchIndexManagerAdapter.cs
@@ -81,6 +81,9 @@ shaped-by: [FEATURE-014]
 # task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
 # 2026-12-02 (TASK-1047): a scoped regen; the evidence pass was NOT re-run, so the two keys below are carried
 # from before. TASK-1047 has no feature, so it adds no shaped-by entry.
+# 2026-12-07 (TASK-298): a scoped regen (FieldDescriptor has no DefaultValue; WithField takes no default); the
+# evidence pass was NOT re-run, so the two keys below are carried from before. TASK-298 has no feature, so it adds
+# no shaped-by entry.
 shaped-by-derived: true
 shaped-by-unresolved: 249
 ---
@@ -133,7 +136,7 @@ flags several providers cannot honour and therefore refuse.
 The system SHALL expose `FieldDescriptor` as a mutable, backend-neutral description of one column/field,
 carrying name, `FieldType`, optional physical column name, the flags `IsPrimary` / `IsUnique` /
 `IsRequired` / `IsIgnored` / `IsAutoIncrement`, the optional sizing hints `MaxLength` / `Precision` /
-`Scale`, a `DefaultValue`, and index participation as the list `Indexes` of `FieldIndex` (name, order,
+`Scale` (no column default: TASK-298 removed it, as nothing emitted one), and index participation as the list `Indexes` of `FieldIndex` (name, order,
 descending, unique — one entry per index the column belongs to, in declaration order, TASK-695), with the
 read-only `IndexName` / `IndexOrder` / `IndexDescending` / `IndexUnique` reporting the **first** entry
 (`null` / `0` / `false` / `false` when the list is empty); all flags SHALL default to `false`, all nullable
@@ -144,7 +147,7 @@ hints to `null`, `Indexes` to an empty list, and `IndexOrder` to `0`.
 - **Given** `new FieldDescriptor()`
 - **When** its properties are inspected without assignment
 - **Then** `IsPrimary`, `IsUnique`, `IsRequired`, `IsIgnored`, `IsAutoIncrement` and `IndexDescending` are
-  `false`, `ColumnName` / `MaxLength` / `Precision` / `Scale` / `DefaultValue` / `IndexName` are `null`,
+  `false`, `ColumnName` / `MaxLength` / `Precision` / `Scale` / `IndexName` are `null`,
   `IndexOrder` is `0`, and `Type` is `FieldType.String` (the zero value of the enum)
 
 #### Scenario: Name-only construction

@@ -296,6 +296,11 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A migration can no longer declare a column default, which nothing emitted — breaking (2026-12-07)
+[[TASK-298]], the user's decision (EPIC-014). `WithField(..., defaultValue: x)` was accepted by all six schema builders
+and silently dropped, and no model declares a default either. The `defaultValue` parameter and
+`FieldDescriptor.DefaultValue` are removed, so setting one no longer compiles; set the value in a data step. No consumer
+used it.
 ### An escalation names the agent type the worker suggests (2026-12-07)
 [[TASK-1073]], for DraCode's TASK-258 (asked by its session). `EscalationAlert.SuggestedAgentType` (`string?`): for a
 `WrongAgentType` escalation, the agent type the worker suggests should take the task. It is stored with the plan's

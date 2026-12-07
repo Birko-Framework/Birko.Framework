@@ -127,9 +127,9 @@ namespace Birko.Data.Patterns.Schema
                 bool isPrimary = false, bool isUnique = false,
                 bool isRequired = false, int? maxLength = null,
                 int? precision = null, int? scale = null,
-                bool isAutoIncrement = false, object? defaultValue = null)
+                bool isAutoIncrement = false)
             {
-                _inner.WithField(name, type, isPrimary, isUnique, isRequired, maxLength, precision, scale, isAutoIncrement, defaultValue);
+                _inner.WithField(name, type, isPrimary, isUnique, isRequired, maxLength, precision, scale, isAutoIncrement);
                 return this;
             }
 
