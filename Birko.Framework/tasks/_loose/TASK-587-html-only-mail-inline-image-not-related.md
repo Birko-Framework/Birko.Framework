@@ -2,7 +2,7 @@
 id: TASK-587
 parent: null
 feature: null
-status: verify
+status: done
 priority: P3
 assignee: ai
 created: 2026-10-13
@@ -42,7 +42,7 @@ criterion 2 is "one body, unchanged".
 
 N/A — the MIME structure is asserted on the wire; TASK-585's human test (a real client) covers rendering.
 
-## Done, awaiting sign-off (2026-12-07)
+## Done (2026-12-07), signed off by the user
 
 `SmtpEmailSender.BuildMailMessage`: HTML with no plain body and an inline `ContentId` attachment goes out as one HTML
 `AlternateView` (no `Body`) carrying the image as a `LinkedResource`. On the wire (`SmtpEmailSenderWireTests`, three new
