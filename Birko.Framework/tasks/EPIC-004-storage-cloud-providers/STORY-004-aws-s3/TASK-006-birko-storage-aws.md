@@ -3,7 +3,7 @@ id: TASK-006
 feature: FEATURE-004
 parent: STORY-004
 status: todo
-priority: P1
+priority: P3
 assignee: ai
 created: 2026-05-28
 depends-on: []
@@ -33,3 +33,7 @@ AWS S3 implementation of `IFileStorage`. Dependencies: `Birko.Storage`, `AWSSDK.
 
 - S3 Select (analytical queries)
 - Cross-region replication setup
+
+## Re-ranked (2026-12-07, the user's decision)
+
+P1 → P3. No consumer needs this provider yet; it is built when one does, and that consumer's need sets its priority then.

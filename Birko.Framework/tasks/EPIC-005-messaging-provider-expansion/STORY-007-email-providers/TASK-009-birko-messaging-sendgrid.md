@@ -3,7 +3,7 @@ id: TASK-009
 feature: FEATURE-005
 parent: STORY-007
 status: todo
-priority: P1
+priority: P3
 assignee: ai
 created: 2026-05-28
 depends-on: []
@@ -33,3 +33,7 @@ SendGrid email provider implementing `IEmailSender`. Dependencies: `Birko.Messag
 
 - Inbound parse webhook
 - Marketing API (lists, campaigns)
+
+## Re-ranked (2026-12-07, the user's decision)
+
+P1 → P3. No consumer needs this provider yet; it is built when one does, and that consumer's need sets its priority then.
