@@ -252,6 +252,15 @@ public sealed class SmtpEmailSender : IEmailSender, IDisposable
             htmlView = AlternateView.CreateAlternateViewFromString(message.Body, Encoding.UTF8, MediaTypeNames.Text.Html);
             mail.AlternateViews.Add(htmlView);
         }
+        else if (message.IsHtml && message.Attachments.Any(a => a.IsInline && !string.IsNullOrEmpty(a.ContentId)))
+        {
+            // TASK-587: HTML alone, with an inline image. As Body the image could only sit beside it in multipart/mixed,
+            // where cid: has no defined resolution; as the one view it carries the image, multipart/related.
+            mail.Body = string.Empty;
+            mail.IsBodyHtml = false;
+            htmlView = AlternateView.CreateAlternateViewFromString(message.Body, Encoding.UTF8, MediaTypeNames.Text.Html);
+            mail.AlternateViews.Add(htmlView);
+        }
 
         foreach (var attachment in message.Attachments)
         {

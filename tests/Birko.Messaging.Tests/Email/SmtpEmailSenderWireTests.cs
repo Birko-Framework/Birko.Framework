@@ -99,6 +99,60 @@ public sealed class SmtpEmailSenderWireTests : IDisposable
         root.Children[0].Children.Select(p => p.MediaType).Should().Equal("text/plain", "text/html");
     }
 
+    [Fact]
+    public async Task HtmlOnly_InlineImage_IsRelatedToTheHtml_SoCidResolves()
+    {
+        // TASK-587: without a plain body the image went into mail.Attachments, so the mail was mixed{ text/html, image }
+        // and cid: had no defined resolution (RFC 2387 scopes it to multipart/related).
+        var root = await SendAsync(new EmailMessage
+        {
+            Body = Html, IsHtml = true,
+            Attachments = new[] { new MessageAttachment("logo.png", "image/png", new MemoryStream(new byte[] { 137, 80, 78, 71 }), isInline: true, contentId: "logo") },
+        });
+
+        root.MediaType.Should().Be("multipart/related");
+        root.Children.Select(p => p.MediaType).Should().Equal("text/html", "image/png");
+        root.Children[0].Charset.Should().Be("utf-8");
+        root.Children[0].DecodedText().Should().Be(Html);
+        root.Children[1].Header("content-id").Should().Be("<logo>");
+    }
+
+    [Fact]
+    public async Task HtmlOnly_InlineImage_AndARegularAttachment_IsMixed_WithTheImageRelatedToTheHtml()
+    {
+        var root = await SendAsync(new EmailMessage
+        {
+            Body = Html, IsHtml = true,
+            Attachments = new[]
+            {
+                new MessageAttachment("logo.png", "image/png", new MemoryStream(new byte[] { 137, 80, 78, 71 }), isInline: true, contentId: "logo"),
+                new MessageAttachment("report.pdf", "application/pdf", new MemoryStream(new byte[] { 37, 80, 68, 70 })),
+            },
+        });
+
+        root.MediaType.Should().Be("multipart/mixed");
+        // System.Net.Mail puts the views of a mail with attachments in multipart/alternative, even a single one; the
+        // image is still related to the HTML inside it, which is all cid: needs.
+        root.Children.Select(p => p.MediaType).Should().Equal("multipart/alternative", "application/pdf");
+        var related = root.Children[0].Children.Should().ContainSingle().Subject;
+        related.MediaType.Should().Be("multipart/related");
+        related.Children.Select(p => p.MediaType).Should().Equal("text/html", "image/png");
+        related.Children[1].Header("content-id").Should().Be("<logo>");
+    }
+
+    [Fact]
+    public async Task HtmlOnly_RegularAttachmentOnly_IsMixedTextHtmlAndTheFile()
+    {
+        var root = await SendAsync(new EmailMessage
+        {
+            Body = Html, IsHtml = true,
+            Attachments = new[] { new MessageAttachment("report.pdf", "application/pdf", new MemoryStream(new byte[] { 37, 80, 68, 70 })) },
+        });
+
+        root.MediaType.Should().Be("multipart/mixed");
+        root.Children.Select(p => p.MediaType).Should().Equal("text/html", "application/pdf");
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────────────────────
 
     private async Task<MimePart> SendAsync(EmailMessage message)

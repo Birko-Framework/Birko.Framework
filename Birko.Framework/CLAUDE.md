@@ -296,6 +296,11 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### An HTML-only mail's inline image is related to the HTML, so cid: resolves (2026-12-07)
+[[TASK-587]], found at TASK-585. With HTML and no plain body, `SmtpEmailSender` put an inline `ContentId` image beside
+the HTML in `multipart/mixed`, where `cid:` has no defined resolution (some clients show a broken image plus an
+attachment). The HTML now goes out as the one view carrying the image: `multipart/related`. Without an inline image an
+HTML-only mail is still one `text/html` part.
 ### Grants list a resource's pending invitations and describe a link without redeeming it (2026-12-06)
 [[TASK-1046]], for Presenter's TASK-062 (the user's decisions). `IInvitationService.ListPendingForResourceAsync` lists the
 pending invitations on a resource or type-wide, in tenant scope, and checks no caller, like `ListGranteesAsync`.

@@ -2,7 +2,7 @@
 id: TASK-587
 parent: null
 feature: null
-status: todo
+status: verify
 priority: P3
 assignee: ai
 created: 2026-10-13
@@ -28,11 +28,11 @@ criterion 2 is "one body, unchanged".
 
 ## Acceptance criteria
 
-- [ ] An HTML-only mail with an inline `ContentId` attachment is `multipart/related{ text/html, image }` on the wire (one
+- [x] An HTML-only mail with an inline `ContentId` attachment is `multipart/related{ text/html, image }` on the wire (one
       HTML `AlternateView` carrying the image as a `LinkedResource`, no `Body`), and a non-inline attachment still
       makes the whole `multipart/mixed`.
-- [ ] An HTML-only mail **without** inline images stays a single `text/html` part.
-- [ ] Asserted in `SmtpEmailSenderWireTests` (pickup-directory `.eml`), and the old construction turns it red.
+- [x] An HTML-only mail **without** inline images stays a single `text/html` part.
+- [x] Asserted in `SmtpEmailSenderWireTests` (pickup-directory `.eml`), and the old construction turns it red.
 
 ## Out of scope
 
@@ -41,3 +41,14 @@ criterion 2 is "one body, unchanged".
 ## Human test plan
 
 N/A — the MIME structure is asserted on the wire; TASK-585's human test (a real client) covers rendering.
+
+## Done, awaiting sign-off (2026-12-07)
+
+`SmtpEmailSender.BuildMailMessage`: HTML with no plain body and an inline `ContentId` attachment goes out as one HTML
+`AlternateView` (no `Body`) carrying the image as a `LinkedResource`. On the wire (`SmtpEmailSenderWireTests`, three new
+tests): alone, `multipart/related{ text/html, image/png }`; with a regular attachment,
+`mixed{ alternative{ related{ text/html, image/png } }, application/pdf }`. System.Net.Mail wraps the views of a mail
+with attachments in `alternative` even when there is one; `cid:` resolves inside the `related` part, which is what
+matters. HTML-only without an inline image is unchanged (one `text/html` part; with a file, `mixed{ text/html, file }`).
+Red on the old construction (measured: `mixed` instead of `related`, and the image beside the HTML).
+Birko.Messaging.Tests 119/119, Birko.Messaging.Razor.Tests 39/39.
