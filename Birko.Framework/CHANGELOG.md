@@ -4,6 +4,16 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-02 — The outbox on any backend, in the business transaction where it can be; Birko.EventBus.Outbox.SQL replaced — breaking
+
+[[TASK-1043]], the user's decisions. `services.AddOutbox(factory)` (new Birko.EventBus.Outbox.Stores) builds a
+`FactoryOutboxStore` whose claims and marks are the store's compare-and-set. Measured by a rollback test: on SQL, MongoDB
+and RavenDB the outbox entry rolls back with the business write in one unit of work. Cosmos DB, Elasticsearch and
+InMemory cannot, so they need `allowNonTransactional: true`. JSON and XML are refused. The `__Outbox` table reads as it
+is. Symbio (the only user) migrates in its own session; until then it does not build.
+
+---
+
 ## 2026-12-02 — Grants on any backend that can claim atomically; Birko.Security.Grants.SQL replaced — breaking
 
 [[TASK-1042]], the user's decisions. `FactoryResourceGrantStore` / `FactoryInvitationStore` (new

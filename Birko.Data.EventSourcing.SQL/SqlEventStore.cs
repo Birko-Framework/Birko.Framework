@@ -11,6 +11,7 @@ using Birko.Data.EventSourcing.Stores;
 using Birko.Data.SQL.Connectors;
 using Birko.Data.SQL.Stores;
 using Birko.Data.Stores;
+using Birko.Data.SQL.UnitOfWork;
 
 namespace Birko.Data.EventSourcing.SQL
 {

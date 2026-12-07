@@ -14,6 +14,7 @@ using Birko.Data.SQL.Stores;
 using Birko.Models.SQL.Mapping;
 using FluentAssertions;
 using Xunit;
+using Birko.Data.SQL.UnitOfWork;
 
 namespace Birko.Data.SQL.SqLite.Tests;
 

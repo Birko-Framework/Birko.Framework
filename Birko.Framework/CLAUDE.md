@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### SqlUnitOfWork moved to Birko.Data.SQL.UnitOfWork — breaking (2026-12-07)
+[[TASK-327]], the user's decision (EPIC-014). `SqlUnitOfWork` sat in the global namespace; it now lives beside its
+siblings, so code naming it needs `using Birko.Data.SQL.UnitOfWork;` (Symbio: one alias line, told). Also
+`SqlTransactionContext` refuses a null connection or transaction with `ArgumentNullException`.
 ### A migration can no longer declare a column default, which nothing emitted — breaking (2026-12-07)
 [[TASK-298]], the user's decision (EPIC-014). `WithField(..., defaultValue: x)` was accepted by all six schema builders
 and silently dropped, and no model declares a default either. The `defaultValue` parameter and
@@ -386,12 +390,6 @@ An outage is still absorbed and reported to `HybridCacheOptions.OnL2Failure` (de
 setup now puts `BirkoDateTimeSerializer` on every `DateTime` member: `Unspecified` stored as given, `Local` converted,
 `Utc` kept, all read back `Utc` as before. Anything written from `UtcNow`, or on a UTC machine, is unchanged. CI's
 MongoDB job runs on `TZ=Europe/Bratislava`.
-### The outbox on any backend, in the business transaction where it can be; Birko.EventBus.Outbox.SQL replaced — breaking (2026-12-02)
-[[TASK-1043]], the user's decisions. `services.AddOutbox(factory)` (new Birko.EventBus.Outbox.Stores) builds a
-`FactoryOutboxStore` whose claims and marks are the store's compare-and-set. Measured by a rollback test: on SQL, MongoDB
-and RavenDB the outbox entry rolls back with the business write in one unit of work. Cosmos DB, Elasticsearch and
-InMemory cannot, so they need `allowNonTransactional: true`. JSON and XML are refused. The `__Outbox` table reads as it
-is. Symbio (the only user) migrates in its own session; until then it does not build.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

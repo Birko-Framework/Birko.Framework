@@ -8,6 +8,7 @@ using System.Linq;
 using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Birko.Data.SQL.UnitOfWork;
 
 namespace Birko.Data.SQL.Stores
 {

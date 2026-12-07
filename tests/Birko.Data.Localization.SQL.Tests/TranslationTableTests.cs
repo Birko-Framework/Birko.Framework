@@ -17,6 +17,7 @@ using Birko.Models.SQL.Mapping;
 using FluentAssertions;
 using Xunit;
 using Xunit.Abstractions;
+using Birko.Data.SQL.UnitOfWork;
 
 namespace Birko.Data.Localization.SQL.Tests;
 

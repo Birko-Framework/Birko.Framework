@@ -6,6 +6,7 @@ using Birko.Data.SQL.Connectors;
 using FluentAssertions;
 using Moq;
 using Xunit;
+using Birko.Data.SQL.UnitOfWork;
 
 namespace Birko.Data.SQL.Tests.Connectors;
 

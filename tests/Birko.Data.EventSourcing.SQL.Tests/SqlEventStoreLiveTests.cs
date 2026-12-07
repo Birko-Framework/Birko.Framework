@@ -13,6 +13,7 @@ using Birko.Data.SQL.PostgreSQL.Stores;
 using FluentAssertions;
 using Xunit;
 using Xunit.Abstractions;
+using Birko.Data.SQL.UnitOfWork;
 
 namespace Birko.Data.EventSourcing.SQL.Tests;
 

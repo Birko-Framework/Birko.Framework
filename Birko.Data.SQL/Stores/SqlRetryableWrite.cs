@@ -3,6 +3,7 @@ using System.Data.Common;
 using System.Threading;
 using System.Threading.Tasks;
 using Birko.Data.SQL.Connectors;
+using Birko.Data.SQL.UnitOfWork;
 
 namespace Birko.Data.SQL.Stores
 {

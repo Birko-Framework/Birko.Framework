@@ -7,6 +7,7 @@ using Birko.Data.Patterns.UnitOfWork;
 using Birko.Data.SQL.Connectors;
 using FluentAssertions;
 using Xunit;
+using Birko.Data.SQL.UnitOfWork;
 
 namespace Birko.Data.SQL.Tests.UnitOfWork;
 

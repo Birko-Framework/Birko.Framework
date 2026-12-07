@@ -10,6 +10,8 @@ using Birko.Data.Stores;
 using Birko.Configuration;
 using PasswordSettings = Birko.Configuration.PasswordSettings;
 
+namespace Birko.Data.SQL.UnitOfWork;
+
 /// <summary>
 /// SQL Unit of Work implementation using ADO.NET DbTransaction.
 /// Creates a connection from the connector and manages BEGIN/COMMIT/ROLLBACK.

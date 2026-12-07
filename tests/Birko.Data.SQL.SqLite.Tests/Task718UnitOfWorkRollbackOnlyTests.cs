@@ -8,6 +8,7 @@ using Birko.Data.SQL.SqLite.Stores;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Xunit;
+using Birko.Data.SQL.UnitOfWork;
 
 namespace Birko.Data.SQL.SqLite.Tests;
 

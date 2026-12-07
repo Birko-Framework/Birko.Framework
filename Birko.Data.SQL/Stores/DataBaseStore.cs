@@ -6,6 +6,7 @@ using Birko.Data.Exceptions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
+using Birko.Data.SQL.UnitOfWork;
 
 namespace Birko.Data.SQL.Stores
 {

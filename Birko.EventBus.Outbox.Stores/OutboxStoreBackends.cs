@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Birko.Data.Stores;
 using Birko.EventBus.Outbox.Stores.Models;
+using Birko.Data.SQL.UnitOfWork;
 
 namespace Birko.EventBus.Outbox.Stores
 {

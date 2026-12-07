@@ -12,8 +12,12 @@ public sealed class SqlTransactionContext
     public DbConnection Connection { get; }
     public DbTransaction Transaction { get; }
 
+    /// <exception cref="System.ArgumentNullException">Either argument is null (SH-L390, TASK-327): refused here, where the
+    /// cause is, not as a NullReferenceException at an enlisted store's first command.</exception>
     public SqlTransactionContext(DbConnection connection, DbTransaction transaction)
     {
+        System.ArgumentNullException.ThrowIfNull(connection);
+        System.ArgumentNullException.ThrowIfNull(transaction);
         Connection = connection;
         Transaction = transaction;
     }

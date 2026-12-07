@@ -4,6 +4,7 @@ using System.Data.Common;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Birko.Data.SQL.UnitOfWork;
 
 namespace Birko.Data.SQL.Connectors
 {

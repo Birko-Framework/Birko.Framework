@@ -19,6 +19,7 @@ using Birko.Data.Stores;
 using FluentAssertions;
 using Xunit;
 using Xunit.Abstractions;
+using Birko.Data.SQL.UnitOfWork;
 
 namespace Birko.Data.Migrations.SQL.Tests;
 

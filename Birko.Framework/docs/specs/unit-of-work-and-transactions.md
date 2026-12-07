@@ -1,7 +1,7 @@
 ---
 area: unit-of-work-and-transactions
-generated-at: 3fcf0271c9a70ced1d60886ae47ca3ad13ef1c6e
-generated-on: 2026-11-27
+generated-at: 7de1ceafb4f235b5cbf54f1dcb9ec17bea45d4ba
+generated-on: 2026-12-07
 sources:
   - ../Birko.Data.CosmosDB/UnitOfWork/CosmosDbUnitOfWork.cs
   - ../Birko.Data.ElasticSearch/UnitOfWork/ElasticSearchUnitOfWork.cs
@@ -25,6 +25,8 @@ shaped-by: [FEATURE-014]
 # Evidence pass ran 2026-11-27 over 439 feature-linked tasks: 187 resolved, 252 did not -
 # polyrepo-era `pr:` values that are not commits of this repo, or no reachable commit whose subject leads with the
 # task id; 2 tasks the state gate refuses have commits leading with their id. Earlier entries kept append-only.
+# 2026-12-07 (TASK-327): a scoped regen (SqlTransactionContext refuses null, SqlUnitOfWork's namespace,
+# the optional inner exception); the evidence pass was NOT re-run, so the keys below are carried from before.
 shaped-by-derived: true
 shaped-by-unresolved: 252
 ---
@@ -227,11 +229,12 @@ way to detach and return the store to per-operation transaction mode.
 - **Then** it must satisfy both the bulk contract (`IBulkStore<T>` / `IAsyncBulkStore<T>`) and the
   transactional contract, since the bulk interfaces add no members of their own
 
-### Requirement: SQL transaction context is an unvalidated immutable pair
+### Requirement: SQL transaction context is an immutable pair that refuses null
 
 The system SHALL represent the SQL transaction handle as `sealed class SqlTransactionContext` in
 namespace `Birko.Data.SQL.Stores`, exposing get-only `DbConnection Connection` and
-`DbTransaction Transaction`, assigned directly from constructor arguments with no null validation.
+`DbTransaction Transaction`, assigned from the constructor arguments, and SHALL refuse a null connection or
+transaction with `ArgumentNullException` naming the argument (TASK-327, SH-L390).
 
 #### Scenario: Context surfaces the exact connection and transaction it was given
 
@@ -240,12 +243,12 @@ namespace `Birko.Data.SQL.Stores`, exposing get-only `DbConnection Connection` a
 - **Then** `Connection` and `Transaction` return those same instances, and no setter exists to
   replace either afterwards
 
-#### Scenario: Null arguments are accepted
+#### Scenario: Null arguments are refused
 
-- **Given** a call `new SqlTransactionContext(null!, null!)`
+- **Given** a call `new SqlTransactionContext(null!, transaction)` or `new SqlTransactionContext(connection, null!)`
 - **When** the constructor runs
-- **Then** it completes without throwing, producing a context whose `Connection` and `Transaction`
-  are both null
+- **Then** it throws `ArgumentNullException` whose `ParamName` is `connection` or `transaction`, so a null never
+  reaches an enlisted store
 
 ### Requirement: SQL unit of work owns a dedicated connection per transaction
 
@@ -393,13 +396,13 @@ connector and the connector's own `Settings`.
 - **Then** the returned unit of work holds that same connector and those same settings, obtained
   through the connector's public `Settings` property rather than by reflection
 
-#### Scenario: SqlUnitOfWork resolves without a namespace qualifier
+#### Scenario: SqlUnitOfWork lives in the SQL unit-of-work namespace
 
 - **Given** a consumer compiling against `Birko.Data.SQL`
 - **When** it references the type name `SqlUnitOfWork`
-- **Then** the type resolves from the global namespace, because its source file declares no
-  `namespace` — unlike `SqlTransactionContext` (`Birko.Data.SQL.Stores`) and
-  `ElasticSearchUnitOfWork` (`Birko.Data.ElasticSearch.UnitOfWork`)
+- **Then** it needs `using Birko.Data.SQL.UnitOfWork;` (or the qualified name), the namespace its siblings follow
+  (`ElasticSearchUnitOfWork` in `Birko.Data.ElasticSearch.UnitOfWork`); it no longer sits in the global namespace
+  (TASK-327, SH-L389)
 
 ### Requirement: SQL unit of work publishes its transaction as an ambient boundary
 
@@ -647,7 +650,7 @@ when any item failed. When the response names failed items it SHALL throw
 otherwise it SHALL throw `UnitOfWorkException` with message
 `"Elasticsearch bulk operation failed: {reason}"`, the reason falling back through
 `ServerError?.Error?.Reason`, then `OriginalException?.Message`, then `"Unknown error"`, with
-`response.OriginalException` as the inner exception.
+`response.OriginalException` as the inner exception when there is one (a server error can arrive without it).
 
 #### Scenario: Whole request rejected by the server
 

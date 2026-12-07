@@ -47,19 +47,20 @@ namespace Birko.Data.ElasticSearch.Tests.UnitOfWork
         {
             private readonly Queue<string> _bulkBodies;
             public int BulkRequests { get; private set; }
+            public int Status { get; set; } = 200;
 
             public FakeCluster(params string[] bulkBodies) => _bulkBodies = new Queue<string>(bulkBodies);
 
             public override TResponse Request<TResponse>(RequestData requestData)
             {
                 if (IsProductCheck(requestData)) return base.Request<TResponse>(requestData);
-                return ReturnConnectionStatus<TResponse>(requestData, Encoding.UTF8.GetBytes(Next()), 200, "application/json");
+                return ReturnConnectionStatus<TResponse>(requestData, Encoding.UTF8.GetBytes(Next()), Status, "application/json");
             }
 
             public override Task<TResponse> RequestAsync<TResponse>(RequestData requestData, CancellationToken cancellationToken)
             {
                 if (IsProductCheck(requestData)) return base.RequestAsync<TResponse>(requestData, cancellationToken);
-                return ReturnConnectionStatusAsync<TResponse>(requestData, cancellationToken, Encoding.UTF8.GetBytes(Next()), 200, "application/json");
+                return ReturnConnectionStatusAsync<TResponse>(requestData, cancellationToken, Encoding.UTF8.GetBytes(Next()), Status, "application/json");
             }
 
             private string Next()
@@ -104,6 +105,24 @@ namespace Birko.Data.ElasticSearch.Tests.UnitOfWork
             ex.Failures.Should().ContainSingle(f => f.Id == "3" && f.Operation == "update" && f.Status == 404
                 && f.Reason!.Contains("document missing"));
             ex.Message.Should().Contain("2 of 3");
+        }
+
+        [Fact]
+        public async Task A_server_error_commit_names_the_servers_reason()
+        {
+            // SH-L391 (TASK-327): the server-error branch, where the inner exception may be absent. The observed state is
+            // the exception the caller gets: a UnitOfWorkException naming the server's reason, its inner exception (if
+            // any) the client's own.
+            var (uow, cluster) = Create(@"{""error"":{""type"":""cluster_block_exception"",""reason"":""index [docs] blocked by: [FORBIDDEN/12/index read-only]""},""status"":403}");
+            cluster.Status = 403;
+            await uow.BeginAsync();
+            Buffer(uow);
+
+            var ex = (await FluentActions.Awaiting(() => uow.CommitAsync()).Should().ThrowExactlyAsync<UnitOfWorkException>()).Which;
+
+            ex.Message.Should().Contain("index read-only");
+            if (ex.InnerException != null) ex.InnerException.Should().NotBeOfType<UnitOfWorkException>();
+            uow.IsActive.Should().BeFalse();
         }
 
         [Fact]

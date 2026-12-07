@@ -203,9 +203,12 @@ public sealed class ElasticSearchUnitOfWork : IUnitOfWork<BulkOperationContext>
         if (failures.Count > 0)
             throw new ElasticSearchBulkCommitException(failures, items.Count - failures.Count);
 
-        throw new UnitOfWorkException(
-            $"Elasticsearch bulk operation failed: {response.ServerError?.Error?.Reason ?? response.OriginalException?.Message ?? "Unknown error"}",
-            response.OriginalException!);
+        // SH-L391 (TASK-327): a server error can arrive with no OriginalException, so the inner exception is optional;
+        // the null-forgiving `!` asserted the opposite of the line that builds the message.
+        var message = $"Elasticsearch bulk operation failed: {response.ServerError?.Error?.Reason ?? response.OriginalException?.Message ?? "Unknown error"}";
+        throw response.OriginalException is { } inner
+            ? new UnitOfWorkException(message, inner)
+            : new UnitOfWorkException(message);
     }
 
     public Task RollbackAsync(CancellationToken ct = default)

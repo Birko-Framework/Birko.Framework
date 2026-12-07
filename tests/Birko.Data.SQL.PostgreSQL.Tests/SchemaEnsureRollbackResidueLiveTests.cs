@@ -9,6 +9,7 @@ using FluentAssertions;
 using Npgsql;
 using Xunit;
 using Xunit.Abstractions;
+using Birko.Data.SQL.UnitOfWork;
 
 namespace Birko.Data.SQL.PostgreSQL.Tests;
 

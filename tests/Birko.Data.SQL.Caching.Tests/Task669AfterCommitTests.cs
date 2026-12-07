@@ -10,6 +10,7 @@ using Birko.Data.SQL.SqLite;
 using Birko.Data.SQL.Stores;
 using FluentAssertions;
 using Xunit;
+using Birko.Data.SQL.UnitOfWork;
 
 namespace Birko.Data.SQL.Caching.Tests;
 

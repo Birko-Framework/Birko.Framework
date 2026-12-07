@@ -13,6 +13,7 @@ using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Xunit;
 using Xunit.Abstractions;
+using Birko.Data.SQL.UnitOfWork;
 
 namespace Birko.Data.SQL.SqLite.Tests;
 
