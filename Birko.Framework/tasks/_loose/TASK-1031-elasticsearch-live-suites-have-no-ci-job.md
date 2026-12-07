@@ -2,7 +2,7 @@
 id: TASK-1031
 parent: null
 # status: todo | in-progress | verify | done | cancelled
-status: in-progress
+status: done
 priority: P3
 assignee: agent
 created: 2026-12-01
@@ -31,7 +31,7 @@ Elasticsearch suites under `Birko.Data.ElasticSearch.Tests` and its siblings.
 - [x] `live-tests.yml` has an Elasticsearch job: `elasticsearch:7.17.25`, `discovery.type=single-node`,
       `xpack.security.enabled=false`, waiting on `/_cluster/health` before the tests, `BIRKO_ES_URL` set
 - [x] The job runs every test project that reads `BIRKO_ES_URL` (find them with a grep, list them in the job)
-- [ ] The job is green on GitHub, its run linked here; a suite that fails there is filed, not removed from the list
+- [x] The job is green on GitHub, its run linked here; a suite that fails there is filed, not removed from the list
 - [x] The job's `paths:` trigger covers the projects it runs
 
 ## Out of scope
@@ -62,4 +62,7 @@ Found on the way, not in scope: the Outbox, Grants and OAuth.Server factory suit
 backend either (the SQL, MongoDB, Cosmos DB and RavenDB jobs do not list them), so their live classes for those backends
 run only on a developer machine.
 
-Waits on the first run on GitHub (needs a push).
+## Done (2026-12-07)
+
+Green on GitHub: live-tests run 47866510232 (commit 990dee62), job "Elasticsearch", the same 12 projects and 998 tests
+as locally, none skipped; every other live-tests job green in the same run. The gap above is filed as TASK-1072.
