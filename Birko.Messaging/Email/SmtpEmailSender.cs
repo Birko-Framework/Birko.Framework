@@ -267,10 +267,15 @@ public sealed class SmtpEmailSender : IEmailSender, IDisposable
             // An inline image belongs to the HTML view, so the part is multipart/related and cid: resolves there.
             if (htmlView != null && attachment.IsInline && !string.IsNullOrEmpty(attachment.ContentId))
             {
-                htmlView.LinkedResources.Add(new LinkedResource(attachment.Content, attachment.ContentType)
+                var resource = new LinkedResource(attachment.Content, attachment.ContentType)
                 {
                     ContentId = attachment.ContentId,
-                });
+                };
+                // A LinkedResource carries no file name of its own: without this a client that lists inline images
+                // names it after the Content-ID ("logo", no extension), so a saved copy has none (TASK-587).
+                if (!string.IsNullOrEmpty(attachment.FileName))
+                    resource.ContentType.Name = attachment.FileName;
+                htmlView.LinkedResources.Add(resource);
                 continue;
             }
 

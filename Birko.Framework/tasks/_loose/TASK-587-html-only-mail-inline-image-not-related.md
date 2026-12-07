@@ -52,3 +52,11 @@ with attachments in `alternative` even when there is one; `cid:` resolves inside
 matters. HTML-only without an inline image is unchanged (one `text/html` part; with a file, `mixed{ text/html, file }`).
 Red on the old construction (measured: `mixed` instead of `related`, and the image beside the HTML).
 Birko.Messaging.Tests 119/119, Birko.Messaging.Razor.Tests 39/39.
+
+Added at the user's request after a Mailpit look (2026-12-07): an inline image keeps its file name. A `LinkedResource`
+carries none, so a client listing inline images named it after its Content-ID (`logo`, no extension); it now sets
+`ContentType.Name` from the attachment's file name, in both the HTML-only and the both-bodies (TASK-585) paths. Asserted
+in the three inline wire tests (red without it, measured). In Mailpit (FlowerFur's local one), the HTML-only mails with an
+inline image, with and without a PDF, render the image in the body, and the inline part is listed as `logo.png`. Mailpit
+also rendered the old `mixed` construction, so it cannot show the original defect; the wire tests are the proof of the
+structure.

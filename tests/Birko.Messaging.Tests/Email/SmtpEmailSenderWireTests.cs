@@ -83,6 +83,7 @@ public sealed class SmtpEmailSenderWireTests : IDisposable
         related.Children.Select(p => p.MediaType).Should().Equal("text/html", "image/png");
         related.Children[0].DecodedText().Should().Contain("cid:logo");
         related.Children[1].Header("content-id").Should().Be("<logo>");
+        related.Children[1].Header("content-type").Should().MatchRegex("name=\"?logo[.]png\"?", "TASK-587: the image keeps its file name");
     }
 
     [Fact]
@@ -115,6 +116,7 @@ public sealed class SmtpEmailSenderWireTests : IDisposable
         root.Children[0].Charset.Should().Be("utf-8");
         root.Children[0].DecodedText().Should().Be(Html);
         root.Children[1].Header("content-id").Should().Be("<logo>");
+        root.Children[1].Header("content-type").Should().MatchRegex("name=\"?logo[.]png\"?", "the image keeps its file name");
     }
 
     [Fact]
@@ -138,6 +140,7 @@ public sealed class SmtpEmailSenderWireTests : IDisposable
         related.MediaType.Should().Be("multipart/related");
         related.Children.Select(p => p.MediaType).Should().Equal("text/html", "image/png");
         related.Children[1].Header("content-id").Should().Be("<logo>");
+        related.Children[1].Header("content-type").Should().MatchRegex("name=\"?logo[.]png\"?", "TASK-587: the image keeps its file name");
     }
 
     [Fact]
