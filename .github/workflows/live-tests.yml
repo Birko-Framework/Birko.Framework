@@ -99,6 +99,11 @@ jobs:
           dotnet test tests/Birko.Data.Sync.StoreFactory.Tests --nologo -v q --logger "console;verbosity=minimal" \
             --filter "FullyQualifiedName~PostgreSql|FullyQualifiedName~MySql|FullyQualifiedName~MSSql" \
             || { echo "::error::Birko.Data.Sync.StoreFactory.Tests (SQL) failed"; fail=1; }
+          # TASK-1072: the grants, outbox and OAuth-server factory suites, this job's classes only.
+          for p in Birko.Security.Grants.Stores.Tests Birko.EventBus.Outbox.Stores.Tests Birko.Security.OAuth.Server.StoreFactory.Tests; do
+            dotnet test "tests/$p" --nologo -v q --logger "console;verbosity=minimal" --filter "FullyQualifiedName~PostgreSql|FullyQualifiedName~MySql|FullyQualifiedName~MSSql" \
+              || { echo "::error::$p (SQL) failed"; fail=1; }
+          done
           exit $fail
 
   mongo:
@@ -149,6 +154,11 @@ jobs:
             --filter "FullyQualifiedName~MongoDBFactoryWorkflow" || { echo "::error::Birko.Workflow.Stores.Tests (MongoDB) failed"; fail=1; }
           dotnet test tests/Birko.Data.Sync.StoreFactory.Tests --nologo -v q --logger "console;verbosity=minimal" \
             --filter "FullyQualifiedName~MongoDBSyncKnowledge" || { echo "::error::Birko.Data.Sync.StoreFactory.Tests (MongoDB) failed"; fail=1; }
+          # TASK-1072: the grants, outbox and OAuth-server factory suites, this job's classes only.
+          for p in Birko.Security.Grants.Stores.Tests Birko.EventBus.Outbox.Stores.Tests Birko.Security.OAuth.Server.StoreFactory.Tests; do
+            dotnet test "tests/$p" --nologo -v q --logger "console;verbosity=minimal" --filter "FullyQualifiedName~MongoDBGrantStores|FullyQualifiedName~MongoDBOutboxStore|FullyQualifiedName~MongoDBFactoryOAuth" \
+              || { echo "::error::$p (MongoDB) failed"; fail=1; }
+          done
           exit $fail
 
   # COSMOS: the vnext-preview image, in HTTP mode, chosen on measurement (TASK-480).
@@ -207,6 +217,11 @@ jobs:
             --filter "FullyQualifiedName~CosmosDBFactoryWorkflow" || { echo "::error::Birko.Workflow.Stores.Tests (Cosmos DB) failed"; fail=1; }
           dotnet test tests/Birko.Data.Sync.StoreFactory.Tests --nologo -v q --logger "console;verbosity=minimal" \
             --filter "FullyQualifiedName~CosmosDBSyncKnowledge" || { echo "::error::Birko.Data.Sync.StoreFactory.Tests (Cosmos DB) failed"; fail=1; }
+          # TASK-1072: the grants, outbox and OAuth-server factory suites, this job's classes only.
+          for p in Birko.Security.Grants.Stores.Tests Birko.EventBus.Outbox.Stores.Tests Birko.Security.OAuth.Server.StoreFactory.Tests; do
+            dotnet test "tests/$p" --nologo -v q --logger "console;verbosity=minimal" --filter "FullyQualifiedName~CosmosDBGrantStores|FullyQualifiedName~CosmosDBOutboxStore|FullyQualifiedName~CosmosDBFactoryOAuth" \
+              || { echo "::error::$p (Cosmos DB) failed"; fail=1; }
+          done
           exit $fail
 
   # ELASTICSEARCH (TASK-1031, 2026-12-07): the version and settings of the local birko-live-es every Elasticsearch suite
@@ -280,6 +295,11 @@ jobs:
             --filter "FullyQualifiedName~RavenDBFactoryWorkflow" || { echo "::error::Birko.Workflow.Stores.Tests (RavenDB) failed"; fail=1; }
           dotnet test tests/Birko.Data.Sync.StoreFactory.Tests --nologo -v q --logger "console;verbosity=minimal" \
             --filter "FullyQualifiedName~RavenDBSyncKnowledge" || { echo "::error::Birko.Data.Sync.StoreFactory.Tests (RavenDB) failed"; fail=1; }
+          # TASK-1072: the grants, outbox and OAuth-server factory suites, this job's classes only.
+          for p in Birko.Security.Grants.Stores.Tests Birko.EventBus.Outbox.Stores.Tests Birko.Security.OAuth.Server.StoreFactory.Tests; do
+            dotnet test "tests/$p" --nologo -v q --logger "console;verbosity=minimal" --filter "FullyQualifiedName~RavenDBGrantStores|FullyQualifiedName~RavenDBOutboxStore|FullyQualifiedName~RavenDBFactoryOAuth" \
+              || { echo "::error::$p (RavenDB) failed"; fail=1; }
+          done
           exit $fail
 
   redis:

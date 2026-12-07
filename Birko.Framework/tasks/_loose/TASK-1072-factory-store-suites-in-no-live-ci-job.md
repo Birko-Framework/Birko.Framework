@@ -3,7 +3,7 @@ id: TASK-1072
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: todo
+status: in-progress
 priority: P3
 assignee: agent
 created: 2026-12-07
@@ -29,11 +29,19 @@ tests on SQL Server and MySQL found a real defect that way (an index on an unbou
 
 ## Acceptance criteria
 
-- [ ] The `sql`, `mongo`, `cosmos` and `raven` jobs run these three suites filtered to their own backends' classes, as
+- [x] The `sql`, `mongo`, `cosmos` and `raven` jobs run these three suites filtered to their own backends' classes, as
       they already do for `Birko.Workflow.Stores.Tests` and `Birko.Data.Sync.StoreFactory.Tests`.
-- [ ] Each class name pattern is checked against the suite (a filter matching nothing passes silently).
+- [x] Each class name pattern is checked against the suite (a filter matching nothing passes silently).
 - [ ] Green on GitHub, the run linked here; a suite that fails there is filed, not removed.
 
 ## Human test plan
 
 N/A: the CI run is the test.
+
+## Progress (2026-12-07)
+
+Each of the four jobs runs the three suites filtered to its classes: SQL `PostgreSql|MySql|MSSql` (the pattern the job
+already uses), MongoDB / Cosmos DB / RavenDB by each suite's own class name (`MongoDBGrantStores`,
+`MongoDBOutboxStore`, `MongoDBFactoryOAuth`, likewise for the other two). Every pattern run locally with
+`BIRKO_REQUIRE_LIVE=1` against the live containers, all green and none empty: SQL 21 + 54 + 87, MongoDB, Cosmos DB and
+RavenDB 7 + 18 + 29 each (339 tests). Waits on the first run on GitHub (needs a push).
