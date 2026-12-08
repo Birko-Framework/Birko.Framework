@@ -91,3 +91,11 @@ the investigation was 7.2.8, and `birko-live-raven` is 6.0. Increments: 0 of 10 
 first repetition, and the measurement step stopped there: it ran under `bash -e`, so a failing `dotnet test` inside
 `$(...)` ended the step instead of being counted (fixed: `|| true`). So the claim test fails often on the runner, and
 the server version is now the leading difference, not yet a proven cause.
+
+## Second measurement (live-tests run 48089031974, commit 5b3cc895)
+
+Job green, RavenDB 7.2.10 again. Increments 0 of 10 failed; grant claim 0 of 10 failed. Over 2026-12-08: 3 failures in
+the first CI runs (increments 54/80 and 79/80, one double claim), one more grant failure at the first measurement's
+first repetition, then 0 in 30 repetitions on the runner. Intermittent and, today, rare; no cause established. The
+measurement and the server-log-on-failure steps stay in live-tests, so the nightly runs keep counting and the next
+failure brings the server's log.
