@@ -283,8 +283,8 @@ public class CosmosDBStore<T>
     /// </remarks>
     public override void Update(Expression<Func<T, bool>> filter, Action<T> updateAction)
     {
-        RequireFilter(filter, "update");
-        RequireBoundedFilter(filter, "update");
+        RequireFilter(filter, "update", "UpdateAll(updateAction)");
+        RequireBoundedFilter(filter, "update", "UpdateAll(updateAction)");
         var chunks = PlanInListForWrite(filter, "update");
         if (chunks == null)
         {

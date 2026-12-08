@@ -205,14 +205,14 @@ namespace Birko.Data.SQL.Stores
             CancellationToken ct = default)
         {
             // SH-M023 — read-then-loop, invisible to the connector guard; see the sync overload.
-            RequireFilter(filter, "update");
+            RequireFilter(filter, "update", "UpdateAllAsync(updateAction)");
             // TASK-329: and RequireFilter only covers NULL. A filter that is present but reduces to every
             // row — the empty `NOT IN` of TASK-137 — passed straight through, and because this path emits
             // a SELECT followed by per-row UPDATEs keyed on the primary key, the connector's whole-table
             // guard never sees a conditionless statement either. Measured before the fix: 3 of 3 rows
             // rewritten, thrown=NONE, while this same store's Delete(filter) and
             // Update(filter, PropertyUpdate) both refused it at the connector.
-            RequireBoundedFilter(filter, "update");
+            RequireBoundedFilter(filter, "update", "UpdateAllAsync(updateAction)");
             var items = (await ReadAsync(filter, null, null, null, ct)).ToList();
             foreach (var item in items)
             {
@@ -238,6 +238,23 @@ namespace Birko.Data.SQL.Stores
         public virtual Task UpdateAllAsync(PropertyUpdate<T> updates, CancellationToken ct = default)
         {
             return UpdateInternalAsync(null, updates, allowAllRows: true, ct);
+        }
+
+        /// <summary>
+        /// Applies <paramref name="updateAction"/> to EVERY row: the explicit all-rows door for the action form, the twin of
+        /// <c>AbstractAsyncBulkStore.UpdateAllAsync(Action{T}, CancellationToken)</c> (TASK-330, the user's decision).
+        /// Read-then-loop, as the filtered action overload.
+        /// </summary>
+        public virtual async Task UpdateAllAsync(Action<T> updateAction, CancellationToken ct = default)
+        {
+            var items = (await ReadAsync(null, null, null, null, ct)).ToList();
+            foreach (var item in items)
+            {
+                updateAction(item);
+                // SH-M434 (TASK-170): a row deleted after the read is skipped, as in the filtered overload.
+                try { await UpdateAsync(item, ct: ct); }
+                catch (Exceptions.EntityNotFoundException) { }
+            }
         }
 
         /// <inheritdoc cref="DataBaseBulkStore{DB, T}.DeleteAll()"/>
@@ -268,12 +285,12 @@ namespace Birko.Data.SQL.Stores
         /// already refuses the same shape — measured, so this is not an assumption.
         /// </para>
         /// </remarks>
-        private static void RequireBoundedFilter(Expression<Func<T, bool>>? filter, string operation)
+        private static void RequireBoundedFilter(Expression<Func<T, bool>>? filter, string operation, string? allRowsDoor = null)
         {
             // TASK-861: the condition tree the read executes decides, through the connector guard's own reduction.
             SQL.DataBase.RequireBoundedFilter(
                 filter, operation, typeof(T).Name,
-                operation == "delete" ? "DeleteAllAsync()" : "UpdateAllAsync(updates)");
+                allRowsDoor ?? (operation == "delete" ? "DeleteAllAsync()" : "UpdateAllAsync(updates)"));
         }
 
         /// <summary>
@@ -281,14 +298,14 @@ namespace Birko.Data.SQL.Stores
         /// "every row" — the parameter is already declared non-nullable, so this closes the gap between the
         /// declaration and the behaviour (SH-M023).
         /// </summary>
-        private static void RequireFilter(Expression<Func<T, bool>> filter, string operation)
+        private static void RequireFilter(Expression<Func<T, bool>> filter, string operation, string? allRowsDoor = null)
         {
             if (filter == null)
             {
                 throw new ArgumentNullException(
                     nameof(filter),
                     $"A filter is required to {operation} {typeof(T).Name}: a missing filter would affect every "
-                        + $"row. To target every row deliberately use {(operation == "delete" ? "DeleteAllAsync()" : "UpdateAllAsync(updates)")} "
+                        + $"row. To target every row deliberately use {allRowsDoor ?? (operation == "delete" ? "DeleteAllAsync()" : "UpdateAllAsync(updates)")} "
                         + "or an explicit `x => true` filter.");
             }
         }

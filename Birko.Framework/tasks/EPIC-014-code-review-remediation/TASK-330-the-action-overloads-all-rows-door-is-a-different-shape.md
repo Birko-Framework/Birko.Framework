@@ -2,7 +2,7 @@
 id: TASK-330
 parent: EPIC-014
 feature: FEATURE-014
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-09-09
@@ -66,16 +66,16 @@ in what they add to public surface:
 
 ## Acceptance criteria
 
-- [ ] The table above **re-measured** on both hierarchies, and the answer recorded even if it changed
-- [ ] The portable bases' mis-named door answered in the same change, or the split explained
-- [ ] One of the three answers taken, with the measurement that decided it — in particular whether any
+- [x] The table above **re-measured** on both hierarchies, and the answer recorded even if it changed
+- [x] The portable bases' mis-named door answered in the same change, or the split explained
+- [x] One of the three answers taken, with the measurement that decided it — in particular whether any
       caller anywhere (framework, tests, all 16 consumer repos) passes an `Action<T>` to a filter-based
       destructive overload at all. A zero there argues for answer 3 and makes answer 1 speculative API
-- [ ] If answer 1: the new doors are guarded on the same terms as the existing ones, and § Conventions'
+- [x] If answer 1: the new doors are guarded on the same terms as the existing ones, and § Conventions'
       naming rule holds (`*All`, never a short name), with a test that the emitted work covers every row
-- [ ] If answer 2: `BoundedFilterGuard.Require`'s single-`allRowsDoor` shape is preserved — the caller
+- [x] ~~If answer 2~~ (answer 1 taken, so not applicable):: `BoundedFilterGuard.Require`'s single-`allRowsDoor` shape is preserved — the caller
       composes the string, the guard does not learn about overloads
-- [ ] Whichever answer, the deliberate asymmetry between the SQL stores and the portable bases is either
+- [x] Whichever answer, the deliberate asymmetry between the SQL stores and the portable bases is either
       removed or **asserted by a test**, so the next reader meets a decision rather than an oversight
       (§ TASK-263 / TASK-257)
 
@@ -87,3 +87,36 @@ in what they add to public surface:
 ## Human test plan
 
 - [ ] N/A — the deliverable is a decision plus either API or a pinned asymmetry, both covered by tests.
+
+## Done (2026-12-08), the user's decision: build it, and check every provider
+
+**Re-measured (2026-12-08), declared all-rows doors:**
+
+| Class | before | after |
+|---|---|---|
+| `AbstractBulkStore<T>` / `AbstractAsyncBulkStore<T>` | `UpdateAll(PropertyUpdate)`, `UpdateAll(Action)`, `DeleteAll()` (async twins) | unchanged |
+| `DataBaseBulkStore<DB,T>` / `AsyncDataBaseBulkStore<DB,T>` | `UpdateAll(PropertyUpdate)`, `DeleteAll()` only | **+ `UpdateAll(Action<T>)` / `UpdateAllAsync(Action<T>, ct)`** |
+| CosmosDB, Elasticsearch, MongoDB, RavenDB, JSON, XML, InMemory, InfluxDB stores | inherit the portable bases (RavenDB overrides only the PropertyUpdate door) | unchanged |
+| Tenant, soft-delete, event-sourcing, default and validating wrappers | none | none (they wrap; a caller deliberately targets every row with `x => true`, which keeps the wrapper's own behaviour) |
+
+**What was wrong besides the missing doors (the user asked to look):**
+- Every code-block (`Action<T>`) update overload refused an all-rows filter naming `UpdateAll(updates)`, the PropertyUpdate
+  door, also in its null-filter message: the two portable bases, the two SQL stores and the two Cosmos stores (which
+  override the action overload). They now name `UpdateAll(updateAction)` / `UpdateAllAsync(updateAction)`. Mongo,
+  Elasticsearch and RavenDB do not override the action overload, so they inherit the fix.
+- `DefaultStoreWrapper` (sync and async) and `AsyncValidatingBulkStoreWrapper` named `UpdateAll(updateAction)` /
+  `UpdateAllAsync(updateAction)`, methods they do not declare (the validating one for its PropertyUpdate overload
+  too). They now say "a filter that names the rows", as the tenant, soft-delete and event-sourcing wrappers do; the
+  message still offers `x => true`.
+
+The helpers (`RequireFilter`, `RequireBoundedFilter`) in the four bulk classes take an optional door name; the caller
+composes it, and `BoundedFilterGuard.Require` keeps its single-`allRowsDoor` shape.
+
+**Tests:** `BulkStoreActionUpdateBoundedFilterTests` (SQLite): `UpdateAll(Action)` sync and async rewrite every row,
+and a reflection test pins that all four bulk hierarchies declare both forms of the door (the asymmetry, asserted).
+The two wording assertions there and the one in `PortableUnboundedFilterGuardTests` now expect the action door.
+`Task330DefaultWrapperRefusalTests` (2) and one test in `AsyncValidatingBulkStoreWrapperTests`: no method the wrapper
+lacks, "a filter that names the rows", `x => true`. Reverting the base, wrapper and validating changes: 4 failed
+(InMemory 1, Patterns 2, Validation 1); the SQLite tests cannot compile without the new methods. Green on the fix:
+SqLite 3310, InMemory 516, Patterns 168, Validation 140, Core 179, MongoDB 602, EventSourcing 54; Cosmos DB 664/664 live
+on the emulator. No consumer asserts the old wording.

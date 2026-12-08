@@ -133,4 +133,29 @@ public class AsyncValidatingBulkStoreWrapperTests
     }
 
     #endregion
+
+    #region TASK-330: the refusal names no door this wrapper lacks
+
+    [Fact]
+    public async Task An_all_rows_filter_is_refused_without_naming_a_method_the_wrapper_does_not_have()
+    {
+        // The wrapper declares no UpdateAllAsync, yet its refusal named UpdateAllAsync(updateAction), for the
+        // PropertyUpdate overload too. It now says what the other wrappers say; the message still offers `x => true`.
+        var store = new TestAsyncBulkStore();
+        var wrapper = new AsyncValidatingBulkStoreWrapper<TestAsyncBulkStore, TestModel>(store, new TestValidator());
+        var none = new List<string>();
+
+        var action = (await FluentActions.Awaiting(() => wrapper.UpdateAsync(x => !none.Contains(x.Name), m => m.Name = "x"))
+            .Should().ThrowAsync<Birko.Data.Exceptions.WholeTableWriteException>()).Which;
+        var property = (await FluentActions.Awaiting(() => wrapper.UpdateAsync(x => !none.Contains(x.Name),
+                new PropertyUpdate<TestModel>().Set(m => m.Name, "x")))
+            .Should().ThrowAsync<Birko.Data.Exceptions.WholeTableWriteException>()).Which;
+
+        foreach (var ex in new[] { action, property })
+        {
+            ex.Message.Should().NotContain("UpdateAllAsync(").And.Contain("a filter that names the rows").And.Contain("x => true");
+        }
+    }
+
+    #endregion
 }

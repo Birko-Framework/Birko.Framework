@@ -220,7 +220,8 @@ public class PortableUnboundedFilterGuardTests
                 x => !Empty.Contains(x.Amount), r => r.Name = "clobbered")))
             .Should().ThrowAsync<WholeTableWriteException>()).Which;
 
-        thrown.Message.Should().Contain("UpdateAllAsync(updates)");
+        // TASK-330: the action overload names the action door, which this store declares.
+        thrown.Message.Should().Contain("UpdateAllAsync(updateAction)");
 
         await store.UpdateAllAsync(new PropertyUpdate<Row>().Set(r => r.Name, "migrated"));
         (await RowsAsync(store)).Select(r => r.Name).Should().AllBe("migrated");

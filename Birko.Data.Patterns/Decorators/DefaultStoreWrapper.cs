@@ -223,7 +223,7 @@ public class DefaultStoreWrapper<TStore, T> : IBulkStore<T>, IStoreWrapper<T>
     {
         if (filter is null)
             throw new ArgumentNullException(nameof(filter), $"A filtered {operation} on {typeof(T).Name} needs a filter.");
-        Birko.Data.Expressions.BoundedFilterGuard.Require(filter, operation, typeof(T).Name, "UpdateAll(updateAction)");
+        Birko.Data.Expressions.BoundedFilterGuard.Require(filter, operation, typeof(T).Name, "a filter that names the rows (this wrapper has no all-rows method; TASK-330)");
     }
 
     /// <summary>

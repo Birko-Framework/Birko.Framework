@@ -94,8 +94,8 @@ namespace Birko.Data.Stores
         /// <inheritdoc />
         public virtual void Update(Expression<Func<T, bool>> filter, Action<T> updateAction)
         {
-            RequireFilter(filter, "update");
-            RequireBoundedFilter(filter, "update");
+            RequireFilter(filter, "update", "UpdateAll(updateAction)");
+            RequireBoundedFilter(filter, "update", "UpdateAll(updateAction)");
             var items = Read(filter, null, null, null).ToList();
             foreach (var item in items)
             {
@@ -174,14 +174,14 @@ namespace Birko.Data.Stores
         /// <para>Deliberately an <see cref="ArgumentNullException"/>: the caller passed null for a parameter
         /// declared non-nullable. Wanting every row is expressed by the <c>*All</c> methods instead.</para>
         /// </remarks>
-        protected static void RequireFilter(Expression<Func<T, bool>> filter, string operation)
+        protected static void RequireFilter(Expression<Func<T, bool>> filter, string operation, string? allRowsDoor = null)
         {
             if (filter == null)
             {
                 throw new ArgumentNullException(
                     nameof(filter),
                     $"A filter is required to {operation} {typeof(T).Name}: a missing filter would affect every "
-                        + $"row. To target every row deliberately use {(operation == "delete" ? "DeleteAll()" : "UpdateAll(updates)")}.");
+                        + $"row. To target every row deliberately use {allRowsDoor ?? (operation == "delete" ? "DeleteAll()" : "UpdateAll(updates)")}.");
             }
         }
 
@@ -215,7 +215,7 @@ namespace Birko.Data.Stores
         /// pass only the door name, which is the sole thing that genuinely differs per caller. <b>Do not
         /// re-inline the checks here</b> — a fourth copy is how the third one came to be missed.</para>
         /// </remarks>
-        protected static void RequireBoundedFilter(Expression<Func<T, bool>>? filter, string operation)
+        protected static void RequireBoundedFilter(Expression<Func<T, bool>>? filter, string operation, string? allRowsDoor = null)
         {
             // TASK-329: the rule itself lives in ONE place now. This used to be an inline copy, and
             // its twin in the other hierarchy was a second — which is how the SQL bulk stores, which
@@ -223,7 +223,7 @@ namespace Birko.Data.Stores
             // Only the door name differs per caller, so only the door name is passed.
             Data.Expressions.BoundedFilterGuard.Require(
                 filter, operation, typeof(T).Name,
-                operation == "delete" ? "DeleteAll()" : "UpdateAll(updates)");
+                allRowsDoor ?? (operation == "delete" ? "DeleteAll()" : "UpdateAll(updates)"));
         }
 
 

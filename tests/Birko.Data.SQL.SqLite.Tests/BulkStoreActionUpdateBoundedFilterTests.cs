@@ -194,7 +194,9 @@ public class BulkStoreActionUpdateBoundedFilterTests : IDisposable
             x => !Empty.Contains(x.Name!), r => r.Name = "WIPED", CancellationToken.None);
 
         var thrown = await act.Should().ThrowAsync<Birko.Data.Exceptions.WholeTableWriteException>();
-        thrown.Which.Message.Should().Contain("UpdateAllAsync(updates)",
+        // TASK-330: the action overload's refusal names the action door, which the SQL store now has (it named the
+        // PropertyUpdate door, a different shape, before).
+        thrown.Which.Message.Should().Contain("UpdateAllAsync(updateAction)",
             "an async store has no UpdateAll(updates) — a refusal pointing at one is an opt-out that does "
             + "not compile, which is a wall wearing a door's label");
         thrown.Which.Operation.Should().Be("update");
@@ -209,7 +211,7 @@ public class BulkStoreActionUpdateBoundedFilterTests : IDisposable
         var act = () => store.Update(x => !Empty.Contains(x.Name!), r => r.Name = "WIPED");
 
         var thrown = act.Should().Throw<Birko.Data.Exceptions.WholeTableWriteException>();
-        thrown.Which.Message.Should().Contain("UpdateAll(updates)");
+        thrown.Which.Message.Should().Contain("UpdateAll(updateAction)");
         thrown.Which.Message.Should().NotContain("UpdateAllAsync",
             "the sync store's door is the synchronous spelling; naming the async one sends the reader to a "
             + "method their store does not have");
@@ -369,5 +371,44 @@ public class BulkStoreActionUpdateBoundedFilterTests : IDisposable
             "DataBaseBulkStore.Update(PropertyUpdate`1)",
         }, "a seventh filter-based destructive overload must be wired to BoundedFilterGuard deliberately, "
          + "not silently inherit no guard the way these two did");
+    }
+
+    // ── TASK-330 (the user's decision): the action form of the all-rows door, on every bulk hierarchy ─────────
+
+    [Fact]
+    public void Sync_UpdateAll_with_an_action_rewrites_every_row()
+    {
+        var store = SeededSync();
+
+        store.UpdateAll(r => r.Name = "migrated");
+
+        SyncRows(store).Select(r => r.Name).Should().AllBe("migrated").And.HaveCount(3);
+    }
+
+    [Fact]
+    public async Task Async_UpdateAllAsync_with_an_action_rewrites_every_row()
+    {
+        var store = await SeededAsync();
+
+        await store.UpdateAllAsync(r => r.Amount += 1);
+
+        (await AsyncRows(store)).Select(r => r.Amount).Should().BeEquivalentTo(new[] { 11, 21, 31 });
+    }
+
+    [Fact]
+    public void Every_bulk_hierarchy_declares_both_forms_of_the_all_rows_update_door()
+    {
+        // TASK-330: the SQL stores declared only UpdateAll(PropertyUpdate<T>) while the portable bases had the action
+        // form too, so the same refusal pointed two hierarchies at different shapes. The asymmetry is gone; this keeps
+        // it gone.
+        static IEnumerable<string> Doors(Type t) => t.GetMethods()
+            .Where(m => m.Name is "UpdateAll" or "UpdateAllAsync")
+            .Select(m => m.Name + "(" + m.GetParameters()[0].ParameterType.Name + ")")
+            .Distinct().OrderBy(n => n);
+
+        Doors(typeof(DataBaseBulkStore<,>)).Should().Equal("UpdateAll(Action`1)", "UpdateAll(PropertyUpdate`1)");
+        Doors(typeof(AsyncDataBaseBulkStore<,>)).Should().Equal("UpdateAllAsync(Action`1)", "UpdateAllAsync(PropertyUpdate`1)");
+        Doors(typeof(AbstractBulkStore<>)).Should().Equal("UpdateAll(Action`1)", "UpdateAll(PropertyUpdate`1)");
+        Doors(typeof(AbstractAsyncBulkStore<>)).Should().Equal("UpdateAllAsync(Action`1)", "UpdateAllAsync(PropertyUpdate`1)");
     }
 }

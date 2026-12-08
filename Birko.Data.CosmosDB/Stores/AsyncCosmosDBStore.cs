@@ -335,8 +335,8 @@ public class AsyncCosmosDBStore<T>
     /// </remarks>
     public override async Task UpdateAsync(Expression<Func<T, bool>> filter, Action<T> updateAction, CancellationToken ct = default)
     {
-        RequireFilter(filter, "update");
-        RequireBoundedFilter(filter, "update");
+        RequireFilter(filter, "update", "UpdateAllAsync(updateAction)");
+        RequireBoundedFilter(filter, "update", "UpdateAllAsync(updateAction)");
         var chunks = await PlanInListForWriteAsync(filter, "update", ct).ConfigureAwait(false);
         if (chunks == null)
         {
