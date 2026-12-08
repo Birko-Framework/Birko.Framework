@@ -3,7 +3,7 @@ id: TASK-1076
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: in-progress
+status: done
 priority: P1
 assignee: agent
 created: 2026-12-08
@@ -41,9 +41,9 @@ request type into the contracts would gain nothing now.
       default, fresh /tmp, /dev, /proc, network on or off, `--die-with-parent`, `--new-session`, working directory kept,
       environment passed through, `RawArguments` kept working), and `IsAvailable()` probed once and cached (false on
       Windows or where user namespaces are refused).
-- [ ] Linux CI tests: a path outside the binds is not visible; a writable bind is writable; network off blocks a
+- [x] Linux CI tests: a path outside the binds is not visible; a writable bind is writable; network off blocks a
       connect. On Windows `IsAvailable` is false.
-- [ ] Recent Updates; DraCode told the commit.
+- [x] Recent Updates; DraCode told the commit.
 
 ## Human test plan
 
@@ -65,4 +65,9 @@ blocked connect; environment passes through without the parent's; raw arguments 
 where the 6 Linux tests return early. build-and-test installs bubblewrap, allows user namespaces and sets
 `BIRKO_REQUIRE_BWRAP=1`, so on the runner they must run. The solution builds; VersionControl.Git 43/43, AI.Agents 86/86.
 
-Waiting on: the first build-and-test run (needs a push) for the Linux tests; then DraCode is told the commit.
+## Done (2026-12-08)
+
+build-and-test run 48085253669 (commit 91b098df): bubblewrap installed, `bwrap --ro-bind / / true` worked on the
+runner, and Birko.AI.Tests passed 107/107 with `BIRKO_REQUIRE_BWRAP=1`, so the six Linux tests ran rather than
+returning early. DraCode told; it uses the sandbox on its main (PR 172, its TASK-245/246: a clean environment per
+command, bubblewrap where available, the sandbox set on every agent and on its verification steps), suite 1248/1248.
