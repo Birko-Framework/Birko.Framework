@@ -83,3 +83,11 @@ the server's own log at the moment of a failure (CI prints none today).
 times, reporting "N of 10 failed" as a notice without changing the job's result; one prints the server's own log
 (`docker logs raven`, last 300 lines) when the job fails. The next runs give the failure rate on the runner and the
 server's view of a failing write.
+
+## First measurement (live-tests run 48082026066, commit 5e9a169c)
+
+The job passed. The server on the runner is **RavenDB 7.2.10** (build 72070, commit 266f2aa); the local `latest` used in
+the investigation was 7.2.8, and `birko-live-raven` is 6.0. Increments: 0 of 10 failed. The grant claim failed on its
+first repetition, and the measurement step stopped there: it ran under `bash -e`, so a failing `dotnet test` inside
+`$(...)` ended the step instead of being counted (fixed: `|| true`). So the claim test fails often on the runner, and
+the server version is now the leading difference, not yet a proven cause.
