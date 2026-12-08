@@ -33,11 +33,11 @@ request type into the contracts would gain nothing now.
 
 ## Acceptance criteria
 
-- [ ] `ProcessRunRequest.InheritEnvironment` (default true): when false the child starts with only `Environment`'s
+- [x] `ProcessRunRequest.InheritEnvironment` (default true): when false the child starts with only `Environment`'s
       non-null entries. Test: a variable the parent has is not seen by the child.
-- [ ] `ICommandSandbox { ProcessRunRequest Prepare(ProcessRunRequest request); }` in Birko.AI; `RunCommandTool` takes an
+- [x] `ICommandSandbox { ProcessRunRequest Prepare(ProcessRunRequest request); }` in Birko.AI; `RunCommandTool` takes an
       optional sandbox and runs what `Prepare` returns; `Agent.CommandSandbox` passes it to the agent's run tool.
-- [ ] `BubblewrapSandbox : ICommandSandbox` from options (writable and read-only binds, system paths read-only by
+- [x] `BubblewrapSandbox : ICommandSandbox` from options (writable and read-only binds, system paths read-only by
       default, fresh /tmp, /dev, /proc, network on or off, `--die-with-parent`, `--new-session`, working directory kept,
       environment passed through, `RawArguments` kept working), and `IsAvailable()` probed once and cached (false on
       Windows or where user namespaces are refused).
@@ -48,3 +48,21 @@ request type into the contracts would gain nothing now.
 ## Human test plan
 
 N/A at the framework level: the Linux CI tests exercise bubblewrap; DraCode's TASK-245 has the end-to-end check.
+
+## Progress (2026-12-08)
+
+Built: `ProcessRunRequest.InheritEnvironment` (Birko.Helpers); `ICommandSandbox`, `RunCommandTool(sandbox)` / `.Sandbox`,
+`Agent.CommandSandbox` (reaches every RunCommandTool, also after `RebuildTools()`), `BubblewrapSandbox` +
+`BubblewrapOptions` (Birko.AI). Found while writing the Linux tests: the fresh `/tmp` was mounted after the binds, which
+would have hidden a bound workspace under `/tmp` (bubblewrap mounts in order); it now comes first.
+
+Tests: Birko.Helpers.Tests `Task1076InheritEnvironmentTests` (2: no parent variable reaches the child; inheritance stays
+the default), 140/140. Birko.AI.Tests `Task1076CommandSandboxTests` (12: the run tool runs what the sandbox prepared and
+the sandbox sees the working directory; the agent's sandbox reaches its run tool after construction and a rebuild; the
+exact bwrap argv; network allowed; raw arguments; quoting; not available on Windows) and `Task1076BubblewrapLinuxTests`
+(6, Linux: outside path invisible; writable bind writable; read-only bind not writable; network off, only `lo` and a
+blocked connect; environment passes through without the parent's; raw arguments under the wrapper), 107/107 on Windows,
+where the 6 Linux tests return early. build-and-test installs bubblewrap, allows user namespaces and sets
+`BIRKO_REQUIRE_BWRAP=1`, so on the runner they must run. The solution builds; VersionControl.Git 43/43, AI.Agents 86/86.
+
+Waiting on: the first build-and-test run (needs a push) for the Linux tests; then DraCode is told the commit.

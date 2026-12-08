@@ -14,6 +14,7 @@ namespace Birko.AI.Agents
         private readonly AgentOptions _options;
         private List<Tool> _tools;
         private Action<string, string>? _messageCallback;
+        private ICommandSandbox? _commandSandbox;
 
         protected Agent(ILlmProvider llmProvider, AgentOptions? options = null, Action<string, string>? messageCallback = null)
         {
@@ -32,6 +33,29 @@ namespace Birko.AI.Agents
                 tool.MessageCallback = messageCallback;
                 tool.Options = _options;
             }
+        }
+
+        /// <summary>
+        /// Prepares every command this agent's <see cref="RunCommandTool"/> runs (TASK-1076, for DraCode's TASK-245): a clean
+        /// environment, a wrapper such as <see cref="BubblewrapSandbox"/>. Null runs commands as built. May be set at any
+        /// time; it reaches every <see cref="RunCommandTool"/> in the agent's tools, including after
+        /// <see cref="RebuildTools"/>. On the agent rather than <see cref="AgentOptions"/>, which lives in the
+        /// zero-dependency Birko.AI.Contracts.
+        /// </summary>
+        public ICommandSandbox? CommandSandbox
+        {
+            get => _commandSandbox;
+            set
+            {
+                _commandSandbox = value;
+                ApplyCommandSandbox();
+            }
+        }
+
+        private void ApplyCommandSandbox()
+        {
+            foreach (var tool in _tools.OfType<RunCommandTool>())
+                tool.Sandbox = _commandSandbox;
         }
 
         public void SetMessageCallback(Action<string, string>? callback)
@@ -76,6 +100,7 @@ namespace Birko.AI.Agents
         protected void RebuildTools()
         {
             _tools = CreateTools();
+            ApplyCommandSandbox();
             foreach (var tool in _tools)
             {
                 tool.MessageCallback = _messageCallback;

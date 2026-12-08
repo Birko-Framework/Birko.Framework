@@ -92,8 +92,19 @@ jobs:
       # because -v q suppresses the detail, and it then would not reproduce locally (5 clean Linux
       # runs, CPU-limited). An intermittent whose identity is not captured costs a whole
       # investigation; the trx keeps the assertion text and stack for the next occurrence.
+      # TASK-1076: BubblewrapSandbox's Linux tests need bubblewrap and unprivileged user namespaces, which Ubuntu 24.04's
+      # AppArmor refuses by default. BIRKO_REQUIRE_BWRAP below turns "cannot run here" into a failure, so a runner change
+      # cannot make those tests pass by returning early.
+      - name: Install bubblewrap and allow user namespaces
+        run: |
+          sudo apt-get install -y bubblewrap || { sudo apt-get update && sudo apt-get install -y bubblewrap; }
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          bwrap --ro-bind / / true && echo "bubblewrap works"
+
       - name: Run offline suites
         working-directory: birko/Framework
+        env:
+          BIRKO_REQUIRE_BWRAP: '1'
         run: |
           fail=0
           mkdir -p TestResults

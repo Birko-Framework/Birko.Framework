@@ -15,6 +15,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)Agents\AgentHooks.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Agents\AgentRunResult.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Factories\AgentFactory.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Tools\ICommandSandbox.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Tools\BubblewrapSandbox.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\ListFilesTool.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\ReadFileTool.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\WriteFileTool.cs" />

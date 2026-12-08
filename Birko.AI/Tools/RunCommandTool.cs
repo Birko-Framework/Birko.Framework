@@ -4,6 +4,18 @@ namespace Birko.AI.Tools
 {
     public class RunCommandTool : Tool
     {
+        /// <param name="sandbox">Prepares every request before it runs (TASK-1076); null runs it as built.</param>
+        public RunCommandTool(ICommandSandbox? sandbox = null)
+        {
+            Sandbox = sandbox;
+        }
+
+        /// <summary>
+        /// Prepares every request before it runs: a clean environment, a wrapper such as <see cref="BubblewrapSandbox"/>
+        /// (TASK-1076). Null runs the request as built, inheriting this process's environment.
+        /// </summary>
+        public ICommandSandbox? Sandbox { get; set; }
+
         public override string Name => "run_command";
         public override string Description => "Run a command in the workspace directory and capture output.";
         public override object? InputSchema => new
@@ -38,12 +50,16 @@ namespace Birko.AI.Tools
                 if (timeoutSeconds <= 0)
                     throw new ArgumentException("timeout_seconds must be positive");
 
-                var result = await ProcessRunner.RunAsync(new ProcessRunRequest(command, [])
+                var request = new ProcessRunRequest(command, [])
                 {
                     RawArguments = arguments,
                     WorkingDirectory = workingDirectory,
                     Timeout = TimeSpan.FromSeconds(timeoutSeconds),
-                }, cancellationToken);
+                };
+                // TASK-1076: the sandbox decides what actually runs (environment, wrapper); never the request unprepared.
+                if (Sandbox is { } sandbox)
+                    request = sandbox.Prepare(request) ?? throw new InvalidOperationException("The command sandbox returned no request.");
+                var result = await ProcessRunner.RunAsync(request, cancellationToken);
 
                 // SH-L166: what the process printed before the timeout is the useful part; it was thrown away.
                 if (result.TimedOut)

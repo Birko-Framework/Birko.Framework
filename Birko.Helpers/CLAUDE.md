@@ -32,6 +32,8 @@ General-purpose utility classes for the Birko Framework — string manipulation,
   - A timeout kills the process tree and is reported (`TimedOut`). The caller's cancellation kills the tree and throws.
   - `Environment` and `StandardInput` are optional; a program that cannot start throws `Win32Exception`.
   - In the `Birko.Helpers` namespace: a `Birko.Helpers.Process` namespace would shadow `System.Diagnostics.Process`.
+  `ProcessRunRequest.InheritEnvironment` (default true): when false the child gets only `Environment`'s non-null entries,
+  nothing of the parent's (TASK-1076): the caller supplies `PATH`, `HOME` (and on Windows `SystemRoot`).
 
 ## Dependencies
 - None (standalone utility project)

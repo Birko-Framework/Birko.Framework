@@ -29,6 +29,14 @@ namespace Birko.Helpers
         /// <summary>Environment variables to set (a null value removes the variable).</summary>
         public IReadOnlyDictionary<string, string?>? Environment { get; init; }
 
+        /// <summary>
+        /// Whether the child starts with this process's environment (the default). When false it starts with only the
+        /// non-null entries of <see cref="Environment"/>: nothing of the parent's, so a secret in the host's environment
+        /// (a signing key, an API key) is not readable by the command (TASK-1076). The caller then supplies what the
+        /// command needs, such as <c>PATH</c> and <c>HOME</c> (and on Windows <c>SystemRoot</c>).
+        /// </summary>
+        public bool InheritEnvironment { get; init; } = true;
+
         /// <summary>Text written to the process's standard input, which is then closed; standard input is not redirected when null.</summary>
         public string? StandardInput { get; init; }
     }
@@ -83,6 +91,8 @@ namespace Birko.Helpers
             else
                 foreach (var argument in request.Arguments)
                     psi.ArgumentList.Add(argument);
+            if (!request.InheritEnvironment)
+                psi.Environment.Clear();
             if (request.Environment != null)
                 foreach (var (name, value) in request.Environment)
                 {

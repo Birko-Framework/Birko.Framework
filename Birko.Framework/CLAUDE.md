@@ -296,6 +296,11 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A command an agent runs can get a clean environment and a bubblewrap sandbox (2026-12-08)
+[[TASK-1076]], for DraCode's TASK-245. `ProcessRunRequest.InheritEnvironment = false` starts a child with only the
+request's variables, so the host's secrets are not readable by it. `ICommandSandbox` prepares what `RunCommandTool`
+runs; `Agent.CommandSandbox` sets it (on the agent, not `AgentOptions`: the user's decision). `BubblewrapSandbox` wraps a
+command in `bwrap` on Linux (binds, no network, fresh `/tmp`); `IsAvailable()` says whether it can run.
 ### The SQL stores get UpdateAll(Action), and every refusal names a door its caller has (2026-12-08)
 [[TASK-330]], the user's decision (EPIC-014). `DataBaseBulkStore.UpdateAll(Action<T>)` and the async
 `UpdateAllAsync(Action<T>, ct)` join the PropertyUpdate form, as on the portable bases. A code-block update's refusal
@@ -388,11 +393,6 @@ and SQL meaning; the loader's mark is the internal `UtcInstantField`. Code namin
 `IUsageRepository` gains `GetSpendByProjectAsync`, `GetUsageByProviderAndProjectAsync` and `GetProjectRecordsAsync`
 (defaults refuse). The AI resilience models' times read back as UTC; existing PostgreSQL / SQL Server tables need
 `PlanRepair`'s type change.
-### HybridCache absorbs an L2 outage, not a refusal, and reports what it absorbs (2026-12-02)
-[[TASK-206]], the user's decision. `FallbackToL1OnL2Failure` absorbed every L2 exception, so a Redis L2 refusing an
-unprefixed clear looked like a successful clear (L1 cleared, L2 not). A `CacheRefusedException` (new in Birko.Caching;
-Redis's `WholeDatabaseDeleteException` derives from it), `ArgumentException` or `NotSupportedException` now propagates.
-An outage is still absorbed and reported to `HybridCacheOptions.OnL2Failure` (default a `Trace` warning).
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

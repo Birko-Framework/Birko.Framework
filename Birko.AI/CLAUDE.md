@@ -90,6 +90,14 @@ Core AI agent framework with LLM provider base class, agent run loop, factories,
 
 ### Tools/RunCommandTool.cs
 - `RunCommandTool` — Execute shell commands, on `Birko.Helpers.ProcessRunner` (TASK-534): timeout kills the tree, the caller's cancellation propagates
+- **Command sandbox (TASK-1076, for DraCode's TASK-245):** `ICommandSandbox.Prepare(ProcessRunRequest)` turns the request
+  into the one that runs. `RunCommandTool(sandbox)` / `.Sandbox`; `Agent.CommandSandbox` reaches every `RunCommandTool`
+  the agent holds, also after `RebuildTools()` (on the agent, not `AgentOptions`: Contracts is zero-dependency, the user's
+  decision). `BubblewrapSandbox(BubblewrapOptions)` wraps a command in `bwrap` on Linux: fresh `/tmp`, `/dev`, `/proc`
+  first, then system paths and `ReadOnlyPaths` read-only and `WritablePaths` read-write, `--unshare-net` unless
+  `AllowNetwork`, `--die-with-parent`, `--new-session`, `--chdir` the working directory; `RawArguments` kept after quoted
+  options. `IsAvailable()` probes `bwrap --ro-bind / / true` once (false on Windows or where user namespaces are
+  refused). Its Linux tests run in build-and-test with `BIRKO_REQUIRE_BWRAP=1`.
 
 ### Tools/DisplayTextTool.cs
 - `DisplayTextTool` — Display text output to the user

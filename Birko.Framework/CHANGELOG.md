@@ -4,6 +4,15 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-02 — HybridCache absorbs an L2 outage, not a refusal, and reports what it absorbs
+
+[[TASK-206]], the user's decision. `FallbackToL1OnL2Failure` absorbed every L2 exception, so a Redis L2 refusing an
+unprefixed clear looked like a successful clear (L1 cleared, L2 not). A `CacheRefusedException` (new in Birko.Caching;
+Redis's `WholeDatabaseDeleteException` derives from it), `ArgumentException` or `NotSupportedException` now propagates.
+An outage is still absorbed and reported to `HybridCacheOptions.OnL2Failure` (default a `Trace` warning).
+
+---
+
 ## 2026-12-02 — MongoDB stores an unspecified DateTime as the clock reading given
 
 [[TASK-1045]], the user's decisions. The driver took an `Unspecified` value as the machine's local time, so off UTC
