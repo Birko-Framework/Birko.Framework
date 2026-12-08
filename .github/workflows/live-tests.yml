@@ -317,7 +317,7 @@ jobs:
             p=${t%%|*}; f=${t##*|}; failed=0
             for i in $(seq 1 10); do
               out=$(dotnet test "$p" --nologo --no-build -v q --filter "FullyQualifiedName~$f" 2>&1) || true   # count it, do not stop (bash -e)
-              echo "$out" | grep -q "Passed!" || { failed=$((failed+1)); echo "$out" | grep -E "Expected|Failed " | head -3; }
+              echo "$out" | grep -q "Passed!" || { failed=$((failed+1)); echo "--- run $i of $f, no pass; its last lines:"; echo "$out" | tail -12; }
             done
             echo "::notice::TASK-1075 $f: $failed of 10 failed"
           done

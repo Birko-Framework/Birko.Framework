@@ -99,3 +99,10 @@ the first CI runs (increments 54/80 and 79/80, one double claim), one more grant
 first repetition, then 0 in 30 repetitions on the runner. Intermittent and, today, rare; no cause established. The
 measurement and the server-log-on-failure steps stay in live-tests, so the nightly runs keep counting and the next
 failure brings the server's log.
+
+## Third measurement (live-tests run 48117208686, commit c4d25efd)
+
+Job green. Increments 0 of 10; grant claim **3 of 10** without a pass. None of the three printed an assertion
+("Expected …") or a "Failed <test>" line, so they may not be the double claim at all: a run that crashed, timed out or
+failed to start counts the same in that step. The step now prints the last 12 lines of every run without a pass, so the
+next measurement says what the failures are before anything is concluded.
