@@ -229,6 +229,36 @@ namespace Birko.Data.Repositories
             return LoadInstance(model);
         }
 
+        /// <summary>
+        /// Reads the first entity matching the filter under an explicit ordering, <b>through the decorator chain</b>
+        /// (TASK-146, the async twin of the sync <c>ReadOne(filter, orderBy)</c>).
+        /// </summary>
+        /// <remarks>
+        /// <para>Read through <see cref="Store"/>, never through a repository's <c>Connector</c>: <c>Connector</c>
+        /// resolves through <c>GetUnwrappedStore</c> to the innermost store, which skips every decorator, the tenant one
+        /// included, so an ordered read built on it returned the first matching row of <b>any</b> tenant. That was
+        /// SH-H036 on the sync side (TASK-125); this overload exists so nobody reaches for that handle here.</para>
+        /// <para>Ordering needs the bulk read surface. When the configured store is not an
+        /// <see cref="IAsyncBulkReadStore{T}"/> (an <c>AsyncTenantStoreWrapper</c> is not), the ordering cannot be honoured
+        /// and this degrades to the unordered <see cref="ReadOneAsync(IFilter{TModel}?, CancellationToken)"/>: still
+        /// decorator-correct, which is the property that matters.</para>
+        /// </remarks>
+        public virtual async Task<TViewModel?> ReadOneAsync(IFilter<TModel>? filter, OrderBy<TModel>? orderBy, CancellationToken ct = default)
+        {
+            if (Store == null) throw NoStore();
+
+            if (orderBy == null || Store is not IAsyncBulkReadStore<TModel> bulk)
+            {
+                return await ReadOneAsync(filter, ct);
+            }
+
+            foreach (var model in await bulk.ReadAsync(filter?.Filter(), orderBy, 1, 0, ct))
+            {
+                return LoadInstance(model);
+            }
+            return default;
+        }
+
         /// <inheritdoc />
         public virtual async Task<Guid> CreateAsync(TViewModel data, ProcessDataDelegate<TModel>? processDelegate = null, CancellationToken ct = default)
         {
