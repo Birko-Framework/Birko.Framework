@@ -302,6 +302,30 @@ jobs:
           done
           exit $fail
 
+      # TASK-1075 (diagnostics, the user's decision 2026-12-08): two atomicity tests lose a concurrent write now and then
+      # here and never on a developer machine (~30 local runs, Windows and Linux clients, RavenDB 6.0 and 7.2.8). This
+      # measures the rate on the runner without changing the job's result, and records the exact server build.
+      - name: TASK-1075 - repeat the two atomicity tests (measurement only)
+        if: always()
+        continue-on-error: true
+        env:
+          BIRKO_RAVEN_URL: http://localhost:8080
+        run: |
+          curl -s http://localhost:8080/build/version; echo
+          for t in "tests/Birko.Data.RavenDB.Tests|Sync_parallel_increments_are_not_lost" \
+                   "tests/Birko.Security.Grants.Stores.Tests|RavenDBGrantStoresTests.TwoUsersWithOneEmail"; do
+            p=${t%%|*}; f=${t##*|}; failed=0
+            for i in $(seq 1 10); do
+              out=$(dotnet test "$p" --nologo --no-build -v q --filter "FullyQualifiedName~$f" 2>&1)
+              echo "$out" | grep -q "Passed!" || { failed=$((failed+1)); echo "$out" | grep -E "Expected|Failed " | head -3; }
+            done
+            echo "::notice::TASK-1075 $f: $failed of 10 failed"
+          done
+
+      - name: TASK-1075 - RavenDB server log (on failure)
+        if: failure()
+        run: docker logs raven 2>&1 | tail -300
+
   redis:
     name: Redis (unverified fixture)
     runs-on: ubuntu-latest

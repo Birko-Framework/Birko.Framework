@@ -76,3 +76,10 @@ Falsified:
 
 Not yet tried: the CI server digest locally (`01fb1a17…` differs from the local `latest`, `180e51b9…`; needs a pull);
 the server's own log at the moment of a failure (CI prints none today).
+
+## Next: diagnostics in CI (the user's decision, 2026-12-08)
+
+`live-tests.yml`'s RavenDB job gains two steps: one always prints the server build and runs each of the two tests 10
+times, reporting "N of 10 failed" as a notice without changing the job's result; one prints the server's own log
+(`docker logs raven`, last 300 lines) when the job fails. The next runs give the failure rate on the runner and the
+server's view of a failing write.
