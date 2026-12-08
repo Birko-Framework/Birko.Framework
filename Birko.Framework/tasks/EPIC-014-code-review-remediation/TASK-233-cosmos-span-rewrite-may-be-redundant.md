@@ -3,7 +3,7 @@ id: TASK-233
 parent: EPIC-014
 feature: FEATURE-014
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-08-17
@@ -50,14 +50,14 @@ version would reintroduce the original defect for anyone pinned lower — and th
 
 ## What has to be measured before deciding
 
-- [ ] The **first** `Microsoft.Azure.Cosmos` 3.x version that translates the span-bound overload. Bisect the
+- [x] The **first** `Microsoft.Azure.Cosmos` 3.x version that translates the span-bound overload. Bisect the
       nuspecs / render offline with `ToQueryDefinition()`; no live service is needed, which
       [[TASK-220]] established
-- [ ] Whether that version is at or below any floor the framework is willing to require. If the fix landed
+- [x] Whether that version is at or below any floor the framework is willing to require. If the fix landed
       recently, `3.*` can still resolve an affected version and the wiring must stay
-- [ ] Whether the rewrite is genuinely a no-op on a fixed SDK for **every** shape, not just `int[]` — the
+- [x] Whether the rewrite is genuinely a no-op on a fixed SDK for **every** shape, not just `int[]` — the
       enum case takes the `IEqualityComparer<T>` overload and is the one most likely to differ
-- [ ] Whether MongoDB is in the same position. Its driver was floated to `3.*` in the same change, and
+- [x] Whether MongoDB is in the same position. Its driver was floated to `3.*` in the same change, and
       TASK-218's defect there was the same overload. **Do not assume it moved too** — measure it; that
       assumption is what TASK-220 caught TASK-218 making about Cosmos
 
@@ -82,3 +82,13 @@ N/A — SQL rendering is observable offline.
 ## Implementation plan
 
 _Populated by `/tasks plan TASK-233` — leave empty until then._
+
+## Done (2026-12-08): kept, because it cannot be removed
+
+The user's decision: remove the Cosmos wiring if it can be removed, since nothing else depends on it. Measured: it
+cannot. With the `SpanContains.Rewrite` calls taken out of `CosmosFilterRewrite.Prepare` and the three in
+`CosmosViewStore`, the offline suites stayed green (664 and 173), but live on the emulator 8 store tests and 8 view
+tests failed, all with "A collection Contains in a Cosmos DB view filter must be a caller's list tested against a view
+property ..." (Task839 view Contains and 20 000-id chunking, Task896 null semantics, Task899, Task902 DateTime, Task905
+TimeSpan). The SDK translates the span-bound Contains itself, but Birko's own Cosmos translators match only
+`Enumerable.Contains`. Restored; the reason is now a comment at the call in `Prepare`, so the next reader meets it.
