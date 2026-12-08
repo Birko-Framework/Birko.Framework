@@ -206,6 +206,14 @@ dotnet run audit-dependencies.cs                        # report
 dotnet run audit-dependencies.cs -- --fail-on-finding   # exit 1 — for a scheduled job
 ```
 
+**Not in CI on every push** (TASK-478, the user's decision 2026-12-08): its answer changes when an advisory is
+published, so it would redden a push for a reason the push did not cause. The generated-file check is the opposite
+case and **does** run on every push (`build-and-test.yml`, `gen-cold-table-probes --check`): its answer depends only on
+the commit, and a hand-edited `.g.cs` survived unnoticed until TASK-477 found it.
+The other two audits, by the same test: `audit-consumer-versions` reads consumer repos outside this checkout, so it
+stays manual too. `audit-declarations` reads only this repo, so it belongs on every push, but it has 4 open findings
+(measured 2026-12-08), and wiring it now would redden every push: [[TASK-1074]] fixes them and then wires it.
+
 Run it on a schedule, before a release, and after any dependency bump. Two rules it enforces by construction
 and that are easy to get wrong by hand:
 

@@ -62,6 +62,13 @@ jobs:
       - name: Build the solution
         run: dotnet build birko/Framework/Birko.Framework/Birko.Framework.slnx --nologo
 
+      # TASK-478 (the user's decision): a generated test file that someone edited by hand, or that the generator no
+      # longer produces, fails here on every push, not only in helper-scripts' nightly run. In memory, so it writes
+      # nothing; helper-scripts.yml still exercises the generator's real write path.
+      - name: Generated files match their generator
+        working-directory: birko/Framework/Birko.Framework
+        run: dotnet run tools/gen-cold-table-probes.cs -- --check
+
       # The harness is a CONSUMER-side check and is not in the .slnx, so the build step above does
       # not reach it. It is the only thing in CI that proves the framework still composes through
       # $(BirkoSrc) + .projitems from outside - which is a different failure from any unit suite,

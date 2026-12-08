@@ -3,7 +3,7 @@ id: TASK-478
 parent: EPIC-014
 feature: FEATURE-014
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-09-19
@@ -54,7 +54,16 @@ whether `--fail-on-finding` is wired, and record the answer in `CLAUDE-maintenan
 
 ## Acceptance criteria
 
-- [ ] A decision is recorded (either way) — in `CLAUDE-maintenance.md` beside the audits
-- [ ] If yes: the step is added, and it is proved able to FAIL on a hand-edited generated file
-- [ ] The same decision is applied to the three audits' `--fail-on-finding`, or the difference is
+- [x] A decision is recorded (either way) — in `CLAUDE-maintenance.md` beside the audits
+- [x] If yes: the step is added, and it is proved able to FAIL on a hand-edited generated file
+- [x] The same decision is applied to the three audits' `--fail-on-finding`, or the difference is
       explained where a reader will meet it
+
+## Done (2026-12-08), the user's decision
+
+Yes: `build-and-test.yml` runs `dotnet run tools/gen-cold-table-probes.cs -- --check` after the solution build, on
+every push. Proved able to fail locally: with one line appended to `ColdTableProbeModels.g.cs` it printed "STALE" and
+exited 1; clean, 0. helper-scripts.yml keeps its run of the real write path. The audits' `--fail-on-finding`: decided
+by the same test, "does the answer depend only on the commit?", recorded in CLAUDE-maintenance.md beside them.
+`audit-dependencies` (advisories published later) and `audit-consumer-versions` (other repos) stay manual;
+`audit-declarations` qualifies but exits 1 today with 4 findings, so TASK-1074 fixes them and then wires it.
