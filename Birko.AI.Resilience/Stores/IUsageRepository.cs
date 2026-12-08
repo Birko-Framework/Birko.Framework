@@ -26,6 +26,13 @@ namespace Birko.AI.Resilience.Stores
         Task<List<ProviderProjectUsageSummary>> GetUsageByProviderAndProjectAsync(DateTime from, DateTime to, CancellationToken ct = default)
             => Task.FromException<List<ProviderProjectUsageSummary>>(NotImplemented(nameof(GetUsageByProviderAndProjectAsync)));
 
+        /// <summary>
+        /// The total estimated cost of one task of one project over all time (TASK-1078, for DraCode's TASK-027): usage
+        /// recorded with that <c>ProjectId</c> and <c>TaskId</c>, as a database aggregate like <see cref="GetProjectSpendAsync"/>.
+        /// </summary>
+        Task<double> GetTaskSpendAsync(string projectId, string taskId, CancellationToken ct = default)
+            => Task.FromException<double>(NotImplemented(nameof(GetTaskSpendAsync)));
+
         /// <summary>One project's usage records over all time, oldest first.</summary>
         Task<List<UsageRecordEntity>> GetProjectRecordsAsync(string projectId, CancellationToken ct = default)
             => Task.FromException<List<UsageRecordEntity>>(NotImplemented(nameof(GetProjectRecordsAsync)));

@@ -31,7 +31,9 @@ Production resilience for LLM API calls — rate limiting, circuit breaker, cost
 - `RateLimitConfiguration` — Rate limit settings (requests per minute, tokens per minute)
 
 ### Configuration/CostTrackingConfiguration.cs
-- `CostTrackingConfiguration` — Cost tracking settings (price per token, budget limits)
+- `CostTrackingConfiguration` — Cost tracking settings (price per token, budget limits). `Budget.TaskBudgetUsd` (TASK-1078) is
+  information for the host, never enforced: `CheckBudgetAsync` does not read it; `CostTrackingService.GetTaskSpendAsync`
+  gives what a task has spent (0 when tracking is off or there is no repository)
 
 ### Stores/IUsageRepository.cs
 - `IUsageRepository` — Interface for persisting usage records. Every method takes a `CancellationToken`;

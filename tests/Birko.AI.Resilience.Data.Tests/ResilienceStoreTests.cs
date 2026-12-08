@@ -91,6 +91,29 @@ public abstract class ResilienceStoreTests
 
     // ── usage ──
 
+    [Fact]
+    public async Task Task_spend_sums_one_task_of_one_project()
+    {
+        // TASK-1078 (DraCode TASK-027): records of two tasks of p1, the same task id in another project, and p1 usage
+        // with no task.
+        var repo = new StoreUsageRepository(UsageStore());
+        async Task Record(string? project, string? task, double cost) => await repo.RecordUsageAsync(new UsageRecordEntity
+        {
+            Provider = "claude", Model = "m", ProjectId = project, TaskId = task, EstimatedCostUsd = cost, RecordedAt = Day,
+        });
+        await Record("p1", "t1", 1.25);
+        await Record("p1", "t1", 0.50);
+        await Record("p1", "t2", 2.00);
+        await Record("p2", "t1", 4.00);
+        await Record("p1", null, 8.00);
+
+        (await repo.GetTaskSpendAsync("p1", "t1")).Should().Be(1.75);
+        (await repo.GetTaskSpendAsync("p1", "t2")).Should().Be(2.00);
+        (await repo.GetTaskSpendAsync("p2", "t1")).Should().Be(4.00, "the same task id in another project is another task");
+        (await repo.GetTaskSpendAsync("p1", "t3")).Should().Be(0);
+        (await repo.GetProjectSpendAsync("p1")).Should().Be(11.75, "project spend still counts every task and none");
+    }
+
     private async Task<StoreUsageRepository> Seeded()
     {
         var repo = new StoreUsageRepository(UsageStore());

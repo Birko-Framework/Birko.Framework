@@ -20,6 +20,14 @@ namespace Birko.AI.Resilience.Configuration
         public double DailyBudgetUsd { get; set; } = 0;
         public double MonthlyBudgetUsd { get; set; } = 0;
         public double ProjectBudgetUsd { get; set; } = 0;
+
+        /// <summary>
+        /// A budget for one task, in USD; 0 means none (TASK-1078, for DraCode's TASK-027). <b>Information for the host, not
+        /// enforced:</b> <c>CostTrackingService.CheckBudgetAsync</c> does not read it. A host compares it with
+        /// <c>GetTaskSpendAsync</c> itself, for example to tell an agent what its task has left. Bound from
+        /// <c>CostTracking:Budget</c> like the others.
+        /// </summary>
+        public double TaskBudgetUsd { get; set; } = 0;
         public double WarningThresholdPercent { get; set; } = 80;
     }
 }

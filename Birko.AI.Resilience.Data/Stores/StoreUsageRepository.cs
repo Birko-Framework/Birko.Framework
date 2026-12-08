@@ -68,6 +68,15 @@ namespace Birko.AI.Resilience.Data.Stores
             return rows.Count == 0 ? 0 : rows[0].GetValue<double>(Cost);
         }
 
+        /// <inheritdoc />
+        public async Task<double> GetTaskSpendAsync(string projectId, string taskId, CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(projectId);
+            ArgumentNullException.ThrowIfNull(taskId);
+            var rows = await AggregateAsync(x => x.ProjectId == projectId && x.TaskId == taskId, groupBy: null, ct).ConfigureAwait(false);
+            return rows.Count == 0 ? 0 : rows[0].GetValue<double>(Cost);
+        }
+
         public async Task<List<ProviderUsageSummary>> GetUsageByProviderAsync(DateTime from, DateTime to, CancellationToken ct = default)
         {
             var rows = await AggregateAsync(x => x.RecordedAt >= from && x.RecordedAt < to,

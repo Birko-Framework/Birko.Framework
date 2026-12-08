@@ -4,6 +4,16 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-02 — [UtcField] moved to Birko.Data.Models; AI usage queries and UTC times for DraCode
+
+[[TASK-1047]], the user's decisions. `[UtcField]` is now `Birko.Data.Models.UtcFieldAttribute`, backend-neutral, same name
+and SQL meaning; the loader's mark is the internal `UtcInstantField`. Code naming the type writes `UtcFieldAttribute`.
+`IUsageRepository` gains `GetSpendByProjectAsync`, `GetUsageByProviderAndProjectAsync` and `GetProjectRecordsAsync`
+(defaults refuse). The AI resilience models' times read back as UTC; existing PostgreSQL / SQL Server tables need
+`PlanRepair`'s type change.
+
+---
+
 ## 2026-12-02 — HybridCache absorbs an L2 outage, not a refusal, and reports what it absorbs
 
 [[TASK-206]], the user's decision. `FallbackToL1OnL2Failure` absorbed every L2 exception, so a Redis L2 refusing an

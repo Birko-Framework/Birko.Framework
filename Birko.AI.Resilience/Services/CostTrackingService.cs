@@ -124,6 +124,16 @@ namespace Birko.AI.Resilience.Services
             return warning ?? new BudgetStatus(true, false, 0, 0, "none");
         }
 
+        /// <summary>
+        /// What one task of one project has cost so far (TASK-1078); 0 when cost tracking is off or there is no repository.
+        /// Usage counts here only when it was recorded with the task's id (<c>TrackedLlmProvider.TaskId</c>).
+        /// </summary>
+        public async Task<double> GetTaskSpendAsync(string projectId, string taskId, CancellationToken ct = default)
+        {
+            if (!_config.Enabled || _repository == null) return 0;
+            return await _repository.GetTaskSpendAsync(projectId, taskId, ct);
+        }
+
         public async Task<List<ProviderUsageSummary>> GetUsageSummaryAsync(DateTime from, DateTime to, CancellationToken ct = default)
         {
             if (_repository == null) return new();

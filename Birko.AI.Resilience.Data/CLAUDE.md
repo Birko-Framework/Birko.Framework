@@ -43,7 +43,8 @@ as UTC. An `AiUsageRecords` / `AiCircuitBreakerStates` table created before keep
 
 `IUsageRepository` also answers `GetSpendByProjectAsync` (all time, no-project usage left out),
 `GetUsageByProviderAndProjectAsync` (the window, per provider and project) and `GetProjectRecordsAsync` (one project's
-records, oldest first) (TASK-1047). Their default bodies refuse with `NotSupportedException`, so an implementation
+records, oldest first) (TASK-1047), and `GetTaskSpendAsync(projectId, taskId)` (one task of one project, all time, a
+database aggregate; TASK-1078). Their default bodies refuse with `NotSupportedException`, so an implementation
 written before compiles and says it cannot answer.
 
 ## Dependencies

@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### What a task has spent, and a task budget the host reads (2026-12-08)
+[[TASK-1078]], for DraCode's TASK-027. `IUsageRepository.GetTaskSpendAsync(projectId, taskId)` (a database aggregate in
+`StoreUsageRepository`) and `CostTrackingService.GetTaskSpendAsync` give one task's spend. `Budget.TaskBudgetUsd` is
+information for the host: `CheckBudgetAsync` does not enforce it.
 ### A command an agent runs can get a clean environment and a bubblewrap sandbox (2026-12-08)
 [[TASK-1076]], for DraCode's TASK-245. `ProcessRunRequest.InheritEnvironment = false` starts a child with only the
 request's variables, so the host's secrets are not readable by it. `ICommandSandbox` prepares what `RunCommandTool`
@@ -387,12 +391,6 @@ when one is in progress.
 `GetBranchFilesAsync` its changes against the merge base, per file with line counts and a capped patch (null for an
 unknown branch). `GitMergeTool`'s optional `afterMerge` runs only after a successful merge; its note is appended to the
 reply, and a throwing hook is reported there, not thrown.
-### [UtcField] moved to Birko.Data.Models; AI usage queries and UTC times for DraCode (2026-12-02)
-[[TASK-1047]], the user's decisions. `[UtcField]` is now `Birko.Data.Models.UtcFieldAttribute`, backend-neutral, same name
-and SQL meaning; the loader's mark is the internal `UtcInstantField`. Code naming the type writes `UtcFieldAttribute`.
-`IUsageRepository` gains `GetSpendByProjectAsync`, `GetUsageByProviderAndProjectAsync` and `GetProjectRecordsAsync`
-(defaults refuse). The AI resilience models' times read back as UTC; existing PostgreSQL / SQL Server tables need
-`PlanRepair`'s type change.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh
