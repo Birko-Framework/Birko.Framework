@@ -57,3 +57,5 @@ printed under the ribbon stays the same on the after page.
 Previewed before / after (pinned large ribbon, Split / Menu / Plain tabs): before 91.9 / 96.9 / 85.9 px, after 97.6 on
 all three. Birko.Web `f81412d` + the version commit, merged and tagged `v0.5.22`; Playground `09249d7`. Ribbon checks on
 the fix: keyboard 266, mixed 18, a11y 22, category 19, contextual 13, keytip-gap 15. Symbio told.
+
+Re-measured by Symbio's session in its dev UI (pinned ribbon, hovering across tabs): the panel is 99 px on all 6 module tabs and the order contextual tab, where it was 97 against 87 px.
