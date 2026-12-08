@@ -3,7 +3,7 @@ id: TASK-1077
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: verify
+status: done
 priority: P2
 assignee: agent
 created: 2026-12-08
@@ -40,7 +40,7 @@ stays content-sized and hover preview on a pinned ribbon stays (both the user's 
       default tokens and with larger icon, text and spacing tokens.
 - [x] Hover preview of another tab on a pinned ribbon kept, and it no longer changes the panel height.
 - [x] A guard: Playground `ribbon-large-height-check` (4/4 on the fix, 1/4 on v0.5.21), in build-and-test's matrix.
-- [ ] Previewed and signed off by the user; Symbio told when it lands, to re-measure.
+- [x] Previewed and signed off by the user; Symbio told when it lands, to re-measure.
 
 ## Out of scope, noted
 
@@ -51,3 +51,9 @@ A mixed-size group (a large command beside medium ones) stacks three rows and st
 
 Before / after pages: a pinned large ribbon with Split, Menu and Plain tabs; click and hover the tabs; the panel height
 printed under the ribbon stays the same on the after page.
+
+## Done (2026-12-08), signed off by the user
+
+Previewed before / after (pinned large ribbon, Split / Menu / Plain tabs): before 91.9 / 96.9 / 85.9 px, after 97.6 on
+all three. Birko.Web `f81412d` + the version commit, merged and tagged `v0.5.22`; Playground `09249d7`. Ribbon checks on
+the fix: keyboard 266, mixed 18, a11y 22, category 19, contextual 13, keytip-gap 15. Symbio told.
