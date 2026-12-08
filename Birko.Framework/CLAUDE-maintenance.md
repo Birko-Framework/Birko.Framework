@@ -211,8 +211,9 @@ published, so it would redden a push for a reason the push did not cause. The ge
 case and **does** run on every push (`build-and-test.yml`, `gen-cold-table-probes --check`): its answer depends only on
 the commit, and a hand-edited `.g.cs` survived unnoticed until TASK-477 found it.
 The other two audits, by the same test: `audit-consumer-versions` reads consumer repos outside this checkout, so it
-stays manual too. `audit-declarations` reads only this repo, so it belongs on every push, but it has 4 open findings
-(measured 2026-12-08), and wiring it now would redden every push: [[TASK-1074]] fixes them and then wires it.
+stays manual too. `audit-declarations` reads only this repo, so it **runs on every push** (`build-and-test.yml`,
+`--fail-on-finding`): [[TASK-1074]] recorded its 4 findings, four satellites that use their base store's package, as
+TASK-234 pairing comments, and wired it.
 
 Run it on a schedule, before a release, and after any dependency bump. Two rules it enforces by construction
 and that are easy to get wrong by hand:

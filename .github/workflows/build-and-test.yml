@@ -69,6 +69,13 @@ jobs:
         working-directory: birko/Framework/Birko.Framework
         run: dotnet run tools/gen-cold-table-probes.cs -- --check
 
+      # TASK-1074: every shared project that `using`s an external package declares it or documents why not
+      # (CLAUDE-maintenance.md § External dependencies). Like the check above, its answer depends only on the commit,
+      # so it runs on every push (TASK-478's test); the dependency and consumer-version audits stay manual.
+      - name: Every external package a project uses is declared or documented
+        working-directory: birko/Framework/Birko.Framework
+        run: dotnet run audit-declarations.cs -- --fail-on-finding
+
       # The harness is a CONSUMER-side check and is not in the .slnx, so the build step above does
       # not reach it. It is the only thing in CI that proves the framework still composes through
       # $(BirkoSrc) + .projitems from outside - which is a different failure from any unit suite,

@@ -3,7 +3,7 @@ id: TASK-1074
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: todo
+status: done
 priority: P3
 assignee: agent
 created: 2026-12-08
@@ -36,10 +36,19 @@ Each project `using`s the package without declaring it or documenting why (the r
 
 ## Acceptance criteria
 
-- [ ] Each of the 4 pairs is declared or documented per § External dependencies; the audit exits 0.
-- [ ] `audit-declarations -- --fail-on-finding` runs in `build-and-test.yml` after the build, proved able to fail.
-- [ ] CLAUDE-maintenance.md's TASK-478 note updated to say it now runs.
+- [x] Each of the 4 pairs is declared or documented per § External dependencies; the audit exits 0.
+- [x] `audit-declarations -- --fail-on-finding` runs in `build-and-test.yml` after the build, proved able to fail.
+- [x] CLAUDE-maintenance.md's TASK-478 note updated to say it now runs.
 
 ## Human test plan
 
 N/A: the audit's exit code and the CI run are the test.
+
+## Done (2026-12-08)
+
+All four are satellites (shape 2 of § External dependencies): each builds on its base store, which declares the package
+(`Birko.Data.CosmosDB` → Microsoft.Azure.Cosmos, `Birko.Data.MongoDB` → MongoDB.Driver, `Birko.Data.RavenDB` →
+RavenDB.Client), so declaring it again would be NU1504 wherever both are imported. Each `.projitems` now carries the
+TASK-234 pairing comment, in the wording the Migrations satellites use. The audit: 0 findings over 183 projects, exit 0;
+with one comment removed, exit 1 (measured). `build-and-test.yml` runs `audit-declarations -- --fail-on-finding` after
+the build; CLAUDE-maintenance.md's TASK-478 note says so.
