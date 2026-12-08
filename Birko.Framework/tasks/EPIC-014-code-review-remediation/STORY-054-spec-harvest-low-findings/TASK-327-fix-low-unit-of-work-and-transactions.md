@@ -142,3 +142,10 @@ Three small findings in the transaction code, all fixed:
 - step 7 — respecced unit-of-work-and-transactions; requirements changed: SQL transaction context (title, null
   scenario), the SqlUnitOfWork namespace scenario, the ES inner-exception sentence
 - step 8 — closed inline (single-branch): one commit; outcome in status:, commit in git log
+
+## After the push (2026-12-07)
+
+CI on 7b9ef1a8: build-and-test, live-tests and helper-scripts green; wiki-snippets red, because the wiki's "SQL
+Databases" page names `SqlUnitOfWork` and the snippet prelude (`ci/wiki-snippets/extract.py`) had no
+`using Birko.Data.SQL.UnitOfWork;`. Added there, beside the other Birko usings the wiki's examples rely on; the wiki
+page itself is unchanged, since its examples carry no usings of their own.
