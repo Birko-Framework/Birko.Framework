@@ -87,8 +87,8 @@ _Populated by `/tasks plan TASK-233` — leave empty until then._
 
 The user's decision: remove the Cosmos wiring if it can be removed, since nothing else depends on it. Measured: it
 cannot. With the `SpanContains.Rewrite` calls taken out of `CosmosFilterRewrite.Prepare` and the three in
-`CosmosViewStore`, the offline suites stayed green (664 and 173), but live on the emulator 8 store tests and 8 view
-tests failed, all with "A collection Contains in a Cosmos DB view filter must be a caller's list tested against a view
+`CosmosViewStore`, the offline suites stayed green (664 and 173), but live on the emulator 8 view tests failed, each with "A collection Contains in a Cosmos DB view filter must be a caller's list tested against a view
 property ..." (Task839 view Contains and 20 000-id chunking, Task896 null semantics, Task899, Task902 DateTime, Task905
-TimeSpan). The SDK translates the span-bound Contains itself, but Birko's own Cosmos translators match only
+TimeSpan), and 8 store tests failed too (their messages not inspected one by one; all passed again with the rewrite
+restored). The SDK translates the span-bound Contains itself, but Birko's own Cosmos translators match only
 `Enumerable.Contains`. Restored; the reason is now a comment at the call in `Prepare`, so the next reader meets it.

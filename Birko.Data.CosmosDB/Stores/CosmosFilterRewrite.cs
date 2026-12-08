@@ -70,8 +70,8 @@ public static partial class CosmosFilterRewrite
     {
         // TASK-233 (measured 2026-12-08): the SDK now translates an array's Contains by itself, but this rewrite stays.
         // Birko's own Cosmos translators (the view store's filter renderer, the IN-list chunking and the null, DateTime
-        // and TimeSpan passes below) recognise only Enumerable.Contains: without it, 8 live view tests and 8 store tests
-        // were refused with "A collection Contains in a Cosmos DB view filter must be ...".
+        // and TimeSpan passes below) recognise only Enumerable.Contains: without it, 8 live view tests were refused
+        // ("A collection Contains in a Cosmos DB view filter must be ..."), and 8 live store tests failed as well.
         filter = Birko.Data.Expressions.SpanContains.Rewrite(filter);
         // TASK-1025: a char is stored as a one-character string, and C# compares chars as widened ints. Before, the stored
         // string was compared with the number (== 'h' matched nothing). An equality compares the characters again; an
