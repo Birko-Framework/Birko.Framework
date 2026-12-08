@@ -3,7 +3,8 @@ id: TASK-326
 parent: STORY-054
 feature: FEATURE-014
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
+picked-by: fix-next
 priority: P2
 assignee: ai
 created: 2026-09-08
@@ -53,20 +54,20 @@ the code *does*, defects included. So a behavioural fix leaves `docs/specs/core-
 
 ## Acceptance criteria
 
-- [ ] The finding is fixed with a regression test, or explicitly waived with a recorded reason. Findings sharing a
+- [x] The finding is fixed with a regression test, or explicitly waived with a recorded reason. Findings sharing a
       root cause are fixed **together**, not one edit each
-- [ ] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers,
+- [x] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers,
       and name any test that passes either way as a contract pin rather than as evidence
-- [ ] ⚠ The assertion is the **observed state**, never that no exception was thrown. § Conventions records
+- [x] ⚠ The assertion is the **observed state**, never that no exception was thrown. § Conventions records
       several defects hidden by exactly that assertion, including one in this epic that hid a live MSSql
       failure for weeks
-- [ ] Any public-surface change (a signature, a namespace, a nullable annotation) is preceded by a
+- [x] Any public-surface change (a signature, a namespace, a nullable annotation) is preceded by a
       **measured** consumer blast radius across all 16 consumer repos, and the count is written into the
       task — not asserted
-- [ ] `/specs regen core-model-contracts` run after any behavioural fix, with the spec diff reviewed as the evidence
-- [ ] Anything too large for this task is spawned via `/tasks spawn` — never left as a ticked box with the
+- [x] `/specs regen core-model-contracts` run after any behavioural fix, with the spec diff reviewed as the evidence
+- [x] Anything too large for this task is spawned via `/tasks spawn` — never left as a ticked box with the
       work undone, and never as an `## Out of scope` sentence describing work
-- [ ] [[STORY-054]]'s task table and `finding-count` reflect this area's closed count
+- [x] [[STORY-054]]'s task table and `finding-count` reflect this area's closed count
 
 ## Out of scope
 
@@ -87,3 +88,53 @@ N/A — library contracts with no UI surface; the proof is the regression tests 
 ## Implementation plan
 
 _Populated by `/tasks plan TASK-326` — leave empty until then._
+
+## Decision (the user's, 2026-12-07)
+
+Asked first between refusing null (throw), annotating the parameter nullable, and waiving. The user chose refusing
+null; implementing it, the model suites showed the measurement was incomplete: `StockBalance.LoadFrom(viewModel)` calls
+`base.LoadFrom(data)` and then returns on null, and that pattern recurs in 128 typed overloads (framework 47,
+FisData.Stock.Core 55, WorkoutTracker 15, Affiliate 6, Symbio.Modules 5), all of which would have started throwing.
+Reverted, asked again with that number: **annotate nullable**.
+
+## Outcome
+
+`AbstractModel.LoadFrom` always ignored a null source, and the models rely on that, but its parameter said null was not
+allowed, so a caller passing null got a compiler warning for a valid input. The parameter is now `IGuidEntity?`, and
+the same in `AbstractLogModel` (its override and `LoadFrom(ILogEntity?)`) and `MongoDBLogModel` (the same two). No
+runtime change anywhere.
+
+- **Proof (step 6):** annotations reverted, `AbstractModelTests` 3/9 failed: fix-dependent =
+  `LoadFrom_declares_its_source_nullable` (its three cases). Contract pins = `LoadFrom_null_leaves_the_model_unchanged`
+  and the four older tests.
+- **Blast radius, measured:** overrides of `LoadFrom(IGuidEntity)` without the `?` now get CS8765 (a warning): framework
+  2, both fixed here (AbstractLogModel, MongoDBLogModel); DraCode 13 (its session told, the user's instruction, and
+  acknowledged: it makes the edit after its current task); FisData.Stock.Core 2 (no session running; not told); Symbio
+  and the other consumers 0. No consumer treats the warning as an error.
+- **Checked:** the solution builds with no `LoadFrom` CS8765 (the three remaining CS8765 are older, in
+  LimitOffsetEmissionTests, unrelated); Birko.Data.Core.Tests 179/179; every Birko.Models.* and Data.InMemory /
+  ViewModel suite green on the annotation (the one red run, Inventory's null view-model test, was the reverted throw).
+- **Judgement calls:** the throw was dropped for the reason above, not weakened: no check changed meaning. The 128
+  typed overloads keep non-nullable parameters while tolerating null; that is the same shape as this finding at each of
+  them, and out of this task's scope (one finding, the base).
+- **Spec:** `core-model-contracts`: the load requirement's signatures and the "passing null" scenario; scoped edit,
+  evidence pass not re-run.
+- **Flagged, not fixed:** FisData.Stock.Core's 2 overrides (warnings until its session adds the `?`).
+
+## Progress log
+
+- step 2 — picked; the last hand-verified task in the pool (key 5): one finding, no open bundle, where the 21 triage
+  tasks still have to confirm theirs; TASK-146/233/330/478 (decisions) and TASK-148 (blocked) excluded
+- step 3 — verified: held, 2026-12-07. `AbstractModel.LoadFrom(IGuidEntity data)` (Birko.Data.Core/Models, line 44)
+  still guards `if (data != null)` with a non-nullable parameter; `AbstractLogModel` has the same shape twice (its
+  override and the typed `LoadFrom(ILogEntity)`). Measured: overrides of `LoadFrom(IGuidEntity)`: 1 in framework source
+  (AbstractLogModel), DraCode 13, FisData.Stock.Core 2, Symbio 0, the other consumers 0. Callers passing null: none in
+  production code; one test (`Birko.Models.Inventory.Tests/StockBalanceTests.cs:89`, `LoadFrom(null!)`).
+- step 3b — not planned: one finding, two files at first, no unknowns; the decision asked and answered in the session
+- step 4 — layer: local (DraCode's 13 overrides are a consumer follow-up, told)
+- step 5 — first fix (throw) reverted on the 128-overload measurement; second fix (nullable) in AbstractModel,
+  AbstractLogModel, MongoDBLogModel; tests in AbstractModelTests; suites green
+- step 6 — reverted fix: 3/9 failed; fix-dependent = LoadFrom_declares_its_source_nullable (3 cases); contract pins = the null-behaviour test and 4 older
+- step 7 — respecced core-model-contracts; requirements changed: identity load (signature, the passing-null scenario),
+  timestamped load (signature)
+- step 8 — closed inline (single-branch): one commit; outcome in status:, commit in git log

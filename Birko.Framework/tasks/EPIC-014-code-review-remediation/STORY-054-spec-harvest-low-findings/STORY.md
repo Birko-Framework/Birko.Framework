@@ -13,7 +13,7 @@ finding-ids: SH-L001 … SH-L391
 
 ## Progress
 
-**137 / 391 closed by this story's tasks.** All 3 of `unit-of-work-and-transactions` ([[TASK-327]], done 2026-12-07): 3 confirmed, 0 refuted, all fixed (SH-L389 by the user's decision, a namespace move). All 23 of `security-and-authorization` ([[TASK-176]], done 2026-11-06): 20 confirmed, 3 narrower (SH-L217, SH-L225, SH-L226), 0 refuted; all fixed, [[TASK-823]] spawned. All 10 of `entity-localization` ([[TASK-194]], done 2026-10-19): 8 confirmed, 2 narrower (SH-L081, SH-L082), 0 refuted; 9 fixed there (three by the user's decisions: bad field names refused, unknown order-by refused, the four-part key), SH-L087 handed to [[TASK-681]]. All 17 of `caching` ([[TASK-184]], done 2026-10-18): 16 confirmed (2 found fixed by TASK-169), 1 narrower (SH-L047, documented by the user's decision), 0 refuted. All 29 of `event-bus-and-messaging` ([[TASK-174]], done 2026-10-18): 23 confirmed,
+**138 / 391 closed by this story's tasks.** All 1 of `core-model-contracts` ([[TASK-326]], done 2026-12-08): confirmed, fixed by annotating the parameter nullable (the user's decision). All 3 of `unit-of-work-and-transactions` ([[TASK-327]], done 2026-12-07): 3 confirmed, 0 refuted, all fixed (SH-L389 by the user's decision, a namespace move). All 23 of `security-and-authorization` ([[TASK-176]], done 2026-11-06): 20 confirmed, 3 narrower (SH-L217, SH-L225, SH-L226), 0 refuted; all fixed, [[TASK-823]] spawned. All 10 of `entity-localization` ([[TASK-194]], done 2026-10-19): 8 confirmed, 2 narrower (SH-L081, SH-L082), 0 refuted; 9 fixed there (three by the user's decisions: bad field names refused, unknown order-by refused, the four-part key), SH-L087 handed to [[TASK-681]]. All 17 of `caching` ([[TASK-184]], done 2026-10-18): 16 confirmed (2 found fixed by TASK-169), 1 narrower (SH-L047, documented by the user's decision), 0 refuted. All 29 of `event-bus-and-messaging` ([[TASK-174]], done 2026-10-18): 23 confirmed,
 6 narrower; unused options refused until [[TASK-668]] (user decision). All 24 of `background-jobs` ([[TASK-175]], done 2026-10-18): 19 confirmed,
 3 narrower (`SH-L014`, `SH-L015`, `SH-L017`), 2 refuted (`SH-L008`, `SH-L019`); `SH-L016` found fixed by TASK-663, `SH-L017` and
 `SH-L021` waived in part, [[TASK-667]] spawned and fixed first. All 31 of `llm-provider-and-agents` ([[TASK-173]], done 2026-10-18):
@@ -84,7 +84,7 @@ confirm-or-refute step: the work is the fix. That is the one way these differ fr
 | Task | Area | Findings | Priority |
 |---|---|---|
 | [[TASK-327]] | `unit-of-work-and-transactions` | 3 (`SH-L389`–`SH-L391`), done 2026-12-07 |
-| [[TASK-326]] | `core-model-contracts` | 1 (`SH-L388`) |
+| [[TASK-326]] | `core-model-contracts` | 1 (`SH-L388`), done 2026-12-08 |
 
 **Only 11 of the 16 recovered findings survived**: five were exact duplicates of findings already filed
 under `store-crud-contract`, which globs the same `AbstractStore.cs` / `AbstractAsyncStore.cs` files. They

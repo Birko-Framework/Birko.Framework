@@ -48,7 +48,7 @@ namespace Birko.Data.MongoDB.Models
         }
 
         /// <summary>Loads the identity, and the audit timestamps when the source carries them.</summary>
-        public override void LoadFrom(IGuidEntity data)
+        public override void LoadFrom(IGuidEntity? data)
         {
             base.LoadFrom(data);
             if (data is ILogEntity log)
@@ -57,7 +57,7 @@ namespace Birko.Data.MongoDB.Models
             }
         }
 
-        public void LoadFrom(ILogEntity data)
+        public void LoadFrom(ILogEntity? data)
         {
             base.LoadFrom(data);
             if (data != null)

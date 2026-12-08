@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### LoadFrom's source is nullable, as it always behaved (2026-12-08)
+[[TASK-326]], the user's decision (EPIC-014). `AbstractModel.LoadFrom(IGuidEntity? data)` (and `AbstractLogModel`'s and
+`MongoDBLogModel`'s overloads) ignored null but declared it not allowed. No runtime change; an override still written
+`LoadFrom(IGuidEntity data)` gets CS8765 until it adds `?` (DraCode 13, told; FisData.Stock.Core 2).
 ### SqlUnitOfWork moved to Birko.Data.SQL.UnitOfWork — breaking (2026-12-07)
 [[TASK-327]], the user's decision (EPIC-014). `SqlUnitOfWork` sat in the global namespace; it now lives beside its
 siblings, so code naming it needs `using Birko.Data.SQL.UnitOfWork;` (Symbio: one alias line, told). Also
@@ -384,12 +388,6 @@ and SQL meaning; the loader's mark is the internal `UtcInstantField`. Code namin
 unprefixed clear looked like a successful clear (L1 cleared, L2 not). A `CacheRefusedException` (new in Birko.Caching;
 Redis's `WholeDatabaseDeleteException` derives from it), `ArgumentException` or `NotSupportedException` now propagates.
 An outage is still absorbed and reported to `HybridCacheOptions.OnL2Failure` (default a `Trace` warning).
-### MongoDB stores an unspecified DateTime as the clock reading given (2026-12-02)
-[[TASK-1045]], the user's decisions. The driver took an `Unspecified` value as the machine's local time, so off UTC
-10:00 was stored and read back as 09:00 (08:00 in summer); the other ten backends keep 10:00 (measured). Birko's MongoDB
-setup now puts `BirkoDateTimeSerializer` on every `DateTime` member: `Unspecified` stored as given, `Local` converted,
-`Utc` kept, all read back `Utc` as before. Anything written from `UtcNow`, or on a UTC machine, is unchanged. CI's
-MongoDB job runs on `TZ=Europe/Bratislava`.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

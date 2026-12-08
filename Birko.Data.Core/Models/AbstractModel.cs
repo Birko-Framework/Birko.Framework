@@ -41,7 +41,10 @@ namespace Birko.Data.Models
             return clone;
         }
 
-        public virtual void LoadFrom(IGuidEntity data)
+        /// <param name="data">The source; null is accepted and leaves the model unchanged. Nullable since SH-L388 (TASK-326,
+        /// the user's decision): the method always ignored null, and every typed <c>LoadFrom</c> across the models relies on
+        /// that (they call this first, then return on null), so the signature now says what the method does.</param>
+        public virtual void LoadFrom(IGuidEntity? data)
         {
             if (data != null)
             {

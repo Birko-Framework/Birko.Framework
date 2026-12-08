@@ -4,6 +4,16 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-02 — MongoDB stores an unspecified DateTime as the clock reading given
+
+[[TASK-1045]], the user's decisions. The driver took an `Unspecified` value as the machine's local time, so off UTC
+10:00 was stored and read back as 09:00 (08:00 in summer); the other ten backends keep 10:00 (measured). Birko's MongoDB
+setup now puts `BirkoDateTimeSerializer` on every `DateTime` member: `Unspecified` stored as given, `Local` converted,
+`Utc` kept, all read back `Utc` as before. Anything written from `UtcNow`, or on a UTC machine, is unchanged. CI's
+MongoDB job runs on `TZ=Europe/Bratislava`.
+
+---
+
 ## 2026-12-02 — The outbox on any backend, in the business transaction where it can be; Birko.EventBus.Outbox.SQL replaced — breaking
 
 [[TASK-1043]], the user's decisions. `services.AddOutbox(factory)` (new Birko.EventBus.Outbox.Stores) builds a

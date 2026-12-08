@@ -1,7 +1,7 @@
 ---
 area: core-model-contracts
-generated-at: 014652bb3e919bd8300919219f577f6862c9328b
-generated-on: 2026-12-02
+generated-at: f7a9bc0676fd32b774d0651d5038488101359086
+generated-on: 2026-12-08
 sources:
   - ../Birko.Contracts/Models/ICopyable.cs
   - ../Birko.Contracts/Models/IDefault.cs
@@ -32,6 +32,8 @@ shaped-by: [FEATURE-014]
 # task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
 # 2026-12-02 (TASK-1045): a scoped regen adding the MongoDB DateTime requirement; the evidence pass was NOT re-run, so
 # the two keys below are carried from before. TASK-1045 has no feature, so it adds no shaped-by entry.
+# 2026-12-08 (TASK-326): a scoped regen (LoadFrom's source parameters are nullable); the evidence pass was NOT
+# re-run, so the keys below are carried from before.
 shaped-by-derived: true
 shaped-by-unresolved: 259
 ---
@@ -258,7 +260,7 @@ TASK-323; the derived method used to be an overload only, and a base-typed call 
 
 ### Requirement: Load of identity state with null tolerance
 
-The system SHALL implement `AbstractModel.LoadFrom(IGuidEntity data)` as a `virtual` method that copies `Guid`
+The system SHALL implement `AbstractModel.LoadFrom(IGuidEntity? data)` as a `virtual` method that copies `Guid`
 from the source when the source is non-null, and performs no operation at all when the source is null.
 
 #### Scenario: Guid is read from any IGuidEntity source
@@ -270,18 +272,19 @@ from the source when the source is non-null, and performs no operation at all wh
 #### Scenario: A null source is silently ignored
 
 - **Given** a target deriving from `AbstractLogModel`
-- **When** `target.LoadFrom((ILogEntity)null!)` is called
+- **When** `target.LoadFrom((ILogEntity?)null)` is called
 - **Then** no exception is thrown — not `ArgumentNullException` and not `NullReferenceException` — and the target is left unmodified, because both `LoadFrom` bodies are wrapped in `if (data != null)`
 
-#### Scenario: Passing null requires suppressing a compiler diagnostic
+#### Scenario: Passing null needs no suppression
 
-- **Given** the declaration `void LoadFrom(IGuidEntity data)` with a non-nullable parameter
+- **Given** the declaration `void LoadFrom(IGuidEntity? data)` (and `AbstractLogModel`'s `LoadFrom(ILogEntity? data)`)
 - **When** a caller passes a literal `null`
-- **Then** the compiler reports the nullable diagnostic at the call site even though the implementation tolerates it, because the parameter is not annotated `IGuidEntity?` despite the runtime null check
+- **Then** the compiler reports nothing, because the parameter is annotated to match the runtime null check
+  (TASK-326, SH-L388); an override that still declares `IGuidEntity data` gets CS8765
 
 ### Requirement: Load of timestamped state
 
-The system SHALL implement `AbstractLogModel.LoadFrom(ILogEntity data)` such that it delegates to
+The system SHALL implement `AbstractLogModel.LoadFrom(ILogEntity? data)` such that it delegates to
 `base.LoadFrom(data)` and then, when the source is non-null, copies `CreatedAt`, `UpdatedAt` and
 `PrevUpdatedAt` from the source.
 
