@@ -3,7 +3,7 @@ id: TASK-1075
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: todo
+status: in-progress
 priority: P2
 assignee: agent
 created: 2026-12-08
@@ -50,3 +50,29 @@ consumer on RavenDB relies on to not lose a write. No hypothesis is adopted yet 
 ## Human test plan
 
 N/A: the CI runs are the test.
+
+## Investigation (2026-12-08): not reproduced; hypotheses falsified
+
+Runs, all green (both tests: `Sync_parallel_increments_are_not_lost`, `RavenDBGrantStoresTests.TwoUsersWithOneEmail…`):
+
+| Client | Server | Runs |
+|---|---|---|
+| Windows | RavenDB 6.0 (`birko-live-raven`) | increment 10/10 alone; full suite 3/3 (525) |
+| Windows | RavenDB 7.2.8 (`ravendb/ravendb:latest` local, digest `180e51b9…`, CI's flags) | both 10/10 |
+| Linux (`dotnet/sdk:10.0`, `--cpus=2`) | RavenDB 7.2.8 | both 10/10 |
+| Linux (`--cpus=2`) | RavenDB 7.2.8 limited to 1 CPU | full suite 3/3 (525) and grants 3/3 |
+
+Falsified:
+- **The push**: the earlier green commit 848e5cc8 fails on a rerun too.
+- **The server image changing**: CI pulled the same digest (`01fb1a17…`) for the green runs and the red ones.
+- **The retry re-sending an applied write** (`RavenQueryRetry`): it retries only `IndexCreationException` and
+  `DatabaseDisabledException`, both "nothing applied"; and a re-sent applied increment would over-count, not lose.
+- **The compare-and-set itself**: `UpdateIfAsync` loads by id (never an index) and saves under optimistic concurrency with
+  the change vector, retrying the condition on `ConcurrencyException`. Sound as written.
+- **An ambient session leaking from a parallel test** (which would send the sync increment down the non-atomic
+  read-modify-save path): `AmbientSession` is per flow, cells are installed only inside a unit of work or a write
+  boundary, a unit of work publishes the async session type, and every test store has its own database
+  (`birko-task555-{guid}`), so no key can collide.
+
+Not yet tried: the CI server digest locally (`01fb1a17…` differs from the local `latest`, `180e51b9…`; needs a pull);
+the server's own log at the moment of a failure (CI prints none today).
