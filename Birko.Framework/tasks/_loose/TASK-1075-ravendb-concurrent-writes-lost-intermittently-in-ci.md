@@ -106,3 +106,9 @@ Job green. Increments 0 of 10; grant claim **3 of 10** without a pass. None of t
 ("Expected …") or a "Failed <test>" line, so they may not be the double claim at all: a run that crashed, timed out or
 failed to start counts the same in that step. The step now prints the last 12 lines of every run without a pass, so the
 next measurement says what the failures are before anything is concluded.
+
+## Fourth measurement (live-tests run 48318276222, commit 81aac936)
+
+Job green. Increments 0 of 10; grant claim 0 of 10, so the new tail printing had nothing to print. Over four
+measurements: increments 0 of 40; grant claim 4 of 40 in the loop (one at run 1's first repetition, three in run 3 with
+no assertion text). Waiting for a run whose tail shows what a failing grant claim reports.
