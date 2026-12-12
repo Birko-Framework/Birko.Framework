@@ -147,7 +147,7 @@ jobs:
         run: |
           fail=0
           for p in Birko.Data.MongoDB.Tests Birko.Data.MongoDB.Views.Tests Birko.Data.Migrations.MongoDB.Tests \
-                   Birko.BackgroundJobs.MongoDB.Tests Birko.Data.EventSourcing.MongoDB.Tests; do
+                   Birko.BackgroundJobs.MongoDB.Tests Birko.Data.EventSourcing.MongoDB.Tests Birko.Data.MongoDB.ViewModel.Tests; do
             dotnet test "tests/$p" --nologo -v q --logger "console;verbosity=minimal" || { echo "::error::$p failed"; fail=1; }
           done
           dotnet test tests/Birko.Workflow.Stores.Tests --nologo -v q --logger "console;verbosity=minimal" \
@@ -251,7 +251,8 @@ jobs:
         run: |
           fail=0
           for p in Birko.Data.ElasticSearch.Tests Birko.Data.ElasticSearch.Views.Tests Birko.Data.EventSourcing.ElasticSearch.Tests \
-                   Birko.Data.Migrations.ElasticSearch.Tests Birko.BackgroundJobs.ElasticSearch.Tests Birko.Health.Data.ElasticSearch.Tests; do
+                   Birko.Data.Migrations.ElasticSearch.Tests Birko.BackgroundJobs.ElasticSearch.Tests Birko.Health.Data.ElasticSearch.Tests \
+                   Birko.Data.ElasticSearch.ViewModel.Tests; do
             dotnet test "tests/$p" --nologo -v q --logger "console;verbosity=minimal" || { echo "::error::$p failed"; fail=1; }
           done
           for pf in Birko.Data.StoreFactory.Tests:ElasticSearch_runs_the_suite_live \
@@ -288,7 +289,7 @@ jobs:
           BIRKO_RAVEN_URL: http://localhost:8080
         run: |
           fail=0
-          for p in Birko.Data.RavenDB.Tests Birko.Data.EventSourcing.RavenDB.Tests; do
+          for p in Birko.Data.RavenDB.Tests Birko.Data.EventSourcing.RavenDB.Tests Birko.Data.RavenDB.ViewModel.Tests; do
             dotnet test "tests/$p" --nologo -v q --logger "console;verbosity=minimal" || { echo "::error::$p failed"; fail=1; }
           done
           dotnet test tests/Birko.Workflow.Stores.Tests --nologo -v q --logger "console;verbosity=minimal" \

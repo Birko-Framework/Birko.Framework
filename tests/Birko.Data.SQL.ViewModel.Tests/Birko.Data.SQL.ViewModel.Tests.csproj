@@ -48,4 +48,7 @@
     <Compile Include="..\Shared\TestSupport\TestTempDirectory.cs" Link="Shared\TestTempDirectory.cs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\StoreContract\ViewModelCrudContract.cs" Link="Shared\ViewModelCrudContract.cs" />
+  </ItemGroup>
 </Project>
