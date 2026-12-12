@@ -112,3 +112,13 @@ next measurement says what the failures are before anything is concluded.
 Job green. Increments 0 of 10; grant claim 0 of 10, so the new tail printing had nothing to print. Over four
 measurements: increments 0 of 40; grant claim 4 of 40 in the loop (one at run 1's first repetition, three in run 3 with
 no assertion text). Waiting for a run whose tail shows what a failing grant claim reports.
+
+## Fifth and sixth measurements (nightly live-tests 48589511688, 2026-12-10; 48835889730, 2026-12-11)
+
+2026-12-10: increments 0 of 10; grant claim **1 of 10** (run 7). The tail shows a real test failure,
+`TwoUsersWithOneEmail_OnTwoInstances_OneGetsTheGrant [FAIL]`, not a crash or timeout, but the minimal logger prints no
+assertion message. 2026-12-11: 0 of 10 and 0 of 10. Totals: increments 0 of 60; grant claim 5 of 60.
+
+The step now runs each repetition with `--logger "console;verbosity=normal"` and prints the failure's
+`Error Message:` and stack. Normal verbosity drops the "Passed!" summary line (it prints "Test Run Successful."),
+measured locally, so the step now counts a pass by that line; keeping "Passed!" would have counted every run as failed.
