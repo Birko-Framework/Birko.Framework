@@ -122,3 +122,12 @@ assertion message. 2026-12-11: 0 of 10 and 0 of 10. Totals: increments 0 of 60; 
 The step now runs each repetition with `--logger "console;verbosity=normal"` and prints the failure's
 `Error Message:` and stack. Normal verbosity drops the "Passed!" summary line (it prints "Test Run Successful."),
 measured locally, so the step now counts a pass by that line; keeping "Passed!" would have counted every run as failed.
+
+## Seventh measurement (live-tests 48947556222, commit 1c6baa4a, 2026-12-12): the first assertion
+
+Increments **1 of 10** failed, now with its message: `Expected store.Read(guid)!.Hits to be 80, but found 74
+(difference of -6)` at `Task827PatchTests.Sync_parallel_increments_are_not_lost` (Task827PatchTests.cs:70). So the
+increments failure is real lost writes, 6 of 80 parallel increments, not a crash or timeout. Grant claim 0 of 10.
+Totals (CI loop): increments 1 of 70, grant claim 5 of 70. Next: read how the sync Increment reaches RavenDB (patch by
+query or per document, and whether concurrent patches on one document can overwrite each other) before any change.
+
