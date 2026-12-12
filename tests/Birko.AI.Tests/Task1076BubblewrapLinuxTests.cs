@@ -64,6 +64,31 @@ namespace Birko.AI.Tests
             (await File.ReadAllTextAsync(Path.Combine(work, "out.txt"))).Trim().Should().Be("written");
         }
 
+        /// <summary>
+        /// TASK-1080: a sandbox started from a thread that then exits must not die with that thread. bwrap's
+        /// --die-with-parent is PR_SET_PDEATHSIG, which fires when the THREAD that forked bwrap exits; the runner forked on
+        /// the caller's thread, so this command was killed (exit 137) every time.
+        /// </summary>
+        [Fact]
+        public async Task A_sandbox_started_from_a_thread_that_exits_keeps_running()
+        {
+            if (!Ready()) return;
+            var work = Dir("work");
+            Task<ProcessRunResult>? run = null;
+            var caller = new Thread(() =>
+            {
+                run = Run(new BubblewrapOptions { WritablePaths = [work] }, work, "sleep 0.5; echo survived");
+                Thread.Sleep(150); // long enough for bwrap to arm its parent-death signal, then this thread ends
+            });
+            caller.Start();
+            caller.Join();
+
+            var result = await run!;
+
+            result.ExitCode.Should().Be(0, $"the starting thread ended, not the process (stderr: {result.StandardError})");
+            result.StandardOutput.Trim().Should().Be("survived");
+        }
+
         [Fact]
         public async Task A_read_only_bind_is_readable_but_not_writable()
         {

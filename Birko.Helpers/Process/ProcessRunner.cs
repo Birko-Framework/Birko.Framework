@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -102,7 +103,7 @@ namespace Birko.Helpers
 
             var started = Stopwatch.GetTimestamp();
             using var process = new System.Diagnostics.Process { StartInfo = psi };
-            process.Start();
+            await Spawner.StartAsync(process).ConfigureAwait(false);
 
             var stdout = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
             var stderr = process.StandardError.ReadToEndAsync(CancellationToken.None);
@@ -138,6 +139,48 @@ namespace Birko.Helpers
 
             var (output, error) = await DrainAsync(stdout, stderr).ConfigureAwait(false);
             return new ProcessRunResult(process.ExitCode, output, error, TimedOut: false, Stopwatch.GetElapsedTime(started));
+        }
+
+        /// <summary>
+        /// TASK-1080: every child is started from this one thread, which lives as long as the process. On Linux a child
+        /// that asks to die with its parent (<c>prctl(PR_SET_PDEATHSIG)</c>, which <c>bwrap --die-with-parent</c> uses) is
+        /// killed when the THREAD that forked it exits, and .NET forks on the thread that calls <c>Start</c>: a thread-pool
+        /// or short-lived thread that ended while the command ran killed it (exit 137; measured 50 of 50 when the starting
+        /// thread outlived bwrap's prctl, 1 in 50 when it raced it, which is what CI hit). From here, the signal fires only
+        /// when the process itself ends, which is what the flag is for. A start failure is rethrown to the caller.
+        /// </summary>
+        private static class Spawner
+        {
+            private static readonly BlockingCollection<(System.Diagnostics.Process Process, TaskCompletionSource Started)> Queue = new();
+
+            static Spawner()
+            {
+                var thread = new Thread(Loop) { IsBackground = true, Name = "Birko.ProcessRunner.Spawner" };
+                thread.Start();
+            }
+
+            public static Task StartAsync(System.Diagnostics.Process process)
+            {
+                var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                Queue.Add((process, started));
+                return started.Task;
+            }
+
+            private static void Loop()
+            {
+                foreach (var (process, started) in Queue.GetConsumingEnumerable())
+                {
+                    try
+                    {
+                        process.Start();
+                        started.SetResult();
+                    }
+                    catch (Exception e)
+                    {
+                        started.SetException(e);
+                    }
+                }
+            }
         }
 
         private static void Kill(System.Diagnostics.Process process)
