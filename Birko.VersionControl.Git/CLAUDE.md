@@ -22,7 +22,9 @@ and git tools, with their defects fixed rather than copied:
 
 ## Components
 - `GitService(GitServiceOptions?)`. Repository: `GetVersionAsync` (null without git), `IsRepositoryAsync`, `InitAsync`
-  (on `DefaultBranch`, writes `AuthorName` / `AuthorEmail` as the repository's identity).
+  (on `DefaultBranch`, writes `AuthorName` / `AuthorEmail` as the repository's identity). Commits and `--no-ff` merges
+  run with `-c user.name / user.email` from `CommitterName` / `CommitterEmail`, else the author pair (TASK-1091): always
+  when set, over the machine's and repository's config; neither set, git decides.
   - Branches: `GetCurrentBranchAsync`, `BranchExistsAsync`, `CreateBranchAsync` (no-op when it exists),
     `CheckoutAsync`, `DeleteBranchAsync`, `GetUnmergedBranchesAsync`.
   - Working tree: `GetStatusAsync` (parsed `--porcelain -z`), `StageAllAsync`, `StageAsync` (paths after `--`),

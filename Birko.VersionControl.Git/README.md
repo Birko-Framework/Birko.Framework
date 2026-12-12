@@ -21,6 +21,10 @@ var check = await git.CheckMergeAsync(repo, "feature/x");
 
 Requires git 2.38 or later on PATH.
 
+Every commit and merge commit is made as `CommitterName` / `CommitterEmail`, or `AuthorName` / `AuthorEmail` when no
+committer is set (each only as a pair), passed to git for that command, so it works for a user with no git config and
+overrides any it has. With neither set, git's own config decides.
+
 ## Running tests
 
 ```

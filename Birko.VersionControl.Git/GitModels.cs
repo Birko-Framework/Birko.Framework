@@ -22,6 +22,18 @@ namespace Birko.VersionControl.Git
         public string? AuthorEmail { get; init; }
 
         /// <summary>
+        /// The identity every commit and merge commit is made as (TASK-1091, for DraCode, whose server user has no git
+        /// config, so every commit failed with "Committer identity unknown"). Used when both are set, otherwise
+        /// <see cref="AuthorName"/> / <see cref="AuthorEmail"/> when both of those are; with neither, git's own config
+        /// decides, as before. When set it always applies, over any <c>user.name</c> / <c>user.email</c> the machine or
+        /// the repository has. A commit's author passed to <c>CommitAsync</c> stays that commit's author.
+        /// </summary>
+        public string? CommitterName { get; init; }
+
+        /// <inheritdoc cref="CommitterName"/>
+        public string? CommitterEmail { get; init; }
+
+        /// <summary>
         /// When true, <c>MergeAsync</c> (and so <c>GitMergeTool</c>) merges with uncommitted changes in the working tree and
         /// lets git judge them (TASK-1051, for DraCode, whose project folders always hold changing tracked files): unrelated
         /// changes are left as they are, and when the checkout of the target or the merge would overwrite one, git refuses

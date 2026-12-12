@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### GitService commits as a configured identity, also where git has none (2026-12-12)
+[[TASK-1091]], for DraCode's TASK-270 (the user's decisions). `GitServiceOptions.CommitterName` / `CommitterEmail`, else
+`AuthorName` / `AuthorEmail`: every commit and `--no-ff` merge runs with `-c user.name / user.email`, always when set, so
+a server user with no git config no longer fails with "Committer identity unknown". Neither set: git decides, as before.
 ### A sandboxed command no longer dies when the thread that started it ends (2026-12-12)
 [[TASK-1080]], found in CI. `bwrap --die-with-parent` kills the command when the *thread* that started it exits, and
 `ProcessRunner` started processes on the caller's thread, so a sandboxed command could exit 137 at once (50 of 50 when
@@ -386,16 +390,6 @@ RavenDB and Cosmos DB matched nothing (`!= 'h'` every row), with no error. `Char
 equality back to the characters, and it matches the exact character everywhere: on SQL Server, MySQL and RavenDB a list
 of chars' `Contains` no longer matches the other case. A char ordering (`<`, `>`) is refused by name on the seven backends
 that store a char as text; MongoDB and the in-memory and file stores answer it. No model in any consumer has a char.
-### GitService can merge with uncommitted local changes, as an opt-in (2026-12-02)
-[[TASK-1051]], for DraCode, whose project folder always holds changing tracked files. `GitServiceOptions.
-MergeWithLocalChanges` (off by default) lets git judge them: unrelated changes stay, and a change the merge or the target's
-checkout would overwrite is refused by git with nothing changed (`GitCommandException`). A failed merge is aborted only
-when one is in progress.
-### Birko.VersionControl.Git reviews branches, and its merge tool takes an after-merge hook (2026-12-02)
-[[TASK-1049]], for DraCode's Git tab. `GitService.ListBranchesAsync` gives each branch's ahead / behind and last commit;
-`GetBranchFilesAsync` its changes against the merge base, per file with line counts and a capped patch (null for an
-unknown branch). `GitMergeTool`'s optional `afterMerge` runs only after a successful merge; its note is appended to the
-reply, and a throwing hook is reported there, not thrown.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

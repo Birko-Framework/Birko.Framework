@@ -4,6 +4,24 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-02 — GitService can merge with uncommitted local changes, as an opt-in
+
+[[TASK-1051]], for DraCode, whose project folder always holds changing tracked files. `GitServiceOptions.
+MergeWithLocalChanges` (off by default) lets git judge them: unrelated changes stay, and a change the merge or the target's
+checkout would overwrite is refused by git with nothing changed (`GitCommandException`). A failed merge is aborted only
+when one is in progress.
+
+---
+
+## 2026-12-02 — Birko.VersionControl.Git reviews branches, and its merge tool takes an after-merge hook
+
+[[TASK-1049]], for DraCode's Git tab. `GitService.ListBranchesAsync` gives each branch's ahead / behind and last commit;
+`GetBranchFilesAsync` its changes against the merge base, per file with line counts and a capped patch (null for an
+unknown branch). `GitMergeTool`'s optional `afterMerge` runs only after a successful merge; its note is appended to the
+reply, and a throwing hook is reported there, not thrown.
+
+---
+
 ## 2026-12-02 — [UtcField] moved to Birko.Data.Models; AI usage queries and UTC times for DraCode
 
 [[TASK-1047]], the user's decisions. `[UtcField]` is now `Birko.Data.Models.UtcFieldAttribute`, backend-neutral, same name

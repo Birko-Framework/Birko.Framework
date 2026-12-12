@@ -175,7 +175,7 @@ namespace Birko.VersionControl.Git
             var staged = await RunAsync(path, ["diff", "--cached", "--quiet"], ct).ConfigureAwait(false);
             if (staged.ExitCode == 0) return CommitOutcome.NoChanges;
 
-            var args = new List<string> { "commit", "-m", message };
+            var args = new List<string>(IdentityArgs()) { "commit", "-m", message };
             var name = authorName ?? _options.AuthorName;
             var email = authorEmail ?? _options.AuthorEmail;
             if (name != null && email != null) args.Add($"--author={name} <{email}>");
@@ -397,7 +397,7 @@ namespace Birko.VersionControl.Git
             try
             {
                 if (original != into) await GitAsync(path, ct, "checkout", into, "--").ConfigureAwait(false);
-                var merge = await RunAsync(path, ["merge", "--no-ff", "-m", message ?? $"Merge branch '{source}' into {into}", source], ct).ConfigureAwait(false);
+                var merge = await RunAsync(path, [.. IdentityArgs(), "merge", "--no-ff", "-m", message ?? $"Merge branch '{source}' into {into}", source], ct).ConfigureAwait(false);
                 if (!merge.Succeeded)
                 {
                     // Only a merge that started is aborted: when git refused up front (a local change it would overwrite,
@@ -482,6 +482,20 @@ namespace Birko.VersionControl.Git
         }
 
         // ── running git ──
+
+        /// <summary>
+        /// TASK-1091: <c>-c user.name=… -c user.email=…</c> for a command that makes a commit, from the committer options,
+        /// else the author options (each only as a pair); empty when neither pair is set. <c>-c</c> overrides every git
+        /// config level for that one command, so the commit's committer (and, without <c>--author</c>, its author) is
+        /// this identity whether or not the machine has one.
+        /// </summary>
+        private string[] IdentityArgs()
+        {
+            var (name, email) = _options.CommitterName != null && _options.CommitterEmail != null
+                ? (_options.CommitterName, _options.CommitterEmail)
+                : (_options.AuthorName, _options.AuthorEmail);
+            return name != null && email != null ? ["-c", $"user.name={name}", "-c", $"user.email={email}"] : [];
+        }
 
         private Task<ProcessRunResult> RunAsync(string path, IReadOnlyList<string> args, CancellationToken ct)
             => ProcessRunner.RunAsync(new ProcessRunRequest(_options.GitExecutable, args)
