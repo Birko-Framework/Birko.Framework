@@ -53,7 +53,7 @@ Each feature's `decisions.md` § History log states exactly what its backfilled 
 | [FEATURE-022](FEATURE-022-kanban-move-rules-lanes-narrow-layout/) | Kanban board: move rules, lanes, a narrow layout, and buttons on cards | done | 19/1/1/0/0 | 10/10 | deleted | [EPIC-001](../../tasks/EPIC-001-web-components-ui-polish/EPIC.md) |
 | [FEATURE-023](FEATURE-023-kanban-quieter-column-headers/) | Kanban board: quieter column headers (footer, lock, a board-wide lock) | done | 3/0/0/0/0 | 3/3 | not needed | [EPIC-001](../../tasks/EPIC-001-web-components-ui-polish/EPIC.md) |
 | [FEATURE-024](FEATURE-024-shell-auto-theme/) | App shell: an "Auto" theme that follows the browser's light or dark setting | done | 5/0/0/0/0 | 2/2 | not needed | [EPIC-001](../../tasks/EPIC-001-web-components-ui-polish/EPIC.md) |
-| [FEATURE-025](FEATURE-025-event-sourcing-diff-and-cause/) | Event sourcing: record what changed and why, not only the whole record | idea | 0/0/0/0/12 | 0/0 | pending | — |
+| [FEATURE-025](FEATURE-025-event-sourcing-diff-and-cause/) | Event sourcing: record what changed and why, not only the whole record | idea | 0/0/0/0/13 | 0/0 | pending | — |
 
 Phase ∈ idea · prototyping · deciding · building · review · done · dropped · superseded.
 Decisions column = approved/changed/deferred/removed/proposed counts.

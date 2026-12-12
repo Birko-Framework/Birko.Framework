@@ -41,6 +41,9 @@ Grilled 2026-12-12; see decisions.md.
   every change inside it is recorded under that name with those details. Operations sent as commands are named after
   the command automatically. Only details marked for recording are kept, and fields such as a password can be left
   out of the history or recorded only as "changed".
+- **Undo, later:** everything one cause did can be reversed (a bad import batch, say), with a conflict check
+  where something changed the same field since, and a record can be restored to an earlier version. Built after
+  the above has shipped.
 - **Not included:** a history that records only which operation was called. It could not show what changed, and
   rebuilding would mean re-running code that may since have changed.
 
@@ -61,6 +64,7 @@ The grill resolved every question it raised — see decisions.md.
 | Q9 | How are secrets and personal data kept out of it? | decision | Q8 | resolved → D9 | — |
 | Q10 | What happens on an update that changes nothing? | decision | Q4 | resolved → D10 | — |
 | Q11 | Where does the cause's name go, without losing whether it was a create, update or delete? | decision | Q8 | resolved → D11 | — |
+| Q14 | How would an action be reversed? | decision | Q1, Q6, Q8 | resolved → D13 | — |
 | Q12 | What does an event hold today, and what changes on every save? | research | — | resolved — events carry a free-text type and an unused metadata slot; version, created/updated times change on every save | — |
 | Q13 | Does any product use the wrapper today? | research | — | resolved — Symbio and DraCode include it but never call it | — |
 

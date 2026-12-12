@@ -17,7 +17,7 @@ generated: 2026-12-12 10:45
 | ✏️ changed | 0 |
 | ⏸️ deferred | 0 |
 | ❌ removed | 0 |
-| 💭 proposed (undecided) | 12 |
+| 💭 proposed (undecided) | 13 |
 
 ## Build progress
 
@@ -35,4 +35,4 @@ Pending — not decided yet.
 
 ## Next step
 
-Stamp the 12 proposed decisions (`/feature decide FEATURE-025`). The user agreed to every recommendation in the interview on 2026-12-12; D12, the "operation name only" history, is to be stamped removed.
+Stamp the 13 proposed decisions (`/feature decide FEATURE-025`). The user agreed to every recommendation in the interview on 2026-12-12; D12, the "operation name only" history, is to be stamped removed; D13 (undo) is to be built after D1–D11.

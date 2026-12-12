@@ -23,6 +23,7 @@ created: 2026-12-12
 | D10 | An update that changes nothing adds no event and does not move the record's version; the record is still saved | proposed | A re-import of unchanged data adds nothing, and the history has no gaps | — | — | — |
 | D11 | With a cause, the event is named after it ("RPO import", "change name") and notes whether it was a create, update or delete; without one, events keep today's names (created, updated, deleted) | proposed | Readers see typed events directly, while rebuilding still knows the operation; existing readers are unchanged | — | — | — |
 | D12 | A history that records only which operation was called, instead of what changed | proposed | Proposed by the user as a third mode and argued against: it cannot show what changed, and rebuilding would re-run code that may since have changed. The user agreed to fold the operation's name into D8 / D11 instead; to be stamped `removed` | — | — | — |
+| D13 | Undo: reverse everything one cause did (e.g. one import batch), newest change first, putting old values back, deleting what it created and recreating what it deleted; a field changed again since is left alone and reported as a conflict; the reversal is recorded under its own cause. Also: restore a record to an earlier version. Build after D1–D11 have shipped | proposed | Asked by the user after the grill: how would reversing an action work? Changes keep their old values, so a reversal is a new change, never an edit of history. Fields left out or recorded only as "changed" (D9) cannot be restored. The user chose to record it now and build it after the change mode and cause, which it builds on (D2, D6, D8) | — | — | — |
 
 _`Date` and `By` stay `—` until `/feature decide` stamps a verdict — they record **when/who decided**, not when the row was created (creation is in the History log)._
 
@@ -35,3 +36,4 @@ Only `approved` and `changed` rows generate tasks at `/feature decompose`. No ro
 > Append-only. Every state change gets a dated line with the reason — this is the "why it changed", not just the current value.
 
 - 2026-12-12 — feature created; decisions seeded as `proposed` from the grill-me interview (the user agreed to every recommendation, after asking about the third mode, deep changes, and the cause; D12 records the third mode the user first proposed).
+- 2026-12-12 — D13 (undo by cause, restore to a version) added as `proposed` after the grill, on the user's question how a reversal would work; the user chose to build it after D1–D11.
