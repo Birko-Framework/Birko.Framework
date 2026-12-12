@@ -21,9 +21,21 @@ generated: 2026-12-12 10:45
 
 ## Build progress
 
-0 / 0 tasks done.
+0 / 9 tasks done.
 
-No tasks yet: tasks are created once decisions are approved.
+Under EPIC-024 (Event sourcing: change history and cause):
+
+- TASK-1081 — The diff engine (todo)
+- TASK-1082 — The event metadata shape (todo)
+- TASK-1083 — Ignore and mask fields in events (todo)
+- TASK-1084 — Diff mode in the store wrappers (todo)
+- TASK-1085 — Rebuilding from diffs, with snapshots (todo)
+- TASK-1086 — The cause scope (todo)
+- TASK-1087 — The command step that names the cause (todo)
+- TASK-1088 — What the event bus publishes for a diff (todo)
+- TASK-1089 — Documentation (todo)
+
+Undo (D13) gets its tasks after these have shipped.
 
 ## What can be tested now
 
@@ -35,4 +47,4 @@ Pending — not decided yet.
 
 ## Next step
 
-Split the approved decisions into tasks (`/feature decompose FEATURE-025`). D13 (undo) is decomposed after D1–D11 have shipped.
+Build the tasks, starting with TASK-1081 and TASK-1082, which nothing waits on (`/tasks pick --feature FEATURE-025`).
