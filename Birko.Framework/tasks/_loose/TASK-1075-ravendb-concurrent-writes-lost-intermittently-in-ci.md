@@ -131,3 +131,25 @@ increments failure is real lost writes, 6 of 80 parallel increments, not a crash
 Totals (CI loop): increments 1 of 70, grant claim 5 of 70. Next: read how the sync Increment reaches RavenDB (patch by
 query or per document, and whether concurrent patches on one document can overwrite each other) before any change.
 
+## Where a lost increment can come from (2026-12-12)
+
+The sync `Update(filter, PropertyUpdate)` with an integer increment always takes `RavenDBStore.TryPatch`: it reads the
+matching documents with the filter, then defers one server-side `PatchCommandData` per id and saves them in one
+batch. A patch is applied atomically per document on the server, so two concurrent patches cannot overwrite each
+other. The one silent drop is the read: when it finds nothing (`ids.Count == 0`), the update returns having done
+nothing, and reads never wait for a stale index (only a save waits, `RavenIndexWait`).
+
+Probes, local, Windows client, 20 runs of the test's pattern each (8 threads × 10 increments, each thread also doing
+the filtered read and counting misses), plus 25 serial and 25×8 parallel first reads straight after a create (the
+`Name` auto-index is created by that first query):
+
+| Server | first reads missed | reads missed during patches | increments lost |
+|---|---|---|---|
+| RavenDB 6.0.110 (`birko-live-raven`) | 0/25, 0/200 | 0/1600 | 0 in 20 runs |
+| RavenDB 7.2.8 (`ravendb/ravendb:latest`, local) | 0/25, 0/200 | 0/1600 | 0 in 20 runs |
+
+So the read-side hypothesis is neither confirmed nor falsified: it does not happen here. CI runs 7.2.10 on a 2-core
+Linux runner with a Linux client. `Task1075ConcurrencyProbeTests` (gated on `BIRKO_TASK1075_PROBE`, asserts nothing)
+now runs once in the measurement step and reports both counts as a notice: misses alongside losses would put the cause
+in the read, losses with no misses in the patch.
+

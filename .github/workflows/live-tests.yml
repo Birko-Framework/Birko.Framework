@@ -322,6 +322,11 @@ jobs:
             done
             echo "::notice::TASK-1075 $f: $failed of 10 failed"
           done
+          # Which half loses an increment: the filtered read that finds the documents to patch, or the patch
+          # (Task1075ConcurrencyProbeTests; 0 misses and 0 losses in every local run).
+          probe=$(BIRKO_TASK1075_PROBE=1 dotnet test tests/Birko.Data.RavenDB.Tests --nologo --no-build -v q \
+            --logger "console;verbosity=detailed" --filter "FullyQualifiedName~Task1075ConcurrencyProbe" 2>&1 | grep -m1 " PROBE " | sed 's/^ *//') || true
+          echo "::notice::TASK-1075 ${probe:-PROBE produced no line}"
 
       - name: TASK-1075 - RavenDB server log (on failure)
         if: failure()
