@@ -1,0 +1,37 @@
+---
+id: FEATURE-025
+created: 2026-12-12
+---
+
+# Event sourcing: record what changed and why, not only the whole record — Decisions
+
+> The decision ledger for stakeholders. Every idea-branch is a row with exactly one **state**. Rows are never deleted — `removed` is a state, not a deletion — so the ledger stays auditable.
+
+## Decisions
+
+| ID | Decision | State | Rationale | Date | By | → Tasks |
+|----|----------|-------|-----------|------|----|---------|
+| D1 | Each store chooses what an update holds: the whole record (today, the default) or only what changed. Separately, a change can carry a named cause | proposed | The user asked whether this meant three modes (whole, changes, method name). A cause says why but not what, so it travels with the event instead of replacing it; the user agreed to one switch plus an optional cause | — | — | — |
+| D2 | A record is rebuilt from its history by applying the changes in order on top of the first full record, with a full copy written every 100 updates | proposed | Keeps rebuilding working in change mode, and fast for long-lived records | — | — | — |
+| D3 | In change mode, a single update reads the stored record first to know the "before"; an update of many records by condition copies them before applying the change | proposed | The only reliable source of the old values; the extra read happens in change mode only | — | — | — |
+| D4 | Bookkeeping fields (version, created and updated times) never count as a change | proposed | They change on every save, so a change list would never be empty | — | — | — |
+| D5 | The framework records generic changes; turning them into FinStat's 98 notices ("name changed") is FinStat's own rule over the changes | proposed | Keeps one product's vocabulary out of the framework | — | — | — |
+| D6 | A change lists each changed field with old and new value, following nested parts field by field; list items are matched by their identity (or a field marked as the key) as added, removed or changed; plain-value lists as values added or removed (or whole when order matters); lists of items with no identity are recorded whole | proposed | The user asked whether deep changes can be solved: matching by identity, not position, keeps an inserted item from looking like every later item changed | — | — | — |
+| D7 | Each event says whether it holds a whole record, a change or a periodic full copy; an event with no such note is a whole record | proposed | One history can mix kinds when a store switches mode, and every event written so far still reads correctly | — | — | — |
+| D8 | Code names a cause around a block of work ("RPO import, batch 42, filing X") and every change inside it carries it, with no need to pass it to each save; operations sent as commands are named after the command automatically; the innermost cause wins | proposed | The user asked for a simple explanation and agreed: neither hand-written code nor command users have to thread the cause through every call | — | — | — |
+| D9 | Only command details marked for recording are kept. On a record, a field can be left out of every event, or recorded only as "changed" without its values (e.g. a password); the same lists can be given when wrapping a store whose record cannot be marked | proposed | Nothing leaks by default; the user asked that filtering be per record type, set on the wrapped store | — | — | — |
+| D10 | An update that changes nothing adds no event and does not move the record's version; the record is still saved | proposed | A re-import of unchanged data adds nothing, and the history has no gaps | — | — | — |
+| D11 | With a cause, the event is named after it ("RPO import", "change name") and notes whether it was a create, update or delete; without one, events keep today's names (created, updated, deleted) | proposed | Readers see typed events directly, while rebuilding still knows the operation; existing readers are unchanged | — | — | — |
+| D12 | A history that records only which operation was called, instead of what changed | proposed | Proposed by the user as a third mode and argued against: it cannot show what changed, and rebuilding would re-run code that may since have changed. The user agreed to fold the operation's name into D8 / D11 instead; to be stamped `removed` | — | — | — |
+
+_`Date` and `By` stay `—` until `/feature decide` stamps a verdict — they record **when/who decided**, not when the row was created (creation is in the History log)._
+
+**States:** `proposed` (fresh from grill, awaiting decision) · `approved` (build it) · `deferred` (not now — note unblock condition) · `changed` (approved but altered — record the delta) · `removed` (rejected / out of scope).
+
+Only `approved` and `changed` rows generate tasks at `/feature decompose`. No row is terminal: a `deferred`/`removed` decision overturned by later evidence (incl. production feedback) is **reopened** by adding a *new* `proposed` row that links the superseded one — the old row is never deleted.
+
+## History log
+
+> Append-only. Every state change gets a dated line with the reason — this is the "why it changed", not just the current value.
+
+- 2026-12-12 — feature created; decisions seeded as `proposed` from the grill-me interview (the user agreed to every recommendation, after asking about the third mode, deep changes, and the cause; D12 records the third mode the user first proposed).

@@ -151,3 +151,23 @@ feature to capture, to capture and build now, or not now:
 
 > Capture as feature (Recommended)
 
+
+### 2026-12-12 — became FEATURE-025 (event sourcing: diff mode for update events, cause in Metadata)
+
+In the framework session on 2026-12-05, theoretical at the time:
+
+> until  the run finish wanted to discuss eventsourcing. dous it store wol eobject or just som ediff part?
+
+> was thinkin about the store size in a future project mabe. just  theoretical for now
+
+In the FinStat session on 2026-12-12, for FinStat's monitoring events:
+
+> can we use eventsourcing to do the monitoring events?
+
+> if wee  extended evet sourcing to be able to log diffs or parameters and method name?
+
+> so we woudl have like 3 modes in eventsourcing?  normal (full) that we have yet. diff one and the method name one?
+
+Then, here:
+
+> yes start it
