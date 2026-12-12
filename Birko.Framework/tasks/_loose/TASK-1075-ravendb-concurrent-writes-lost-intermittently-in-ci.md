@@ -153,3 +153,15 @@ Linux runner with a Linux client. `Task1075ConcurrencyProbeTests` (gated on `BIR
 now runs once in the measurement step and reports both counts as a notice: misses alongside losses would put the cause
 in the read, losses with no misses in the patch.
 
+## Eighth measurement (live-tests 48950231736, commit d63f56f5, 2026-12-12): the grant claim's assertion, and the first probe
+
+Increments 0 of 10. Grant claim **3 of 10**, each with the same message:
+`Expected results.SelectMany(r => r.Skipped) to contain a single item, but the collection is empty`. No claim was
+skipped, so both concurrent claims of the one invitation succeeded: a real double claim (two users given the grant
+from one invitation), not a crash or timeout. The probe (Task1075ConcurrencyProbeTests) on the runner: filtered reads
+that missed the document 0 of 1600, runs with lost increments 0 of 20.
+
+Totals (CI loop): increments 1 of 80, grant claim 8 of 80. Both are lost-update shapes (two writers read the same state
+and both write); next is reading how the grant claim decides that an invitation is still unclaimed on RavenDB and what
+makes the second claim fail on the other backends.
+
