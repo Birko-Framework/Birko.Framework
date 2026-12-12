@@ -157,11 +157,32 @@ in the read, losses with no misses in the patch.
 
 Increments 0 of 10. Grant claim **3 of 10**, each with the same message:
 `Expected results.SelectMany(r => r.Skipped) to contain a single item, but the collection is empty`. No claim was
-skipped, so both concurrent claims of the one invitation succeeded: a real double claim (two users given the grant
-from one invitation), not a crash or timeout. The probe (Task1075ConcurrencyProbeTests) on the runner: filtered reads
+skipped. (Corrected below: this is not a double claim.) The probe (Task1075ConcurrencyProbeTests) on the runner: filtered reads
 that missed the document 0 of 1600, runs with lost increments 0 of 20.
 
 Totals (CI loop): increments 1 of 80, grant claim 8 of 80. Both are lost-update shapes (two writers read the same state
 and both write); next is reading how the grant claim decides that an invitation is still unclaimed on RavenDB and what
 makes the second claim fail on the other backends.
+
+## The grant claim failure is the test's timing, not a double claim (2026-12-12)
+
+**Correction of the eighth measurement's reading.** FluentAssertions stops at the first failing assertion, and the
+failing one is the test's second: the first, `results.Sum(r => r.Redeemed.Count).Should().Be(1)`, passed. So one sign-in
+redeemed the invitation and the other neither redeemed it nor was refused: nobody got the grant twice.
+
+Mechanism. `GrantSignInService.OnSignInAsync` lists the pending invitations for the email (a query that excludes
+redeemed ones), then redeems each with a conditional write. The test slows the redeem's read-by-Guid (50 ms) so both
+sign-ins read before either writes, but nothing makes the two *listings* happen together. When the second listing
+runs after the first sign-in has redeemed (a slow RavenDB query on the second instance, in CI), the invitation is no
+longer pending: that sign-in finds nothing, which is correct behaviour (the same as two sign-ins one after the other),
+and the test's `Skipped.ContainSingle()` fails.
+
+Reproduced offline and deterministically: with only the second listing slowed (300 ms) and no barrier, the test fails
+on InMemory and SQLite with exactly CI's message. Fix (test only): both instances' listings meet at a barrier before
+either redeems, so the race the test is about always happens; the 300 ms slow listing stays in the test as the proof.
+Passes 5 of 5 on InMemory and SQLite, 5 of 5 live on RavenDB 6.0.110; the grant-stores suite passes (69 offline,
+7 RavenDB live).
+
+What remains of TASK-1075: the lost increments (1 of 80 in CI; the probe saw 0 of 1600 missed reads and 0 lost
+increments on the runner). The grant claim stays in the measurement step, which should now report 0.
 

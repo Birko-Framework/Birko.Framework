@@ -69,15 +69,43 @@ public abstract class GrantStoresContract : IAsyncLifetime
     private readonly Guid _doc = Guid.NewGuid();
 
     /// <summary>Holds every read-by-Guid, so two redemptions both read the invitation before either claims it.</summary>
-    private sealed class SlowReadInvitationStore(IStoreFactory factory) : FactoryInvitationStore(factory)
+    private sealed class SlowReadInvitationStore(IStoreFactory factory) : FactoryInvitationStore(factory), IInvitationStore
     {
         public TimeSpan ReadDelay { get; set; }
+
+        /// <summary>TASK-1075: delays this instance's pending-invitation listing (a slow query, as RavenDB's can be).</summary>
+        public TimeSpan ListDelay { get; set; }
+
+        /// <summary>TASK-1075: when set, the listing waits until every instance sharing it has listed.</summary>
+        public ListingBarrier? Barrier { get; set; }
+
+        async Task<IEnumerable<Invitation>> IInvitationStore.ListPendingForEmailAsync(string normalizedEmail, DateTime now, CancellationToken ct)
+        {
+            if (ListDelay > TimeSpan.Zero) await Task.Delay(ListDelay, ct);
+            var pending = await ReadAsync(i => i.Email == normalizedEmail && i.RedeemedAt == null && i.RevokedAt == null && i.ExpiresAt > now, null, null, null, ct);
+            var list = pending.ToList();
+            if (Barrier != null) await Barrier.ArriveAndWaitAsync();
+            return list;
+        }
 
         public override async Task<Invitation?> ReadAsync(Guid guid, CancellationToken ct = default)
         {
             var invitation = await base.ReadAsync(guid, ct);
             if (ReadDelay > TimeSpan.Zero) await Task.Delay(ReadDelay, ct);
             return invitation;
+        }
+    }
+
+    /// <summary>TASK-1075: lets every instance finish listing before any of them goes on to redeem.</summary>
+    private sealed class ListingBarrier(int parties)
+    {
+        private int _arrived;
+        private readonly TaskCompletionSource _all = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task ArriveAndWaitAsync()
+        {
+            if (Interlocked.Increment(ref _arrived) == parties) _all.TrySetResult();
+            return _all.Task.WaitAsync(TimeSpan.FromSeconds(30));
         }
     }
 
@@ -180,8 +208,13 @@ public abstract class GrantStoresContract : IAsyncLifetime
     public async Task TwoUsersWithOneEmail_OnTwoInstances_OneGetsTheGrant()
     {
         if (!Ready()) return;
-        var one = new SlowReadInvitationStore(First) { ReadDelay = TimeSpan.FromMilliseconds(50) };
-        var two = new SlowReadInvitationStore(Second) { ReadDelay = TimeSpan.FromMilliseconds(50) };
+        // TASK-1075: both sign-ins list the invitation before either redeems it, so the race this test is about always
+        // happens. Without the barrier a slow listing (RavenDB's, in CI) ran after the other sign-in had redeemed: it found
+        // nothing pending, so it neither redeemed nor was refused (correct behaviour, a wrong test), 8 of 80 CI runs. The
+        // second listing is slowed on purpose: with it and no barrier the test fails on every backend.
+        var barrier = new ListingBarrier(2);
+        var one = new SlowReadInvitationStore(First) { ReadDelay = TimeSpan.FromMilliseconds(50), Barrier = barrier };
+        var two = new SlowReadInvitationStore(Second) { ReadDelay = TimeSpan.FromMilliseconds(50), ListDelay = TimeSpan.FromMilliseconds(300), Barrier = barrier };
         await InviteAsync(new FactoryInvitationStore(First));
 
         var results = await Task.WhenAll(
