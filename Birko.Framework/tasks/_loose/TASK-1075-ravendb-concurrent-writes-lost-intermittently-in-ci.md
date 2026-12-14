@@ -186,3 +186,9 @@ Passes 5 of 5 on InMemory and SQLite, 5 of 5 live on RavenDB 6.0.110; the grant-
 What remains of TASK-1075: the lost increments (1 of 80 in CI; the probe saw 0 of 1600 missed reads and 0 lost
 increments on the runner). The grant claim stays in the measurement step, which should now report 0.
 
+
+## Ninth to eleventh measurements (live-tests 48986419844 push, 48996601395 and 49126702450 nightly; commit 1d0f1ebc, 2026-12-12 and 13)
+
+All three: increments 0 of 10, grant claim **0 of 10** (it failed 8 of 80 before the barrier fix), probe 0 of 1600 reads
+missed and 0 of 20 runs losing an increment. The grant claim is fixed on the runner as well. Totals for the lost
+increments: 1 of 110 repetitions, plus 0 of 60 probe runs, since measurement began; still unreproduced.
