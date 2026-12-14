@@ -24,6 +24,11 @@
   <Import Project="..\..\Birko.Time\Birko.Time.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Serialization\Birko.Serialization.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Data.Core\Birko.Data.Core.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Helpers\Birko.Helpers.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Data.Stores\Birko.Data.Stores.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Data.Repositories\Birko.Data.Repositories.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Rules\Birko.Rules.projitems" Label="Shared" />
+  <Import Project="..\..\Birko.Data.Patterns\Birko.Data.Patterns.projitems" Label="Shared" />
   <Import Project="..\..\Birko.Data.Tagging\Birko.Data.Tagging.projitems" Label="Shared" />
 
 </Project>

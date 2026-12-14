@@ -44,8 +44,8 @@ Birko.Data.EventSourcing + Birko.Data.MongoDB
 Birko.Data.EventSourcing + Birko.Data.CosmosDB
   -> Birko.Data.EventSourcing.CosmosDB (CosmosDBEventStore — its own container partitioned by aggregate, beside the stores)
 
-Birko.Data.Core
-  -> Birko.Data.Tagging (ITaggable, Tag, EntityTag, ITagService, TagServiceBase)
+Birko.Data.Core + Birko.Data.Patterns (IndexDefinition, for TagIndexes; TASK-166)
+  -> Birko.Data.Tagging (ITaggable, Tag, EntityTag, TagIndexes, ITagService, TagServiceBase)
 
 Birko.Data.Patterns (FieldType, FieldDescriptor, ISchemaBuilder, ICollectionBuilder, IIndexBuilder, IIndexManager, IndexDefinition, ISoftDeletable, IAuditable, ISpecification, IUnitOfWork, PagedResult)
   + Birko.Data.Core (for Exceptions.WholeTableWriteException only — TASK-314's MigrationFilter refuses

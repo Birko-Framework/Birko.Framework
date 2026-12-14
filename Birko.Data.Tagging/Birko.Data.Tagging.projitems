@@ -13,10 +13,12 @@
     <Compile Include="$(MSBuildThisFileDirectory)Models\ITaggable.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Models\Tag.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Models\EntityTag.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Models\TagIndexes.cs" />
     <!-- Services -->
     <Compile Include="$(MSBuildThisFileDirectory)Services\CrossTenantTagAccessException.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Services\ITagService.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Services\TagNotFoundException.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Services\DuplicateTagNameException.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Services\TagService.cs" />
     <!-- Extensions -->
     <Compile Include="$(MSBuildThisFileDirectory)Extensions\TaggingExtensions.cs" />

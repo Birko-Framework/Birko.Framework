@@ -41,7 +41,53 @@ public abstract class TagServiceBase : ITagService
     protected abstract Task DeleteAllEntityTagsForTagAsync(Guid tagId, CancellationToken ct);
     protected abstract Task<IReadOnlyList<EntityTag>> GetEntityTagLinksBatchAsync(string entityType, IReadOnlyList<Guid> entityIds, CancellationToken ct);
 
+    /// <summary>The ambient tenant every write is stamped with and every result is checked against.</summary>
+    /// <remarks>
+    /// SH-M085 (TASK-166): an implementation MUST throw when there is no tenant in scope, as Symbio's does. Returning
+    /// <c>Guid.Empty</c> instead would stamp it as a real tenant, one shared bucket every unscoped request writes into.
+    /// </remarks>
     protected abstract Guid GetCurrentTenantId();
+
+    /// <summary>The ambient tenant's name, stamped as <see cref="ITenant.TenantName"/> (TASK-166). Null by default.</summary>
+    protected virtual string? GetCurrentTenantName() => null;
+
+    // ── Input and hook-result checks (TASK-166) ──────────────────────────
+
+    /// <summary>SH-M089: a blank name is refused, never stored as an unnamed tag. Returns it trimmed.</summary>
+    private static string RequireName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A tag name must not be blank.", nameof(name));
+        var trimmed = name.Trim();
+        if (trimmed.Length > MaxTextLength)
+            throw new ArgumentException($"A tag name may have at most {MaxTextLength} characters.", nameof(name));
+        return trimmed;
+    }
+
+    /// <summary>The length Tag.Name and EntityTag.EntityType declare, so their unique indexes can be built (TASK-166).</summary>
+    private const int MaxTextLength = 255;
+
+    /// <summary>SH-M096 (the user's decision, measured: callers pass constants): a blank entity type is refused; a
+    /// non-blank one is stored as given, with no trim and no case change.</summary>
+    private static string RequireEntityType(string? entityType)
+    {
+        if (string.IsNullOrWhiteSpace(entityType))
+            throw new ArgumentException("An entity type must not be blank.", nameof(entityType));
+        if (entityType.Length > MaxTextLength)
+            throw new ArgumentException($"An entity type may have at most {MaxTextLength} characters.", nameof(entityType));
+        return entityType;
+    }
+
+    /// <summary>SH-M090: create and update store a blank colour or group the same way, as null.</summary>
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
+
+    /// <summary>
+    /// SH-M098: a delete hook is handed a record, so a record a read hook returned without its Guid would be deleted by a
+    /// null key, matching nothing while the call reports success. Refused here instead.
+    /// </summary>
+    private static T WithIdentity<T>(T record) where T : Birko.Data.Models.AbstractModel
+        => record.Guid is null || record.Guid == Guid.Empty
+            ? throw new InvalidOperationException($"A {typeof(T).Name} read back without its Guid cannot be deleted; the read hook must return it.")
+            : record;
 
     // ── Tenant guards (SH-H019) ──────────────────────────────────────────
 
@@ -114,20 +160,40 @@ public abstract class TagServiceBase : ITagService
 
     // ── Tag CRUD ──────────────────────────────────────────────────────────
 
+    /// <remarks>
+    /// SH-M087 (TASK-166, the user's decision): creating a name this tenant already has returns that tag, as it was —
+    /// an idempotent create. <paramref name="color"/> and <paramref name="group"/> are NOT applied to it; use
+    /// <see cref="UpdateTagAsync"/> for that. A concurrent create of the same name, refused by the store's unique
+    /// (TenantGuid, Name) index (<see cref="TagIndexes.TagsByName"/>), returns the tag that won.
+    /// </remarks>
     public async Task<TagDto> CreateTagAsync(string name, string? color = null, string? group = null, CancellationToken ct = default)
     {
-        var existing = await FindOwnedTagByNameAsync(name.Trim(), ct);
+        var trimmed = RequireName(name);
+        var existing = await FindOwnedTagByNameAsync(trimmed, ct);
         if (existing is not null) return ToDto(existing);
 
         var tag = new Tag
         {
             TenantGuid = GetCurrentTenantId(),
-            Name = name.Trim(),
-            Color = color,
-            TagGroup = group,
+            TenantName = GetCurrentTenantName(),
+            Name = trimmed,
+            Color = NullIfBlank(color),
+            TagGroup = NullIfBlank(group),
         };
-        var created = await CreateTagInternalAsync(tag, ct);
-        return ToDto(created);
+        try
+        {
+            var created = await CreateTagInternalAsync(tag, ct);
+            return ToDto(created);
+        }
+        catch (Birko.Data.Exceptions.StoreUniqueViolationException e)
+        {
+            var winner = await FindOwnedTagByNameAsync(trimmed, ct);
+            if (winner is not null) return ToDto(winner);
+            // The index refused a name the exact lookup cannot find: a store whose collation ignores case (SQL Server,
+            // MySQL by default) already has the name in another case. Whether names differing only in case may coexist is
+            // the store's collation's answer; the caller is told which name clashed rather than handed a raw store error.
+            throw new DuplicateTagNameException(trimmed, null, e);
+        }
     }
 
     public async Task<TagDto?> GetTagAsync(Guid tagId, CancellationToken ct = default)
@@ -152,28 +218,54 @@ public abstract class TagServiceBase : ITagService
     {
         var tag = await LoadOwnedTagAsync(tagId, ct) ?? throw TagNotFound(tagId);
 
-        if (name is not null) tag.Name = name.Trim();
-        if (color is not null) tag.Color = string.IsNullOrWhiteSpace(color) ? null : color;
-        if (group is not null) tag.TagGroup = string.IsNullOrWhiteSpace(group) ? null : group;
+        var renamed = false;
+        if (name is not null)
+        {
+            // SH-M089: a blank name is refused. SH-M088 (the user's decision): a name another tag of this tenant has is
+            // refused, because the name is the de-duplication key create and attach-by-name resolve by.
+            var trimmed = RequireName(name);
+            if (!string.Equals(trimmed, tag.Name, StringComparison.Ordinal))
+            {
+                var other = await FindOwnedTagByNameAsync(trimmed, ct);
+                if (other is not null && other.Guid != tag.Guid) throw new DuplicateTagNameException(trimmed, other.Guid);
+                renamed = true;
+            }
+            tag.Name = trimmed;
+        }
+        if (color is not null) tag.Color = NullIfBlank(color);
+        if (group is not null) tag.TagGroup = NullIfBlank(group);
 
-        await UpdateTagInternalAsync(tag, ct);
+        try
+        {
+            await UpdateTagInternalAsync(tag, ct);
+        }
+        catch (Birko.Data.Exceptions.StoreUniqueViolationException e) when (renamed)
+        {
+            // A rename racing another tag to the same name, refused by the (TenantGuid, Name) index. Only a rename: an
+            // update that did not change the name rethrows the store's refusal unchanged.
+            throw new DuplicateTagNameException(tag.Name, null, e);
+        }
     }
 
     public async Task DeleteTagAsync(Guid tagId, CancellationToken ct = default)
     {
-        // The guard runs BEFORE DeleteAllEntityTagsForTagAsync, so a foreign tag never reaches the
-        // cascade — the delete was the worst of the three paths through this choke point.
+        // The guard runs BEFORE either delete, so a foreign tag never reaches the cascade.
         var tag = await LoadOwnedTagAsync(tagId, ct);
         if (tag is null) return;
 
+        // Links first, then the tag (SH-M091 refuted at TASK-166's review). If the tag delete then fails, the tag is still
+        // there and a retry completes the delete; the links it lost belonged to a tag being deleted. The other order left
+        // links to a missing tag that a retry could never reach, because the retry finds no tag and returns.
+        var owned = WithIdentity(tag); // SH-M098: refused before ANY delete, so a Guid-less read cannot strip the links first
         await DeleteAllEntityTagsForTagAsync(tagId, ct);
-        await DeleteTagInternalAsync(tag, ct);
+        await DeleteTagInternalAsync(owned, ct);
     }
 
     // ── Entity tagging ───────────────────────────────────────────────────
 
     public async Task<IReadOnlyList<TagDto>> GetEntityTagsAsync(string entityType, Guid entityId, CancellationToken ct = default)
     {
+        RequireEntityType(entityType);
         var links = OwnedOnly(await GetEntityTagLinksAsync(entityType, entityId, ct), l => l.TenantGuid);
         var tags = new List<TagDto>();
         foreach (var link in links)
@@ -194,6 +286,7 @@ public abstract class TagServiceBase : ITagService
     /// </remarks>
     public async Task AttachTagAsync(string entityType, Guid entityId, Guid tagId, CancellationToken ct = default)
     {
+        RequireEntityType(entityType);
         _ = await LoadOwnedTagAsync(tagId, ct) ?? throw TagNotFound(tagId);
         await AttachOwnedTagAsync(entityType, entityId, tagId, ct);
     }
@@ -204,24 +297,49 @@ public abstract class TagServiceBase : ITagService
         var links = OwnedOnly(await GetEntityTagLinksAsync(entityType, entityId, ct), l => l.TenantGuid);
         if (links.Any(l => l.TagGuid == tagId)) return; // already attached
 
-        await CreateEntityTagAsync(new EntityTag
+        await CreateLinkAsync(entityType, entityId, tagId, ct);
+    }
+
+    /// <summary>
+    /// SH-M093 (TASK-166): writes one link. The read-then-write above lets two concurrent attaches both pass; the store's
+    /// unique link index (<see cref="TagIndexes.EntityTagsByLink"/>) refuses the second, which is an attach that already
+    /// happened — but only when the link is there on a read back; any other unique refusal is rethrown.
+    /// </summary>
+    /// <remarks>Inside a transaction that a refused insert aborts (PostgreSQL), the read back and every later statement
+    /// fail; a hook run inside a consumer's unit of work should expect that.</remarks>
+    private async Task CreateLinkAsync(string entityType, Guid entityId, Guid tagId, CancellationToken ct)
+    {
+        try
         {
-            TenantGuid = GetCurrentTenantId(),
-            TagGuid = tagId,
-            EntityGuid = entityId,
-            EntityType = entityType,
-        }, ct);
+            await CreateEntityTagAsync(new EntityTag
+            {
+                TenantGuid = GetCurrentTenantId(),
+                TenantName = GetCurrentTenantName(),
+                TagGuid = tagId,
+                EntityGuid = entityId,
+                EntityType = entityType,
+            }, ct);
+        }
+        catch (Birko.Data.Exceptions.StoreUniqueViolationException)
+        {
+            var links = OwnedOnly(await GetEntityTagLinksAsync(entityType, entityId, ct), l => l.TenantGuid);
+            if (!links.Any(l => l.TagGuid == tagId)) throw;
+            // attached concurrently
+        }
     }
 
     public async Task DetachTagAsync(string entityType, Guid entityId, Guid tagId, CancellationToken ct = default)
     {
+        RequireEntityType(entityType);
         var links = OwnedOnly(await GetEntityTagLinksAsync(entityType, entityId, ct), l => l.TenantGuid);
-        var link = links.FirstOrDefault(l => l.TagGuid == tagId);
-        if (link is not null) await DeleteEntityTagAsync(link, ct);
+        // SH-M092: every link to the tag, so a duplicate left by a race before the unique index cannot keep it attached.
+        foreach (var link in links.Where(l => l.TagGuid == tagId).ToList())
+            await DeleteEntityTagAsync(WithIdentity(link), ct);
     }
 
     public async Task SetEntityTagsAsync(string entityType, Guid entityId, IReadOnlyList<Guid> tagIds, CancellationToken ct = default)
     {
+        RequireEntityType(entityType);
         var links = OwnedOnly(await GetEntityTagLinksAsync(entityType, entityId, ct), l => l.TenantGuid);
         var currentTagIds = links.Select(l => l.TagGuid).ToHashSet();
         var desiredTagIds = tagIds.ToHashSet();
@@ -241,35 +359,29 @@ public abstract class TagServiceBase : ITagService
             }
         }
 
-        // Remove extra
-        foreach (var link in links.Where(l => !desiredTagIds.Contains(l.TagGuid)))
-            await DeleteEntityTagAsync(link, ct);
-
-        // Add missing. CR-M172: create the link directly rather than routing through
-        // AttachTagAsync — the `!currentTagIds.Contains(id)` filter already proves the link is
-        // absent, so AttachTagAsync's own GetEntityTagLinksAsync re-query is redundant I/O (one
-        // extra link query per added tag, i.e. N+1).
-        var tenantId = GetCurrentTenantId();
+        // SH-M097 (TASK-166): add the missing links FIRST, then remove the extra ones. Removing first, a failure (or the
+        // token firing) part-way left the entity with neither the old set nor the new; this order leaves at worst both.
+        // CR-M172: create the link directly rather than routing through AttachTagAsync — the
+        // `!currentTagIds.Contains(id)` filter already proves the link is absent, so AttachTagAsync's own
+        // GetEntityTagLinksAsync re-query is redundant I/O (one extra link query per added tag, i.e. N+1).
         foreach (var tagId in toAdd)
-            await CreateEntityTagAsync(new EntityTag
-            {
-                TenantGuid = tenantId,
-                TagGuid = tagId,
-                EntityGuid = entityId,
-                EntityType = entityType,
-            }, ct);
+            await CreateLinkAsync(entityType, entityId, tagId, ct);
+
+        foreach (var link in links.Where(l => !desiredTagIds.Contains(l.TagGuid)).ToList())
+            await DeleteEntityTagAsync(WithIdentity(link), ct);
     }
 
     public async Task<TagDto> AttachTagByNameAsync(string entityType, Guid entityId, string tagName, string? color = null, CancellationToken ct = default)
     {
-        var tag = await FindOwnedTagByNameAsync(tagName.Trim(), ct);
+        RequireEntityType(entityType);
+        var tag = await FindOwnedTagByNameAsync(RequireName(tagName), ct);
         if (tag is null)
         {
             // Deliberately routes through CreateTagAsync, which re-runs FindTagByNameAsync before
             // inserting. The repeated lookup narrows the TOCTOU window: if a concurrent request
             // created the same tag between our miss above and this call, CreateTagAsync returns the
-            // existing tag instead of inserting a duplicate (this layer has no unique-name constraint
-            // to fall back on). Don't "optimize" this to CreateTagInternalAsync.
+            // existing tag instead of inserting a duplicate, and its unique-name index catch covers the
+            // remaining window (TASK-166). Don't "optimize" this to CreateTagInternalAsync.
             var dto = await CreateTagAsync(tagName, color, ct: ct);
             await AttachOwnedTagAsync(entityType, entityId, dto.Guid, ct);
             return dto;
@@ -285,10 +397,16 @@ public abstract class TagServiceBase : ITagService
     public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<TagDto>>> GetEntityTagsBatchAsync(
         string entityType, IReadOnlyList<Guid> entityIds, CancellationToken ct = default)
     {
+        RequireEntityType(entityType);
         if (entityIds.Count == 0)
             return new Dictionary<Guid, IReadOnlyList<TagDto>>();
 
-        var links = OwnedOnly(await GetEntityTagLinksBatchAsync(entityType, entityIds, ct), l => l.TenantGuid);
+        // SH-M095 (TASK-166): only links of the asked entity type and the asked entities. A hook that over-fetched
+        // (an EntityType-only query, an ignored id list) used to add keys for entities the caller never named.
+        var requested = entityIds.ToHashSet();
+        var links = OwnedOnly(await GetEntityTagLinksBatchAsync(entityType, entityIds, ct), l => l.TenantGuid)
+            .Where(l => l.EntityType == entityType && requested.Contains(l.EntityGuid))
+            .ToList();
 
         // Collect unique tag IDs and load all at once
         var tagIds = links.Select(l => l.TagGuid).Distinct().ToList();

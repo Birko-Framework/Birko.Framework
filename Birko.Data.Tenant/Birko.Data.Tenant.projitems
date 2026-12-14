@@ -17,7 +17,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)Filters\ModelByTenant.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)Models\ITenant.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Models\ITenantContext.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Models\TenantContext.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Models\TenantIsolationMode.cs" />

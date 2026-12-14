@@ -296,6 +296,11 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Tags are ITenant with unique indexes; ITenant moved to Birko.Data.Core (2026-12-14)
+[[TASK-166]], the medium `entity-tagging` findings (the user's decisions). `Tag` / `EntityTag` implement `ITenant`
+(new `TenantName` column: an existing table needs it added), and `TagIndexes` declares the unique (TenantGuid, Name) and
+link indexes the consumer creates. `ITenant` lives in Data.Core now, same namespace. A rename to a taken name is
+`DuplicateTagNameException`; a blank name or entity type is refused; set adds before it removes.
 ### A missing required tenant is a 400; tenant bulk create stamps before the inner store (2026-12-14)
 [[TASK-185]], the low `tenant-isolation` findings. `TenantMiddleware` with `RequireTenant` answers 400, not 401 (the
 user's decision; no consumer sets it). Bulk create stamps every item before the inner store sees the batch, so a Strict
@@ -384,17 +389,6 @@ refused at startup, so a client cannot send a second token.
 matched `ABC`, `!=` missed it and a list's `Contains` matched it. Every RavenDB query (`RavenFilterRewriter.Apply`) now
 runs with exact matching, as C# and SQL (TASK-873) compare; a case-insensitive match is no longer expressible there.
 `StringExactContract` runs on all eleven backends. Symbio can run on RavenDB (told).
-### An ordering of two nullable columns matches no null row on MongoDB and Cosmos DB (2026-12-03)
-[[TASK-1053]], found by TASK-1025. In C#, `x.A > x.B` is false when either is null. MongoDB ranks null below every value,
-so it matched the rows whose `B` is null (and `!(x.A > x.B)` missed them), for ints and chars alike; Cosmos DB's `>=` /
-`<=` matched a row where both are null. `NullOrderingFold` (TASK-867) now guards each operand that can be null
-(`x.A != null && x.B != null && x.A > x.B`) before the filter reaches MongoDB, Cosmos DB, Elasticsearch or RavenDB.
-### A filter comparing a char answers what C# answers on every backend (2026-12-03)
-[[TASK-1025]], the user's decisions. C# compiles `x.Letter == 'h'` as an int comparison: SQL refused it, and Elasticsearch,
-RavenDB and Cosmos DB matched nothing (`!= 'h'` every row), with no error. `CharComparison` (Birko.Data.Core) narrows an
-equality back to the characters, and it matches the exact character everywhere: on SQL Server, MySQL and RavenDB a list
-of chars' `Contains` no longer matches the other case. A char ordering (`<`, `>`) is refused by name on the seven backends
-that store a char as text; MongoDB and the in-memory and file stores answer it. No model in any consumer has a char.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

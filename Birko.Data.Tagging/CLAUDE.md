@@ -10,19 +10,24 @@ Entity tagging system with tenant-scoped tags, polymorphic entity-tag junction, 
 
 ### Models
 - **ITaggable** — Marker interface with `static abstract string TagEntityType` discriminator for entities that support tagging
-- **Tag** — Reusable tag entity (AbstractLogModel) with TenantGuid, Name, Color, TagGroup
-- **EntityTag** — Junction entity linking Tag to any entity via EntityType string discriminator + EntityGuid
+- **Tag** — Reusable tag entity (AbstractLogModel, `ITenant`) with TenantGuid, TenantName, Name, Color, TagGroup
+- **EntityTag** — Junction entity (`ITenant`) linking Tag to any entity via EntityType string discriminator + EntityGuid
+- **TagIndexes** — the two unique indexes the invariants rest on, `(TenantGuid, Name)` on Tag and
+  `(TenantGuid, EntityType, EntityGuid, TagGuid)` on EntityTag (TASK-166). Tagging has no stores: the platform
+  implementing `TagServiceBase` creates them. A store refusing a duplicate (`StoreUniqueViolationException`) is read as
+  the duplicate it is: a racing create returns the winner, a racing attach is already attached.
 
 ### Services
 - **TagDto** — Sealed record DTO (Id, Name, Color, TagGroup)
 - **ITagService** — Full CRUD + attach/detach/sync/attach-by-name operations, all async with CancellationToken
-- **TagServiceBase** — Template Method base class: concrete business logic (deduplication, idempotent attach, reconciliation) with abstract data access methods for platform implementations
+- **TagServiceBase** — Template Method base class: concrete business logic (deduplication, idempotent attach, reconciliation) with abstract data access methods for platform implementations. `GetCurrentTenantId` must throw when there is no tenant; `GetCurrentTenantName` (virtual, null) is stamped as `TenantName`. Since TASK-166: a blank name or entity type is refused (`ArgumentException`); a rename to a taken name is `DuplicateTagNameException`; create of an existing name returns it unchanged; delete removes links before the tag (a retry completes it); detach removes every duplicate link; set adds before it removes; a batch answers only for the requested entities and type; a record read back without its Guid is refused before a delete hook
 
 ### Extensions
 - **TaggingExtensions** — `AddTagService<TImpl>()` DI registration
 
 ## Dependencies
-- Birko.Data.Core (AbstractModel)
+- Birko.Data.Core (AbstractModel, `ITenant`, `StoreUniqueViolationException`)
+- Birko.Data.Patterns (`IndexDefinition` for `TagIndexes`; TASK-166)
 - Microsoft.Extensions.DependencyInjection.Abstractions
 
 ## Patterns

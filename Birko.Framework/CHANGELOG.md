@@ -4,6 +4,25 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-03 — An ordering of two nullable columns matches no null row on MongoDB and Cosmos DB
+
+[[TASK-1053]], found by TASK-1025. In C#, `x.A > x.B` is false when either is null. MongoDB ranks null below every value,
+so it matched the rows whose `B` is null (and `!(x.A > x.B)` missed them), for ints and chars alike; Cosmos DB's `>=` /
+`<=` matched a row where both are null. `NullOrderingFold` (TASK-867) now guards each operand that can be null
+(`x.A != null && x.B != null && x.A > x.B`) before the filter reaches MongoDB, Cosmos DB, Elasticsearch or RavenDB.
+
+---
+
+## 2026-12-03 — A filter comparing a char answers what C# answers on every backend
+
+[[TASK-1025]], the user's decisions. C# compiles `x.Letter == 'h'` as an int comparison: SQL refused it, and Elasticsearch,
+RavenDB and Cosmos DB matched nothing (`!= 'h'` every row), with no error. `CharComparison` (Birko.Data.Core) narrows an
+equality back to the characters, and it matches the exact character everywhere: on SQL Server, MySQL and RavenDB a list
+of chars' `Contains` no longer matches the other case. A char ordering (`<`, `>`) is refused by name on the seven backends
+that store a char as text; MongoDB and the in-memory and file stores answer it. No model in any consumer has a char.
+
+---
+
 ## 2026-12-02 — GitService can merge with uncommitted local changes, as an opt-in
 
 [[TASK-1051]], for DraCode, whose project folder always holds changing tracked files. `GitServiceOptions.

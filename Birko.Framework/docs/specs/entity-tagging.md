@@ -1,13 +1,15 @@
 ---
 area: entity-tagging
-generated-at: 8f1dfca2195f45dc30ef97672964037d1b2ffeab
-generated-on: 2026-11-15
+generated-at: 3b2faa4419475a2f1d44af23139bd43ec72b5b66
+generated-on: 2026-12-14
 sources:
   - ../Birko.Data.Tagging/Extensions/TaggingExtensions.cs
   - ../Birko.Data.Tagging/Models/EntityTag.cs
   - ../Birko.Data.Tagging/Models/ITaggable.cs
   - ../Birko.Data.Tagging/Models/Tag.cs
+  - ../Birko.Data.Tagging/Models/TagIndexes.cs
   - ../Birko.Data.Tagging/Services/CrossTenantTagAccessException.cs
+  - ../Birko.Data.Tagging/Services/DuplicateTagNameException.cs
   - ../Birko.Data.Tagging/Services/ITagService.cs
   - ../Birko.Data.Tagging/Services/TagNotFoundException.cs
   - ../Birko.Data.Tagging/Services/TagService.cs
@@ -48,34 +50,35 @@ collection.
 
 ### Requirement: Tenant-scoped tag record shape
 
-The system SHALL model a tag as `Tag : AbstractLogModel` carrying `TenantGuid` (`Guid`), `Name`
-(non-nullable `string`, defaulting to `string.Empty`), `Color` (nullable `string`) and `TagGroup`
-(nullable `string`), inheriting `Guid?` (defaulting to `null`), `CreatedAt`, `UpdatedAt` and
-`PrevUpdatedAt` from the log-model base, and SHALL carry no persistence attributes, no uniqueness
-declaration and no index declaration of its own.
+The system SHALL model a tag as `Tag : AbstractLogModel, ITenant` carrying `TenantGuid` (`Guid`), `TenantName`
+(nullable `string`), `Name` (non-nullable `string`, defaulting to `string.Empty`), `Color` (nullable `string`) and
+`TagGroup` (nullable `string`), inheriting `Guid?` (defaulting to `null`), `CreatedAt`, `UpdatedAt` and
+`PrevUpdatedAt` from the log-model base. It carries no persistence attributes; its unique `(TenantGuid, Name)` index
+is declared in `TagIndexes`, for the implementing platform to create.
 
 #### Scenario: Freshly constructed tag
 
 - **Given** a caller executes `new Tag()`
 - **When** the instance is inspected before any store or repository has touched it
-- **Then** `Name` is `string.Empty`, `Color` is `null`, `TagGroup` is `null`, `TenantGuid` is
+- **Then** `Name` is `string.Empty`, `Color` is `null`, `TagGroup` is `null`, `TenantName` is `null`, `TenantGuid` is
   `Guid.Empty` and the inherited `Guid` is `null`
 
-#### Scenario: No storage-level uniqueness backstop for tag names
+#### Scenario: The uniqueness backstop is declared for the platform to create
 
-- **Given** `Tag` as declared in `Models/Tag.cs`
-- **When** the type is examined for `[Table]`, `[NamedField]`, `[IndexedField]` or `[CompositeIndex]`
-  attributes
-- **Then** none are present, so nothing at this layer prevents two rows with the same
-  `(TenantGuid, Name)` — de-duplication exists only as the service-level read-then-write in
-  `CreateTagAsync`
+- **Given** `TagIndexes.Declared`
+- **When** its entries are read
+- **Then** `Tag` has one unique index `TagIndexes.TagsByName` over `(TenantGuid, Name)` and `EntityTag` one unique index
+  `TagIndexes.EntityTagsByLink` over `(TenantGuid, EntityType, EntityGuid, TagGuid)`; the layer creates neither — the
+  platform implementing `TagServiceBase` does, so the service's read-then-write checks have a store-level backstop
 
 ### Requirement: Polymorphic junction record keyed by a string discriminator
 
-The system SHALL model the tag-to-entity link as `EntityTag : AbstractLogModel` carrying `TenantGuid`,
-`TagGuid`, `EntityGuid` (both `Guid`) and `EntityType` (non-nullable `string`, defaulting to
-`string.Empty`), so that one junction collection serves all entity types, and SHALL NOT constrain
-`EntityType` to any enumeration, registry or set of known values.
+The system SHALL model the tag-to-entity link as `EntityTag : AbstractLogModel, ITenant` carrying `TenantGuid`,
+`TenantName`, `TagGuid`, `EntityGuid` (both `Guid`) and `EntityType` (non-nullable `string`, defaulting to
+`string.Empty`), so that one junction collection serves all entity types. It SHALL NOT constrain `EntityType` to any
+enumeration, registry or set of known values, but every entity-facing method SHALL refuse a null, blank or longer than
+255 characters `entityType` with `ArgumentException` and store a valid one as given (no trim, no case change);
+`EntityType` declares `[MaxLength(255)]` so the unique link index can be a key on SQL Server and MySQL.
 
 #### Scenario: Two different entity types share the junction
 
@@ -90,6 +93,13 @@ The system SHALL model the tag-to-entity link as `EntityTag : AbstractLogModel` 
 - **When** the call completes
 - **Then** an `EntityTag` with `EntityType = "not-a-real-type"` is created — no validation rejects an
   unknown or misspelled discriminator
+
+#### Scenario: A blank discriminator is refused
+
+- **Given** a caller invoking `AttachTagAsync(" ", entityId, tagId)` (or `GetEntityTagsAsync`, `DetachTagAsync`,
+  `SetEntityTagsAsync`, `AttachTagByNameAsync`, `GetEntityTagsBatchAsync` with a blank type)
+- **When** the call runs
+- **Then** `ArgumentException` is thrown before any hook is called
 
 ### Requirement: Taggable-entity marker declares its own discriminator
 
@@ -113,11 +123,15 @@ the junction record.
 
 ### Requirement: Tag creation trims the name and de-duplicates by name
 
-The system SHALL, in `CreateTagAsync`, first call `FindTagByNameAsync(name.Trim())` and, when a tag is
-found, return that existing tag's DTO **without inserting anything**; only on a miss SHALL it construct
-a `Tag` with `TenantGuid = GetCurrentTenantId()`, `Name = name.Trim()` and `Color` / `TagGroup` assigned
-**verbatim** from the arguments — with none of the null-or-whitespace normalisation `UpdateTagAsync`
-applies to those same two fields — and persist it via `CreateTagInternalAsync`.
+The system SHALL, in `CreateTagAsync`, refuse a null or blank name with `ArgumentException`, then call
+`FindTagByNameAsync(name.Trim())` and, when a tag is found, return that existing tag's DTO **without inserting
+anything**; only on a miss SHALL it construct a `Tag` with `TenantGuid = GetCurrentTenantId()`,
+`TenantName = GetCurrentTenantName()`, `Name = name.Trim()` and `Color` / `TagGroup` with a null-or-whitespace value
+stored as `null`, as `UpdateTagAsync` stores them, and persist it via `CreateTagInternalAsync`. When the store refuses
+the insert with `StoreUniqueViolationException` (a concurrent create of the same name), it SHALL return the tag that
+won, or — when the exact lookup still finds none, a store whose collation ignores case holding the name in another case —
+throw `DuplicateTagNameException`. A name longer than 255 characters (the length `Tag.Name` declares, so its index can
+be a key on SQL Server and MySQL) SHALL be refused with `ArgumentException`.
 
 #### Scenario: Creating a genuinely new tag
 
@@ -131,29 +145,28 @@ applies to those same two fields — and persist it via `CreateTagInternalAsync`
 
 - **Given** a tag `"urgent"` already exists with `Color = "#ff0000"` and `TagGroup = "priority"`
 - **When** a caller invokes `CreateTagAsync("urgent", "#00ff00", "workflow")`
-- **Then** no insert occurs and the DTO of the **pre-existing** tag is returned — the supplied
-  `"#00ff00"` and `"workflow"` are silently discarded and the stored tag is left unchanged
+- **Then** no insert occurs and the DTO of the **pre-existing** tag is returned — an idempotent create: the supplied
+  `"#00ff00"` and `"workflow"` are not applied and the stored tag is left unchanged (documented; colour and group are
+  changed through `UpdateTagAsync`)
 
-#### Scenario: Blank name is accepted
-
-- **Given** any tenant state
-- **When** a caller invokes `CreateTagAsync("   ")`
-- **Then** `FindTagByNameAsync("")` is consulted and, on a miss, a tag with `Name = string.Empty` is
-  created — there is no whitespace or emptiness rejection
-
-#### Scenario: Null name faults
+#### Scenario: Blank or null name is refused
 
 - **Given** any tenant state
-- **When** a caller invokes `CreateTagAsync(null!)`
-- **Then** `name.Trim()` throws `NullReferenceException` before any hook is called
+- **When** a caller invokes `CreateTagAsync("   ")` or `CreateTagAsync(null!)`
+- **Then** `ArgumentException` is thrown before any hook is called
 
-#### Scenario: Blank colour and group are stored as whitespace, not as null
+#### Scenario: Blank colour and group are stored as null
 
 - **Given** no tag named `"x"` exists for the current tenant
 - **When** a caller invokes `CreateTagAsync("x", "  ", "  ")`
-- **Then** the constructed tag carries `Color = "  "` and `TagGroup = "  "` unchanged — the
-  null-or-whitespace-to-`null` mapping exists only on the update path, so the same two arguments produce
-  a blank-but-not-null value through `CreateTagAsync` and `null` through `UpdateTagAsync`
+- **Then** the constructed tag carries `Color = null` and `TagGroup = null`, as `UpdateTagAsync` stores them
+
+#### Scenario: A concurrent create of the same name returns the winner
+
+- **Given** a store enforcing `TagIndexes.TagsByName`, and another request creating `"urgent"` between this call's
+  lookup and its insert
+- **When** the insert is refused with `StoreUniqueViolationException`
+- **Then** the name is looked up again and the other request's tag is returned; nothing is inserted twice
 
 ### Requirement: Tag lookup by id projects to a DTO or null
 
@@ -198,12 +211,15 @@ hook's own order, and SHALL, in `SearchTagsAsync`, pass `query.Trim()` and the c
 - **When** a caller invokes `SearchTagsAsync(null!)`
 - **Then** `query.Trim()` throws `NullReferenceException` before the hook is called
 
-### Requirement: Tag update is a partial patch with asymmetric blank handling
+### Requirement: Tag update is a partial patch; a blank name is refused and a taken name is refused
 
 The system SHALL, in `UpdateTagAsync`, load the tag, then apply only the arguments that are **not
-`null`**: `Name` is set to `name.Trim()`; `Color` and `TagGroup` are each set to `null` when the supplied
-value is null-or-whitespace and to the supplied value otherwise; and SHALL then persist the mutated
-instance via `UpdateTagInternalAsync`.
+`null`**: `Name` is set to `name.Trim()`, refusing a blank name with `ArgumentException` and a name another tag of the
+tenant has with `DuplicateTagNameException` (naming the other tag); `Color` and `TagGroup` are each set to `null` when
+the supplied value is null-or-whitespace and to the supplied value otherwise; and SHALL then persist the mutated
+instance via `UpdateTagInternalAsync`, reporting a `StoreUniqueViolationException` from it (a rename racing another
+to the same name) as `DuplicateTagNameException` — only when the call renamed the tag; any other unique refusal is
+rethrown unchanged.
 
 #### Scenario: Patching only the colour
 
@@ -218,12 +234,18 @@ instance via `UpdateTagInternalAsync`.
 - **Then** both `Color` and `TagGroup` become `null` — a blank string is the clearing idiom, distinct
   from `null` which means "leave alone"
 
-#### Scenario: Blank name is stored rather than rejected or treated as a clear
+#### Scenario: Blank name is refused
 
 - **Given** a tag named `"urgent"`
 - **When** a caller invokes `UpdateTagAsync(tagId, name: "   ")`
-- **Then** `Name` becomes `string.Empty` and is persisted — `Name` receives no null-or-whitespace
-  treatment, so blank behaves differently for `name` than for `color` / `group`
+- **Then** `ArgumentException` is thrown and the tag keeps its name
+
+#### Scenario: Renaming to a name another tag has is refused
+
+- **Given** tags `A` named `"urgent"` and `B` named `"later"` in one tenant
+- **When** a caller invokes `UpdateTagAsync(B, name: "urgent")`
+- **Then** `DuplicateTagNameException` is thrown with `ExistingTagId = A` and `B` is not written; renaming `B` to its
+  own name is allowed
 
 #### Scenario: Updating a tag that does not exist
 
@@ -236,8 +258,9 @@ instance via `UpdateTagInternalAsync`.
 ### Requirement: Tag deletion cascades to links, is idempotent and is not transactional
 
 The system SHALL, in `DeleteTagAsync`, load the tag and return silently when it is absent; when present,
-it SHALL first call `DeleteAllEntityTagsForTagAsync(tagId)` and only then `DeleteTagInternalAsync(tag)`,
-as two independent awaited calls with no surrounding transaction or compensation.
+it SHALL first call `DeleteAllEntityTagsForTagAsync(tagId)` and only then `DeleteTagInternalAsync(tag)` (refusing a tag
+read back without its `Guid` with `InvalidOperationException`), as two independent awaited calls with no surrounding
+transaction or compensation — an order that lets a retry complete a delete that failed part-way.
 
 #### Scenario: Deleting a tag that is attached to entities
 
@@ -252,13 +275,12 @@ as two independent awaited calls with no surrounding transaction or compensation
 - **When** a caller invokes `DeleteTagAsync(tagId)`
 - **Then** the call completes with no exception and neither delete hook is invoked
 
-#### Scenario: Tag delete fails after the links were removed
+#### Scenario: Tag delete fails after the links were removed, and a retry completes it
 
-- **Given** tag `T` is attached to entities and `DeleteTagInternalAsync` throws (for example a store
-  failure)
-- **When** a caller invokes `DeleteTagAsync(T)`
-- **Then** the exception propagates while the entity links have **already** been deleted — the tag
-  survives with all of its attachments lost, and nothing restores them
+- **Given** tag `T` is attached to entities and `DeleteTagInternalAsync` throws once (for example a store failure)
+- **When** a caller invokes `DeleteTagAsync(T)` and then invokes it again
+- **Then** the first call propagates the exception with the links already deleted and the tag still there; the second
+  finds the tag and deletes it — the links lost belonged to a tag the caller was deleting
 
 ### Requirement: Attaching a tag validates it and is idempotent per link
 
@@ -269,7 +291,8 @@ that does not exist SHALL raise `TagNotFoundException` (an `InvalidOperationExce
 `UpdateTagAsync` gives), in both cases before any link is written. It SHALL then read the entity's existing links
 via `GetEntityTagLinksAsync(entityType, entityId)` and return without writing when any link already has the
 given `TagGuid`; otherwise it SHALL create an `EntityTag` stamped with
-`TenantGuid = GetCurrentTenantId()`, `TagGuid`, `EntityGuid` and `EntityType`.
+`TenantGuid = GetCurrentTenantId()`, `TenantName = GetCurrentTenantName()`, `TagGuid`, `EntityGuid` and `EntityType`,
+treating a `StoreUniqueViolationException` from that insert (the link was created concurrently) as already attached.
 
 #### Scenario: Attaching a tag twice
 
@@ -288,14 +311,16 @@ given `TagGuid`; otherwise it SHALL create an `EntityTag` stamped with
 - **Given** two concurrent requests both invoke `AttachTagAsync("Building", B, T)` and both complete
   their `GetEntityTagLinksAsync` read before either writes
 - **When** both proceed past the `links.Any(...)` guard
-- **Then** both create an `EntityTag`, yielding two duplicate links — the check is read-then-write with
-  no lock and no uniqueness constraint behind it
+- **Then** with the platform's unique link index (`TagIndexes.EntityTagsByLink`) in place, the store refuses the
+  second insert and, the link being there on a read back, that attach completes as already attached, leaving one link;
+  a unique refusal with no such link (another index, a duplicate Guid) is rethrown; without the index both inserts
+  succeed — the service's check is read-then-write
 
-### Requirement: Detaching removes at most one link
+### Requirement: Detaching removes every link to the tag
 
-The system SHALL, in `DetachTagAsync`, read the entity's links, select the **first** whose `TagGuid`
-matches via `FirstOrDefault`, and delete only that one via `DeleteEntityTagAsync`; when no link matches
-it SHALL return silently.
+The system SHALL, in `DetachTagAsync`, read the entity's links and delete **every** one whose `TagGuid` matches via
+`DeleteEntityTagAsync` (refusing a link read back without its `Guid` with `InvalidOperationException`, before the
+hook); when no link matches it SHALL return silently.
 
 #### Scenario: Detaching an attached tag
 
@@ -313,8 +338,13 @@ it SHALL return silently.
 
 - **Given** entity `("Building", B)` has **two** links to tag `T` (produced by a concurrent attach)
 - **When** a caller invokes `DetachTagAsync("Building", B, T)`
-- **Then** only the first link is deleted and the entity still reads as tagged with `T`; a second
-  `DetachTagAsync` call is required to fully remove it
+- **Then** both links are deleted and the entity no longer reads as tagged with `T`
+
+#### Scenario: A link read back without its Guid
+
+- **Given** the link hook returns a link to `T` whose `Guid` is `null`
+- **When** a caller invokes `DetachTagAsync("Building", B, T)`
+- **Then** `InvalidOperationException` is thrown and the delete hook is never called with a null key
 
 ### Requirement: Set-entity-tags reconciles to exactly the desired set
 
@@ -323,10 +353,11 @@ desired tag ids as hash sets, and, when any desired id is not yet linked, valida
 change**: one `ListAllTagsAsync` call (foreign rows filtered out) gives the tenant's tag ids, and an id missing
 from it is loaded alone through the ownership assertion, so another tenant's tag raises
 `CrossTenantTagAccessException` and a nonexistent one raises `TagNotFoundException` (`"Tag {id} not
-found."`). Only then SHALL it delete every link whose `TagGuid` is not in the desired set and create one
-`EntityTag` (stamped with a single `GetCurrentTenantId()` reading) for each desired id not present in the
-current set — creating links directly rather than routing through `AttachTagAsync`, and without any
-enclosing transaction.
+found."`). Only then SHALL it create one `EntityTag` for each desired id not present in the current set (as
+`AttachTagAsync` writes a link, a concurrent duplicate being already attached) and **after that** delete every link
+whose `TagGuid` is not in the desired set — adding before removing, so a failure part-way leaves at most both sets,
+never neither — creating links directly rather than routing through `AttachTagAsync`, and without any enclosing
+transaction.
 
 #### Scenario: Replacing a tag set
 
@@ -370,6 +401,12 @@ enclosing transaction.
 - **When** a caller invokes `SetEntityTagsAsync("Building", B, [T1, T3, T9])`
 - **Then** `CrossTenantTagAccessException` (or `TagNotFoundException`) is raised, the link to `T2` is not
   deleted and no link to `T3` or `T9` is created
+
+#### Scenario: A failure part-way keeps the added tags
+
+- **Given** entity `("Building", B)` is linked to `{T1}` and the link delete hook fails
+- **When** a caller invokes `SetEntityTagsAsync("Building", B, [T2])`
+- **Then** the exception propagates after the link to `T2` was created; the entity carries `{T1, T2}`, not `{}`
 
 #### Scenario: Removal only does not list tags
 
@@ -444,8 +481,9 @@ tenant's, so it SHALL link it without loading it again by identity. It SHALL NOT
 ### Requirement: Batch tag loading returns an entry for every requested entity
 
 The system SHALL, in `GetEntityTagsBatchAsync`, return an empty dictionary immediately when `entityIds`
-is empty (issuing no query at all); otherwise it SHALL fetch links via `GetEntityTagLinksBatchAsync`,
-load each **distinct** `TagGuid` once via `GetTagByIdAsync`, group the links by `EntityGuid`, project each
+is empty (issuing no query at all); otherwise it SHALL fetch links via `GetEntityTagLinksBatchAsync`, keep only those
+of the requested `entityType` and for a requested entity id, load each **distinct** `TagGuid` once via
+`GetTagByIdAsync`, group the links by `EntityGuid`, project each
 group's resolvable tags to DTOs, and finally add an empty list for every requested entity id absent from
 the grouping.
 
@@ -474,8 +512,8 @@ the grouping.
 - **Given** a platform implementation whose `GetEntityTagLinksBatchAsync` returns links for entity `B9`
   in addition to the requested `[B1]`
 - **When** the batch is loaded
-- **Then** the returned dictionary contains a `B9` key as well — the base class groups whatever links the
-  hook returned and never intersects the grouping back against `entityIds`
+- **Then** the returned dictionary has only the `B1` key — links for entities that were not requested, or of
+  another entity type, are dropped before grouping
 
 ### Requirement: DTO projection requires a persisted identity
 
@@ -530,7 +568,7 @@ failure mode.
 
 - **Given** `GetCurrentTenantId()` returns tenant `A`
 - **When** a caller invokes `CreateTagAsync("urgent")` and then `AttachTagAsync("Building", B, tagId)`
-- **Then** both the `Tag` and the `EntityTag` handed to the platform hooks carry `TenantGuid = A`
+- **Then** both the `Tag` and the `EntityTag` handed to the platform hooks carry `TenantGuid = A` and `TenantName = GetCurrentTenantName()`
 
 #### Scenario: A cross-tenant read is refused, not returned
 
@@ -588,15 +626,18 @@ failure mode.
   before this check (older data) still raises when that entity's tags are read, because the link survives the
   tenant filter and then resolves a foreign tag by identity
 
-#### Scenario: The models cannot be wrapped by the framework's tenant store wrapper
+#### Scenario: The models can be wrapped by the framework's tenant store wrapper
 
-- **Given** `TenantStoreWrapper<TStore, T>` is constrained `where T : AbstractModel, ITenant`, and
-  `ITenant` declares both `Guid TenantGuid` and `string? TenantName`
-- **When** a platform tries to wrap its `Tag` or `EntityTag` store to obtain that wrapper's automatic
-  tenant read-filtering
-- **Then** it cannot: neither model implements `ITenant` (each declares a bare `TenantGuid` and no
-  `TenantName`), so per-hook filtering still has no framework mechanism to delegate to — which is why the
-  base class re-checks the returned records rather than relying on the wrapper
+- **Given** `TenantStoreWrapper<TStore, T>` is constrained `where T : AbstractModel, ITenant`
+- **When** a platform wraps its `Tag` or `EntityTag` store to obtain that wrapper's automatic tenant read-filtering
+- **Then** it can: both models implement `ITenant` (declared in Birko.Data.Core, so Tagging takes no dependency on
+  Birko.Data.Tenant); the base class still re-checks the returned records whether or not the wrapper is used
+
+#### Scenario: No tenant in scope
+
+- **Given** an implementation of `GetCurrentTenantId`
+- **When** no tenant is in scope
+- **Then** it must throw, as its documented contract says (Symbio's does), so `Guid.Empty` is never stamped as a tenant
 
 ### Requirement: Log-model timestamps are never populated by this layer
 

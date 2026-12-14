@@ -32,6 +32,7 @@
     <!-- Models -->
     <Compile Include="$(MSBuildThisFileDirectory)Models\AbstractLogModel.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Models\AbstractModel.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Models\ITenant.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Models\UtcTimestampsAttribute.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Models\UtcFieldAttribute.cs" />
     <!-- ViewModels -->

@@ -13,7 +13,9 @@ Multi-tenancy support for the Birko data layer. Provides tenant context manageme
 ## Components
 
 ### Models (`Birko.Data.Tenant.Models`)
-- **ITenant** — Interface for tenant-aware entities: `Guid TenantGuid`, `string? TenantName`
+- **ITenant** — Interface for tenant-aware entities: `Guid TenantGuid`, `string? TenantName`. Its file lives in
+  **Birko.Data.Core** since TASK-166 (same namespace, `Birko.Data.Tenant.Models`), so a model project can implement it
+  without this project's ASP.NET Core middleware; every importer of this project imports Data.Core already
 - **ITenantContext** — Interface for current tenant management: `CurrentTenantGuid`, `CurrentTenantName`, `HasTenant`, `SetTenant()`, `ClearTenant()`, `WithTenant()` / `WithTenantAsync()` (scoped execution)
 - **TenantContext** — Default ITenantContext implementation using `AsyncLocal<T>` for thread-safe storage. Supports nested scopes (saves/restores previous tenant)
 - **Tenant** — Static singleton accessor: `Tenant.Current` (ITenantContext), `Tenant.Id`, `Tenant.Name`, `Tenant.IsSet`, `Tenant.Set()`, `Tenant.Clear()`

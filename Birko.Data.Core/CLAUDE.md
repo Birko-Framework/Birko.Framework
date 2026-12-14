@@ -18,6 +18,7 @@ Core data layer foundation for the Birko Framework. Contains base models, view m
 ### Models (`Birko.Data.Models`)
 - **AbstractModel** — Base entity with Guid property, implements `IGuidEntity`, `ICopyable<AbstractModel>`, `ILoadable<IGuidEntity>`
 - **AbstractLogModel** — Extends AbstractModel with CreatedAt/UpdatedAt/PrevUpdatedAt timestamps, implements `ITimestamped`, `ILoadable<ILogEntity>`
+- **ITenant** (namespace `Birko.Data.Tenant.Models`) — `Guid TenantGuid`, `string? TenantName`. Moved here from Birko.Data.Tenant (TASK-166) so a model project such as Birko.Data.Tagging can implement it without that project's ASP.NET Core middleware
 - **UtcFieldAttribute** (`[UtcField]`, property) — declares one `DateTime` property an instant, not a wall clock: on SQL a
   timezone-aware column read back as UTC. Moved here from `Birko.Data.SQL.Attributes` (2026-12-02, the user's decision),
   same name and meaning, so a backend-neutral model can declare one without a SQL dependency; the SQL loader turns it into
