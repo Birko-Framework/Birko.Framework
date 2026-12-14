@@ -102,7 +102,7 @@ app.UseTenantMiddleware(options =>
 {
     options.TenantHeaderName = "X-Tenant-Id";       // default
     options.TenantNameHeaderName = "X-Tenant-Name";  // default
-    options.RequireTenant = true;                     // return 401 if no tenant
+    options.RequireTenant = true;                     // answer 400 if no tenant
     options.TenantQueryStringKey = "tenantId";        // optional
     options.TenantRouteKey = "tenantId";              // optional
     options.CustomTenantResolver = ctx => /* ... */;  // optional custom logic

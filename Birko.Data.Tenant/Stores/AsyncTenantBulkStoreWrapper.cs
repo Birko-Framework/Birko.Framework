@@ -26,7 +26,10 @@ public class AsyncTenantBulkStoreWrapper<TStore, T> : AsyncTenantStoreWrapper<TS
 
     public async Task CreateAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken cancellationToken = default)
     {
-        await _innerStore.CreateAsync(data.Select(item => { SetTenantGuidIfNeeded(item); return item; }), storeDelegate, cancellationToken);
+        // SH-L327 (TASK-185): stamped once, before the inner store sees the batch (see TenantBulkStoreWrapper.Create).
+        var items = data as IReadOnlyCollection<T> ?? data.ToList();
+        foreach (var item in items) SetTenantGuidIfNeeded(item);
+        await _innerStore.CreateAsync(items, storeDelegate, cancellationToken);
     }
 
     public async Task DeleteAsync(IEnumerable<T> data, CancellationToken cancellationToken = default)

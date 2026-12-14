@@ -12,7 +12,8 @@ public sealed class TenantContextAdapter : ITenantContext
 
     public TenantContextAdapter(Birko.Data.Tenant.Models.ITenantContext birkoContext)
     {
-        _birkoContext = birkoContext;
+        // SH-L325 (TASK-185): refused here, not as an NRE on the first tenant read.
+        _birkoContext = birkoContext ?? throw new ArgumentNullException(nameof(birkoContext));
     }
 
     public Guid? CurrentTenantGuid => _birkoContext.CurrentTenantGuid;

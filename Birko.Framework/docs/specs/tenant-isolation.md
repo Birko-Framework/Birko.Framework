@@ -1,7 +1,7 @@
 ---
 area: tenant-isolation
-generated-at: 10c33947936fd642cbdcebc277f9ddd2e721df76
-generated-on: 2026-12-01
+generated-at: 6f385ccaa322b953d1177eedee604ce53fa1b3ef
+generated-on: 2026-12-14
 sources:
   - ../Birko.Data.Sync.Tenant/Models/TenantSyncOptions.cs
   - ../Birko.Data.Sync.Tenant/Models/TenantSyncResult.cs
@@ -263,9 +263,10 @@ on `_mode != TenantIsolationMode.Strict` / `_mode == TenantIsolationMode.Strict`
 ### Requirement: Tenant read predicate composition
 
 The system SHALL compose the tenant predicate through `ModelByTenant<TModel>.Filter()`, which
-returns `BaseFilter && (x => x.TenantGuid == TenantGuid)` via
+returns `BaseFilter && (x => x.TenantGuid == tenant)` via
 `ExpressionParameterReplacer.AndAlso` when `TenantGuid != null`, and returns `BaseFilter` unchanged
-when `TenantGuid == null`.
+when `TenantGuid == null`, where `tenant` is `TenantGuid` read once when `Filter()` runs: reassigning
+`TenantGuid` afterwards does not change a predicate already built.
 
 #### Scenario: Caller filter is conjoined with the tenant predicate
 
@@ -504,7 +505,8 @@ back to `BelongsToCurrentTenant(item)` as a payload-consistency check. With a te
 
 ### Requirement: Create stamps the ambient tenant onto the item
 
-The system SHALL call `SetTenantGuidIfNeeded(item)` before every create, which — when a tenant is
+The system SHALL refuse a null single-item create with `ArgumentNullException`, as every store refuses it, and SHALL
+call `SetTenantGuidIfNeeded(item)` before every create, which — when a tenant is
 set, or when Permissive with no tenant — assigns `item.TenantGuid = CurrentTenantGuid ?? Guid.Empty`
 and `item.TenantName = CurrentTenantName`, overwriting whatever the caller supplied.
 
@@ -532,11 +534,17 @@ and `item.TenantName = CurrentTenantName`, overwriting whatever the caller suppl
 - **When** `Create(item)` is called
 - **Then** `SetTenantGuidIfNeeded` returns early, `item.TenantGuid` remains `u`, and `item.TenantName` is not overwritten
 
-#### Scenario: Bulk create stamps each item lazily during enumeration
+#### Scenario: A null create is refused
+
+- **Given** a wrapper with tenant `t`
+- **When** `Create(null)` / `CreateAsync(null)` is called
+- **Then** `ArgumentNullException` is thrown before anything is stamped, as from an unwrapped store
+
+#### Scenario: Bulk create stamps every item before the inner store sees the batch
 
 - **Given** a bulk wrapper with tenant `t` and a sequence of three items
 - **When** `Create(items)` is called
-- **Then** the inner store receives `data.Select(item => { SetTenantGuidIfNeeded(item); return item; })` — each item is stamped as the inner store enumerates, so a Strict no-tenant refusal surfaces only once the inner store starts enumerating
+- **Then** the sequence is materialized once (`data as IReadOnlyCollection<T> ?? data.ToList()`), every item is stamped, and only then is the collection passed to the inner store, so a Strict no-tenant refusal is thrown before the inner store's create is called
 
 ### Requirement: Bulk collection writes are authorized all-or-nothing over a single materialization
 
@@ -843,27 +851,27 @@ backslashes and control characters in the description, because it reaches a hand
 The system SHALL, when a tenant resolves, call `SetTenant(guid, ResolveTenantName(...))`, store
 the guid in `context.Items[options.TenantContextKey]` (default key `"TenantId"`) and additionally
 publish it via `ResolvedTenant.Publish(context, guid, source)` under the fixed key; when no tenant
-resolves and `RequireTenant` is true, SHALL short-circuit with HTTP `401`, content type
+resolves and `RequireTenant` is true, SHALL short-circuit with HTTP `400`, content type
 `application/json`, and a serialized `{ error = "Tenant Required", message = … }` body; and when
 `RequireTenant` is false SHALL continue the pipeline with no tenant.
 
-#### Scenario: Missing tenant with RequireTenant returns 401
+#### Scenario: Missing tenant with RequireTenant returns 400
 
 - **Given** `RequireTenant = true` and a request with no tenant source
 - **When** the middleware runs
-- **Then** the response status is `401`, the content type is `application/json`, the body is the serialized error object using the injected `ISerializer` (defaulting to `SystemJsonSerializer`), and `_next` is never invoked
+- **Then** the response status is `400`, the content type is `application/json`, the body is the serialized error object using the injected `ISerializer` (defaulting to `SystemJsonSerializer`), and `_next` is never invoked
 
 #### Scenario: Custom required-message is used verbatim
 
 - **Given** `RequireTenant = true` and `TenantRequiredMessage = "Send X-Tenant-Id"`
-- **When** the 401 is written
+- **When** the 400 is written
 - **Then** the `message` field is `"Send X-Tenant-Id"`; with the option null it is `"A valid tenant identifier is required"`
 
 #### Scenario: Tenant name resolution order
 
 - **Given** `TenantNameHeaderName = "X-Tenant-Name"` present on the request and a `CustomTenantNameResolver` also configured
 - **When** the name is resolved
-- **Then** the header value is returned and the custom resolver is not called; with the header absent the custom resolver is called with the context and resolved guid; with neither, the name is null
+- **Then** a non-empty header value is returned and the custom resolver is not called; with the header absent or empty the custom resolver is called with the context and resolved guid; with neither, the name is null
 
 #### Scenario: Missing tenant without RequireTenant proceeds unscoped
 
@@ -993,7 +1001,7 @@ The system SHALL, in `SubdomainTenantResolver`, extract a subdomain from `Reques
 delegate to the caller-supplied `lookupAsync(subdomain, ct)`, returning null without calling the
 lookup when the host is empty, when a configured `baseDomain` is not an `OrdinalIgnoreCase` suffix of
 the form `"." + baseDomain`, when no dot precedes position 1 in base-domain-less mode, or when the
-extracted subdomain is empty.
+extracted subdomain is empty. A null `lookupAsync` SHALL be refused at construction with `ArgumentNullException`.
 
 #### Scenario: Base-domain mode strips the suffix
 
@@ -1067,7 +1075,7 @@ rest of the pipeline in a `try`, and call `ClearTenant()` in the `finally`.
 The system SHALL define a separate `Birko.Security.AspNetCore.ITenantContext` exposing only
 `CurrentTenantGuid`, `CurrentTenantName`, `HasTenant`, `SetTenant` and `ClearTenant`, and SHALL
 implement it in `TenantContextAdapter` by delegating each member to a wrapped
-`Birko.Data.Tenant.Models.ITenantContext`.
+`Birko.Data.Tenant.Models.ITenantContext`, refusing a null one at construction with `ArgumentNullException`.
 
 #### Scenario: Delegation is one-to-one
 
@@ -1219,7 +1227,7 @@ and the marker is absent.
 
 ### Requirement: Published events capture the ambient tenant
 
-The system SHALL, in `TenantEventEnricher.EnrichAsync`, assign
+The system SHALL, in `TenantEventEnricher.EnrichAsync` (whose context parameter is declared `EventContext?`), assign
 `context.TenantGuid = _tenantContext.CurrentTenantGuid` when `context is not null` and
 `_tenantContext.HasTenant`, and otherwise leave `context.TenantGuid` untouched. The constructor
 SHALL throw `ArgumentNullException` for a null tenant context.
@@ -1574,7 +1582,8 @@ The system SHALL, in `TenantSyncQueue`, default its context to `Tenant.Current`,
 `GetQueueKey(string scope)` to return `"{scope}_{CurrentTenantGuid}"` when a tenant is in scope and
 the base key otherwise, and expose an explicit-tenant `EnqueueAsync(scope, tenantGuid, op, ct)` and
 `GetQueueLength(scope, tenantGuid)` that resolve `tenantGuid ?? (HasTenantContext ? CurrentTenantGuid : null)`
-and key via the base two-argument `GetQueueKey`.
+and key via the base two-argument `GetQueueKey`. `CurrentTenantGuid` SHALL be null when no tenant is in scope, never
+`Guid.Empty`.
 
 #### Scenario: Two tenants queue independently for the same scope
 

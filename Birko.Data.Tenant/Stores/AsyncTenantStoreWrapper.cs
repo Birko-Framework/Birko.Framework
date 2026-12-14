@@ -36,6 +36,8 @@ public class AsyncTenantStoreWrapper<TStore, T> : IAsyncStore<T>, IStoreWrapper<
     /// </summary>
     public async Task<Guid> CreateAsync(T item, StoreDataDelegate<T>? processDelegate = null, CancellationToken cancellationToken = default)
     {
+        // SH-L313 (TASK-185): a null item is refused as every store refuses it (TASK-714), not with an NRE in the stamping.
+        ArgumentNullException.ThrowIfNull(item);
         SetTenantGuidIfNeeded(item);
         return await _innerStore.CreateAsync(item, processDelegate, cancellationToken);
     }

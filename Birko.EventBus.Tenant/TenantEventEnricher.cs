@@ -33,7 +33,8 @@ namespace Birko.EventBus.Tenant
         }
 
         /// <inheritdoc />
-        public Task EnrichAsync(IEvent @event, EventContext context, CancellationToken cancellationToken = default)
+        /// <remarks>SH-L324 (TASK-185): a null context is accepted, and the signature now says so.</remarks>
+        public Task EnrichAsync(IEvent @event, EventContext? context, CancellationToken cancellationToken = default)
         {
             if (context is not null && _tenantContext.HasTenant)
             {

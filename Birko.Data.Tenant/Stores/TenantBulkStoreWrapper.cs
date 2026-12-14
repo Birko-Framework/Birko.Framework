@@ -20,7 +20,11 @@ public class TenantBulkStoreWrapper<TStore, T> : TenantStoreWrapper<TStore, T>, 
 
     public void Create(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null)
     {
-        _innerStore.Create(data.Select(item => { SetTenantGuidIfNeeded(item); return item; }), storeDelegate);
+        // SH-L327 (TASK-185): stamped once, before the inner store sees the batch. Lazily, a Strict refusal was thrown from
+        // inside the inner store's enumeration (after it may have opened a batch), and a store enumerating twice stamped twice.
+        var items = data as IReadOnlyCollection<T> ?? data.ToList();
+        foreach (var item in items) SetTenantGuidIfNeeded(item);
+        _innerStore.Create(items, storeDelegate);
     }
 
     public void Delete(IEnumerable<T> data)

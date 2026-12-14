@@ -34,6 +34,8 @@ public class TenantStoreWrapper<TStore, T> : IStore<T>, IStoreWrapper<T>
     /// </summary>
     public Guid Create(T item, StoreDataDelegate<T>? processDelegate = null)
     {
+        // SH-L313 (TASK-185): a null item is refused as every store refuses it (TASK-714), not with an NRE in the stamping.
+        ArgumentNullException.ThrowIfNull(item);
         SetTenantGuidIfNeeded(item);
         return _innerStore.Create(item, processDelegate);
     }

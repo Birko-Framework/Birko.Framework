@@ -73,7 +73,7 @@ namespace Birko.EventBus.Tenant
         }
 
         /// <inheritdoc />
-        public Task RunWithScopeAsync(EventContext context, Func<Task> body, CancellationToken cancellationToken = default)
+        public Task RunWithScopeAsync(EventContext? context, Func<Task> body, CancellationToken cancellationToken = default)
         {
             if (body is null)
             {

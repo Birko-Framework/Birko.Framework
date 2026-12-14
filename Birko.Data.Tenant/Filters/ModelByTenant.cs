@@ -42,9 +42,12 @@ namespace Birko.Data.Tenant.Filters
         /// </remarks>
         public virtual Expression<Func<TModel, bool>>? Filter()
         {
-            if (TenantGuid != null)
+            // SH-L326 (TASK-185): the tenant is captured now, in a local. Closing over the settable property meant
+            // reassigning TenantGuid after Filter() returned changed which tenant a built, not-yet-run predicate matched.
+            var tenant = TenantGuid;
+            if (tenant != null)
             {
-                Expression<Func<TModel, bool>> tenantFilter = (x) => x.TenantGuid == TenantGuid;
+                Expression<Func<TModel, bool>> tenantFilter = (x) => x.TenantGuid == tenant;
                 return ExpressionParameterReplacer.AndAlso(BaseFilter, tenantFilter);
             }
             return BaseFilter;

@@ -29,7 +29,8 @@ public sealed class SubdomainTenantResolver : ITenantResolver
         Func<string, CancellationToken, Task<TenantInfo?>> lookupAsync,
         string? baseDomain = null)
     {
-        _lookupAsync = lookupAsync;
+        // SH-L325 (TASK-185): refused here, not on the first request that resolves a subdomain.
+        _lookupAsync = lookupAsync ?? throw new ArgumentNullException(nameof(lookupAsync));
         _baseDomain = baseDomain?.TrimStart('.');
     }
 

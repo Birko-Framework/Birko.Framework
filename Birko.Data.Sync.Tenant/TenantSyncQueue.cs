@@ -8,7 +8,8 @@ namespace Birko.Data.Sync.Tenant;
 /// </summary>
 public class TenantSyncQueue : SyncQueue
 {
-    private readonly ITenantContext? _tenantContext;
+    // SH-L323 (TASK-185): never null (the ambient context is the fallback), so it is declared so.
+    private readonly ITenantContext _tenantContext;
 
     /// <summary>
     /// Create a new tenant-aware sync queue
@@ -22,12 +23,14 @@ public class TenantSyncQueue : SyncQueue
     /// <summary>
     /// Whether this queue has a tenant context
     /// </summary>
-    protected bool HasTenantContext => _tenantContext?.HasTenant == true;
+    protected bool HasTenantContext => _tenantContext.HasTenant;
 
     /// <summary>
     /// Get the current tenant ID from context
     /// </summary>
-    protected Guid CurrentTenantGuid => _tenantContext?.CurrentTenantGuid ?? Guid.Empty;
+    /// <remarks>SH-L323 (TASK-185): null when there is no tenant; it was <c>Guid.Empty</c>, a key a caller reading it without
+    /// <see cref="HasTenantContext"/> would have queued under.</remarks>
+    protected Guid? CurrentTenantGuid => _tenantContext.CurrentTenantGuid;
 
     /// <summary>
     /// Get the effective tenant ID (from parameter or context)

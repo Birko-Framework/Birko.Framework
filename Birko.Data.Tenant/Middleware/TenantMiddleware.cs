@@ -106,8 +106,9 @@ public class TenantMiddleware
 
         if (_options.RequireTenant)
         {
-            // Tenant is required but not found - return 401
-            context.Response.StatusCode = (int)HttpStatusCode.Unauthorized;
+            // SH-L316 (TASK-185, the user's decision): a required tenant that is missing is a 400. The request is
+            // malformed, not unauthenticated: 401 means "authenticate" (rule 65) and was sent with no WWW-Authenticate.
+            context.Response.StatusCode = (int)HttpStatusCode.BadRequest;
             context.Response.ContentType = "application/json";
 
             var error = new
@@ -198,7 +199,10 @@ public class TenantMiddleware
         // Check header for tenant name
         if (!string.IsNullOrEmpty(_options.TenantNameHeaderName))
         {
-            if (context.Request.Headers.TryGetValue(_options.TenantNameHeaderName, out var headerValue))
+            // SH-L317 (TASK-185): an empty header is no name, so the custom resolver still runs. Returning it as soon as
+            // the header was present let a client suppress server-side name resolution by sending the header empty.
+            if (context.Request.Headers.TryGetValue(_options.TenantNameHeaderName, out var headerValue)
+                && !string.IsNullOrEmpty(headerValue.FirstOrDefault()))
             {
                 return headerValue.FirstOrDefault();
             }
@@ -240,7 +244,7 @@ public class TenantMiddlewareOptions
     public string? TenantRouteKey { get; set; }
 
     /// <summary>
-    /// Whether a tenant is required (returns 401 if not found)
+    /// Whether a tenant is required (answers 400 if not found; TASK-185)
     /// </summary>
     public bool RequireTenant { get; set; } = false;
 

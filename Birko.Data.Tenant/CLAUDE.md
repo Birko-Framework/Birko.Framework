@@ -46,7 +46,7 @@ All wrappers implement `IStoreWrapper<T>` for accessing the inner store.
   - `TenantNameHeaderName` (default: `"X-Tenant-Name"`)
   - `TenantQueryStringKey` — Optional query string resolution
   - `TenantRouteKey` — Optional route parameter resolution
-  - `RequireTenant` — Return 401 if no tenant found (default: false)
+  - `RequireTenant` — Answer 400 if no tenant found (TASK-185; was 401) (default: false)
   - `CustomTenantResolver` — `Func<HttpContext, Guid?>` delegate
   - `CustomTenantNameResolver` — `Func<HttpContext, Guid, string?>` delegate
 - **TenantMiddlewareExtensions** — `UseTenantMiddleware()` extension for IApplicationBuilder
