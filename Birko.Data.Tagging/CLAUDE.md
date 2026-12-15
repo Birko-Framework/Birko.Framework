@@ -14,7 +14,9 @@ Entity tagging system with tenant-scoped tags, polymorphic entity-tag junction, 
 - **EntityTag** — Junction entity (`ITenant`) linking Tag to any entity via EntityType string discriminator + EntityGuid
 - **TagIndexes** — the two unique indexes the invariants rest on, `(TenantGuid, Name)` on Tag and
   `(TenantGuid, EntityType, EntityGuid, TagGuid)` on EntityTag (TASK-166). Tagging has no stores: the platform
-  implementing `TagServiceBase` creates them. A store refusing a duplicate (`StoreUniqueViolationException`) is read as
+  implementing `TagServiceBase` creates them. `Name` and `EntityType` are `[MaxLength(255)]`, so every SQL provider
+  declares them `VARCHAR(255)` (`NVARCHAR` on SQL Server); an existing `TEXT` / unbounded column must be narrowed
+  (PostgreSQL: `ALTER TABLE "Tags" ALTER COLUMN "Name" TYPE varchar(255)`) after checking no value is longer. A store refusing a duplicate (`StoreUniqueViolationException`) is read as
   the duplicate it is: a racing create returns the winner, a racing attach is already attached.
 
 ### Services

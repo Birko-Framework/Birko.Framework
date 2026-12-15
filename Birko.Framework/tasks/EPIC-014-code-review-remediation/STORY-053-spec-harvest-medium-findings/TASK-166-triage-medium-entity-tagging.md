@@ -139,8 +139,11 @@ coordinate with Symbio); moving `ITenant` to Data.Core rather than adding Taggin
 Tagging and created by the consumer. Tagging now depends on Birko.Data.Patterns (for `IndexDefinition`), which pulls in
 Data.Stores, Data.Repositories and Birko.Rules; every real importer already imports them.
 
-Flagged, not fixed: Symbio must add `TenantName` to its Tags and EntityTags tables, bound `Name` and `EntityType` to
-255 on SQL Server / MySQL, and create the two unique indexes (after removing any duplicates) before taking this
+Flagged, not fixed: Symbio must add `TenantName` to its Tags and EntityTags tables, narrow `Name` and `EntityType` to
+255 on every SQL provider — `[MaxLength(255)]` makes PostgreSQL declare `VARCHAR(255)` (PostgreSQLConnector's string
+branch, where the column was `TEXT`) as SQL Server and MySQL declare theirs, so a deployed PostgreSQL database drifts too
+(corrected 2026-12-15 after Symbio asked; the first note named only SQL Server / MySQL) — checking first that no value is
+longer than 255, and create the two unique indexes (after removing any duplicates) before taking this
 framework change — told to Symbio. Also found while measuring:
 two Symbio entities share the tag entity type "Site" (Building's and Presentation's), so its "tags used by entity type"
 query mixes them — Symbio's to fix, told.
