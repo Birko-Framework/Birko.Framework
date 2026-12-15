@@ -3213,11 +3213,15 @@ The request is always `secrets?api-version=7.4` with `path` applied only as a cl
 
 `../Birko.Serialization/Xml/SystemXmlSerializer.cs:31`  ·  _restates a first-pass finding_
 
+**Verdict: CONFIRMED-NARROWER, documented** (TASK-167, measured on net10.0). `SystemXmlSerializer.cs:31` does keep the hardening only in the `??` fallback, but `new XmlReaderSettings()` is already `DtdProcessing.Prohibit` with a null resolver on .NET and refuses a DTD, so the indent-only example stays safe; only settings that ask for `DtdProcessing.Parse` or set a resolver turn DTD processing on, which is the caller's explicit choice. No caller passes reader settings (Framework, Consumers). The class remarks say so; test `Default_caller_reader_settings_still_refuse_a_DTD` (a pin).
+
 `DtdProcessing = Prohibit` and `XmlResolver = null` exist only inside the `readerSettings ?? new XmlReaderSettings{…}` fallback. Any caller who supplies reader settings — including the common `new SystemXmlSerializer(new XmlWriterSettings{Indent=true}, new XmlReaderSettings())` when they only wanted indented output — gets DTD-capable defaults with the default resolver on all four read paths (lines 68, 77, 109, 118, 147, 155, 189, 199), re-enabling external-entity resolution and billion-laughs expansion on untrusted XML. Nothing re-applies it and nothing warns.
 
 #### SH-M262 — MessagePack default pairs a contractless resolver with the trusted-data profile
 
 `../Birko.Serialization.MessagePack/MessagePackBinarySerializer.cs:23`  ·  _restates a first-pass finding_
+
+**Verdict: CONFIRMED, fixed** (TASK-167). The default options carry the untrusted-data profile (depth limit, collision-resistant comparers), falling back to the default comparer for a key type MessagePack has no hardened comparer for, which plain `UntrustedData` refuses (found at the merge gate); passed options still replace the default whole, now documented. Red on HEAD.
 
 `_options = MessagePackSerializerOptions.Standard.WithResolver(ContractlessStandardResolver.Instance)`; there is no `.WithSecurity(MessagePackSecurity.UntrustedData)` in the file. Standard is the trusted profile (no hash-collision mitigation, no depth limit) and contractless binds arbitrary incoming maps to members by name. Every read member (50, 57, 76, 82, 105, 111, 134, 140) uses it, and this is the intended queue/job payload codec, i.e. it is fed externally produced bytes. Supplying `options` to add security also discards the resolver choice.
 
@@ -3225,11 +3229,15 @@ The request is always `secrets?api-version=7.4` with `path` applied only as a cl
 
 `../Birko.Serialization.Newtonsoft/NewtonsoftJsonSerializer.cs:87`  ·  _restates a first-pass finding_
 
+**Verdict: CONFIRMED, fixed** (TASK-167). Stream writes use a no-BOM strict UTF-8 (`SerializerSupport.Utf8`); the byte path skips a BOM. Red on HEAD.
+
 Stream writes (87, 98, 131, 144) use `new StreamWriter(stream, Encoding.UTF8, 1024, leaveOpen:true)`; static `Encoding.UTF8` emits `EF BB BF` at position 0. `SerializeToBytes` (60) uses `Encoding.UTF8.GetBytes` (no preamble) and `DeserializeFromBytes` (72, 79) uses `Encoding.UTF8.GetString`, which does not strip a BOM. Bytes captured from `Serialize(stream, v)` then passed to `DeserializeFromBytes<T>` yield a leading U+FEFF and a parse failure, while `Deserialize<T>(stream)` accepts them (`detectEncodingFromByteOrderMarks: true`).
 
 #### SH-M264 — YamlDotNet has the identical BOM asymmetry between its stream and byte paths
 
 `../Birko.Serialization.Yaml/YamlDotNetSerializer.cs:97`  ·  _restates a first-pass finding_
+
+**Verdict: CONFIRMED, fixed with SH-M263** (TASK-167), same mechanism. Red on HEAD.
 
 `Serialize(Stream,…)` (97) and `Serialize<T>(Stream,…)` (106) write through `new StreamWriter(stream, Encoding.UTF8, bufferSize:1024, leaveOpen:true)` → BOM at position 0, while `SerializeToBytes` (70, 76) uses `Encoding.UTF8.GetBytes` and `DeserializeFromBytes` (82, 89) uses `Encoding.UTF8.GetString` with no BOM strip. A document round-tripped stream→bytes carries U+FEFF into the parser. Same species as the Newtonsoft defect, fixable the same way (`new UTF8Encoding(false)`, as SystemXmlSerializer already does).
 
@@ -3237,11 +3245,15 @@ Stream writes (87, 98, 131, 144) use `new StreamWriter(stream, Encoding.UTF8, 10
 
 `../Birko.Serialization.Newtonsoft/NewtonsoftJsonSerializer.cs:41`
 
+**Verdict: CONFIRMED, waived by decision and documented** (TASK-167; the user's decision 2026-12-15, after the merge gate). The five-way divergence held. "Write the real object" was built first, and four review passes found it changed what callers relied on: converters and polymorphism owned by `T`, LINQ sequences passed as `IEnumerable`, lazy-loading proxies, metadata cost, and a base-typed reference used to limit output (a derived `PasswordHash` would leave). The user chose to keep writing as `T` in System.Text.Json and MessagePack (as before); Newtonsoft and YAML write the runtime type because their libraries do, and `ISerializer` and the spec now say so. Pinned by `A_derived_object_passed_as_its_base_is_written_as_documented`.
+
 `Serialize<TBase>(derived)` resolves five ways. STJ (SystemJsonSerializer.cs:43) and MessagePack (:69) serialize the declared type, silently dropping members declared only on the runtime type; XML (:55 `new XmlSerializer(typeof(T))`) throws for an unregistered derived instance; Newtonsoft (:41, whose only matching overload takes `object?`) and YAML (:51 `Serialize(value!)`) emit the derived shape. Overload resolution always prefers `Serialize<T>` over `Serialize(object)`, so this is the path consumers hit: persisting a base-typed reference loses fields under two impls, throws under a third.
 
 #### SH-M266 — An empty payload deserializes five different ways, three of them silently
 
 `../Birko.Serialization.Newtonsoft/NewtonsoftJsonSerializer.cs:54`
+
+**Verdict: CONFIRMED, fixed** (TASK-167; the user's decision). Newtonsoft and YAML refuse an empty or whitespace payload with `InvalidDataException` on every read path; Protobuf keeps reading empty bytes as a default object, since they are a valid message. Red on HEAD.
 
 `Deserialize<T>("")` / `DeserializeFromBytes<T>(Array.Empty<byte>())` guard only for null (51-55, 76-81), so an empty payload reaches the library. `JsonConvert.DeserializeObject<T>` returns null for empty/whitespace input, so the caller gets `default(T)` and cannot tell an empty payload from a JSON `null` from a truncated read. STJ (SystemJsonSerializer.cs:56, 81) throws JsonException, MessagePack (:57, :82) throws, and Protobuf (ProtobufBinarySerializer.cs:83) returns a fully default-constructed non-null instance. One member, five outcomes.
 
@@ -3249,11 +3261,15 @@ Stream writes (87, 98, 131, 144) use `new StreamWriter(stream, Encoding.UTF8, 10
 
 `../Birko.Serialization.Yaml/YamlDotNetSerializer.cs:82`
 
+**Verdict: CONFIRMED, fixed** (TASK-167). Byte reads decode with a throwing UTF-8 decoder (`DecoderFallbackException`). Red on HEAD.
+
 `DeserializeFromBytes` (82, 89) decodes with `Encoding.UTF8.GetString(data)`, whose default decoder fallback is replacement, not throw. A payload from a non-UTF-8 producer, or one truncated mid multi-byte sequence, decodes without error into text containing U+FFFD and deserializes 'successfully' with corrupted string values — no exception anywhere. Identical at NewtonsoftJsonSerializer.cs:72 and :79. STJ instead hands raw bytes to System.Text.Json (SystemJsonSerializer.cs:75, 81), which rejects invalid UTF-8.
 
 #### SH-M268 — No implementation can serialize a null graph although every read returns T?
 
 `../Birko.Serialization/Core/ISerializer.cs:32`
+
+**Verdict: CONFIRMED, fixed** (TASK-167; the user's decision after measuring). STJ, Newtonsoft, YAML, MessagePack and XML's generic overloads write a null graph in their null form (`null`, `--- `, `C0`, `xsi:nil`), all read back as null; Protobuf keeps `ArgumentNullException`, because its 0 bytes read back as an object, and so do XML's untyped overloads, because an untyped null has no element name. Five tests that pinned the refusal were inverted. Red on HEAD.
 
 Every write member of all six impls opens with `ArgumentNullException.ThrowIfNull(value)` (SystemJsonSerializer.cs:42, SystemXmlSerializer.cs:54, MessagePackBinarySerializer.cs:40, ProtobufBinarySerializer.cs:32, YamlDotNetSerializer.cs:50; Newtonsoft's byte members inherit it by delegation). So `Serialize<Payload?>(null)` throws instead of emitting the format's null literal, while every read member is declared `T?`/`object?` and can read a null back. A legitimately null queue/job/workflow payload is unrepresentable and no member or option expresses it, forcing callers to invent a sentinel.
 
@@ -3261,11 +3277,15 @@ Every write member of all six impls opens with `ArgumentNullException.ThrowIfNul
 
 `../Birko.Serialization/Xml/SystemXmlSerializer.cs:159`
 
+**Verdict: CONFIRMED, fixed** (TASK-167; the user's decision). Every async member throws a null argument at the call and returns a cancelled or faulted Task for a cancelled token or a failure (`SerializerSupport.Run`/`Start`). Red on HEAD.
+
 SystemXmlSerializer (all four, 159-201), ProtobufBinarySerializer (all four, 113-146), YamlDotNetSerializer (all four, 128-158) and MessagePack's SerializeAsync/SerializeAsync<T> (116, 123) are plain Task-returning, so ArgumentNullException/OperationCanceledException are raised at the call site; STJ (all four), Newtonsoft (all four) and MessagePack's two DeserializeAsync are `async`, so the same misuse arrives as a faulted Task. `var t = s.SerializeAsync(...); try { await t; } catch {}` catches it for half the impls and crashes outside the try for the rest.
 
 #### SH-M270 — JsonWriterOptions govern exactly one SystemJsonSerializer overload; indentation diverges
 
 `../Birko.Serialization/Json/SystemJsonSerializer.cs:95`  ·  _restates a first-pass finding_
+
+**Verdict: CONFIRMED, fixed** (TASK-167; the user's decision). Writer options, when given, are folded into a write copy of the serializer options, so they govern every write and the stream writes still stream. Red on HEAD.
 
 `_writerOptions` is read only by `Serialize<T>(Stream,T)` (95, `new Utf8JsonWriter(stream,_writerOptions)`); every other member formats from `_options`. `new SystemJsonSerializer(new JsonSerializerOptions{WriteIndented=true})` (writerOptions omitted → Indented=false) makes `Serialize(value)`, `SerializeToBytes(value)` and `Serialize(stream,(object)value)` indent while `Serialize<T>(stream,value)` stays compact — and conversely `new SystemJsonSerializer(null, new JsonWriterOptions{Indented=true})` affects only that one member. The two objects are never reconciled.
 
@@ -3273,11 +3293,15 @@ SystemXmlSerializer (all four, 159-201), ProtobufBinarySerializer (all four, 113
 
 `../Birko.Serialization.Newtonsoft/NewtonsoftJsonSerializer.cs:23`  ·  _restates a first-pass finding_
 
+**Verdict: CONFIRMED, fixed** (TASK-167; the user's decision). Newtonsoft's default is `NullValueHandling.Include`. Only Birko.Sandbox uses Newtonsoft. Red on HEAD.
+
 The default `_settings` (20-25) adds `NullValueHandling.Ignore` on top of camelCase, dropping null-valued properties; SystemJsonSerializer's default (19-23) sets only camelCase + `WriteIndented=false` and emits `"description":null`. Both report `SerializationFormat.Json` and `application/json` (28-30 vs 30-32), so a component persisting with one and reading with the other — the substitution the shared Format enum invites — sees an asymmetric wire format, and a Newtonsoft round-trip cannot distinguish absent from explicit null.
 
 #### SH-M272 — Protobuf untyped writes pass no runtime type while the read path names the Type
 
 `../Birko.Serialization.Protobuf/ProtobufBinarySerializer.cs:26`  ·  _restates a first-pass finding_
+
+**Verdict: CONFIRMED-NARROWER, fixed** (TASK-167). The untyped writes named no type, but protobuf-net 3 resolves an `object` argument by its runtime type, so the round-trip worked; every write now goes through `Serializer.NonGeneric` explicitly, as the other serializers name the runtime type. The test passes either way (a pin).
 
 All four untyped reads call `Serializer.Deserialize(type, stream)` with the caller's Type (44, 76, 104, 139), but all four untyped writes call `Serializer.Serialize(stream, value)` with `value` declared `object` and no type argument (26, 59, 90, 118), so protobuf-net's generic parameter binds to System.Object rather than `value.GetType()`. Every other impl passes `value.GetType()` here. The shared project declares no PackageReference (CLAUDE.md defers it to the consumer), so the same code can round-trip on one consumer and throw on another major version.
 
@@ -3285,11 +3309,15 @@ All four untyped reads call `Serializer.Deserialize(type, stream)` with the call
 
 `../Birko.Serialization.MessagePack/MessagePackBinarySerializer.cs:27`
 
+**Verdict: CONFIRMED, fixed** (TASK-167; the user's decision after measuring the cost). New `ISerializer.StringContentType`, defaulting to `ContentType` so no implementer breaks; MessagePack and Protobuf answer `…+base64`, and `JsonMessageSerializer`, whose bodies are strings, sends it as the header. Red on HEAD.
+
 `Serialize`/`Serialize<T>` return `Convert.ToBase64String(bytes)` (35, 42; ProtobufBinarySerializer.cs:27, 35), yet `ContentType` is the constant `application/x-msgpack` / `application/x-protobuf` (27; Protobuf 18) with no per-member variant. The README documents `serializer.ContentType` as the HTTP header value, so `new StringContent(s.Serialize(v), Encoding.UTF8, s.ContentType)` ships base64 ASCII labelled as raw binary msgpack; a receiver decoding by content type fails, and the mismatch is invisible to the sender.
 
 #### SH-M274 — Newtonsoft DeserializeAsync skips the up-front token check its SerializeAsync added
 
 `../Birko.Serialization.Newtonsoft/NewtonsoftJsonSerializer.cs:158`  ·  _restates a first-pass finding_
+
+**Verdict: CONFIRMED, fixed** (TASK-167). `DeserializeAsync` reads on the caller's thread with no `Task.Run`, the token observed first, as the other sync-wrapped serializers. Red on HEAD.
 
 `SerializeAsync`/`SerializeAsync<T>` call `ThrowIfCancellationRequested()` with an explicit CR-L361 comment (130, 143); both DeserializeAsync overloads omit it and wrap the read in `Task.Run(() => serializer.Deserialize(...), cancellationToken)` (158, 167). With a pre-cancelled token the readers are still built and the caller sees TaskCanceledException where every other impl raises OperationCanceledException; a token cancelled after the delegate starts cannot interrupt the read. It is also the only member that moves work to a pool thread.
 

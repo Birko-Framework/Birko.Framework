@@ -14,6 +14,18 @@ namespace Birko.Serialization.Xml
     /// <remarks>
     /// Types must be public with a parameterless constructor. Use [XmlRoot], [XmlElement],
     /// [XmlAttribute], [XmlIgnore] attributes to control the XML shape.
+    /// <para>Reading prohibits a DTD and resolves nothing external. Without reader settings that is set here; with
+    /// them, they are used as given — <c>new XmlReaderSettings()</c> already prohibits a DTD with no resolver on .NET,
+    /// so only settings that ask for <c>DtdProcessing.Parse</c> or set a resolver turn DTD processing on (SH-M261,
+    /// measured at TASK-167).</para>
+    /// <para><c>Serialize&lt;T&gt;</c> writes as <c>T</c> (SH-M265): a derived type <c>T</c> declares with
+    /// <c>[XmlInclude]</c> is written whole, as <c>xsi:type</c>, and reads back as <c>T</c>; one it does not declare is
+    /// refused by <see cref="XmlSerializer"/> — never written with members missing. Writing as the runtime type would
+    /// instead produce a root element reading as <c>T</c> refuses.</para>
+    /// <para>A null graph is written by the generic overloads as an <c>xsi:nil</c> element named for <c>T</c>, and reads
+    /// back as null (SH-M268). The untyped overloads refuse one with <see cref="ArgumentNullException"/>: XML names its
+    /// root element after the type, and a null has none — the <c>anyType</c> element it would produce reads back only as
+    /// <see cref="object"/> (TASK-167's merge gate).</para>
     /// </remarks>
     public class SystemXmlSerializer : ISerializer
     {
@@ -39,10 +51,9 @@ namespace Birko.Serialization.Xml
 
         public SerializationFormat Format => SerializationFormat.Xml;
 
-        public string Serialize(object value)
+        public string Serialize(object? value)
         {
-            ArgumentNullException.ThrowIfNull(value);
-            var serializer = new XmlSerializer(value.GetType());
+            var serializer = new XmlSerializer(UntypedType(value));
             using var stringWriter = new EncodedStringWriter(_writerSettings.Encoding);
             using var xmlWriter = XmlWriter.Create(stringWriter, _writerSettings);
             serializer.Serialize(xmlWriter, value);
@@ -51,7 +62,6 @@ namespace Birko.Serialization.Xml
 
         public string Serialize<T>(T value)
         {
-            ArgumentNullException.ThrowIfNull(value);
             var serializer = new XmlSerializer(typeof(T));
             using var stringWriter = new EncodedStringWriter(_writerSettings.Encoding);
             using var xmlWriter = XmlWriter.Create(stringWriter, _writerSettings);
@@ -78,10 +88,9 @@ namespace Birko.Serialization.Xml
             return (T?)serializer.Deserialize(xmlReader);
         }
 
-        public byte[] SerializeToBytes(object value)
+        public byte[] SerializeToBytes(object? value)
         {
-            ArgumentNullException.ThrowIfNull(value);
-            var serializer = new XmlSerializer(value.GetType());
+            var serializer = new XmlSerializer(UntypedType(value));
             using var stream = new MemoryStream();
             using var xmlWriter = XmlWriter.Create(stream, _writerSettings);
             serializer.Serialize(xmlWriter, value);
@@ -91,7 +100,6 @@ namespace Birko.Serialization.Xml
 
         public byte[] SerializeToBytes<T>(T value)
         {
-            ArgumentNullException.ThrowIfNull(value);
             var serializer = new XmlSerializer(typeof(T));
             using var stream = new MemoryStream();
             using var xmlWriter = XmlWriter.Create(stream, _writerSettings);
@@ -119,11 +127,10 @@ namespace Birko.Serialization.Xml
             return (T?)serializer.Deserialize(xmlReader);
         }
 
-        public void Serialize(Stream stream, object value)
+        public void Serialize(Stream stream, object? value)
         {
             ArgumentNullException.ThrowIfNull(stream);
-            ArgumentNullException.ThrowIfNull(value);
-            var serializer = new XmlSerializer(value.GetType());
+            var serializer = new XmlSerializer(UntypedType(value));
             using var xmlWriter = XmlWriter.Create(stream, _writerSettings);
             serializer.Serialize(xmlWriter, value);
             xmlWriter.Flush();
@@ -132,7 +139,6 @@ namespace Birko.Serialization.Xml
         public void Serialize<T>(Stream stream, T value)
         {
             ArgumentNullException.ThrowIfNull(stream);
-            ArgumentNullException.ThrowIfNull(value);
             var serializer = new XmlSerializer(typeof(T));
             using var xmlWriter = XmlWriter.Create(stream, _writerSettings);
             serializer.Serialize(xmlWriter, value);
@@ -156,49 +162,39 @@ namespace Birko.Serialization.Xml
             return (T?)serializer.Deserialize(xmlReader);
         }
 
-        public Task SerializeAsync(Stream stream, object value, CancellationToken cancellationToken = default)
+        public Task SerializeAsync(Stream stream, object? value, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(stream);
-            ArgumentNullException.ThrowIfNull(value);
-            cancellationToken.ThrowIfCancellationRequested(); // CR-M243: XmlSerializer has no async API; gate the token
-            var serializer = new XmlSerializer(value.GetType());
-            using var xmlWriter = XmlWriter.Create(stream, _writerSettings);
-            serializer.Serialize(xmlWriter, value);
-            xmlWriter.Flush();
-            return Task.CompletedTask;
+            ArgumentNullException.ThrowIfNull(value); // an untyped null has no element name (see the class remarks)
+            // CR-M243: XmlSerializer has no async API, so this runs synchronously; SH-M269: a cancelled token and a
+            // failure arrive in the returned Task.
+            return SerializerSupport.Run(() => Serialize(stream, value), cancellationToken);
         }
 
         public Task SerializeAsync<T>(Stream stream, T value, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(stream);
-            ArgumentNullException.ThrowIfNull(value);
-            cancellationToken.ThrowIfCancellationRequested(); // CR-M243
-            var serializer = new XmlSerializer(typeof(T));
-            using var xmlWriter = XmlWriter.Create(stream, _writerSettings);
-            serializer.Serialize(xmlWriter, value);
-            xmlWriter.Flush();
-            return Task.CompletedTask;
+            return SerializerSupport.Run(() => Serialize(stream, value), cancellationToken); // CR-M243, SH-M269
         }
 
         public Task<object?> DeserializeAsync(Stream stream, Type type, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(stream);
             ArgumentNullException.ThrowIfNull(type);
-            cancellationToken.ThrowIfCancellationRequested(); // CR-M243
-            var serializer = new XmlSerializer(type);
-            using var xmlReader = XmlReader.Create(stream, _readerSettings);
-            var result = serializer.Deserialize(xmlReader);
-            return Task.FromResult(result);
+            return SerializerSupport.Run(() => Deserialize(stream, type), cancellationToken); // CR-M243, SH-M269
         }
 
         public Task<T?> DeserializeAsync<T>(Stream stream, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(stream);
-            cancellationToken.ThrowIfCancellationRequested(); // CR-M243
-            var serializer = new XmlSerializer(typeof(T));
-            using var xmlReader = XmlReader.Create(stream, _readerSettings);
-            var result = (T?)serializer.Deserialize(xmlReader);
-            return Task.FromResult(result);
+            return SerializerSupport.Run(() => Deserialize<T>(stream), cancellationToken); // CR-M243, SH-M269
+        }
+
+        /// <summary>The untyped overloads' type: the value's own. A null is refused (see the class remarks).</summary>
+        private static Type UntypedType(object? value)
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            return value.GetType();
         }
 
         /// <summary>

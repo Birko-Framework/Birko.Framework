@@ -17,7 +17,10 @@ Protocol Buffers binary serialization implementation of `ISerializer` for the Bi
 ### ProtobufBinarySerializer.cs
 - `ProtobufBinarySerializer` — protobuf-net implementation of `ISerializer`
   - Types must use [ProtoContract] / [ProtoMember] attributes
-  - String serialization: Base64-encodes the binary output
+  - String serialization: Base64-encodes the binary output; `StringContentType` = `application/x-protobuf+base64`
+  - Untyped writes go by the object's own type (`Serializer.NonGeneric`); generic writes stay `Serializer.Serialize<T>`;
+    a null graph is refused (protobuf has no null form);
+    empty bytes read as a default object (TASK-167)
   - Byte serialization: Native protobuf binary format
 
 ## Dependencies

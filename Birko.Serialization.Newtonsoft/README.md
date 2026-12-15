@@ -5,7 +5,7 @@ Newtonsoft.Json implementation of `ISerializer` for the Birko Framework.
 ## Features
 
 - Implements `Birko.Serialization.ISerializer` using Newtonsoft.Json
-- Configurable `JsonSerializerSettings` (defaults to camelCase, null-ignored, non-indented)
+- Configurable `JsonSerializerSettings` (defaults to camelCase, nulls written, non-indented)
 - Useful for interop with APIs or libraries requiring Newtonsoft-specific features
 
 ## Dependencies

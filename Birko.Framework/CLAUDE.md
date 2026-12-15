@@ -296,6 +296,13 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### The six serializers answer null, empty, encoding and async alike (2026-12-15)
+[[TASK-167]], the medium `serialization` findings (the user's decisions). A null graph is written in its format's null
+form (Protobuf refuses); text is UTF-8 without a BOM, read strictly; Newtonsoft and
+YAML refuse an empty payload (a 0-byte JSON store file fails to load with them, as with the default System.Text.Json);
+Newtonsoft writes nulls; async members throw only a null argument at the call. MessagePack defaults to `UntrustedData`
+(nesting capped at 500) except for custom-key collections; new `ISerializer.StringContentType` (`…+base64`) is the
+message-queue header.
 ### Tags are ITenant with unique indexes; ITenant moved to Birko.Data.Core (2026-12-14)
 [[TASK-166]], the medium `entity-tagging` findings (the user's decisions). `Tag` / `EntityTag` implement `ITenant`
 (new `TenantName` column: an existing table needs it added), and `TagIndexes` declares the unique (TenantGuid, Name) and

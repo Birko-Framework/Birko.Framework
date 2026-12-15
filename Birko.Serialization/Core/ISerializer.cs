@@ -9,12 +9,36 @@ namespace Birko.Serialization
     /// Unified serialization interface for the Birko Framework.
     /// Supports string, byte array, and stream serialization with typed and untyped overloads.
     /// </summary>
+    /// <remarks>
+    /// The contract every implementation keeps (TASK-167, the user's decisions):
+    /// <list type="bullet">
+    /// <item>A null graph is written in the format's null form and reads back as null (JSON <c>null</c>, YAML
+    /// <c>--- </c>, MessagePack nil, XML <c>xsi:nil</c>). Protobuf has no null form — its zero bytes read back as an
+    /// empty object — so it refuses one with <see cref="ArgumentNullException"/>.</item>
+    /// <item><c>Serialize&lt;T&gt;</c> writes as <c>T</c> in System.Text.Json, MessagePack, Protobuf and XML, so a base-typed
+    /// reference limits what is written (a derived object's extra members are not); Newtonsoft and YAML write the
+    /// object's runtime type, because their libraries do (SH-M265, the user's decision).</item>
+    /// <item>Text formats write UTF-8 with no byte-order mark, skip one on reading, and refuse bytes that are not
+    /// UTF-8. An empty or whitespace text payload is refused (Protobuf excepted: empty bytes are a valid message).</item>
+    /// <item>An async member throws a null argument at the call; a cancelled token and every failure of the work arrive
+    /// in the returned Task. Where the library has no async API (XML, YAML, Protobuf, Newtonsoft's reads) the work runs
+    /// synchronously on the caller's thread and the Task is already complete when it returns, so reading a slow stream
+    /// blocks the caller; a UI thread should offload it (<c>Task.Run</c>).</item>
+    /// </list>
+    /// </remarks>
     public interface ISerializer
     {
         /// <summary>
         /// The content type this serializer produces (e.g., "application/json", "application/x-msgpack", "application/x-protobuf").
         /// </summary>
         string ContentType { get; }
+
+        /// <summary>
+        /// The content type of what the <b>string</b> overloads produce. The same as <see cref="ContentType"/> for a text
+        /// format; a binary format's string overloads return base64 text, and answer its own type with <c>+base64</c>
+        /// (SH-M273: sending that text labelled as raw binary misled any receiver decoding by content type).
+        /// </summary>
+        string StringContentType => ContentType;
 
         /// <summary>
         /// The serialization format identifier.
@@ -24,7 +48,7 @@ namespace Birko.Serialization
         /// <summary>
         /// Serializes the value to a string.
         /// </summary>
-        string Serialize(object value);
+        string Serialize(object? value);
 
         /// <summary>
         /// Serializes the typed value to a string.
@@ -44,7 +68,7 @@ namespace Birko.Serialization
         /// <summary>
         /// Serializes the value to a byte array.
         /// </summary>
-        byte[] SerializeToBytes(object value);
+        byte[] SerializeToBytes(object? value);
 
         /// <summary>
         /// Serializes the typed value to a byte array.
@@ -64,7 +88,7 @@ namespace Birko.Serialization
         /// <summary>
         /// Serializes the value to a stream.
         /// </summary>
-        void Serialize(Stream stream, object value);
+        void Serialize(Stream stream, object? value);
 
         /// <summary>
         /// Serializes the typed value to a stream.
@@ -84,7 +108,7 @@ namespace Birko.Serialization
         /// <summary>
         /// Serializes the value to a stream asynchronously.
         /// </summary>
-        Task SerializeAsync(Stream stream, object value, CancellationToken cancellationToken = default);
+        Task SerializeAsync(Stream stream, object? value, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Serializes the typed value to a stream asynchronously.

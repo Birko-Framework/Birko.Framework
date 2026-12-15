@@ -17,24 +17,39 @@ Unified serialization abstraction for the Birko Framework. Provides a common `IS
 ### Core/ISerializer.cs
 - `ISerializer` — Main serialization interface
   - `ContentType` — MIME type (e.g., "application/json")
+  - `StringContentType` — MIME type of the string overloads' output; defaults to `ContentType`, `…+base64` for the binary
+    formats (TASK-167; the message-queue adapter sends it, because its bodies are strings)
   - `Format` — `SerializationFormat` enum value
   - `Serialize(object)` / `Serialize<T>(T)` — String serialization
   - `Deserialize(string, Type)` / `Deserialize<T>(string)` — String deserialization
   - `SerializeToBytes(object)` / `SerializeToBytes<T>(T)` — Byte array serialization
   - `DeserializeFromBytes(byte[], Type)` / `DeserializeFromBytes<T>(byte[])` — Byte array deserialization
+  - The contract every implementation keeps since TASK-167 (the user's decisions), documented on the interface: a null
+    graph is written in the format's null form and reads back as null (Protobuf refuses one); `Serialize<T>` writes the
+    object's own type unless `T` declares the format's polymorphism; text is UTF-8 without a BOM, read strictly; an empty
+    text payload is refused; an async member throws a null argument at the call and reports the rest in its Task
+
+### Core/SerializerSupport.cs
+- `SerializerSupport` (internal) — the strict no-BOM UTF-8 encoding, BOM-skipping decode, empty-payload refusal and the
+  async-shape helpers the six implementations share
 
 ### Core/SerializationFormat.cs
 - `SerializationFormat` — Enum: `Json`, `MessagePack`, `Protobuf`, `Xml`, `Yaml`
 
 ### Json/SystemJsonSerializer.cs
 - `SystemJsonSerializer` — System.Text.Json implementation of `ISerializer`
-  - Accepts optional `JsonSerializerOptions` (defaults: camelCase, non-indented)
-  - Uses `JsonSerializer.SerializeToUtf8Bytes` for efficient byte serialization
+  - Accepts optional `JsonSerializerOptions` (defaults: camelCase, non-indented) and `JsonWriterOptions`
+  - Writer options, when given, are folded into a write copy of the serializer options (indent, encoder, indent
+    character/size, new line, max depth), so they govern every write and the stream writes still stream (TASK-167,
+    SH-M270)
 
 ### Xml/SystemXmlSerializer.cs
 - `SystemXmlSerializer` — System.Xml.Serialization implementation of `ISerializer`
   - Accepts optional `XmlWriterSettings` and `XmlReaderSettings`
-  - Defaults: no indentation, UTF-8 without BOM, DTD processing prohibited
+  - Defaults: no indentation, UTF-8 without BOM, DTD processing prohibited. Caller reader settings are used as given;
+    .NET's own `new XmlReaderSettings()` already prohibits a DTD (measured at TASK-167)
+  - `Serialize<T>` writes as `T`: a derived type `T` declares with `[XmlInclude]` is written whole. A null is written by
+    the generic overloads as `xsi:nil`; the untyped overloads refuse one (no type to name the element)
   - Types must be public with parameterless constructor; use [XmlRoot], [XmlElement], etc.
 
 ## Dependencies

@@ -29,7 +29,9 @@ namespace Birko.MessageQueue.Serialization
             _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
         }
 
-        public string ContentType => _serializer.ContentType;
+        // SH-M273 (TASK-167): message bodies are strings, so the header is what the string overloads produce -- base64
+        // for a binary format, never labelled as raw binary.
+        public string ContentType => _serializer.StringContentType;
 
         public string Serialize(object payload)
         {

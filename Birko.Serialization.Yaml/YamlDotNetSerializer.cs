@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using YamlDotNet.Serialization;
@@ -39,123 +38,99 @@ namespace Birko.Serialization.Yaml
 
         public SerializationFormat Format => SerializationFormat.Yaml;
 
-        public string Serialize(object value)
-        {
-            ArgumentNullException.ThrowIfNull(value);
-            return _yamlSerializer.Serialize(value, value.GetType());
-        }
+        public string Serialize(object? value) => _yamlSerializer.Serialize(value, value?.GetType() ?? typeof(object));
 
-        public string Serialize<T>(T value)
-        {
-            ArgumentNullException.ThrowIfNull(value);
-            return _yamlSerializer.Serialize(value!);
-        }
+        // SH-M265: YAML writes the object's own type; SH-M268: a null graph is the empty document "--- ", read back as null.
+        public string Serialize<T>(T value) => _yamlSerializer.Serialize(value, value?.GetType() ?? typeof(T));
 
         public object? Deserialize(string data, Type type)
         {
             ArgumentNullException.ThrowIfNull(data);
             ArgumentNullException.ThrowIfNull(type);
-            return _yamlDeserializer.Deserialize(data, type);
+            return _yamlDeserializer.Deserialize(SerializerSupport.RequireDocument(data, "YAML"), type);
         }
 
         public T? Deserialize<T>(string data)
         {
             ArgumentNullException.ThrowIfNull(data);
-            return _yamlDeserializer.Deserialize<T>(data);
+            return _yamlDeserializer.Deserialize<T>(SerializerSupport.RequireDocument(data, "YAML"));
         }
 
-        public byte[] SerializeToBytes(object value)
-        {
-            var yaml = Serialize(value);
-            return Encoding.UTF8.GetBytes(yaml);
-        }
+        public byte[] SerializeToBytes(object? value) => SerializerSupport.Utf8.GetBytes(Serialize(value));
 
-        public byte[] SerializeToBytes<T>(T value)
-        {
-            var yaml = Serialize<T>(value);
-            return Encoding.UTF8.GetBytes(yaml);
-        }
+        public byte[] SerializeToBytes<T>(T value) => SerializerSupport.Utf8.GetBytes(Serialize(value));
 
+        // SH-M264/M267: the byte path skips a byte-order mark and refuses bytes that are not UTF-8.
         public object? DeserializeFromBytes(byte[] data, Type type)
         {
             ArgumentNullException.ThrowIfNull(data);
-            var yaml = Encoding.UTF8.GetString(data);
-            return Deserialize(yaml, type);
+            return Deserialize(SerializerSupport.DecodeUtf8(data), type);
         }
 
         public T? DeserializeFromBytes<T>(byte[] data)
         {
             ArgumentNullException.ThrowIfNull(data);
-            var yaml = Encoding.UTF8.GetString(data);
-            return Deserialize<T>(yaml);
+            return Deserialize<T>(SerializerSupport.DecodeUtf8(data));
         }
 
-        public void Serialize(Stream stream, object value)
+        // SH-M264: stream writes carry no byte-order mark, so a stream capture reads back through the byte path.
+        public void Serialize(Stream stream, object? value)
         {
             ArgumentNullException.ThrowIfNull(stream);
-            ArgumentNullException.ThrowIfNull(value);
-            using var writer = new StreamWriter(stream, Encoding.UTF8, bufferSize: 1024, leaveOpen: true);
-            _yamlSerializer.Serialize(writer, value, value.GetType());
+            using var writer = SerializerSupport.Writer(stream);
+            _yamlSerializer.Serialize(writer, value, value?.GetType() ?? typeof(object));
             writer.Flush();
         }
 
         public void Serialize<T>(Stream stream, T value)
         {
             ArgumentNullException.ThrowIfNull(stream);
-            ArgumentNullException.ThrowIfNull(value);
-            using var writer = new StreamWriter(stream, Encoding.UTF8, bufferSize: 1024, leaveOpen: true);
-            _yamlSerializer.Serialize(writer, value!);
+            using var writer = SerializerSupport.Writer(stream);
+            _yamlSerializer.Serialize(writer, value, value?.GetType() ?? typeof(T));
             writer.Flush();
         }
 
+        // SH-M266: the stream is read as text first, so an empty one is refused like an empty string.
         public object? Deserialize(Stream stream, Type type)
         {
             ArgumentNullException.ThrowIfNull(stream);
             ArgumentNullException.ThrowIfNull(type);
-            using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
-            return _yamlDeserializer.Deserialize(reader, type);
+            using var reader = SerializerSupport.Reader(stream);
+            return Deserialize(reader.ReadToEnd(), type);
         }
 
         public T? Deserialize<T>(Stream stream)
         {
             ArgumentNullException.ThrowIfNull(stream);
-            using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
-            return _yamlDeserializer.Deserialize<T>(reader);
+            using var reader = SerializerSupport.Reader(stream);
+            return Deserialize<T>(reader.ReadToEnd());
         }
 
-        // CR-L365: YamlDotNet has no async API, so these are sync-wrapped. Observe the token up front so a
-        // pre-cancelled token surfaces OperationCanceledException before doing the (synchronous) work.
-        public Task SerializeAsync(Stream stream, object value, CancellationToken cancellationToken = default)
+        // CR-L365: YamlDotNet has no async API, so these run synchronously. SH-M269: a cancelled token and a failure
+        // arrive in the returned Task; a null argument is thrown at the call.
+        public Task SerializeAsync(Stream stream, object? value, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(stream);
-            ArgumentNullException.ThrowIfNull(value);
-            cancellationToken.ThrowIfCancellationRequested();
-            Serialize(stream, value);
-            return Task.CompletedTask;
+            return SerializerSupport.Run(() => Serialize(stream, value), cancellationToken);
         }
 
         public Task SerializeAsync<T>(Stream stream, T value, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(stream);
-            ArgumentNullException.ThrowIfNull(value);
-            cancellationToken.ThrowIfCancellationRequested();
-            Serialize<T>(stream, value);
-            return Task.CompletedTask;
+            return SerializerSupport.Run(() => Serialize(stream, value), cancellationToken);
         }
 
         public Task<object?> DeserializeAsync(Stream stream, Type type, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(stream);
             ArgumentNullException.ThrowIfNull(type);
-            cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult(Deserialize(stream, type));
+            return SerializerSupport.Run(() => Deserialize(stream, type), cancellationToken);
         }
 
         public Task<T?> DeserializeAsync<T>(Stream stream, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(stream);
-            cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult(Deserialize<T>(stream));
+            return SerializerSupport.Run(() => Deserialize<T>(stream), cancellationToken);
         }
     }
 }

@@ -92,21 +92,21 @@ public class XmlLoadFlagAndAtomicSaveTests : IDisposable
             if (++_calls == _throwOnCall) throw new InvalidOperationException("boom");
             return _inner.SerializeAsync(stream, value, cancellationToken);
         }
-        public Task SerializeAsync(Stream stream, object value, CancellationToken cancellationToken = default)
+        public Task SerializeAsync(Stream stream, object? value, CancellationToken cancellationToken = default)
             => _inner.SerializeAsync(stream, value, cancellationToken);
 
         // Everything else delegates straight through.
         public string ContentType => _inner.ContentType;
         public SerializationFormat Format => _inner.Format;
-        public string Serialize(object value) => _inner.Serialize(value);
+        public string Serialize(object? value) => _inner.Serialize(value);
         public string Serialize<T>(T value) => _inner.Serialize(value);
         public object? Deserialize(string data, Type type) => _inner.Deserialize(data, type);
         public T? Deserialize<T>(string data) => _inner.Deserialize<T>(data);
-        public byte[] SerializeToBytes(object value) => _inner.SerializeToBytes(value);
+        public byte[] SerializeToBytes(object? value) => _inner.SerializeToBytes(value);
         public byte[] SerializeToBytes<T>(T value) => _inner.SerializeToBytes(value);
         public object? DeserializeFromBytes(byte[] data, Type type) => _inner.DeserializeFromBytes(data, type);
         public T? DeserializeFromBytes<T>(byte[] data) => _inner.DeserializeFromBytes<T>(data);
-        public void Serialize(Stream stream, object value) => _inner.Serialize(stream, value);
+        public void Serialize(Stream stream, object? value) => _inner.Serialize(stream, value);
         public void Serialize<T>(Stream stream, T value) => _inner.Serialize(stream, value);
         public object? Deserialize(Stream stream, Type type) => _inner.Deserialize(stream, type);
         public T? Deserialize<T>(Stream stream) => _inner.Deserialize<T>(stream);

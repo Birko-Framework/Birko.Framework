@@ -16,8 +16,11 @@ MessagePack binary serialization implementation of `ISerializer` for the Birko F
 
 ### MessagePackBinarySerializer.cs
 - `MessagePackBinarySerializer` — MessagePack implementation of `ISerializer`
-  - Default: ContractlessStandardResolver (no [MessagePackObject] attributes needed)
-  - String serialization: Base64-encodes the binary output
+  - Default: ContractlessStandardResolver (no [MessagePackObject] attributes needed) with
+    the untrusted-data security profile (TASK-167): nesting capped at 500 levels (unlimited before) and collision-resistant comparers, falling back to the
+    default comparer for a key type MessagePack has none for — such a collection has **no hash-flood protection**; pass
+    options with `MessagePackSecurity.UntrustedData` to refuse those key types. Passed options replace the default whole
+  - String serialization: Base64-encodes the binary output; `StringContentType` = `application/x-msgpack+base64`
   - Byte serialization: Native MessagePack binary format
   - Configurable via `MessagePackSerializerOptions`
 

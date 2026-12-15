@@ -5,7 +5,8 @@ Protocol Buffers binary serialization implementation of `ISerializer` for the Bi
 ## Features
 
 - Efficient binary format for strongly-typed data transfer
-- String serialization uses Base64 encoding of the binary payload
+- String serialization uses Base64 encoding of the binary payload; send it with `StringContentType`
+  (`application/x-protobuf+base64`), not `ContentType`
 - Types require `[ProtoContract]` / `[ProtoMember]` attributes
 
 ## Dependencies

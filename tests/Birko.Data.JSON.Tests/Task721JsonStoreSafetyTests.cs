@@ -122,17 +122,17 @@ public class Task721JsonStoreSafetyTests : IDisposable
         public bool Fail { get; set; }
         private void Check() { if (Fail) throw new InvalidOperationException("boom"); }
 
-        public void Serialize(Stream stream, object value) { Check(); _inner.Serialize(stream, value); }
+        public void Serialize(Stream stream, object? value) { Check(); _inner.Serialize(stream, value); }
         public void Serialize<T>(Stream stream, T value) { Check(); _inner.Serialize(stream, value); }
-        public Task SerializeAsync(Stream stream, object value, CancellationToken ct = default) { Check(); return _inner.SerializeAsync(stream, value, ct); }
+        public Task SerializeAsync(Stream stream, object? value, CancellationToken ct = default) { Check(); return _inner.SerializeAsync(stream, value, ct); }
         public Task SerializeAsync<T>(Stream stream, T value, CancellationToken ct = default) { Check(); return _inner.SerializeAsync(stream, value, ct); }
         public string ContentType => _inner.ContentType;
         public SerializationFormat Format => _inner.Format;
-        public string Serialize(object value) => _inner.Serialize(value);
+        public string Serialize(object? value) => _inner.Serialize(value);
         public string Serialize<T>(T value) => _inner.Serialize(value);
         public object? Deserialize(string data, Type type) => _inner.Deserialize(data, type);
         public T? Deserialize<T>(string data) => _inner.Deserialize<T>(data);
-        public byte[] SerializeToBytes(object value) => _inner.SerializeToBytes(value);
+        public byte[] SerializeToBytes(object? value) => _inner.SerializeToBytes(value);
         public byte[] SerializeToBytes<T>(T value) => _inner.SerializeToBytes(value);
         public object? DeserializeFromBytes(byte[] data, Type type) => _inner.DeserializeFromBytes(data, type);
         public T? DeserializeFromBytes<T>(byte[] data) => _inner.DeserializeFromBytes<T>(data);

@@ -17,7 +17,8 @@ Newtonsoft.Json implementation of `ISerializer` for the Birko Framework.
 ### NewtonsoftJsonSerializer.cs
 - `NewtonsoftJsonSerializer` — Newtonsoft.Json implementation of `ISerializer`
   - Accepts optional `JsonSerializerSettings`
-  - Defaults: CamelCasePropertyNamesContractResolver, NullValueHandling.Ignore, Formatting.None
+  - Defaults: CamelCasePropertyNamesContractResolver, NullValueHandling.Include (as System.Text.Json; it was Ignore before
+    TASK-167), Formatting.None
   - Byte serialization via UTF-8 encoding of JSON strings
 
 ## Dependencies

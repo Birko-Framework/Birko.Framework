@@ -60,10 +60,11 @@ namespace Birko.Serialization.Tests.Newtonsoft
         }
 
         [Fact]
-        public void Serialize_NullValue_ThrowsArgumentNullException()
+        public void Serialize_NullValue_WritesTheFormatsNullAndReadsItBack()
         {
-            var act = () => _serializer.Serialize((object)null!);
-            act.Should().Throw<ArgumentNullException>();
+            // SH-M268 (TASK-167, the user's decision): inverted from the ArgumentNullException this used to pin.
+            var written = _serializer.Serialize((object?)null);
+            _serializer.Deserialize(written, typeof(object)).Should().BeNull();
         }
 
         [Fact]

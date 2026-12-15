@@ -6,7 +6,10 @@ MessagePack binary serialization implementation of `ISerializer` for the Birko F
 
 - Compact binary format for high-performance scenarios
 - Default: ContractlessStandardResolver (no attributes required)
-- String serialization uses Base64 encoding of the binary payload
+- String serialization uses Base64 encoding of the binary payload; send it with `StringContentType`
+  (`application/x-msgpack+base64`), not `ContentType`
+- Defaults to the untrusted-data security profile; a dictionary keyed by your own type still reads, but without
+  hash-flood protection (pass `MessagePackSecurity.UntrustedData` to refuse such keys)
 - Configurable `MessagePackSerializerOptions`
 
 ## Dependencies

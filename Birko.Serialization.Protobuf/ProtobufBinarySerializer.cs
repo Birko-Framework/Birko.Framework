@@ -17,57 +17,47 @@ namespace Birko.Serialization.Protobuf
     {
         public string ContentType => "application/x-protobuf";
 
+        /// <summary>SH-M273: the string overloads return base64 text, not raw protobuf.</summary>
+        public string StringContentType => "application/x-protobuf+base64";
+
         public SerializationFormat Format => SerializationFormat.Protobuf;
 
-        public string Serialize(object value)
-        {
-            ArgumentNullException.ThrowIfNull(value);
-            using var stream = new MemoryStream();
-            Serializer.Serialize(stream, value);
-            return Convert.ToBase64String(stream.ToArray());
-        }
+        // SH-M268: protobuf has no null form — zero bytes read back as an empty object — so a null graph is refused.
+        // SH-M272: the untyped writes go by the object's own type (Serializer.NonGeneric), never by System.Object. The
+        // generic writes stay protobuf-net's Serialize<T>, which already writes a [ProtoInclude] subtype whole (SH-M265)
+        // and keeps a collection T a collection.
+        public string Serialize(object? value) => Convert.ToBase64String(SerializeToBytes(value));
 
-        public string Serialize<T>(T value)
-        {
-            ArgumentNullException.ThrowIfNull(value);
-            using var stream = new MemoryStream();
-            Serializer.Serialize(stream, value);
-            return Convert.ToBase64String(stream.ToArray());
-        }
+        public string Serialize<T>(T value) => Convert.ToBase64String(SerializeToBytes(value));
 
         public object? Deserialize(string data, Type type)
         {
             ArgumentNullException.ThrowIfNull(data);
             ArgumentNullException.ThrowIfNull(type);
-            var bytes = Convert.FromBase64String(data);
-            using var stream = new MemoryStream(bytes);
-            return Serializer.Deserialize(type, stream);
+            return DeserializeFromBytes(Convert.FromBase64String(data), type);
         }
 
         public T? Deserialize<T>(string data)
         {
             ArgumentNullException.ThrowIfNull(data);
-            var bytes = Convert.FromBase64String(data);
-            using var stream = new MemoryStream(bytes);
-            return Serializer.Deserialize<T>(stream);
+            return DeserializeFromBytes<T>(Convert.FromBase64String(data));
         }
 
-        public byte[] SerializeToBytes(object value)
+        public byte[] SerializeToBytes(object? value)
         {
-            ArgumentNullException.ThrowIfNull(value);
             using var stream = new MemoryStream();
-            Serializer.Serialize(stream, value);
+            Serialize(stream, value);
             return stream.ToArray();
         }
 
         public byte[] SerializeToBytes<T>(T value)
         {
-            ArgumentNullException.ThrowIfNull(value);
             using var stream = new MemoryStream();
-            Serializer.Serialize(stream, value);
+            Serialize(stream, value);
             return stream.ToArray();
         }
 
+        // SH-M266: empty bytes are a valid protobuf message (every field default), so they read as a default object.
         public object? DeserializeFromBytes(byte[] data, Type type)
         {
             ArgumentNullException.ThrowIfNull(data);
@@ -83,11 +73,11 @@ namespace Birko.Serialization.Protobuf
             return Serializer.Deserialize<T>(stream);
         }
 
-        public void Serialize(Stream stream, object value)
+        public void Serialize(Stream stream, object? value)
         {
             ArgumentNullException.ThrowIfNull(stream);
             ArgumentNullException.ThrowIfNull(value);
-            Serializer.Serialize(stream, value);
+            Serializer.NonGeneric.Serialize(stream, value);
         }
 
         public void Serialize<T>(Stream stream, T value)
@@ -110,40 +100,33 @@ namespace Birko.Serialization.Protobuf
             return Serializer.Deserialize<T>(stream);
         }
 
-        public Task SerializeAsync(Stream stream, object value, CancellationToken cancellationToken = default)
+        // CR-M245 / CR-L363: protobuf-net has no async API, so these run synchronously, without Task.Run. SH-M269: a
+        // null argument (the graph included) is thrown at the call; a cancelled token and a failure arrive in the Task.
+        public Task SerializeAsync(Stream stream, object? value, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(stream);
             ArgumentNullException.ThrowIfNull(value);
-            cancellationToken.ThrowIfCancellationRequested(); // CR-M245: observe the token (DeserializeAsync already does)
-            Serializer.Serialize(stream, value);
-            return Task.CompletedTask;
+            return SerializerSupport.Run(() => Serialize(stream, value), cancellationToken);
         }
 
         public Task SerializeAsync<T>(Stream stream, T value, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(stream);
             ArgumentNullException.ThrowIfNull(value);
-            cancellationToken.ThrowIfCancellationRequested(); // CR-M245
-            Serializer.Serialize(stream, value);
-            return Task.CompletedTask;
+            return SerializerSupport.Run(() => Serialize(stream, value), cancellationToken);
         }
 
         public Task<object?> DeserializeAsync(Stream stream, Type type, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(stream);
             ArgumentNullException.ThrowIfNull(type);
-            // CR-L363: protobuf-net has no native async API. Deserialize synchronously and complete a Task
-            // (observing the token up front) rather than offloading pure CPU work to a thread-pool thread via
-            // Task.Run — matches the SerializeAsync shape above.
-            cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult<object?>(Serializer.Deserialize(type, stream));
+            return SerializerSupport.Run(() => Deserialize(stream, type), cancellationToken);
         }
 
         public Task<T?> DeserializeAsync<T>(Stream stream, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(stream);
-            cancellationToken.ThrowIfCancellationRequested(); // CR-L363
-            return Task.FromResult<T?>(Serializer.Deserialize<T>(stream));
+            return SerializerSupport.Run(() => Deserialize<T>(stream), cancellationToken);
         }
     }
 }

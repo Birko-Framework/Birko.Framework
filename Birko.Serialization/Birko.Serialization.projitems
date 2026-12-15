@@ -12,6 +12,7 @@
     <!-- Core -->
     <Compile Include="$(MSBuildThisFileDirectory)Core\ISerializer.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Core\SerializationFormat.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Core\SerializerSupport.cs" />
     <!-- Json -->
     <Compile Include="$(MSBuildThisFileDirectory)Json\SystemJsonSerializer.cs" />
     <!-- Xml -->
