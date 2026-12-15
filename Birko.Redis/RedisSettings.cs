@@ -165,9 +165,17 @@ namespace Birko.Redis
         #region ISettings Implementation
 
         /// <inheritdoc />
+        /// <remarks>
+        /// SH-M288 (TASK-164): the key prefix and a raw connection string redefine the target, so they are part of the
+        /// identity. The raw string is included as a hash: it carries the password, and an id is not a secret.
+        /// </remarks>
         public override string GetId()
         {
-            return string.Format("{0}:{1}", base.GetId(), Database);
+            var raw = string.IsNullOrEmpty(RawConnectionString)
+                ? string.Empty
+                : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                    System.Text.Encoding.UTF8.GetBytes(RawConnectionString)), 0, 8);
+            return string.Format("{0}:{1}:{2}:{3}", base.GetId(), Database, KeyPrefix, raw);
         }
 
         #endregion
@@ -189,11 +197,17 @@ namespace Birko.Redis
             }
         }
 
+        /// <remarks>SH-M275 (TASK-164): a source that is not a RedisSettings still gives its base fields, as every other
+        /// settings override does; it used to give nothing, leaving the target at localhost:6379.</remarks>
         public override void LoadFrom(Settings data)
         {
             if (data is RedisSettings redisData)
             {
                 LoadFrom(redisData);
+            }
+            else
+            {
+                base.LoadFrom(data);
             }
         }
 

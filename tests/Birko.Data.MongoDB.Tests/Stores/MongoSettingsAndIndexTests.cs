@@ -58,6 +58,8 @@ public class MongoSettingsAndIndexTests
     [Fact]
     public void GetConnectionString_omits_credentials_when_only_username_set()
     {
+        // TASK-164: kept. A user name alone would be a password credential with no password (SH-M281's second half,
+        // refuted); a password-less mechanism goes in RawConnectionString.
         var settings = new Settings { Location = "localhost", Port = 27017, UserName = "svc" };
 
         settings.GetConnectionString().Should().NotContain("@");
@@ -93,7 +95,8 @@ public class MongoSettingsAndIndexTests
     {
         var settings = new Settings { Location = "loc", Port = 27017, Name = "db", UserName = "u" };
 
-        settings.GetId().Should().Be("loc:27017:db:u");
+        // TASK-164 (SH-M287): the auth database, replica set and TLS follow.
+        settings.GetId().Should().Be($"loc:27017:db:u:admin::{settings.UseSecure}:");
     }
 
     [Theory]

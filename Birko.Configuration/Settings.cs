@@ -77,6 +77,11 @@ namespace Birko.Configuration
         /// Loads settings from another Settings instance.
         /// </summary>
         /// <param name="data">The settings to load from.</param>
+        /// <remarks>
+        /// A copy, not a merge: the target takes the source's values, null and empty included, so loading from a settings
+        /// object whose Location or Name were never set clears them. That is the contract every override relies on, and how
+        /// a caller clears a value (SH-M283, refuted at TASK-164 by the user's decision).
+        /// </remarks>
         public virtual void LoadFrom(Settings data)
         {
             if (data != null)

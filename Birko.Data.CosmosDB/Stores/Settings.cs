@@ -95,7 +95,9 @@ namespace Birko.Data.CosmosDB.Stores
 
         public override string GetId()
         {
-            return $"{Location}:{Name}:{UserName}";
+            // SH-M286 (TASK-164): the partition key path addresses every document (an empty one is "/id"), and the
+            // connection mode, bulk execution and request timeout shape the client, so they are part of the identity.
+            return $"{Location}:{Name}:{UserName}:{EffectivePartitionKeyPath}:{ConnectionMode}:{AllowBulkExecution}:{RequestTimeout.Ticks}";
         }
 
         public void LoadFrom(Settings data)

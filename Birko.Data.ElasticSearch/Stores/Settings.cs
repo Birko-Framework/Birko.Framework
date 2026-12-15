@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Birko.Data.ElasticSearch.Stores
 {
@@ -27,6 +28,32 @@ namespace Birko.Data.ElasticSearch.Stores
         {
             ArgumentNullException.ThrowIfNull(type);
             return ElasticSearchStoreHelper.ResolveIndexName(this, type);
+        }
+
+        /// <remarks>
+        /// SH-M285 (TASK-164): the per-type index mapping decides which index a store reads and writes, so it is part of
+        /// the identity. StoreLocator compares only simple values, not this collection, so without it two mappings on one
+        /// cluster shared a cached store and one of them wrote into the other's indices.
+        /// </remarks>
+        public override string GetId()
+        {
+            if (IndexSettings is null) return base.GetId();
+            var mapping = string.Join(",", IndexSettings
+                .Where(i => i is not null)
+                .Select(i => $"{i.TypeName}={i.Name}/{i.MaxResultWindow}/{i.MaxTermsCount}")
+                .OrderBy(x => x, StringComparer.Ordinal));
+            return $"{base.GetId()}:{mapping}";
+        }
+
+        /// <remarks>SH-M278 (TASK-164): the index mapping is copied with the rest; a copy used to keep only Location and
+        /// Name, and every type then fell back to its own name as the index.</remarks>
+        public override void LoadFrom(Birko.Configuration.Settings data)
+        {
+            base.LoadFrom(data);
+            if (data is Settings elasticData)
+            {
+                IndexSettings = elasticData.IndexSettings;
+            }
         }
 
         #endregion

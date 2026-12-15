@@ -75,6 +75,20 @@ namespace Birko.Data.SQL.TimescaleDB.Stores
             }
         }
 
+        /// <remarks>SH-M276 (TASK-164): the override a base-typed copy reaches. Without it the copy went to
+        /// SqlSettings and dropped TimeColumn and ChunkTimeInterval, which the hypertable is created from.</remarks>
+        public override void LoadFrom(Birko.Configuration.Settings data)
+        {
+            if (data is TimescaleDBSettings timescaleData)
+            {
+                LoadFrom(timescaleData);
+            }
+            else
+            {
+                base.LoadFrom(data);
+            }
+        }
+
         #endregion
     }
 }

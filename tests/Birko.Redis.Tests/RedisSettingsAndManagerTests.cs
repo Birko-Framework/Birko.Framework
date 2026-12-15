@@ -53,7 +53,8 @@ public class RedisSettingsAndManagerTests
     [Fact]
     public void GetId_IncludesDatabase()
     {
-        new RedisSettings("h", 6379, database: 5).GetId().Should().EndWith(":5");
+        // TASK-164 (SH-M288): the key prefix and a raw connection string hash follow the database.
+        new RedisSettings("h", 6379, database: 5).GetId().Should().Be("h:::6379:5::");
     }
 
     [Fact]

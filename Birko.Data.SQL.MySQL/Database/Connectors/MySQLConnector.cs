@@ -237,14 +237,16 @@ namespace Birko.Data.SQL.Connectors
             if (settings is RemoteSettings remoteSettings)
             {
                 // TASK-653: the same producer as MySqlSettings. This path interpolated the credentials raw, and it is the
-                // one a host registering plain RemoteSettings runs. No timeout, as before.
+                // one a host registering plain RemoteSettings runs. A SqlSettings keeps its connection timeout (TASK-164,
+                // SH-M289's MySQL half).
+                var sql = remoteSettings as Birko.Data.SQL.Stores.SqlSettings;
                 return new MySqlConnection(Birko.Data.SQL.MySQL.Stores.MySqlSettings.ComposeConnectionString(
                     remoteSettings.Location,
                     remoteSettings.Port > 0 ? remoteSettings.Port : 3306,
                     remoteSettings.UserName,
                     remoteSettings.Password,
                     remoteSettings.Name,
-                    connectionTimeout: null,
+                    connectionTimeout: sql?.ConnectionTimeout,
                     remoteSettings.UseSecure));
             }
 

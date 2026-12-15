@@ -237,15 +237,17 @@ namespace Birko.Data.SQL.Connectors
             if (settings is RemoteSettings remoteSettings)
             {
                 // TASK-653: the same producer as PostgreSqlSettings. This path interpolated the credentials raw, and it
-                // is the one a host registering plain RemoteSettings runs. No timeouts, as before.
+                // is the one a host registering plain RemoteSettings runs. A SqlSettings of another provider's subclass —
+                // TimescaleDBSettings is the one in the framework — keeps its timeouts (TASK-164, SH-M289's PostgreSQL half).
+                var sql = remoteSettings as Birko.Data.SQL.Stores.SqlSettings;
                 return new NpgsqlConnection(PostgreSqlSettings.ComposeConnectionString(
                     remoteSettings.Location,
                     remoteSettings.Port > 0 ? remoteSettings.Port : 5432,
                     remoteSettings.UserName,
                     remoteSettings.Password,
                     remoteSettings.Name,
-                    timeout: null,
-                    commandTimeout: null,
+                    timeout: sql?.ConnectionTimeout,
+                    commandTimeout: sql?.CommandTimeout,
                     remoteSettings.UseSecure));
             }
 

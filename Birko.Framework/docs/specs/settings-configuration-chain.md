@@ -1,7 +1,7 @@
 ---
 area: settings-configuration-chain
-generated-at: 50828c68d6f35ca2096600381c2d0c4481132330
-generated-on: 2026-10-21
+generated-at: c20f41cef9e14f925938c129bcaa7c4d978aa497
+generated-on: 2026-12-15
 sources:
   - ../Birko.Configuration/Settings.cs
   - ../Birko.Data.CosmosDB/Stores/Settings.cs
@@ -82,12 +82,17 @@ The system SHALL allow descendants to override `GetId()` without calling `base.G
 concrete backends SHALL do so with mutually incompatible field orders and field sets:
 `SqlSettings.GetId()` returns `"{Location}:{Port}:{Name}:{UserName}"` (with `:{Schema}` appended when
 `Schema` is non-empty), `SqLiteSettings.GetId()` returns `base.GetId()` (with `:{Schema}` appended when
-`Schema` is non-empty), `MongoDB.Stores.Settings.GetId()`
-returns the same `"{Location}:{Port}:{Name}:{UserName}"`, `CosmosDB.Stores.Settings.GetId()` returns
-`"{Location}:{Name}:{UserName}"` (no port), `RavenDB.Stores.Settings.GetId()` returns
-`"{Location}:{Name}"` (no username, no port), `InfluxDB.Stores.Settings.GetId()` returns
-`"{Location}:{Organization}:{Bucket}"`, and `RedisSettings.GetId()` returns `base.GetId()` (the
-`RemoteSettings` form) with `Database` appended.
+`Schema` is non-empty), `MongoDB.Stores.Settings.GetId()` returns
+`"{Location}:{Port}:{Name}:{UserName}:{AuthDatabase}:{ReplicaSet}:{UseSecure}:{raw}"`, where `{raw}` is the first 8
+bytes of the SHA-256 of `RawConnectionString` (hex; empty when unset), `CosmosDB.Stores.Settings.GetId()` returns
+`"{Location}:{Name}:{UserName}:{effective PartitionKeyPath}:{ConnectionMode}:{AllowBulkExecution}:{RequestTimeout ticks}"`
+(no port; an empty partition key path is `/id`),
+`RavenDB.Stores.Settings.GetId()` returns `"{Location}:{Name}"` (no username, no port),
+`InfluxDB.Stores.Settings.GetId()` returns `"{Location}:{Organization}:{Bucket}"`,
+`ElasticSearch.Stores.Settings.GetId()` returns the base `"{Location}:{Name}"` followed, when `IndexSettings` is set,
+by `:` and its entries as `{TypeName}={Name}/{MaxResultWindow}/{MaxTermsCount}` sorted ordinally and comma-joined, and
+`RedisSettings.GetId()` returns `base.GetId()` (the `RemoteSettings` form) with `Database`, `KeyPrefix` and the first
+8 bytes of the SHA-256 of `RawConnectionString` (hex; empty when it is unset) appended.
 
 #### Scenario: SqlSettings reorders the remote identity fields
 
@@ -111,13 +116,13 @@ returns the same `"{Location}:{Port}:{Name}:{UserName}"`, `CosmosDB.Stores.Setti
 
 - **Given** a `CosmosDB.Stores.Settings` constructed as `new Settings("https://acct.documents.azure.com", "db", "key", "orders")`, which assigns `containerName` to the inherited `UserName`
 - **When** `GetId()` is called
-- **Then** it returns `"https://acct.documents.azure.com:db:orders"`
+- **Then** it returns `"https://acct.documents.azure.com:db:orders:/id:Direct:True:300000000"` — the default partition key path, connection mode, bulk execution and 30-second request timeout
 
 #### Scenario: Redis identity appends the database index to the remote form
 
 - **Given** a `RedisSettings` constructed as `new RedisSettings("srv", 6380, "pw", 3, true)`, which passes `string.Empty` for both `Name` and `UserName`
 - **When** `GetId()` is called
-- **Then** it returns `"srv:::6380:3"`
+- **Then** it returns `"srv:::6380:3::"` — no key prefix, no raw connection string
 
 #### Scenario: InfluxDB identity is organization-scoped
 
@@ -125,11 +130,17 @@ returns the same `"{Location}:{Port}:{Name}:{UserName}"`, `CosmosDB.Stores.Setti
 - **When** `GetId()` is called
 - **Then** it returns `"http://localhost:8086:acme:metrics"` — `Bucket` reads through to the base `Name`
 
-#### Scenario: SQLite without a schema and ElasticSearch share the two-field base identity
+#### Scenario: SQLite without a schema and ElasticSearch without index settings share the two-field base identity
 
-- **Given** a `SqLiteSettings("C:\\data", "app.db", "secret")` with `Schema` unset and an `ElasticSearch.Stores.Settings` with `Location = "C:\\data"`, `Name = "app.db"`
+- **Given** a `SqLiteSettings("C:\\data", "app.db", "secret")` with `Schema` unset and an `ElasticSearch.Stores.Settings` with `Location = "C:\\data"`, `Name = "app.db"` and no `IndexSettings`
 - **When** `GetId()` is called on each
-- **Then** both return `"C:\data:app.db"` — ElasticSearch does not override `GetId()`, and the SQLite override returns `base.GetId()` unchanged when `Schema` is null or empty
+- **Then** both return `"C:\data:app.db"` — the ElasticSearch override adds the index mapping only when one is set, and the SQLite override returns `base.GetId()` unchanged when `Schema` is null or empty
+
+#### Scenario: The Redis raw connection string is in the identity as a hash
+
+- **Given** a `RedisSettings { RawConnectionString = "other:6379,password=secret" }`
+- **When** `GetId()` is called
+- **Then** it differs from a plain `RedisSettings`'s and does not contain `secret`
 
 #### Scenario: A default schema extends the SQL and SQLite identities
 
@@ -159,13 +170,11 @@ The system SHALL exclude `PasswordSettings.Password`, `InfluxDB` `Token`, and `R
 The system SHALL key the `StoreLocator.GetStore<TStore, TSettings>` cache on `settings.GetId()` plus
 the store type, and SHALL call `SetSettings` only on the branch that constructs the store — never on
 a cache hit. Every field a `GetId()` implementation leaves out SHALL be incapable of distinguishing two
-configurations by identity: `CosmosDB.Stores.Settings` leaves out `PartitionKeyPath`, `RequestTimeout`,
-`AllowBulkExecution` and `ConnectionMode`; `MongoDB.Stores.Settings` leaves out `AuthDatabase`,
-`ReplicaSet`, `UseSecure` (all three of which `GetConnectionString()` does encode) and
-`RawConnectionString`; `RedisSettings` leaves out `RawConnectionString` and `KeyPrefix`; `SqlSettings`
-and all four SQL providers leave out both timeouts and every provider-specific field; `SqLiteSettings`
-leaves out `CommandTimeout` and `JournalMode`; and `ElasticSearch.Stores.Settings` leaves out
-`IndexSettings`. On a cache hit with a non-empty identity, the system SHALL compare the cached and the
+configurations by identity: `SqlSettings` and all four SQL providers
+leave out both timeouts and every provider-specific field; and `SqLiteSettings` leaves out `CommandTimeout` and
+`JournalMode`. The fields that change what a store reads and writes — the ElasticSearch index mapping and terms limits,
+the Cosmos partition key path and client options, the Mongo auth database, replica set, TLS and raw connection string,
+the Redis key prefix and raw connection string — are part of their identities (TASK-164). On a cache hit with a non-empty identity, the system SHALL compare the cached and the
 requested settings — same runtime type, and equal values for every public readable instance property
 of a value-like type (primitives, enums, strings, `decimal`, `TimeSpan`, `DateTime`, `DateTimeOffset`,
 `Guid` and their nullable forms) — and SHALL throw `InvalidOperationException` when they differ, rather
@@ -184,28 +193,29 @@ compared.
 - **When** `GetStore` is called again for the same store type with a settings instance of the same type whose `GetId()` is also `"srv:0:db:u"` but whose `Password` is `"b"`
 - **Then** an `InvalidOperationException` is thrown naming the store type and the settings id, and no store is returned
 
-#### Scenario: Two ElasticSearch settings differing only in IndexSettings still share one store
+#### Scenario: Two ElasticSearch index mappings get two stores
 
-- **Given** a store located for an `ElasticSearch.Stores.Settings` with one `IndexSettings` collection
-- **When** `GetStore` is called again for the same store type with an `ElasticSearch.Stores.Settings` of equal `Location` and `Name` but a different `IndexSettings` collection
-- **Then** the cached instance is returned without an exception, because `IndexSettings` is an `IEnumerable<IndexSettings>` — not a value-like type — and is not compared
+- **Given** two `ElasticSearch.Stores.Settings` of equal `Location` and `Name` whose `IndexSettings` map a type to different index names
+- **When** `GetId()` is called on each
+- **Then** the ids differ, so `StoreLocator` builds a store for each; the collection itself is still not compared on a hit
 
-#### Scenario: Two Cosmos settings differing only in partition key path are one identity
+#### Scenario: Two Cosmos settings differing only in partition key path are two identities
 
 - **Given** two `CosmosDB.Stores.Settings` identical except `PartitionKeyPath = "/id"` on one and `PartitionKeyPath = "/tenantId"` on the other
 - **When** `GetId()` is called on each
-- **Then** both return the same `"{Location}:{Name}:{UserName}"` string
+- **Then** the ids differ
 
-#### Scenario: A replica-set, TLS Mongo configuration shares an identity with a direct plaintext one
+#### Scenario: A replica-set, TLS Mongo configuration is a different identity from a direct plaintext one
 
 - **Given** two `MongoDB.Stores.Settings` with the same `Location`, `Port`, `Name` and `UserName`, one with `ReplicaSet = "rs0"` and `UseSecure = true` and one with neither
 - **When** `GetId()` is called on each
-- **Then** both return the same `"{Location}:{Port}:{Name}:{UserName}"` string, even though their connection strings differ by `replicaSet=rs0` and `tls=true`
+- **Then** the ids differ
 
 ### Requirement: A settings object copies from another via a virtual LoadFrom(Settings) hook
 
 The system SHALL declare `Settings.LoadFrom(Settings data)` as `virtual`, SHALL make it a no-op when
-`data` is `null`, and SHALL otherwise assign `Location` and `Name` from the source. Each override in
+`data` is `null`, and SHALL otherwise assign `Location` and `Name` from the source — a copy, not a merge: a null or
+empty source value replaces the target's (SH-M283, refuted at TASK-164 by the user's decision). Each override in
 the chain SHALL first delegate to its base so the base fields are copied unconditionally, and SHALL
 then copy its own fields only when the source is type-compatible.
 
@@ -256,17 +266,16 @@ The system SHALL implement `Settings.LoadFrom(ISettings data)` as a non-virtual 
 - **When** `settings.LoadFrom(thatInstance)` is called
 - **Then** nothing is copied, no exception is thrown, and the caller receives no signal that the load was skipped
 
-### Requirement: RedisSettings discards every field when loading from a non-Redis source
+### Requirement: RedisSettings copies the base fields from a non-Redis source
 
-The system SHALL, in `RedisSettings.LoadFrom(Settings data)`, copy only when `data is RedisSettings`
-and SHALL perform **no base delegation** otherwise — unlike every other override in the family,
-there is no `else base.LoadFrom(data)` branch.
+The system SHALL, in `RedisSettings.LoadFrom(Settings data)`, copy the whole chain when `data is RedisSettings` and
+otherwise delegate to its base, as every other override in the family does.
 
-#### Scenario: Loading a RedisSettings from a plain RemoteSettings copies nothing
+#### Scenario: Loading a RedisSettings from a plain RemoteSettings copies the base fields
 
 - **Given** a target `RedisSettings { Location = "old", Port = 6379 }` and a source `RemoteSettings { Location = "new", Name = "n", UserName = "u", Port = 7000 }`
 - **When** `target.LoadFrom((Birko.Configuration.Settings)source)` is called
-- **Then** `Location` is still `"old"` and `Port` is still `6379` — `Location`, `Name`, `Password`, `UserName`, `Port` and `UseSecure` are all silently dropped
+- **Then** `Location` becomes `"new"` and the other `RemoteSettings` fields are copied; `Database`, `KeyPrefix` and `RawConnectionString` keep the target's values
 
 #### Scenario: Loading a RedisSettings from a RedisSettings copies the whole chain
 
@@ -274,36 +283,30 @@ there is no `else base.LoadFrom(data)` branch.
 - **When** `target.LoadFrom(source)` is called
 - **Then** all inherited fields plus `Database`, `KeyPrefix` and `RawConnectionString` are copied
 
-### Requirement: Settings classes that do not override LoadFrom(Settings) lose their own fields through a base-typed call
+### Requirement: Every settings class copies its own fields through a base-typed call
 
-The system SHALL dispatch `LoadFrom(Settings)` virtually, so a class that declares only a
-same-type `LoadFrom(T)` overload — `TimescaleDBSettings`, `InfluxDB.Stores.Settings` and
-`ElasticSearch.Stores.Settings` — SHALL have its own fields left unchanged whenever the copy is made
-through a `Birko.Configuration.Settings`-typed reference.
+The system SHALL dispatch `LoadFrom(Settings)` virtually, and `TimescaleDBSettings`, `InfluxDB.Stores.Settings` and
+`ElasticSearch.Stores.Settings` SHALL each override it, so their own fields are copied whenever the copy is made through
+a `Birko.Configuration.Settings`-typed reference: `TimeColumn` and `ChunkTimeInterval`, `Token`, `Organization` and
+`RequestTimeout`, and `IndexSettings` respectively (the collection reference is copied).
 
-#### Scenario: TimescaleDB hypertable fields are dropped through the base hook
+#### Scenario: TimescaleDB hypertable fields are copied through the base hook
 
 - **Given** a target `TimescaleDBSettings { TimeColumn = "ts", ChunkTimeInterval = "1 day" }` and a source `TimescaleDBSettings { TimeColumn = "created", ChunkTimeInterval = "30 days", Location = "srv" }`
-- **When** `((Birko.Configuration.Settings)target).LoadFrom(source)` is called, which dispatches to `SqlSettings.LoadFrom(Settings)`
-- **Then** `Location` and the `SqlSettings` timeouts are copied but `TimeColumn` is still `"ts"` and `ChunkTimeInterval` is still `"1 day"`
+- **When** `target.LoadFrom((Birko.Configuration.Settings)source)` is called
+- **Then** `TimeColumn` becomes `"created"`, `ChunkTimeInterval` becomes `"30 days"`, and `Location` is copied
 
-#### Scenario: The TimescaleDB fields are copied only via the exact-type overload
-
-- **Given** the same target and source, both statically typed `TimescaleDBSettings`
-- **When** `target.LoadFrom(source)` binds to `LoadFrom(TimescaleDBSettings)`
-- **Then** `TimeColumn` becomes `"created"` and `ChunkTimeInterval` becomes `"30 days"`
-
-#### Scenario: InfluxDB token and organization are dropped through the base hook
+#### Scenario: InfluxDB token and organization are copied through the base hook
 
 - **Given** a target `InfluxDB.Stores.Settings { Token = "old", Organization = "old-org" }` and a source `InfluxDB.Stores.Settings { Token = "new", Organization = "new-org", Location = "http://srv" }`
-- **When** `((Birko.Configuration.Settings)target).LoadFrom(source)` is called, reaching the un-overridden `Settings.LoadFrom(Settings)`
-- **Then** only `Location` and `Name` are copied; `Token` and `Organization` keep their old values
+- **When** `target.LoadFrom((Birko.Configuration.Settings)source)` is called
+- **Then** `Token` and `Organization` become the source's
 
-#### Scenario: ElasticSearch index settings are never copied by any LoadFrom
+#### Scenario: ElasticSearch index settings are copied
 
-- **Given** a target `ElasticSearch.Stores.Settings` and a source `ElasticSearch.Stores.Settings` with a populated `IndexSettings` collection
-- **When** `target.LoadFrom(source)` is called — the only available overload is the inherited `Settings.LoadFrom(Settings)`
-- **Then** `Location` and `Name` are copied and `target.IndexSettings` is unchanged (still its `null!` default if never assigned)
+- **Given** a target `ElasticSearch.Stores.Settings` and a source with a populated `IndexSettings` collection
+- **When** `target.LoadFrom(source)` is called
+- **Then** `Location`, `Name` and `IndexSettings` are copied
 
 ### Requirement: The non-provider SqlSettings base refuses to produce a connection string
 
@@ -537,7 +540,9 @@ learned once rather than per provider.
 
 When `RawConnectionString` is empty the system SHALL build the connection string starting from
 `mongodb://`, SHALL prepend
-`{UserName}:{Password}@` only when **both** `UserName` and `Password` are non-empty, SHALL append
+`{UserName}:{Password}@` only when **both** `UserName` and `Password` are non-empty — a user name alone would be sent
+as a password credential with no password, and a password-less mechanism (X.509) is expressed through
+`RawConnectionString` (SH-M281's second half, refuted at TASK-164), SHALL append
 `{Location}:{Port}`, SHALL append `/{Name}` when `Name` is non-empty, and SHALL append a query string
 composed of `authSource={AuthDatabase}` (when non-empty), `replicaSet={ReplicaSet}` (when non-empty),
 `tls=true` (when `UseSecure`), and unconditionally `retryWrites=true` and `retryReads=true`.
@@ -559,11 +564,11 @@ be written as is, since it may hold a host list.
 - **When** `GetConnectionString()` is called
 - **Then** it returns `mongodb://u:p@h:27017/db?authSource=admin&retryWrites=true&retryReads=true`
 
-#### Scenario: A username without a password is silently dropped
+#### Scenario: A username without a password is left out
 
 - **Given** a `MongoDB.Stores.Settings` with `UserName = "u"` and `Password = ""`
 - **When** `GetConnectionString()` is called
-- **Then** the credential segment is omitted entirely and the URI connects anonymously
+- **Then** the credential segment is omitted and the URI connects anonymously, as a server with auth off expects
 
 #### Scenario: Default-constructed MongoDB settings still yield a syntactically shaped URI
 

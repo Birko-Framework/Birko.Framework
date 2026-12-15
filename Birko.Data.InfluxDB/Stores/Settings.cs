@@ -176,5 +176,19 @@ namespace Birko.Data.InfluxDB.Stores
                 RequestTimeout = data.RequestTimeout;
             }
         }
+
+        /// <remarks>SH-M277 (TASK-164): <c>LoadFrom(Settings)</c> above takes this namespace's Settings, so it is an
+        /// overload; this is the override a base-typed copy reaches, which used to drop the token and organisation.</remarks>
+        public override void LoadFrom(Birko.Configuration.Settings data)
+        {
+            if (data is Settings influxData)
+            {
+                LoadFrom(influxData);
+            }
+            else
+            {
+                base.LoadFrom(data);
+            }
+        }
     }
 }

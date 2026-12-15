@@ -83,6 +83,9 @@ namespace Birko.Data.MongoDB.Stores
             // TASK-707: every value is percent-encoded, as the URI format requires; written as is, a password
             // "p@ss/w?rd" made the server "ss" and the database "w", and an auth database could add options.
             // Location stays as written: it may be a host list.
+            // Credentials only as a pair. A user name alone would be sent as a password credential with no password, which
+            // breaks a server with auth off that connected anonymously; a mechanism that needs no password (X.509) is not
+            // something this URI can name, so it goes in RawConnectionString (SH-M281's second half, refuted at TASK-164).
             if (!string.IsNullOrEmpty(UserName) && !string.IsNullOrEmpty(Password))
             {
                 connectionString += $"{Uri.EscapeDataString(UserName)}:{Uri.EscapeDataString(Password)}@";
@@ -130,7 +133,13 @@ namespace Birko.Data.MongoDB.Stores
         /// <inheritdoc />
         public override string GetId()
         {
-            return $"{Location}:{Port}:{Name}:{UserName}";
+            // SH-M287 (TASK-164): the auth database, replica set and TLS change what the connection reaches, and a raw
+            // connection string replaces them all — included as a hash, since it carries the password.
+            var raw = string.IsNullOrEmpty(RawConnectionString)
+                ? string.Empty
+                : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                    System.Text.Encoding.UTF8.GetBytes(RawConnectionString)), 0, 8);
+            return $"{Location}:{Port}:{Name}:{UserName}:{AuthDatabase}:{ReplicaSet}:{UseSecure}:{raw}";
         }
 
         /// <summary>

@@ -4,6 +4,24 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-04 — The WebSocket proxy can forward named client query parameters
+
+[[TASK-1061]], for DraCode's TASK-140 (the user's decision). `WebSocketProxyOptions.ForwardQueryParameters` (empty by
+default) names client query parameters `MapWebSocketProxy` passes upstream: non-empty values, URL-encoded, after the
+upstream URI's own query; absent or empty ones are left out. Under the QueryString transport the credential's own name is
+refused at startup, so a client cannot send a second token.
+
+---
+
+## 2026-12-03 — RavenDB compares a string exactly, like every other backend
+
+[[TASK-1054]], the user's decision. Measured on all eleven backends: only RavenDB ignored case, so `x.Code == "abc"` also
+matched `ABC`, `!=` missed it and a list's `Contains` matched it. Every RavenDB query (`RavenFilterRewriter.Apply`) now
+runs with exact matching, as C# and SQL (TASK-873) compare; a case-insensitive match is no longer expressible there.
+`StringExactContract` runs on all eleven backends. Symbio can run on RavenDB (told).
+
+---
+
 ## 2026-12-03 — An ordering of two nullable columns matches no null row on MongoDB and Cosmos DB
 
 [[TASK-1053]], found by TASK-1025. In C#, `x.A > x.B` is false when either is null. MongoDB ranks null below every value,

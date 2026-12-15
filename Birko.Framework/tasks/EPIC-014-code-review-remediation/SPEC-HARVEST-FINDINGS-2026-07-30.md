@@ -3327,11 +3327,15 @@ All four untyped reads call `Serializer.Deserialize(type, stream)` with the call
 
 `../Birko.Redis/RedisSettings.cs:146`  ·  _restates a first-pass finding_
 
+**Verdict: CONFIRMED, fixed** (TASK-164). `RedisSettings.LoadFrom(Settings)` delegates to its base for a non-Redis source, as every other override does. Red on HEAD.
+
 The override is `if (data is RedisSettings redisData) LoadFrom(redisData);` with no `else base.LoadFrom(data)`. Every other override in the family (SqlSettings:56, MSSql:45, MySql:44, PostgreSql:56, SqLite:54, Mongo:116, Raven:58, Cosmos:67) has that else-branch. Loading from a plain Settings/RemoteSettings copies nothing, so a target built by the parameterless ctor stays at localhost:6379 and every cache/job-queue read and write silently goes to a local Redis instead of the configured host.
 
 #### SH-M276 — TimescaleDBSettings never overrides LoadFrom(Settings), so TimeColumn/ChunkTimeInterval are dropped
 
 `../Birko.Data.TimescaleDB/Stores/Settings.cs:70`  ·  _restates a first-pass finding_
+
+**Verdict: CONFIRMED, fixed** (TASK-164). `TimescaleDBSettings` overrides `LoadFrom(Settings)`, so a base-typed copy keeps `TimeColumn` and `ChunkTimeInterval`. Red on HEAD.
 
 Only `LoadFrom(TimescaleDBSettings)` is declared — a different signature from the virtual Settings.LoadFrom(Settings), so it is an overload, not an override. A copy through any base-typed reference (including the LoadFrom(ISettings) bridge) dispatches to SqlSettings.LoadFrom(Settings) and leaves TimeColumn/ChunkTimeInterval untouched. TimescaleDBConnector.cs:96-98 feeds exactly these two into CreateHypertable, so the hypertable is partitioned on the wrong column/interval with no error.
 
@@ -3339,11 +3343,15 @@ Only `LoadFrom(TimescaleDBSettings)` is declared — a different signature from 
 
 `../Birko.Data.InfluxDB/Stores/Settings.cs:99`  ·  _restates a first-pass finding_
 
+**Verdict: CONFIRMED, fixed** (TASK-164). `InfluxDB.Stores.Settings` overrides `LoadFrom(Birko.Configuration.Settings)` (its own `LoadFrom(Settings)` was an overload on its own type). Red on HEAD.
+
 `LoadFrom(Settings data)` here takes its OWN type (Birko.Data.InfluxDB.Stores.Settings), so the inherited virtual Birko.Configuration.Settings.LoadFrom is never overridden. A base-typed copy reaches the base body and transfers only Location and Name; Token and Organization keep the target's previous values (null! on a fresh instance), surfacing as a 401 from InfluxDB far from the configuration site.
 
 #### SH-M278 — ElasticSearch Settings declares no ILoadable and no override, so IndexSettings is never copied
 
 `../Birko.Data.ElasticSearch/Stores/Settings.cs:18`  ·  _restates a first-pass finding_
+
+**Verdict: CONFIRMED, fixed** (TASK-164). `ElasticSearch.Stores.Settings` overrides `LoadFrom` and copies `IndexSettings`. Red on HEAD.
 
 The class adds `IEnumerable<IndexSettings> IndexSettings { get; set; } = null!` but declares no LoadFrom override, no ILoadable<Settings> and no GetId override — the only settings class in the family with none of the three. Every LoadFrom lands on the base body (Location/Name only), so the per-type index-name and MaxResultWindow mapping is lost on copy and ElasticSearchStoreHelper.cs:32 falls back to `type.Name` as the index.
 
@@ -3351,11 +3359,15 @@ The class adds `IEnumerable<IndexSettings> IndexSettings { get; set; } = null!` 
 
 `../Birko.Data.TimescaleDB/Stores/Settings.cs:54`  ·  _restates a first-pass finding_
 
+**Verdict: ALREADY FIXED** (TASK-653). `GetConnectionString` composes through `PostgreSqlSettings.ComposeConnectionString`, which uses `NpgsqlConnectionStringBuilder`.
+
 PostgreSqlSettings.cs:26-30 was explicitly changed (comment cites CR-L189) to compose via NpgsqlConnectionStringBuilder so values containing ';' or '=' are quoted rather than breaking key=value parsing. TimescaleDB uses the same driver but still interpolates. Password `pa;ss` yields `Password=pa;ss;`, making `ss` a bare keyword; a password containing `SSL Mode=Disable;` silently downgrades transport security. The fix reached one of the two Npgsql providers.
 
 #### SH-M280 — MSSql and MySQL connection strings interpolate Password/UserName/Location without escaping
 
 `../Birko.Data.SQL.MSSql/Stores/MSSqlSettings.cs:32`  ·  _restates a first-pass finding_
+
+**Verdict: ALREADY FIXED** (before TASK-164). `MSSqlSettings` composes with `SqlConnectionStringBuilder` and `MySqlSettings.ComposeConnectionString` with `MySqlConnectionStringBuilder`.
 
 Both compose by plain interpolation (MSSqlSettings.cs:32, MySqlSettings.cs:27). A password containing ';' terminates the value early and the remainder parses as further keywords; a value containing '=' corrupts the pair. Worse than a loud failure: an injected `TrustServerCertificate=True` or `Encrypt=False` fragment silently weakens transport security on a connection the settings object claims is secure. SqlClient and MySqlConnector both ship a builder that quotes correctly; neither is used.
 
@@ -3363,11 +3375,15 @@ Both compose by plain interpolation (MSSqlSettings.cs:32, MySqlSettings.cs:27). 
 
 `../Birko.Data.MongoDB/Stores/Settings.cs:52`  ·  _restates a first-pass finding_
 
+**Verdict: CONFIRMED-NARROWER; first half already fixed, second half refuted** (TASK-164). The percent-encoding half was fixed by TASK-707. The second half was built (`user@`) and withdrawn at the merge gate: the driver reads a user name alone as a password credential with no password, which breaks a server with auth off that connected anonymously, and the mechanism that needs no password (X.509) cannot be named in the composed URI — `RawConnectionString` expresses it. The pair-only rule stays, documented.
+
 Credentials are appended as `$"{UserName}:{Password}@"` with no percent-encoding, so a password containing '@', ':', '/' or '?' produces an ambiguous or invalid mongodb:// URI (`p@ss` yields two '@'). Separately the guard requires BOTH UserName and Password non-empty, so a configuration with a username but an empty password omits the credential segment entirely and connects anonymously — the operator sees an authorization error on first query, not a configuration error.
 
 #### SH-M282 — RavenDB CreateDocumentStore ignores the UserName/Password/UseSecure its constructor accepts
 
 `../Birko.Data.RavenDB/Stores/Settings.cs:29`  ·  _restates a first-pass finding_
+
+**Verdict: ALREADY FIXED differently** (TASK-724). RavenDB authenticates by client certificate, so `CreateDocumentStore` now refuses a user name or password with `NotSupportedException` rather than ignoring them.
 
 CreateDocumentStore sets only Urls, Database and Conventions.RequestTimeout — no Certificate, no credential wiring — yet the ctor (line 23) takes username and password and forwards them into inherited slots nothing reads. A secured RavenDB cluster is unreachable while the configuration looks complete. Compounded by GetId() (line 44) returning only "{Location}:{Name}", so two Raven configs differing only in credentials are indistinguishable to the StoreLocator cache.
 
@@ -3375,11 +3391,15 @@ CreateDocumentStore sets only Urls, Database and Conventions.RequestTimeout — 
 
 `../Birko.Configuration/Settings.cs:84`
 
+**Verdict: REFUTED by the user's decision** (TASK-164, 2026-12-15). `LoadFrom` is a copy, not a merge: the target takes the source's values, null and empty included, which every override relies on and is how a caller clears a value. The scenario is a caller loading from an empty settings object. Documented on `Settings.LoadFrom`; pinned by `LoadFrom_copies_an_unset_value`.
+
 The CR-H037/H038 fix made every override delegate to base unconditionally before its type guard, and the base body assigns Location/Name with no emptiness check. Both default to `null!`, so `configuredSqlSettings.LoadFrom(new Birko.Configuration.Settings())` — or from any source whose Location/Name were never assigned, e.g. a RedisSettings whose ctor passes string.Empty for Name — wipes the target's server and database. Result is not an exception but `Server=tcp:,0;Initial Catalog=;`.
 
 #### SH-M284 — SqLiteSettings embeds Password in the connection string unescaped
 
 `../Birko.Data.SQL.SqLite/Stores/SqLiteSettings.cs:39`
+
+**Verdict: ALREADY FIXED** (before TASK-164). `SqLiteConnector.ComposeConnectionString` uses `SqliteConnectionStringBuilder`.
 
 `cs += $";Password={Password}"` with no quoting. A password containing ';' injects further keywords: `pw;Mode=Memory` yields `Data Source=...;Password=pw;Mode=Memory;Default Timeout=30`, which opens an in-memory database instead of the file, so every write is silently discarded at process exit. Same escaping defect as MSSql/MySQL/TimescaleDB, on a third provider the earlier fix also missed.
 
@@ -3387,11 +3407,15 @@ The CR-H037/H038 fix made every override delegate to base unconditionally before
 
 `../Birko.Data.ElasticSearch/Stores/Settings.cs:10`
 
+**Verdict: CONFIRMED, fixed** (TASK-164). Still silent: `StoreLocator` (SH-M305) refuses a hit whose settings differ only in simple values, and `IndexSettings` is a collection it does not compare. `GetId` now includes the index mapping, terms limits included. Symbio's Affiliate module locates `ElasticSearchStore` this way. The Elastic client cache, keyed on the same id, now holds one client per mapping, which costs one client each. Red on HEAD.
+
 It inherits GetId() = "{Location}:{Name}", which excludes IndexSettings. StoreLocator.cs:25-44 keys its cache on GetId()+store type and on a cache hit does NOT call SetSettings, so a second request with the same cluster/name but a different per-type index mapping receives the store built from the first settings. ElasticSearchStoreHelper.cs:32 resolves the index name from that stale mapping, so reads and writes land in the wrong index — crossing tenants wherever indices are the tenant boundary.
 
 #### SH-M286 — CosmosDB GetId omits PartitionKeyPath, so a cached store uses the wrong partition key path
 
 `../Birko.Data.CosmosDB/Stores/Settings.cs:51`
+
+**Verdict: CONFIRMED-NARROWER, fixed** (TASK-164). Since SH-M305 the collision throws rather than silently sharing a store; `GetId` now includes the effective partition key path (an empty one is `/id`) and the client options (connection mode, bulk execution, request timeout), so distinct configurations get two stores. Red on HEAD.
 
 GetId() returns "{Location}:{Name}:{UserName}" — PartitionKeyPath, the one field that changes document addressing, is absent. Two settings differing only in it produce the same id, and StoreLocator.cs:35-44 returns the first-built store without re-applying settings. CosmosDBStore.cs:370 / AsyncCosmosDBStore.cs:462 then create and address the container with the first config's path, so point reads keyed by guid resolve against a partition key the caller never configured and return nothing.
 
@@ -3399,17 +3423,23 @@ GetId() returns "{Location}:{Name}:{UserName}" — PartitionKeyPath, the one fie
 
 `../Birko.Data.MongoDB/Stores/Settings.cs:97`
 
+**Verdict: CONFIRMED-NARROWER, fixed** (TASK-164). Loud since SH-M305; `GetId` now includes `AuthDatabase`, `ReplicaSet`, `UseSecure` and a hash of `RawConnectionString`. Red on HEAD.
+
 GetId() is "{Location}:{Port}:{Name}:{UserName}" while GetConnectionString (lines 69-82) additionally encodes AuthDatabase, ReplicaSet and tls. Two settings differing only in ReplicaSet (a different cluster topology), AuthDatabase (a different credential store) or UseSecure (plaintext vs TLS) return the same id, and StoreLocator returns the first store built — so a caller asking for the replica-set/TLS configuration silently gets a direct unencrypted connection to the other one.
 
 #### SH-M288 — RedisSettings GetId omits RawConnectionString and KeyPrefix, the fields that redefine the target
 
 `../Birko.Redis/RedisSettings.cs:122`
 
+**Verdict: CONFIRMED-NARROWER, fixed** (TASK-164). Loud since SH-M305; `GetId` now includes `KeyPrefix` and a SHA-256 prefix of `RawConnectionString` (the raw string carries the password; an id is not a secret). Red on HEAD.
+
 GetId() = base.GetId() + Database. RawConnectionString is ignored, yet GetConnectionString (line 74) returns it verbatim and ignores Location/Port — so a plain instance and one whose RawConnectionString names an entirely different cluster both yield "localhost:::6379:0". KeyPrefix, documented at lines 22-23 as the namespace-isolation mechanism, is likewise absent. Any GetId-keyed reuse hands back a client for the wrong server or the wrong key namespace.
 
 #### SH-M289 — MSSqlConnector rebuilds MSSqlSettings from a RemoteSettings, discarding configured timeouts and flags
 
 `../Birko.Data.SQL.MSSql/Database/Connector/MSSqlConnector.cs:116`
+
+**Verdict: CONFIRMED, fixed** (TASK-164). The derived `MSSqlSettings` takes `ConnectionTimeout` and `CommandTimeout` from a `SqlSettings` source; the merge gate found the same loss in the PostgreSQL and MySQL connectors (TimescaleDBSettings takes the PostgreSQL path), fixed there too. Red on HEAD.
 
 When settings is a RemoteSettings/SqlSettings but not an MSSqlSettings, the connector constructs `new MSSqlSettings(Location, Name, UserName, Password, Port, UseSecure)` and calls GetConnectionString() on it. The derived instance re-defaults ConnectionTimeout to 15, CommandTimeout to 30, MultipleActiveResultSets to false and TrustServerCertificate to false, so a SqlSettings carrying ConnectionTimeout = 60 silently connects with 15. File is outside this area's manifest but consumes its contract.
 

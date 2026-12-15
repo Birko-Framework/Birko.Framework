@@ -196,6 +196,12 @@ namespace Birko.Data.SQL.Connectors
                     remotesettings.Password,
                     remotesettings.Port,
                     remotesettings.UseSecure);
+                // SH-M289 (TASK-164): a SqlSettings carries timeouts the derived instance would re-default.
+                if (remotesettings is Birko.Data.SQL.Stores.SqlSettings sqlSettings)
+                {
+                    derived.ConnectionTimeout = sqlSettings.ConnectionTimeout;
+                    derived.CommandTimeout = sqlSettings.CommandTimeout;
+                }
                 return new SqlConnection(derived.GetConnectionString());
             }
 

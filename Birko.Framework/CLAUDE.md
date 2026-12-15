@@ -296,6 +296,11 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Settings identities include what changes the target; base-typed copies keep provider fields (2026-12-15)
+[[TASK-164]], the medium `settings-configuration-chain` findings. `GetId` now includes the Elastic index mapping, the
+Cosmos partition key path, the Mongo auth database, replica set and TLS, and the Redis key prefix and raw connection string
+(hashed), so two such configurations get two cached stores. Redis, Timescale, Influx and Elastic copy their own fields
+through `LoadFrom(Settings)`; the SQL connectors keep a `SqlSettings`'s timeouts; `LoadFrom` stays a copy (the user's decision).
 ### The six serializers answer null, empty, encoding and async alike (2026-12-15)
 [[TASK-167]], the medium `serialization` findings (the user's decisions). A null graph is written in its format's null
 form (Protobuf refuses); text is UTF-8 without a BOM, read strictly; Newtonsoft and
@@ -386,16 +391,6 @@ Dashboards keyed on the old names need the new ones (Symbio told).
 `AddBirkoTelemetry` and `UseBirkoCorrelationId` moved to the new Birko.Telemetry.AspNetCore, same namespace. Birko.Telemetry
 (store metrics, tracing, wrappers) now has no dependency, so a plain library or a single-file CLI can import it. A host
 calling either method imports the new projitems: Symbio (told).
-### The WebSocket proxy can forward named client query parameters (2026-12-04)
-[[TASK-1061]], for DraCode's TASK-140 (the user's decision). `WebSocketProxyOptions.ForwardQueryParameters` (empty by
-default) names client query parameters `MapWebSocketProxy` passes upstream: non-empty values, URL-encoded, after the
-upstream URI's own query; absent or empty ones are left out. Under the QueryString transport the credential's own name is
-refused at startup, so a client cannot send a second token.
-### RavenDB compares a string exactly, like every other backend (2026-12-03)
-[[TASK-1054]], the user's decision. Measured on all eleven backends: only RavenDB ignored case, so `x.Code == "abc"` also
-matched `ABC`, `!=` missed it and a list's `Contains` matched it. Every RavenDB query (`RavenFilterRewriter.Apply`) now
-runs with exact matching, as C# and SQL (TASK-873) compare; a case-insensitive match is no longer expressible there.
-`StringExactContract` runs on all eleven backends. Symbio can run on RavenDB (told).
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh
