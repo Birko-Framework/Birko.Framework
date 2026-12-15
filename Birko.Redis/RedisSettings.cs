@@ -165,16 +165,24 @@ namespace Birko.Redis
         #region ISettings Implementation
 
         /// <inheritdoc />
+
+        /// <summary>
+        /// The key the raw connection string is hashed under in <see cref="GetId"/>: random per process, so an id that reaches
+        /// a log cannot be tested offline against guessed passwords. Ids are compared only within a process (cache and
+        /// ambient keys), so they need not agree across processes (TASK-164's follow-up, found at TASK-172's merge gate).
+        /// </summary>
+        private static readonly byte[] RawConnectionStringIdKey = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+
         /// <remarks>
         /// SH-M288 (TASK-164): the key prefix and a raw connection string redefine the target, so they are part of the
-        /// identity. The raw string is included as a hash: it carries the password, and an id is not a secret.
+        /// identity. The raw string is included as a keyed hash: it carries the password, and an id is not a secret.
         /// </remarks>
         public override string GetId()
         {
             var raw = string.IsNullOrEmpty(RawConnectionString)
                 ? string.Empty
-                : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-                    System.Text.Encoding.UTF8.GetBytes(RawConnectionString)), 0, 8);
+                : Convert.ToHexString(System.Security.Cryptography.HMACSHA256.HashData(
+                    RawConnectionStringIdKey, System.Text.Encoding.UTF8.GetBytes(RawConnectionString)), 0, 8);
             return string.Format("{0}:{1}:{2}:{3}", base.GetId(), Database, KeyPrefix, raw);
         }
 

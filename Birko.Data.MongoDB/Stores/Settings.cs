@@ -130,15 +130,23 @@ namespace Birko.Data.MongoDB.Stores
             return connectionString;
         }
 
+
+        /// <summary>
+        /// The key the raw connection string is hashed under in <see cref="GetId"/>: random per process, so an id that reaches
+        /// a log cannot be tested offline against guessed passwords. Ids are compared only within a process (cache and
+        /// ambient keys), so they need not agree across processes (TASK-164's follow-up, found at TASK-172's merge gate).
+        /// </summary>
+        private static readonly byte[] RawConnectionStringIdKey = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+
         /// <inheritdoc />
         public override string GetId()
         {
             // SH-M287 (TASK-164): the auth database, replica set and TLS change what the connection reaches, and a raw
-            // connection string replaces them all — included as a hash, since it carries the password.
+            // connection string replaces them all — included as a keyed hash, since it carries the password.
             var raw = string.IsNullOrEmpty(RawConnectionString)
                 ? string.Empty
-                : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-                    System.Text.Encoding.UTF8.GetBytes(RawConnectionString)), 0, 8);
+                : Convert.ToHexString(System.Security.Cryptography.HMACSHA256.HashData(
+                    RawConnectionStringIdKey, System.Text.Encoding.UTF8.GetBytes(RawConnectionString)), 0, 8);
             return $"{Location}:{Port}:{Name}:{UserName}:{AuthDatabase}:{ReplicaSet}:{UseSecure}:{raw}";
         }
 

@@ -84,7 +84,7 @@ concrete backends SHALL do so with mutually incompatible field orders and field 
 `Schema` is non-empty), `SqLiteSettings.GetId()` returns `base.GetId()` (with `:{Schema}` appended when
 `Schema` is non-empty), `MongoDB.Stores.Settings.GetId()` returns
 `"{Location}:{Port}:{Name}:{UserName}:{AuthDatabase}:{ReplicaSet}:{UseSecure}:{raw}"`, where `{raw}` is the first 8
-bytes of the SHA-256 of `RawConnectionString` (hex; empty when unset), `CosmosDB.Stores.Settings.GetId()` returns
+bytes of the HMAC-SHA256 of `RawConnectionString` under a key random per process (hex; empty when unset), `CosmosDB.Stores.Settings.GetId()` returns
 `"{Location}:{Name}:{UserName}:{effective PartitionKeyPath}:{ConnectionMode}:{AllowBulkExecution}:{RequestTimeout ticks}"`
 (no port; an empty partition key path is `/id`),
 `RavenDB.Stores.Settings.GetId()` returns `"{Location}:{Name}"` (no username, no port),
@@ -92,7 +92,7 @@ bytes of the SHA-256 of `RawConnectionString` (hex; empty when unset), `CosmosDB
 `ElasticSearch.Stores.Settings.GetId()` returns the base `"{Location}:{Name}"` followed, when `IndexSettings` is set,
 by `:` and its entries as `{TypeName}={Name}/{MaxResultWindow}/{MaxTermsCount}` sorted ordinally and comma-joined, and
 `RedisSettings.GetId()` returns `base.GetId()` (the `RemoteSettings` form) with `Database`, `KeyPrefix` and the first
-8 bytes of the SHA-256 of `RawConnectionString` (hex; empty when it is unset) appended.
+8 bytes of the HMAC-SHA256 of `RawConnectionString` under a key random per process (hex; empty when it is unset) appended — so an id agrees with another only within one process.
 
 #### Scenario: SqlSettings reorders the remote identity fields
 
