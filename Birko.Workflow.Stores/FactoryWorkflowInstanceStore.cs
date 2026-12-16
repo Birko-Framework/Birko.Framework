@@ -68,6 +68,12 @@ public class FactoryWorkflowInstanceStore<TData> : IWorkflowInstanceStore<TData>
 
         var created = await _store.CreateAsync(WorkflowInstanceModel.FromInstance(workflowName, instance, _serializer), ct: cancellationToken)
             .ConfigureAwait(false);
+        // SH-M421: a store that wrote nothing (one with no connection answers Guid.Empty) is not a saved instance.
+        if (created == Guid.Empty)
+        {
+            throw new InvalidOperationException(
+                $"Saving workflow instance {id} wrote nothing: the store returned no id. Is the store configured?");
+        }
         await MakeVisibleAsync(cancellationToken).ConfigureAwait(false);
         return created;
     }

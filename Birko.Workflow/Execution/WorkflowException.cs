@@ -75,3 +75,26 @@ public sealed class WorkflowInstanceOwnershipException : WorkflowException
         PersistedWorkflowName = persistedWorkflowName;
     }
 }
+
+/// <summary>
+/// A fire waited longer than <see cref="WorkflowEngine.LockWaitTimeout"/> for the instance's turn (TASK-172). The usual
+/// cause is a deadlock the per-instance lock makes possible between flows the transition did not start: two independent
+/// callers whose actions each await a fire of the other's instance, or an action awaiting a fire of its own instance from
+/// a thread started before it (a bus consumer). A cycle through work the transition itself started (its actions'
+/// fires) is refused at once instead, as a fire from inside the transition.
+/// Nothing was changed on the instance.
+/// </summary>
+public sealed class WorkflowLockTimeoutException : WorkflowException
+{
+    public TimeSpan Timeout { get; }
+
+    public WorkflowLockTimeoutException(string workflowName, Guid instanceId, TimeSpan timeout)
+        : base(workflowName, instanceId,
+            $"Waited {timeout} for workflow instance {instanceId} of '{workflowName}' to finish its running transition. "
+            + "This is usually a deadlock: an action awaiting a fire that waits for that action's own transition. "
+            + "Use Raise for the action's own instance, and start a fire of another instance without awaiting it, or fire it "
+            + "after FireAsync returns.")
+    {
+        Timeout = timeout;
+    }
+}

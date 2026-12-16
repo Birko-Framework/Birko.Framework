@@ -8,9 +8,41 @@ public sealed class WorkflowInstance<TData> : IWorkflowInstance<TData>
     public string CurrentState { get; internal set; }
     public WorkflowStatus Status { get; internal set; }
     public TData Data { get; }
-    public IReadOnlyList<StateChangeRecord> History => _history;
+    /// <summary>A snapshot of the transitions so far, safe to enumerate while another thread fires (SH-M419).</summary>
+    public IReadOnlyList<StateChangeRecord> History
+    {
+        get { lock (_history) return _history.ToArray(); }
+    }
 
     private readonly List<StateChangeRecord> _history = new();
+
+    /// <summary>
+    /// Serializes independent <see cref="WorkflowEngine.FireAsync{TData}"/> calls on this object (SH-M419, the user's
+    /// decision): a second waits for the first and then evaluates against the state it left. Within one process, for this
+    /// object; two requests that each load the instance hold two objects — that race is the store's (TASK-1093).
+    /// </summary>
+    internal SemaphoreSlim FireLock { get; } = new(1, 1);
+
+    /// <summary>
+    /// The running fire's token, and the token the current async flow carries. A flow carrying the running fire's token
+    /// is inside it — an action or a subscriber — where <see cref="WorkflowEngine.Raise{TData}"/> queues a trigger and a
+    /// direct fire is refused (run-to-completion, TASK-172).
+    /// </summary>
+    internal object? ActiveFire;
+
+    /// <inheritdoc cref="ActiveFire"/>
+    internal AsyncLocal<object?> FireToken { get; } = new();
+
+    /// <summary>The triggers raised during the running fire, run in order after it (run-to-completion).</summary>
+    internal Queue<(IWorkflowDefinition<TData> Definition, string Trigger, object? Origin)> Raised { get; } = new();
+
+    /// <summary>The transition whose guards and actions the current async flow is running, so a raise records where it
+    /// came from and a transition that does not happen drops only its own raises.</summary>
+    internal AsyncLocal<object?> CurrentTransition { get; } = new();
+
+    /// <summary>True while <see cref="WorkflowEngine.GetPermittedTriggers{TData}"/> evaluates guards: a query, so a guard's
+    /// Raise there is ignored rather than refused or queued.</summary>
+    internal AsyncLocal<bool> EvaluatingOnly { get; } = new();
 
     private WorkflowInstance(Guid instanceId, string currentState, WorkflowStatus status, TData data)
     {
@@ -46,6 +78,6 @@ public sealed class WorkflowInstance<TData> : IWorkflowInstance<TData>
 
     internal void AddHistoryRecord(StateChangeRecord record)
     {
-        _history.Add(record);
+        lock (_history) _history.Add(record);
     }
 }

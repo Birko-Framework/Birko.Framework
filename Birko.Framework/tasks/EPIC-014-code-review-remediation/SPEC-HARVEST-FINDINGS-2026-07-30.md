@@ -3423,7 +3423,7 @@ GetId() returns "{Location}:{Name}:{UserName}" — PartitionKeyPath, the one fie
 
 `../Birko.Data.MongoDB/Stores/Settings.cs:97`
 
-**Verdict: CONFIRMED-NARROWER, fixed** (TASK-164). Loud since SH-M305; `GetId` now includes `AuthDatabase`, `ReplicaSet`, `UseSecure` and a hash of `RawConnectionString`. Red on HEAD.
+**Verdict: CONFIRMED-NARROWER, fixed** (TASK-164). Loud since SH-M305; `GetId` now includes `AuthDatabase`, `ReplicaSet`, `UseSecure` and a keyed hash of `RawConnectionString`. Red on HEAD.
 
 GetId() is "{Location}:{Port}:{Name}:{UserName}" while GetConnectionString (lines 69-82) additionally encodes AuthDatabase, ReplicaSet and tls. Two settings differing only in ReplicaSet (a different cluster topology), AuthDatabase (a different credential store) or UseSecure (plaintext vs TLS) return the same id, and StoreLocator returns the first store built — so a caller asking for the replica-set/TLS configuration silently gets a direct unencrypted connection to the other one.
 
@@ -3431,7 +3431,7 @@ GetId() is "{Location}:{Port}:{Name}:{UserName}" while GetConnectionString (line
 
 `../Birko.Redis/RedisSettings.cs:122`
 
-**Verdict: CONFIRMED-NARROWER, fixed** (TASK-164). Loud since SH-M305; `GetId` now includes `KeyPrefix` and a SHA-256 prefix of `RawConnectionString` (the raw string carries the password; an id is not a secret). Red on HEAD.
+**Verdict: CONFIRMED-NARROWER, fixed** (TASK-164). Loud since SH-M305; `GetId` now includes `KeyPrefix` and a keyed hash (HMAC-SHA256, per-process key, follow-up commit) of `RawConnectionString` (the raw string carries the password; an id is not a secret). Red on HEAD.
 
 GetId() = base.GetId() + Database. RawConnectionString is ignored, yet GetConnectionString (line 74) returns it verbatim and ignores Location/Port — so a plain instance and one whose RawConnectionString names an entirely different cluster both yield "localhost:::6379:0". KeyPrefix, documented at lines 22-23 as the namespace-isolation mechanism, is likewise absent. Any GetId-keyed reuse hands back a client for the wrong server or the wrong key namespace.
 
@@ -4501,11 +4501,15 @@ Validation checks selected-implies-grouped but not the converse, so `From<Order>
 
 `../Birko.Workflow/Execution/WorkflowEngine.cs:105`  ·  _restates a first-pass finding_
 
+**Verdict: CONFIRMED, fixed** (TASK-172). The callback runs after the transition, outside the rollback; each subscriber is called on its own and a throwing one is recorded in `StateChangedSubscriberFailures` (rulebook #25), never faulting the transition. DI-registered callbacks are separate subscribers. Red on HEAD.
+
 _onStateChanged is invoked inside the try block, after AddHistoryRecord. If a subscriber throws, the catch at line 109 rolls CurrentState back to fromState and sets Status=Faulted even though the transition completed and its history record is already appended — producing exactly the history/CurrentState inconsistency the CR-M267 rollback exists to prevent, plus a permanently Faulted instance for a successful transition. The notification belongs outside the try, or guarded.
 
 #### SH-M414 — Cancellation during an action is swallowed into WorkflowActionException and permanently faults the instance
 
 `../Birko.Workflow/Execution/WorkflowEngine.cs:109`  ·  _restates a first-pass finding_
+
+**Verdict: CONFIRMED, fixed** (TASK-172; the user's decision). A cancellation while the token is cancelled rolls the state back, leaves the status as it was and propagates `OperationCanceledException` unwrapped. Red on HEAD.
 
 The filter is `when (ex is not WorkflowException)`, and the token is passed to every exit/transition/entry action. An OperationCanceledException from a cooperatively-cancelling action is therefore caught, sets Status=Faulted, and is rethrown wrapped — a routine cancellation permanently kills the instance (every later FireAsync throws WorkflowFaultedException) and callers can only tell cancellation from a real fault via InnerException. Contradicts the leading ThrowIfCancellationRequested at line 24.
 
@@ -4513,11 +4517,15 @@ The filter is `when (ex is not WorkflowException)`, and the token is passed to e
 
 `../Birko.Workflow/Execution/WorkflowEngine.cs:109`  ·  _restates a first-pass finding_
 
+**Verdict: CONFIRMED, fixed** (TASK-172). The `WorkflowException` filter is gone: the engine's own refusals are thrown before any action runs, and run-to-completion leaves no nested fire to raise one, so every exception from an action is rolled back and wrapped. Red on HEAD.
+
 The filter excludes WorkflowException, presumably to let the engine's own Completed/Faulted throws pass — but those are thrown at lines 33/37, before the try. The only exceptions it can actually exclude are WorkflowExceptions raised by user code (e.g. an OnEntry action firing a trigger on a completed child instance). Such an exception propagates with CurrentState already assigned to ToState (line 86), Status still Active and no history record appended — the CR-M267 inconsistency, still reachable.
 
 #### SH-M416 — Guarded alternative transitions on one trigger are unreachable
 
 `../Birko.Workflow/Execution/WorkflowEngine.cs:40`  ·  _restates a first-pass finding_
+
+**Verdict: CONFIRMED, fixed** (TASK-172; the user's decision). The candidates for a state and trigger are tried in declaration order and the first whose guards pass fires; Denied only when all deny, with every reason. `GetPermittedTriggers` follows. Red on HEAD.
 
 FireAsync selects with FirstOrDefault(FromState && Trigger) and, if that candidate's guards deny, returns Denied without considering any later transition with the same trigger. The standard idiom `submit -> Fast when amount<100` declared before an unguarded `submit -> Slow` never reaches Slow: firing with amount=500 returns Denied. Build() emits no warning for a duplicate (trigger, fromState) pair and GetPermittedTriggers (line 143, g.First()) mirrors the limitation rather than fixing it.
 
@@ -4525,11 +4533,15 @@ FireAsync selects with FirstOrDefault(FromState && Trigger) and, if that candida
 
 `../Birko.Workflow/Definition/WorkflowBuilder.cs:64`  ·  _restates a first-pass finding_
 
+**Verdict: CONFIRMED, fixed** (TASK-172). `Build` refuses a state declared twice. Red on HEAD.
+
 stateNames (line 65) is a HashSet used only for validation; `states` keeps every StateBuilder result. Declaring State("Draft") twice builds successfully with two StateDefinition entries, and the engine's FirstOrDefault(s => s.Name == ...) at WorkflowEngine lines 63-64 always picks the first — so OnEntry/OnExit actions declared on the second are silently dead, and IsFinal() on the second never completes the instance (`toStateDef?.IsFinal` reads the first).
 
 #### SH-M418 — Cosmos scopes state/status queries by the constructor's workflow name, not the saved one
 
 `../Birko.Workflow.CosmosDB/CosmosDBWorkflowInstanceStore.cs:91`  ·  _restates a first-pass finding_
+
+**Verdict: STALE** (TASK-172). TASK-1032 replaced the seven per-backend stores, Cosmos's included, with `FactoryWorkflowInstanceStore`, which scopes every query by the workflow name passed in and refuses a save under another workflow's name (`WorkflowInstanceOwnership`).
 
 FindByStateAsync/FindByStatusAsync add `m.WorkflowName == _workflowName` (the ctor argument) while SaveAsync line 58 overwrites the document's WorkflowName with whatever the caller passed. Saving through the same store under a different name silently makes the instance invisible to that store's state/status queries — and only on this backend. FindByWorkflowNameAsync (line 118) applies no scope at all, so the class is internally inconsistent as well as divergent from its six siblings.
 
@@ -4537,17 +4549,23 @@ FindByStateAsync/FindByStatusAsync add `m.WorkflowName == _workflowName` (the ct
 
 `../Birko.Workflow/Execution/WorkflowEngine.cs:86`
 
+**Verdict: CONFIRMED, fixed** (TASK-172; the user's decisions). Independent `FireAsync` calls on one instance object are serialized, and the engine is run-to-completion: an action or subscriber advances the instance with `IWorkflowEngine.Raise`, which queues a trigger to run after the current transition, inside the same `FireAsync` call; a direct `FireAsync` from inside the transition is refused. A failed transition discards what it raised; follow-up outcomes are in `TransitionResult.FollowUps`. `History` returns a locked snapshot. Measured: `LoadAsync` builds a new object per load, so two requests are not serialized by this lock; that race is the store's, spawned as [[TASK-1093]]. Red on HEAD.
+
 FireAsync is a read-then-write claim on the instance (read CurrentState at line 41, evaluate guards, await actions, assign CurrentState at 86, append history at 103) with no lock or CAS. Two concurrent fires on the same WorkflowInstance both pass the status checks, both resolve against the same CurrentState, interleave their awaits and both append — producing a history describing no valid path, and concurrently mutating WorkflowInstance._history (List<T>, line 13). Nothing documents a single-writer requirement.
 
 #### SH-M420 — Find* return a lazy Select on six backends but a materialized list on Cosmos
 
 `../Birko.Workflow.SQL/SqlWorkflowInstanceStore.cs:85`
 
+**Verdict: STALE** (TASK-172). The single store left after TASK-1032 materializes every `Find*` (`.ToList()`).
+
 SQL/JSON/XML/ES/Mongo/Raven all end with `return models.Select(m => m.ToInstance<TData>());` — deferred. ToInstance throws InvalidOperationException for a null Guid or empty payload, so one corrupt or foreign row surfaces its exception inside the consumer's foreach after part of the sequence was yielded, not from the awaited call; re-enumerating re-deserializes every row. CosmosDBWorkflowInstanceStore lines 97/111/124 append .ToList(), so the same contract throws in a different place.
 
 #### SH-M421 — SaveAsync can report success while writing nothing (Guid.Empty / silent no-op update)
 
 `../Birko.Workflow.SQL/SqlWorkflowInstanceStore.cs:58`
+
+**Verdict: CONFIRMED-NARROWER, fixed** (TASK-172). Only the merged store is left; its create branch returned whatever `CreateAsync` returned, `Guid.Empty` from a store with no connection. It now throws. The update branch still trusts `UpdateAsync` (void); a store with no connection there is the store's own silence, outside this area. Red on HEAD.
 
 The create branch returns whatever CreateAsync returns; AsyncDataBaseStore.CreateCoreAsync:129 and AsyncElasticSearchStore.CreateCoreAsync:105 both `return Guid.Empty` when Connector is null. The update branch returns instance.InstanceId unconditionally and UpdateAsync returns void, so a store built via the store-taking constructor with an unconfigured store completes SaveAsync 'successfully' having persisted nothing. Callers get Guid.Empty or a fabricated success, on every backend.
 

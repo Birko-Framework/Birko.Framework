@@ -296,6 +296,11 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Workflows run to completion: actions Raise the next trigger — breaking (2026-12-16)
+[[TASK-172]], the medium `workflow-state-machine` findings (the user's decisions). `IWorkflowEngine.Raise` queues a
+trigger that runs after the current transition, results in `TransitionResult.FollowUps`; `FireAsync` from inside a
+transition is refused. Fires on one instance take turns (optional `LockWaitTimeout`); the first
+passing guard fires; a cancel is undone; a throwing subscriber is recorded; duplicate states fail `Build`.
 ### Settings identities include what changes the target; base-typed copies keep provider fields (2026-12-15)
 [[TASK-164]], the medium `settings-configuration-chain` findings. `GetId` now includes the Elastic index mapping, the
 Cosmos partition key path, the Mongo auth database, replica set and TLS, and the Redis key prefix and raw connection string

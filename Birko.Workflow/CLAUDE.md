@@ -17,7 +17,7 @@ State machine engine for business process automation. Trigger-based transitions 
 - **StateChangeRecord.cs** — Immutable record of a transition (FromState, ToState, Trigger, OccurredAt)
 - **IWorkflowDefinition.cs** — Immutable workflow blueprint interface (Name, InitialState, States, Transitions, GetPermittedTriggers)
 - **IWorkflowInstance.cs** — Read-only view of instance state (InstanceGuid, CurrentState, Status, Data, History)
-- **IWorkflowEngine.cs** — Stateless engine interface (FireAsync, GetPermittedTriggers)
+- **IWorkflowEngine.cs** — Stateless engine interface (FireAsync, Raise, GetPermittedTriggers, StateChangedSubscriberFailures)
 - **IWorkflowInstanceStore.cs** — Persistence contract for workflow instances (Save, Load, Delete, FindByState/Status/WorkflowName)
 
 ### Definition/ — Builder and immutable definitions
@@ -61,20 +61,26 @@ All implement `IWorkflowInstanceStore<TData>`. Only instances are persisted (not
 - **Guards**: `Func<IWorkflowInstance<TData>, bool>` with reason string
 - **Actions**: `Func<IWorkflowInstance<TData>, CancellationToken, Task>` for async
 
-## Engine Flow (FireAsync)
-1. Find TransitionDefinition matching (currentState, trigger)
-2. If not found → return TransitionResult.NotFound
-3. If instance is Completed/Faulted → throw exception
-4. Evaluate all guards → if any fail, return TransitionResult.Denied(reasons)
-5. Execute OnExit actions of current state
-6. Execute transition actions
-7. Set instance.CurrentState = toState
-8. Execute OnEntry actions of new state
-9. If toState.IsFinal → set Status = Completed
-10. Append StateChangeRecord to history
-11. Invoke OnStateChanged callback
-12. Return TransitionResult.Success
-13. If action throws → set Status = Faulted, wrap in WorkflowActionException
+## Engine Flow (FireAsync) — run-to-completion (TASK-172)
+0. Independent calls on one instance object wait for each other (a per-instance lock; `LockWaitTimeout`, off by default,
+   fails a wait with `WorkflowLockTimeoutException`). A `FireAsync` from inside the instance's own transition (an action
+   or a subscriber) is refused at the call: use `Raise`. An action must not await a fire that could wait for its own
+   transition (another instance firing back, or its own instance from another thread) — see README
+1. If instance is Completed/Faulted → throw exception
+2. Try the transitions matching (currentState, trigger) in declaration order; the first whose guards all pass fires
+3. If none matches → TransitionResult.NotFound; if all deny → TransitionResult.Denied(every reason)
+4. Execute OnExit actions of current state
+5. Execute transition actions
+6. Set instance.CurrentState = toState
+7. Execute OnEntry actions of new state
+8. If toState.IsFinal → set Status = Completed
+9. Append StateChangeRecord to history
+10. Announce it to each subscriber on its own; a throwing subscriber is recorded in `StateChangedSubscriberFailures`
+11. Run the triggers actions and subscribers queued with `Raise`, in order, each through steps 1–10; their results
+    are the result's `FollowUps` (a failed one: `IsFailed`, the instance Faulted, the rest discarded)
+12. Return the caller's own TransitionResult.Success
+13. If an action throws → roll back to the source state, Status = Faulted, WorkflowActionException, raised triggers
+    discarded; if the token is cancelled → roll back, status unchanged, OperationCanceledException as is
 
 ## Maintenance
 - When adding new definition features, update WorkflowBuilder validation in Build()

@@ -1,7 +1,7 @@
 ---
 area: workflow-state-machine
-generated-at: 7e3456f066d4c93795de2b7f928a6e0d2440d30d
-generated-on: 2026-12-02
+generated-at: c98c1b019f58dcb59bce751f2d42977236fbc1f5
+generated-on: 2026-12-15
 sources:
   - ../Birko.Workflow.Stores/FactoryWorkflowInstanceStore.cs
   - ../Birko.Workflow.Stores/Models/WorkflowInstanceModel.cs
@@ -148,17 +148,18 @@ state.
 - **When** `Build()` is called
 - **Then** an `InvalidOperationException` with message "Transition trigger 'reopen' references undefined FromState 'Archived'." is thrown
 
-### Requirement: Build performs no other structural validation
+### Requirement: Build refuses a duplicate state name and performs no other structural validation
 
-The system SHALL NOT reject duplicate state names, duplicate `(trigger, fromState)` pairs,
-unreachable states, states with no outgoing transitions, or the absence of any final state; such
-definitions SHALL build successfully.
+The system SHALL reject, with `InvalidOperationException` naming the state, a definition that declares a state name
+more than once (the engine reads the first declaration, so the second's actions and `IsFinal` never took effect). It
+SHALL NOT reject duplicate `(trigger, fromState)` pairs — they are alternatives the engine tries in order —
+unreachable states, states with no outgoing transitions, or the absence of any final state.
 
-#### Scenario: Duplicate state declarations
+#### Scenario: Duplicate state declarations are refused
 
-- **Given** a builder where `State("Draft")` is called twice, the second carrying an `OnEntry` action
+- **Given** a builder where `State("Done")` is called twice
 - **When** `Build()` is called
-- **Then** the definition builds and `States` contains two `StateDefinition<TData>` entries both named `Draft`, of which only the first is ever selected by the engine's `FirstOrDefault(s => s.Name == ...)` lookups
+- **Then** `InvalidOperationException` is thrown naming `Done`
 
 #### Scenario: Two transitions sharing trigger and source state
 
@@ -290,6 +291,86 @@ through internal setters.
 - **When** `FireAsync` is awaited with it
 - **Then** an `ArgumentException` with message "Instance must be created via WorkflowInstance<TData>.Create()." and `ParamName` `"instance"` is thrown
 
+### Requirement: Transitions run to completion; follow-up triggers are raised, not fired
+
+The system SHALL run each transition on an instance to its end before anything else happens on that instance:
+
+- independent `FireAsync` calls on one `WorkflowInstance` object SHALL be serialized — another caller waits until the
+  running call has finished and then evaluates against the state it left;
+- an action or a state-changed subscriber that wants to advance the instance SHALL call
+  `IWorkflowEngine.Raise(definition, instance, trigger)`, which queues the trigger and returns at once; the queued
+  triggers SHALL run in order after the current transition, inside the same `FireAsync` call, each to completion, and
+  each may raise more;
+- a `FireAsync` on the instance from inside its own transition (a flow carrying the running fire's token) SHALL throw
+  `InvalidOperationException` naming `Raise`, at once — so it neither interrupts the transition nor waits for it. From an
+  action this fails the action, so the instance is `Faulted`; code that awaited such a fire to chain transitions — which
+  worked before TASK-172 — must `Raise` instead (breaking, the user's decision);
+- `Raise` with no transition running on the instance in the calling flow SHALL throw `InvalidOperationException`
+  naming `FireAsync`;
+- when the caller's own transition — or a follow-up's — fails, is cancelled, is denied or finds no transition, the
+  triggers raised during it (a guard can raise) SHALL be discarded, and only those: each raise is tagged with the
+  transition candidate whose guard or action made it, and a denied candidate's raises are dropped before the next
+  candidate is tried;
+- once the caller's token is cancelled, no further follow-up SHALL start: the next one is reported with an
+  `OperationCanceledException` as its `Error` and the rest are discarded; when a raised trigger's transition fails or is cancelled, its outcome SHALL be
+  reported (see the result requirement) — the instance `Faulted` on a failure, rolled back with its status unchanged on a
+  cancellation — and the remaining queued triggers are discarded;
+- `Raise` and the draining of the queue SHALL share a lock, so branches of one action may raise concurrently, and a
+  `Raise` after the fire has drained its queue SHALL be refused rather than accepted and lost.
+
+`History` SHALL return a snapshot that is safe to enumerate while another thread fires. The lock guards one in-memory
+object: `LoadAsync` builds a new object per load, so two requests that each load the same instance are not serialized —
+their race is the store's ([[TASK-1093]]). Work an action starts carries the transition's token, so a `FireAsync` from it
+while the transition runs is refused like any fire from inside (use `Raise`) — so a chain that leads back through work the
+transition started (A's action fires B, whose action fires A) is refused at once rather than deadlocking; the refusal
+SHALL be thrown at the call, not into the returned `Task`, so a fire nobody awaits is not refused silently. For detached work
+(started, not awaited) the outcome depends on timing — refused while the transition runs, a normal fire after — so
+detached work advances the instance with `Raise` while the transition runs. The fire SHALL stop accepting raises in the
+same locked step that finds its queue empty (and on every other way out), so a `Raise` is either run or refused, never
+accepted and dropped. One fire SHALL
+run at most `WorkflowEngine.MaxFollowUps` (1000 by default, positive) raised follow-ups; past it, it SHALL stop with a
+failed follow-up naming a probable cycle and discard the rest.
+
+Because fires of one instance take turns, an action SHALL NOT await a fire that can wait for its own transition — a fire
+of another instance whose action awaits a fire of this one, or a fire of its own instance arriving from a flow outside the
+transition (a hosted consumer); the documented rule is the state-machine and actor one, send rather than wait: raise the
+own instance's trigger, start another instance's fire without awaiting it or after `FireAsync` returns. As a safety net,
+`WorkflowEngine.LockWaitTimeout` (and `WorkflowEngineOptions.LockWaitTimeout`), null by default, SHALL make a fire that
+waits longer than it for the instance's turn throw `WorkflowLockTimeoutException`, changing nothing on the instance; a
+value that is zero, negative (other than infinite) or beyond the lock's limit SHALL be refused with
+`ArgumentOutOfRangeException` when it is set. Argument errors (a null or foreign instance) SHALL arrive in the returned
+`Task`; only the run-to-completion refusal is thrown at the call.
+
+#### Scenario: A second independent fire waits and sees the new state
+
+- **Given** a `"submit"` transition from `Draft` to `Review` whose action is still running for one call
+- **When** a second, unrelated `"submit"` is fired on the same instance
+- **Then** it does not complete until the first has; it then returns `NotFound` (Review has no `"submit"`), and `History` holds one record
+
+#### Scenario: A raised trigger runs after the transition that raised it
+
+- **Given** `Review`'s `OnEntry` raises `"approve"`
+- **When** `"submit"` is fired from `Draft`
+- **Then** during the entry action the instance is still in `Review`; afterwards it is in `Approved`, `History` reads `Review`, `Approved`, the result is the `submit` success with one follow-up (`approve`, success), and each transition was announced exactly once, in that order
+
+#### Scenario: A direct fire from inside the transition is refused
+
+- **Given** `Review`'s `OnEntry` calls `FireAsync(..., "approve")`
+- **When** `"submit"` is fired
+- **Then** it completes at once with `WorkflowActionException` whose inner `InvalidOperationException` names `Raise`
+
+#### Scenario: The lock-wait timeout ends a cross-instance deadlock
+
+- **Given** an engine with `LockWaitTimeout` of 300 ms, and instances `A` and `B` whose `Review` entry action awaits a fire of the other
+- **When** both are fired at once, so each action waits for the other instance's turn
+- **Then** both fires end with `WorkflowActionException` wrapping `WorkflowLockTimeoutException`, instead of hanging
+
+#### Scenario: A failed transition discards what it raised
+
+- **Given** `Review`'s first `OnEntry` raises `"approve"` and its second throws
+- **When** `"submit"` is fired
+- **Then** `WorkflowActionException` is thrown, the instance is back in `Draft`, and `approve` never ran
+
 ### Requirement: Completed and faulted instances reject all triggers
 
 The system SHALL throw `WorkflowCompletedException` when `instance.Status` is
@@ -327,23 +408,29 @@ transition in the definition has both `FromState == instance.CurrentState` and
 - **When** `FireAsync(definition, instance, "approve")` is awaited
 - **Then** the result has `IsNotFound == true`, `IsSuccess == false`, `FromState == "Draft"`, `ToState == null`, `Trigger == "approve"`, `DenialReasons` empty, and the instance's state, status and history are unchanged
 
-### Requirement: Only the first matching transition per trigger is ever considered
+### Requirement: The first transition whose guards pass fires
 
-The system SHALL select the transition via `FirstOrDefault` over `Transitions` and SHALL NOT fall
-through to a later transition with the same `FromState` and `Trigger` when the selected one's guards
-deny; guard-based branching between alternative destinations is therefore not supported.
+The system SHALL try the transitions leaving the current state with the fired trigger in declaration order, and SHALL
+fire the first whose guards all pass. It SHALL return `Denied` only when every candidate is denied, carrying every
+candidate's failing guard reasons in order.
 
-#### Scenario: Second alternative is unreachable
+#### Scenario: An unguarded fallback is reached
 
 - **Given** `Transition("submit", "Draft", "Fast").Guard(i => i.Data.Amount < 100)` declared before `Transition("submit", "Draft", "Slow")` with no guard
 - **When** `"submit"` is fired on an instance whose `Amount` is 500
-- **Then** the result is `Denied` with the first transition's guard reason — the unguarded `Slow` transition is never attempted
+- **Then** the instance moves to `Slow`; with `Amount` 50 it moves to `Fast`
+
+#### Scenario: Every candidate denies
+
+- **Given** two `"go"` transitions from `Draft` whose guards fail with `"not A"` and `"not B"`
+- **When** `"go"` is fired
+- **Then** the result is `Denied` with reasons `"not A"`, `"not B"`
 
 #### Scenario: Engine-level permitted triggers agree with that selection
 
-- **Given** the same definition and instance
+- **Given** the `Fast`/`Slow` definition and an instance with `Amount` 500
 - **When** `GetPermittedTriggers(definition, instance)` is called
-- **Then** `"submit"` is absent, because the grouping evaluates only `g.First()`'s guards
+- **Then** `"submit"` is listed, because a transition of that group passes its guards
 
 ### Requirement: All failing guards are reported and nothing is mutated
 
@@ -402,14 +489,17 @@ optional state-changed callback, and finally return `TransitionResult.Success`.
 - **When** `FireAsync` is awaited with a token
 - **Then** the same `CancellationToken` instance is passed to each action invocation
 
-### Requirement: An action failure faults the instance and is wrapped
+### Requirement: An action failure faults the instance and is wrapped; a cancellation is undone
 
-The system SHALL catch any exception thrown by an exit, transition or entry action that is not a
-`WorkflowException`, reset `CurrentState` to the source state, set `Status` to
-`WorkflowStatus.Faulted`, and throw `WorkflowActionException` carrying the workflow name, instance
-id, the phase state (source state for exit/transition actions, destination state once entry actions
-are running), the trigger and the original exception as `InnerException`; no history record SHALL be
-appended.
+The system SHALL catch any exception thrown by an exit, transition or entry action — a `WorkflowException` included —
+reset `CurrentState` to the source state, set `Status` to `WorkflowStatus.Faulted`, and throw
+`WorkflowActionException` carrying the workflow name, instance id, the phase state (source state for exit/transition
+actions, destination state once entry actions are running), the trigger and the original exception as
+`InnerException`; no history record SHALL be appended. An `OperationCanceledException` thrown while the caller's token is
+cancelled SHALL instead reset `CurrentState` to the source state, leave `Status` as it was and propagate unwrapped, so
+the instance can be fired again. Side effects of actions that already ran are not undone in either case, so after a
+cancellation a retry runs them again: actions on a path that can be cancelled and retried must be idempotent (the
+user's decision, taken with that consequence stated).
 
 #### Scenario: Transition action throws
 
@@ -423,24 +513,30 @@ appended.
 - **When** the trigger is fired
 - **Then** `WorkflowActionException.State` is the destination state name, but `instance.CurrentState` is rolled back to the source state and `Status` is `Faulted`, so a faulted instance never reports a state its history does not contain
 
-#### Scenario: Cancellation during an action is converted into a fault
+#### Scenario: Cancellation during an action is undone
 
-- **Given** an action that observes the token and throws `OperationCanceledException`
+- **Given** an action that observes the token and throws `OperationCanceledException` after the token is cancelled
 - **When** the trigger is fired
-- **Then** the exception is caught by the same handler: the instance is marked `Faulted` and a `WorkflowActionException` wrapping the `OperationCanceledException` is thrown instead of the cancellation propagating
+- **Then** `OperationCanceledException` propagates, `CurrentState` is the source state, `Status` is still `Active` and `History` is unchanged
 
-#### Scenario: A WorkflowException from an action escapes unhandled
+#### Scenario: A WorkflowException from an action is rolled back like any failure
 
 - **Given** an `OnEntry` action that throws a `WorkflowException` (or a subclass)
 - **When** the trigger is fired
-- **Then** the exception filter `when (ex is not WorkflowException)` does not match, so it propagates as-is with `CurrentState` left advanced to the destination state, `Status` still `Active` and no history record appended
+- **Then** `WorkflowActionException` wraps it, `CurrentState` is the source state and `Status` is `Faulted`
 
-### Requirement: The state-changed callback is invoked synchronously inside the transition
+### Requirement: The state-changed callback is invoked after the transition, and cannot undo it
 
-The system SHALL invoke the optional `Action<StateChangeRecord, string, Guid>` supplied to the
-`WorkflowEngine` constructor once per successful transition, after the history record is appended,
-passing the record, the definition's `Name` and the instance's `InstanceGuid`; the invocation happens
-inside the engine's try block, so an exception from the callback is treated as an action failure.
+The system SHALL announce each committed transition exactly once, right after it commits and before the next queued
+trigger runs, so subscribers hear transitions in the order of the history, passing the record, the definition's `Name`
+and the instance's `InstanceGuid`. Each subscriber SHALL be called on its own. An exception from one SHALL NOT fault the
+transition, reach the caller or stop the next subscriber; it SHALL be recorded in
+`StateChangedSubscriberFailures` — on `IWorkflowEngine`, so a host holding the interface can read it — keyed by exception
+type with the last one kept, and not announced through any event. Callbacks registered through `AddWorkflowEngine(o => o.PublishStateChanges = true)` SHALL each be a separate
+subscriber, resolved at each notification (the engine takes a subscriber source), so a callback that itself needs the
+engine is not circular; a failure resolving them SHALL be recorded the same way. A subscriber that wants to advance the
+instance SHALL call `Raise`; one that calls `FireAsync` on it is refused (recorded), and one that waits for a fire of the
+same instance from another thread waits for the transition it is part of.
 
 #### Scenario: Callback receives the record
 
@@ -448,24 +544,30 @@ inside the engine's try block, so an exception from the callback is treated as a
 - **When** a transition from `Draft` to `Submitted` via `"submit"` succeeds
 - **Then** the callback is invoked once with that `StateChangeRecord`, the workflow name and the instance id
 
-#### Scenario: No callback configured
-
-- **Given** a `WorkflowEngine()` constructed with no callback
-- **When** a transition succeeds
-- **Then** no notification occurs and the transition result is unaffected
-
 #### Scenario: Callback throws after a completed transition
 
 - **Given** a callback that throws `InvalidOperationException`
 - **When** a transition succeeds and the callback is invoked
-- **Then** the engine's catch handler runs: `CurrentState` is rolled back to the source state, `Status` becomes `Faulted`, and `WorkflowActionException` is thrown — even though the transition itself completed and its history record has already been appended, leaving history and `CurrentState` inconsistent
+- **Then** `FireAsync` returns the success result, `CurrentState` is the destination, the history record stays, and `StateChangedSubscriberFailures` holds the exception under `System.InvalidOperationException`
+
+#### Scenario: One throwing subscriber does not silence the next
+
+- **Given** a callback combining a subscriber that throws and one that counts
+- **When** a transition succeeds
+- **Then** the counting subscriber is still called
+
+#### Scenario: A subscriber raises the next trigger
+
+- **Given** a subscriber that raises `"approve"` on hearing `Review`
+- **When** `"submit"` is fired
+- **Then** the instance ends in `Approved` and the subscriber heard two transitions, once each
 
 ### Requirement: Engine-level permitted triggers are instance- and guard-aware
 
 The system SHALL return an empty list from `WorkflowEngine.GetPermittedTriggers` when the instance's
 `Status` is `Completed` or `Faulted`; otherwise it SHALL group the transitions leaving
-`instance.CurrentState` by trigger and return the trigger of each group whose first transition's
-guards all pass for that instance.
+`instance.CurrentState` by trigger and return the trigger of each group in which any transition's
+guards all pass for that instance, as `FireAsync` tries them in order.
 
 #### Scenario: Terminal instance
 
@@ -485,24 +587,38 @@ guards all pass for that instance.
 - **When** `GetPermittedTriggers(definition, instance)` is called
 - **Then** the guard-passing triggers of the initial state are returned
 
-### Requirement: TransitionResult exposes exactly one outcome flag and never a null reason list
+### Requirement: TransitionResult exposes exactly one outcome flag, its follow-ups, and never a null list
 
-The system SHALL construct results only through `Success`, `Denied` and `NotFound`, such that
-`Success` sets `IsSuccess` with both `FromState` and `ToState`, `Denied` sets `IsDenied` with the
-supplied reasons and a null `ToState`, `NotFound` sets `IsNotFound` with a null `ToState` and no
-reasons, and `DenialReasons` is an empty array rather than null whenever no reasons were supplied.
+The system SHALL construct results only through `Success`, `Denied`, `NotFound` and `Failed`, such that `Success` sets
+`IsSuccess` with both `FromState` and `ToState`, `Denied` sets `IsDenied` with the supplied reasons and a null `ToState`,
+`NotFound` sets `IsNotFound` with a null `ToState` and no reasons, and `Failed` sets `IsFailed` with the exception as
+`Error` — a follow-up's outcome only, since the caller's own failure is thrown: an action failure (the instance is
+`Faulted`), an `OperationCanceledException` (rolled back, or never started), or a `WorkflowCompletedException` /
+`WorkflowFaultedException` when an earlier transition already completed or faulted the instance; a guard's exception
+leaves the instance as it was (guards run before any action), so a caller reads `Status` rather than assume a fault.
+After the caller's own transition commits nothing throws: a cancellation that stops the remaining follow-ups is reported
+there too (the user's decision). `DenialReasons` and `FollowUps` SHALL be
+empty rather than null when there are none. `FollowUps` SHALL hold the results of the triggers raised during the fire, in
+the order they ran; the caller's own transition is reported as it happened (the user's decision), a failed follow-up
+included.
 
 #### Scenario: Success shape
 
 - **Given** `TransitionResult.Success("Draft", "Submitted", "submit")`
 - **When** the result is inspected
-- **Then** `IsSuccess` is true, `IsDenied` and `IsNotFound` are false, `ToState == "Submitted"` and `DenialReasons` is empty
+- **Then** `IsSuccess` is true, `IsDenied`, `IsNotFound` and `IsFailed` are false, `ToState == "Submitted"`, and `DenialReasons` and `FollowUps` are empty
 
 #### Scenario: NotFound shape
 
 - **Given** `TransitionResult.NotFound("Draft", "approve")`
 - **When** the result is inspected
 - **Then** `IsNotFound` is true, `ToState` is null and `DenialReasons.Count == 0`
+
+#### Scenario: A failed follow-up is reported, not thrown
+
+- **Given** a subscriber that raises `"approve"`, whose action throws
+- **When** `"submit"` is fired
+- **Then** the result is `submit`'s success with one follow-up whose `IsFailed` is true and `Error` a `WorkflowActionException`; the instance is `Faulted` in `Review`
 
 ### Requirement: Workflow exceptions carry the workflow name and instance id
 
@@ -645,7 +761,9 @@ equals `instance.InstanceGuid`; when found it SHALL call
 `WorkflowInstanceOwnership.RequireSameWorkflow(existing.WorkflowName, workflowName, instanceId)`
 before any mutation, then apply `UpdateFromInstance(instance)`, call the underlying store's update
 and return the instance id; when not found it SHALL build a new model via
-`FromInstance(workflowName, instance)` and return the underlying store's create result. The store never
+`FromInstance(workflowName, instance)` and return the underlying store's create result, throwing
+`InvalidOperationException` when that result is `Guid.Empty` (a store that wrote nothing, such as one with no
+connection, does not make a saved instance). The store never
 reassigns `WorkflowName` on the update path. The read and the write are separate operations with
 no transaction or optimistic concurrency, so concurrent saves of the same instance are not safe.
 

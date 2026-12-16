@@ -53,6 +53,50 @@ else if (result.IsNotFound)
     Console.WriteLine($"No transition for trigger '{result.Trigger}' in state '{result.FromState}'");
 ```
 
+### Advance From Inside a Transition (Run-to-Completion)
+
+An action or a state-changed subscriber never fires the instance directly — that would interrupt the transition still
+running. It queues the next trigger with `Raise`, which runs as soon as the current transition completes, inside the
+same `FireAsync` call:
+
+```csharp
+.State("Review").OnEntry((inst, ct) =>
+{
+    if (inst.Data.Amount < 100) engine.Raise(workflow, inst, "approve");
+    return Task.CompletedTask;
+})
+```
+
+The raised triggers' results are in `result.FollowUps`. If the transition that raised them fails, they are discarded.
+Once your own trigger's transition has committed, `FireAsync` does not throw: a failed or cancelled follow-up is reported
+in `FollowUps` — read it, and the instance's `Status`, when that matters. A state-changed subscriber is synchronous and
+raises; it must not be an `async` lambda that fires the instance.
+
+### Firing Another Instance From an Action
+
+Fires of one instance take turns, so an action must never **await** a fire that could be waiting for the action's own
+transition. That is the run-to-completion rule of UML/SCXML state machines and actor runtimes (send, don't wait):
+
+- the action's **own** instance: `Raise` the trigger (above);
+- **another** instance: start its fire without awaiting it, or fire it after your `FireAsync` returns — awaiting it
+  deadlocks if that instance's action awaits a fire of yours;
+- never await a fire of your own instance that runs on another thread (an in-process bus handler, a background queue).
+
+Work a transition starts and does not await (a `Task.Run`, a timer) inherits it: while the transition runs, that work
+advances the instance only with `Raise` — a `FireAsync` from it is refused, and a `Raise` after the transition ended is
+refused too, so detached work should not depend on when it runs. Anything a running transition started counts as
+inside it until it ends, so a chain that leads back (A's action fires B,
+whose action fires A) is refused at once rather than deadlocking. A chain of raised triggers is capped at `MaxFollowUps`
+(1000) per fire, so a raise cycle stops with a failed follow-up instead of running forever.
+
+As a safety net for cycles between independent callers, give the engine a lock-wait timeout; a fire that would wait
+longer fails with `WorkflowLockTimeoutException` instead of hanging:
+
+```csharp
+services.AddWorkflowEngine(o => o.LockWaitTimeout = TimeSpan.FromSeconds(30));
+// or: new WorkflowEngine { LockWaitTimeout = TimeSpan.FromSeconds(30) }
+```
+
 ### Query Permitted Triggers
 
 ```csharp

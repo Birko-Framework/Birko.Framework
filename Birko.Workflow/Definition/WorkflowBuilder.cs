@@ -64,6 +64,14 @@ public sealed class WorkflowBuilder<TData>
         var states = _stateBuilders.Select(b => b.Build()).ToList();
         var stateNames = new HashSet<string>(states.Select(s => s.Name));
 
+        // SH-M417: a state declared twice is refused. The engine reads the first declaration, so the second's entry and
+        // exit actions and its IsFinal never took effect.
+        var duplicate = states.GroupBy(s => s.Name).FirstOrDefault(g => g.Count() > 1);
+        if (duplicate != null)
+        {
+            throw new InvalidOperationException($"State '{duplicate.Key}' is declared more than once.");
+        }
+
         if (!stateNames.Contains(_initialState))
         {
             throw new InvalidOperationException($"InitialState '{_initialState}' is not defined as a state.");
