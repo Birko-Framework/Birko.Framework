@@ -353,6 +353,8 @@ namespace Birko.Data.SQL.Connectors
 
         public override string ConvertType(DbType type, AbstractField field)
         {
+            // TASK-1094: a [JsonField] is a JSONB column (its values are bound as jsonb, see CreateParameter).
+            if (field is JsonColumnField) return "JSONB";
             switch (type)
             {
                 case DbType.VarNumeric:
@@ -546,6 +548,21 @@ namespace Birko.Data.SQL.Connectors
             return value;
         }
 
+        /// <summary>
+        /// TASK-1094: a [JsonField] value is bound as <c>jsonb</c>. Npgsql's documentation: a string written to a
+        /// <c>jsonb</c> column must carry <see cref="NpgsqlDbType.Jsonb"/>, or it is sent as <c>text</c>, which the column
+        /// refuses.
+        /// </summary>
+        protected override DbParameter CreateParameter(DbCommand command, string name, object? value)
+        {
+            if (value is not JsonText json) return base.CreateParameter(command, name, value);
+            var parameter = (NpgsqlParameter)command.CreateParameter();
+            parameter.ParameterName = name;
+            parameter.NpgsqlDbType = NpgsqlDbType.Jsonb;
+            parameter.Value = json.Value;
+            return parameter;
+        }
+
         /// <inheritdoc />
         protected override object? ConvertParameterValue(object? value)
         {
@@ -671,7 +688,8 @@ namespace Birko.Data.SQL.Connectors
                                 // TASK-256: strip Kind first. Npgsql refuses a Kind=Utc DateTime for the
                                 // explicit NpgsqlDbType.Timestamp below, so before this every UTC-kinded
                                 // entity threw here — which is every AbstractLogModel descendant.
-                                writer.Write(NormalizeTimestampValue(value), DbTypeToNpgsqlDbType(field.Type));
+                                if (value is JsonText json) writer.Write(json.Value, NpgsqlDbType.Jsonb); // TASK-1094
+                                else writer.Write(NormalizeTimestampValue(value), DbTypeToNpgsqlDbType(field.Type));
                             }
                         }
                     }
@@ -725,7 +743,8 @@ namespace Birko.Data.SQL.Connectors
                             else
                             {
                                 // TASK-256: see the sync twin above.
-                                await writer.WriteAsync(NormalizeTimestampValue(value), DbTypeToNpgsqlDbType(field.Type), ct).ConfigureAwait(false);
+                                if (value is JsonText json) await writer.WriteAsync(json.Value, NpgsqlDbType.Jsonb, ct).ConfigureAwait(false); // TASK-1094
+                                else await writer.WriteAsync(NormalizeTimestampValue(value), DbTypeToNpgsqlDbType(field.Type), ct).ConfigureAwait(false);
                             }
                         }
                     }

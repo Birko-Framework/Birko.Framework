@@ -519,6 +519,11 @@ namespace Birko.Data.SQL
                             $"CompositeIndex '{name}' on {type.FullName}: property '{propName}' is not a mapped column");
                     }
 
+                    // TASK-1094's merge gate: a JSON document is not an index key (MySQL error 3152, SQL Server Msg 1919).
+                    if (field is Fields.JsonColumnField)
+                        throw new Exceptions.TableAttributeException(
+                            $"CompositeIndex '{name}' on {type.FullName}: property '{propName}' is a [JsonField], which cannot be an index key");
+
                     // TASK-248 — same marking as the per-property path above. Both resolution points must
                     // set it or a composite-only index would leave its columns looking unindexed.
                     field!.IsIndexed = true;

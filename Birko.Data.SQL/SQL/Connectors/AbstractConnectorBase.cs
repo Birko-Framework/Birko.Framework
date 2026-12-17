@@ -787,6 +787,13 @@ namespace Birko.Data.SQL.Connectors
         protected virtual string DefaultClause(string literal) => " DEFAULT " + literal;
 
         /// <summary>
+        /// The statement that drops <paramref name="field"/> from <paramref name="tableName"/>. A provider whose column
+        /// carries a dependent constraint overrides it (SQL Server's [JsonField] ISJSON check, TASK-1094).
+        /// </summary>
+        public virtual string DropColumnSql(string tableName, Fields.AbstractField field)
+            => "ALTER TABLE " + TableIdentifier(tableName) + " DROP COLUMN " + field.Name;
+
+        /// <summary>
         /// Renders a stored value as a SQL literal for a column <c>DEFAULT</c>, where a parameter cannot be bound.
         /// </summary>
         /// <remarks>
@@ -812,6 +819,10 @@ namespace Birko.Data.SQL.Connectors
                     return b ? "1" : "0";
                 case string s:
                     return "'" + SqlLiteral.EscapeLiteral(s) + "'";
+                case Fields.JsonText json:
+                    // TASK-1094: a required [JsonField] added to a populated table back-fills its text (MySQL renders it as
+                    // an expression default, DEFAULT ('...'), which a JSON column needs).
+                    return "'" + SqlLiteral.EscapeLiteral(json.Value) + "'";
                 case Guid g:
                     return "'" + g.ToString("D") + "'";
                 case DateTime dt:
@@ -1186,7 +1197,8 @@ namespace Birko.Data.SQL.Connectors
         {
             var parameter = command.CreateParameter();
             parameter.ParameterName = name;
-            parameter.Value = value ?? DBNull.Value;
+            // TASK-1094: a [JsonField] value is bound as its text; a provider with a JSON parameter type types it first.
+            parameter.Value = Fields.JsonText.Unwrap(value) ?? DBNull.Value;
             return parameter;
         }
 

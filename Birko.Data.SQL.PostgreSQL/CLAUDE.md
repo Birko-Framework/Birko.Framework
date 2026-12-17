@@ -104,9 +104,10 @@ Common PostgreSQL to .NET type mappings:
   here, and `[UtcField]` is the only way to reach it — there is no `DateTimeOffset` CLR arm, deliberately.
   Stores an **instant**; reads back `Kind=Utc`. A caller's original offset is normalised away
 - `BOOLEAN` → `bool`
-- **No `JSONB` and no array column type.** The connector's type switch (`PostgreSQLConnector`, the `DbType` → column
-  type arms) has neither: a `string` is `TEXT` / `VARCHAR(n)`, an `object` or `byte[]` is `BYTEA`. A JSON column is
-  [[TASK-1094]]; until then a JSON document is stored as `TEXT` (measured 2026-12-16, reported by the FinStat session)
+- `JSONB` → a `[JsonField]` property (TASK-1094): a `string` as given, any other type serialized. Bound as
+  `NpgsqlDbType.Jsonb` (Npgsql sends a plain string as `text`, which the column refuses), in `CreateParameter` and in the
+  binary `COPY`
+- **No array column type** (measured 2026-12-16)
 
 ## What a `DateTime` column means here (TASK-256)
 
@@ -165,9 +166,9 @@ VALUES ($1, $2)
 RETURNING id
 ```
 
-### Arrays and JSONB
-PostgreSQL has array and `JSONB` columns, but Birko's models cannot declare either yet (see the type mapping above and
-[[TASK-1094]]). Raw Npgsql commands can still bind an array parameter (`cmd.Parameters.AddWithValue(new[] { "a", "b" })`).
+### JSONB and arrays
+A `[JsonField]` property is a `JSONB` column, so SQL of your own can read inside it (`data->>'name'`); Birko's filters
+cannot. Array columns are not supported; raw Npgsql commands can still bind an array parameter.
 
 ## Dependencies
 - Birko.Data.Core, Birko.Data.Stores

@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A [JsonField] property is a JSON column on every SQL provider (2026-12-17)
+[[TASK-1094]], asked by the FinStat session (the user's decisions). `JSONB` (PostgreSQL, bound as jsonb), `JSON` (MySQL),
+`TEXT` (SQLite), `NVARCHAR(MAX)` + `CHECK (ISJSON(col) = 1)` (SQL Server). A string is stored as text, any other type
+serialized (camelCase). It holds an object or array only; not a key, unique or indexed; filters cannot compare it.
 ### Workflows run to completion: actions Raise the next trigger — breaking (2026-12-16)
 [[TASK-172]], the medium `workflow-state-machine` findings (the user's decisions). `IWorkflowEngine.Raise` queues a
 trigger that runs after the current transition, results in `TransitionResult.FollowUps`; `FireAsync` from inside a
@@ -385,17 +389,6 @@ refused); else relative (`/newdir/a.ts`). `list_files` and `search_code` now res
 `IAsyncBulkStore`1[[…, Version=1.0.0.0, …]].Read`. Spans are now `"{Entity}.{Operation}"` (`Order.Read`), and
 `birko.store.type` is the inner store's runtime type, short (`AsyncInMemoryStore<Order>`), in spans and metrics alike.
 Dashboards keyed on the old names need the new ones (Symbio told).
-### Birko.AI traces and measures every LLM call; providers implement *CoreAsync (2026-12-04)
-[[TASK-1063]], for DraCode's TASK-124 (the user's decision). Every `LlmProviderBase` call is one `chat {model}` span
-(source `Birko.AI`, retries included, a stream until it ends) with OpenTelemetry GenAI tags (provider, model, tokens,
-`error.type`), plus duration, token and error metrics (meter `Birko.AI`); never prompt or response text.
-`AddBirkoOpenTelemetry` collects them. The public send methods are now non-virtual: a provider overrides
-`SendMessageCoreAsync` / `SendMessageStreamingCoreAsync` (no consumer derived from the base).
-### Birko.Telemetry needs no ASP.NET Core; the correlation-ID middleware moved — breaking (2026-12-04)
-[[TASK-1062]], for DraCode's TASK-124 (the user's decision). `CorrelationIdMiddleware`, `BirkoTelemetryOptions`,
-`AddBirkoTelemetry` and `UseBirkoCorrelationId` moved to the new Birko.Telemetry.AspNetCore, same namespace. Birko.Telemetry
-(store metrics, tracing, wrappers) now has no dependency, so a plain library or a single-file CLI can import it. A host
-calling either method imports the new projitems: Symbio (told).
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

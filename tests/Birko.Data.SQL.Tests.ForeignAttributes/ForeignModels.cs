@@ -39,6 +39,9 @@ namespace Birko.Data.SQL.Tests.ForeignAttributes
 
         [IgnoreField]
         public string? NotStored { get; set; }
+
+        [JsonField]
+        public string? Document { get; set; }
     }
 }
 

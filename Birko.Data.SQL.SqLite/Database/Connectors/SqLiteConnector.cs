@@ -434,6 +434,8 @@ namespace Birko.Data.SQL.Connectors
 
         public override string ConvertType(DbType type, AbstractField field)
         {
+            // TASK-1094: a [JsonField] is TEXT; SQLite has no JSON type ("not possible to add a new JSON type").
+            if (field is JsonColumnField) return "TEXT";
             switch (type)
             {
                 case DbType.Decimal:
@@ -553,7 +555,7 @@ namespace Birko.Data.SQL.Connectors
 
         private object? ConvertFieldValue(AbstractField field, object model)
         {
-            var value = field.Write(model);
+            var value = JsonText.Unwrap(field.Write(model)); // TASK-1094: bound directly, not through CreateParameter
             if (value is Guid guid)
                 return guid.ToString();
             return value;

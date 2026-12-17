@@ -271,3 +271,6 @@ Every new public functionality must have corresponding unit tests. When adding n
 - Follow existing test patterns (xUnit + FluentAssertions)
 - Test both success and failure cases
 - Include edge cases and boundary conditions
+
+## JSON columns
+- `[JsonField]` → `TEXT` (TASK-1094): SQLite has no JSON type; `json_extract` reads the stored text.

@@ -537,6 +537,12 @@ namespace Birko.Data.SQL
             var field = candidates.Where(c => c != null).Select(c => ComparedField(c!, exprType)).FirstOrDefault(f => f != null);
             if (field == null)
                 return;
+            // TASK-1094's merge gate: a document column is not compared by value — each provider compares a JSON column
+            // differently (MySQL matched nothing for the exact text written; PostgreSQL compares parsed documents). A null
+            // check stays allowed. Query inside a document with SQL of your own.
+            if (field is Fields.JsonColumnField && condition.Values.Cast<object?>().Any(v => v != null))
+                throw new NotSupportedException(
+                    $"Column {field.Name} is a [JsonField]; a filter cannot compare a JSON document by value. Query its content with SQL.");
             condition.Values = condition.Values.Cast<object?>().Select(v => v == null ? null : field.ToStoredValue(v)).ToArray();
         }
 

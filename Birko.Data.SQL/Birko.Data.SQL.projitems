@@ -82,6 +82,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)SQL\Fields\LongField.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SQL\Fields\ShortField.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SQL\Fields\CharField.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)SQL\Fields\JsonColumnField.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SQL\Fields\StringField.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SQL\Fields\TimeOnlyField.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SQL\Fields\TimeSpanField.cs" />

@@ -211,3 +211,6 @@ Every new public functionality must have corresponding unit tests. When adding n
 - Follow existing test patterns (xUnit + FluentAssertions)
 - Test both success and failure cases
 - Include edge cases and boundary conditions
+
+## JSON columns
+- `[JsonField]` → `NVARCHAR(MAX)` with `CHECK (ISJSON(col) = 1)` (TASK-1094, the user's decision): invalid JSON is refused; the native `json` type (SQL Server 2025 / Azure SQL only) is not used.

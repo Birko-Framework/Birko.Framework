@@ -74,6 +74,17 @@ Extends AsyncDataBaseStore with async bulk operations.
 - `PrecisionField(int precision)` - Sets numeric precision
 - `ScaleField(int scale)` - Sets numeric scale
 - `IgnoreField` - Excludes a property from SQL field mapping (skipped during table creation and CRUD operations)
+- `JsonField` - A JSON document column (TASK-1094): `JSONB` (PostgreSQL), `JSON` (MySQL), `TEXT` (SQLite),
+  `NVARCHAR(MAX)` + `CHECK (ISJSON(col) = 1)` (SQL Server). Holds an object or array everywhere (ISJSON on SQL Server
+  refuses scalars, measured on 2022): a scalar-typed property is refused at mapping, scalar or invalid text at write. On
+  a `string` the text is stored; on any other type the field (`JsonColumnField`) serializes with System.Text.Json web
+  defaults (camelCase) and deserializes on read. Refused together with unique, an index (`[IndexedField]`,
+  `[CompositeIndex]`), a length/precision/scale or UTC; a filter or rule comparing it by value is refused (null checks
+  are not). SQL Server bulk copy checks constraints for such a table, and its `DropColumnSql` drops any check on a
+  column before the column (a migration drops a former JSON column through a plain field). Its
+  stored value is a `JsonText` marker, so PostgreSQL binds it as `jsonb` (Npgsql requires it) and every other path binds
+  the text — the base `CreateParameter`, SQL Server's bulk `DataTable`, SQLite's bulk insert and PostgreSQL's binary
+  `COPY` each handle it. Not a key
 
 #### DataAnnotations Support (`System.ComponentModel.DataAnnotations`)
 Standard DataAnnotations attributes are recognized alongside Birko attributes. Birko attributes take precedence when both are specified on the same property.

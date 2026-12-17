@@ -1,7 +1,7 @@
 ---
 area: schema-index-and-ddl
-generated-at: 7db5c9f8ccc625610d4c479f2603b93a8a1a7f66
-generated-on: 2026-12-07
+generated-at: 6cf037d95ef8a51f0a63b1280c1f259483c62b29
+generated-on: 2026-12-16
 sources:
   - ../Birko.Data.CosmosDB/IndexManagement/CosmosDBIndexManager.cs
   - ../Birko.Data.ElasticSearch/IndexManagement/ElasticSearchIndexManagerAdapter.cs
@@ -3001,3 +3001,54 @@ be true only when nothing is left to an operator.
 - **Given** `code` a type mismatch and `code.raw` missing
 - **When** the plan is built
 - **Then** no request is written for `code`, and `code.raw` is listed as repaired by the same reindex
+
+### Requirement: A [JsonField] property is a JSON document column on every SQL provider
+
+The system SHALL map a property carrying `Birko.Data.SQL.Attributes.JsonField` to a `JsonColumnField`, whatever the
+property's type, and SHALL refuse one that is also a primary or auto-increment key with `FieldAttributeException`. The
+column SHALL be `JSONB` on PostgreSQL, `JSON` on MySQL, `TEXT` on SQLite, and `NVARCHAR(MAX)` with
+`CHECK (ISJSON(column) = 1)` on SQL Server (the user's decisions, TASK-1094). It SHALL hold a JSON object or array on
+every provider (SQL Server's ISJSON refuses scalars, measured on 2022): a property type that serializes to a scalar
+(numbers, bool, enum, decimal, dates, Guid, TimeSpan) SHALL be refused at mapping, and text that is not an object or
+array SHALL be refused with `ArgumentException` at write, on every path. A property declared `string` SHALL be stored as
+text; any other type SHALL be serialized with System.Text.Json web defaults (camelCase) and deserialized on read; null
+SHALL round-trip as null. `[JsonField]` together with unique, `[IndexedField]`, `[CompositeIndex]`, a length,
+precision, scale or UTC SHALL be refused (rule 41); a filter — a lambda or a rule — comparing the column with a non-null
+value SHALL throw `NotSupportedException` (a null check is allowed). SQL Server SHALL bulk-copy such a table with
+`SqlBulkCopyOptions.CheckConstraints`, and SHALL drop any check constraint on a column before dropping the column,
+whatever field names it (a migration drops a former `[JsonField]` through a plain field). The stored value SHALL be a `JsonText` marker, bound as `jsonb` on PostgreSQL (in parameters
+and in the binary `COPY`) and as its text everywhere else (parameters, SQL Server's bulk `DataTable`, SQLite's bulk
+insert). A column is nullable unless `[RequiredField]`; a required column added to a populated table back-fills the
+default value's text.
+
+#### Scenario: A document round-trips on each provider
+
+- **Given** a model with `[JsonField] string? Raw` and `[JsonField] Payload? Data`
+- **When** it is inserted (and bulk-inserted) and read back on PostgreSQL, MySQL, SQL Server and SQLite
+- **Then** `Raw` holds the same JSON, `Data` is equivalent, and the catalog reports `jsonb`, `json`, `nvarchar(max)` and `TEXT`
+
+#### Scenario: PostgreSQL can read inside the document
+
+- **Given** a `[JsonField]` class stored on PostgreSQL
+- **When** SQL reads `data->>'name'`
+- **Then** it returns the serialized `name`, because the value was bound as `jsonb`
+
+#### Scenario: Invalid or scalar JSON is refused
+
+- **Given** a `[JsonField] string` set to `{not json`, or to `42`
+- **When** it is inserted or bulk-inserted on any provider
+- **Then** `ArgumentException` is thrown before the database; on SQL Server the column's `ISJSON` check also refuses such
+  a row written with SQL of one's own
+
+#### Scenario: A scalar-typed or indexed JSON field is refused at mapping
+
+- **Given** `[JsonField] decimal Score`, or `[JsonField, UniqueField]`, or a `[CompositeIndex]` naming a `[JsonField]`
+- **When** the field or table is loaded
+- **Then** a field or table attribute exception names the property
+
+#### Scenario: A SQL Server JSON column can be dropped
+
+- **Given** a `[JsonField]` column on SQL Server
+- **When** `AlterTableDrop` drops it through a plain field of the same name, as a migration does
+- **Then** its unnamed ISJSON check is dropped first and the column is gone
+

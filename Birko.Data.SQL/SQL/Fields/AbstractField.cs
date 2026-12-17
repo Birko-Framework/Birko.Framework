@@ -294,6 +294,8 @@ namespace Birko.Data.SQL.Fields
             int? maxLength = null;
             // TASK-263: switches a DateTime property from a wall clock to an instant. See Birko.Data.Models.UtcFieldAttribute.
             bool utc = false;
+            // TASK-1094: a JSON document column, whatever the property's type.
+            bool json = false;
 
             // Read Birko.Data.SQL.Attributes
             if (fields != null && fields.Any())
@@ -336,6 +338,10 @@ namespace Birko.Data.SQL.Fields
                     if (field is Birko.Data.SQL.Attributes.UtcInstantField)
                     {
                         utc = true;
+                    }
+                    if (field is Birko.Data.SQL.Attributes.JsonField)
+                    {
+                        json = true;
                     }
                 }
             }
@@ -387,6 +393,27 @@ namespace Birko.Data.SQL.Fields
 
             // [RequiredField] overrides C# nullability — forces NOT NULL even for nullable types
             var effectiveNotNull = !isNullable || required;
+
+            // TASK-1094: [JsonField] decides the column whatever the property's type — a string as given, anything else
+            // serialized. A reference type is nullable unless [Required]; a non-nullable value type is not.
+            if (json)
+            {
+                var where = $"{property.DeclaringType?.FullName}.{property.Name}";
+                if (primary || autoincrement)
+                    throw new Exceptions.FieldAttributeException($"{where}: a [JsonField] cannot be a primary or auto-increment key.");
+                // Rule 41: a mapper that cannot express a declaration refuses it. A JSON column is not unique, has no length,
+                // precision or scale, is not a UTC instant, and is not an index key (MySQL error 3152, SQL Server Msg 1919).
+                if (unique || maxLength != null || precision != null || scale != null || utc
+                    || (fields?.Any(f => f is Birko.Data.SQL.Attributes.IndexedField) ?? false))
+                    throw new Exceptions.FieldAttributeException(
+                        $"{where}: a [JsonField] cannot also be unique, indexed, length-, precision- or scale-bound, or UTC.");
+                if (JsonColumnField.IsScalarType(property.PropertyType))
+                    throw new Exceptions.FieldAttributeException(
+                        $"{where}: a [JsonField] holds a JSON object or array; {property.PropertyType.Name} serializes to a scalar. "
+                        + "Map it as an ordinary column instead.");
+                // Nullable unless [RequiredField]: a document column has no natural default for a row that predates it.
+                return new JsonColumnField(property, name, required);
+            }
 
             // ---------------------------------------------------------------------------------------------
             // Which DbTypes a model can actually reach (TASK-263, criterion 4).

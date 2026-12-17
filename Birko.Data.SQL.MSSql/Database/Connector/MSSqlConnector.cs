@@ -353,6 +353,9 @@ namespace Birko.Data.SQL.Connectors
 
         public override string ConvertType(DbType type, AbstractField field)
         {
+            // TASK-1094 (the user's decision): NVARCHAR(MAX), with an ISJSON check added by FieldDefinition. The native
+            // json type exists only in SQL Server 2025 / Azure SQL.
+            if (field is JsonColumnField) return "NVARCHAR(MAX)";
             switch (type)
             {
                 case DbType.VarNumeric:
@@ -540,6 +543,13 @@ namespace Birko.Data.SQL.Connectors
                 {
                     result.AppendFormat(" IDENTITY(1,1)");
                 }
+
+                // TASK-1094: invalid JSON is refused, as PostgreSQL's jsonb and MySQL's JSON refuse it. A NULL passes
+                // (ISJSON(NULL) is NULL, which a CHECK accepts). Column bare, as every column identifier (rule 17).
+                if (field is JsonColumnField)
+                {
+                    result.AppendFormat(" CHECK (ISJSON({0}) = 1)", field.Name);
+                }
             }
             return result.ToString();
         }
@@ -716,6 +726,33 @@ namespace Birko.Data.SQL.Connectors
 
         #region Native Bulk Operations
 
+        /// <summary>
+        /// TASK-1094's merge gate: SqlBulkCopy skips CHECK constraints unless told, and then marks them untrusted, so a table
+        /// with a [JsonField] (its ISJSON check) is bulk-copied with <see cref="SqlBulkCopyOptions.CheckConstraints"/>.
+        /// </summary>
+        private static SqlBulkCopyOptions JsonCheckOption(IEnumerable<AbstractField> fields)
+            => fields.Any(f => f is JsonColumnField) ? SqlBulkCopyOptions.CheckConstraints : SqlBulkCopyOptions.Default;
+
+        /// <summary>
+        /// TASK-1094's merge gate: a [JsonField] column carries an unnamed ISJSON check, and SQL Server refuses to drop a
+        /// column a constraint depends on (Msg 5074). The column's check is found by name and dropped first, in one batch,
+        /// whatever field is passed — a migration drops a former [JsonField] through a plain field (SqlSchemaBuilder.DropField);
+        /// with no check it is a no-op. The table and column reach the catalogue as string values (rule 19), through the
+        /// connector's producers.
+        /// </summary>
+        public override string DropColumnSql(string tableName, AbstractField field)
+        {
+            var drop = base.DropColumnSql(tableName, field);
+            return "DECLARE @ck sysname = (SELECT TOP 1 cc.name FROM sys.check_constraints cc "
+                 + "JOIN sys.columns c ON c.object_id = cc.parent_object_id AND c.column_id = cc.parent_column_id "
+                 + "WHERE cc.parent_object_id = OBJECT_ID(N'" + ObjectIdLiteral(tableName) + "') "
+                 + "AND c.name = N'" + CatalogueNameLiteral(field.Name) + "'); "
+                 + "DECLARE @drop nvarchar(max) = N'ALTER TABLE " + Birko.Data.SQL.SqlLiteral.EscapeLiteral(TableIdentifier(tableName))
+                 + " DROP CONSTRAINT ' + QUOTENAME(@ck); "
+                 + "IF @ck IS NOT NULL EXEC(@drop); "
+                 + drop;
+        }
+
         /// <summary>What <c>OnExecute</c> receives for a <see cref="SqlBulkCopy"/> (TASK-875): the <c>INSERT BULK</c> statement
         /// SqlClient sends, naming the table and the columns. The rows travel as data after it.</summary>
         private static string BulkCopyStatement(string destination, DataTable dataTable)
@@ -754,7 +791,7 @@ namespace Birko.Data.SQL.Connectors
                 var connection = (SqlConnection)dbConnection;
                 try
                 {
-                    var options = owned ? SqlBulkCopyOptions.TableLock : SqlBulkCopyOptions.Default;
+                    var options = (owned ? SqlBulkCopyOptions.TableLock : SqlBulkCopyOptions.Default) | JsonCheckOption(fields);
                     using var bulkCopy = new SqlBulkCopy(connection, options, (SqlTransaction?)dbTransaction);
                     bulkCopy.DestinationTableName = TableIdentifier(table.Name);
                     foreach (DataColumn col in dataTable.Columns)
@@ -790,7 +827,7 @@ namespace Birko.Data.SQL.Connectors
                 var connection = (SqlConnection)dbConnection;
                 try
                 {
-                    var options = owned ? SqlBulkCopyOptions.TableLock : SqlBulkCopyOptions.Default;
+                    var options = (owned ? SqlBulkCopyOptions.TableLock : SqlBulkCopyOptions.Default) | JsonCheckOption(fields);
                     using var bulkCopy = new SqlBulkCopy(connection, options, (SqlTransaction?)dbTransaction);
                     bulkCopy.DestinationTableName = TableIdentifier(table.Name);
                     foreach (DataColumn col in dataTable.Columns)
@@ -1111,7 +1148,7 @@ namespace Birko.Data.SQL.Connectors
                 var row = dataTable.NewRow();
                 foreach (var field in fields)
                 {
-                    var value = field.Write(model);
+                    var value = JsonText.Unwrap(field.Write(model)); // TASK-1094: a DataTable column takes the text
                     row[field.Name] = value ?? DBNull.Value;
                 }
                 dataTable.Rows.Add(row);

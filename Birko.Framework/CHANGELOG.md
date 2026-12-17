@@ -4,6 +4,25 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-04 — Birko.AI traces and measures every LLM call; providers implement *CoreAsync
+
+[[TASK-1063]], for DraCode's TASK-124 (the user's decision). Every `LlmProviderBase` call is one `chat {model}` span
+(source `Birko.AI`, retries included, a stream until it ends) with OpenTelemetry GenAI tags (provider, model, tokens,
+`error.type`), plus duration, token and error metrics (meter `Birko.AI`); never prompt or response text.
+`AddBirkoOpenTelemetry` collects them. The public send methods are now non-virtual: a provider overrides
+`SendMessageCoreAsync` / `SendMessageStreamingCoreAsync` (no consumer derived from the base).
+
+---
+
+## 2026-12-04 — Birko.Telemetry needs no ASP.NET Core; the correlation-ID middleware moved — breaking
+
+[[TASK-1062]], for DraCode's TASK-124 (the user's decision). `CorrelationIdMiddleware`, `BirkoTelemetryOptions`,
+`AddBirkoTelemetry` and `UseBirkoCorrelationId` moved to the new Birko.Telemetry.AspNetCore, same namespace. Birko.Telemetry
+(store metrics, tracing, wrappers) now has no dependency, so a plain library or a single-file CLI can import it. A host
+calling either method imports the new projitems: Symbio (told).
+
+---
+
 ## 2026-12-04 — The WebSocket proxy can forward named client query parameters
 
 [[TASK-1061]], for DraCode's TASK-140 (the user's decision). `WebSocketProxyOptions.ForwardQueryParameters` (empty by

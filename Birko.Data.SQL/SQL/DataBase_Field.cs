@@ -263,6 +263,7 @@ namespace Birko.Data.SQL
                 case "IncrementField": return new Birko.Data.SQL.Attributes.IncrementField();
                 case "IgnoreField": return new Birko.Data.SQL.Attributes.IgnoreField();
                 case "UtcInstantField": return new Birko.Data.SQL.Attributes.UtcInstantField();
+                case "JsonField": return new Birko.Data.SQL.Attributes.JsonField();
                 case "NamedField": return new Birko.Data.SQL.Attributes.NamedField((string?)ForeignValue(attr, "Name", property));
                 case "MaxLengthField": return new Birko.Data.SQL.Attributes.MaxLengthField((int)ForeignValue(attr, "MaxLength", property)!);
                 case "PrecisionField": return new Birko.Data.SQL.Attributes.PrecisionField((int)ForeignValue(attr, "Precision", property)!);

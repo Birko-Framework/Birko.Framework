@@ -291,6 +291,8 @@ namespace Birko.Data.SQL.Connectors
 
         public override string ConvertType(DbType type, AbstractField field)
         {
+            // TASK-1094: a [JsonField] is a JSON column; MySQL validates the text it is given (error 3140).
+            if (field is JsonColumnField) return "JSON";
             switch (type)
             {
                 case DbType.VarNumeric:
@@ -698,7 +700,7 @@ namespace Birko.Data.SQL.Connectors
                                 sb.Append(paramName);
 
                                 var model = modelList[batchStart + rowIdx];
-                                command.Parameters.Add(new MySqlParameter(paramName, fields[fieldIdx].Write(model) ?? DBNull.Value));
+                                command.Parameters.Add(new MySqlParameter(paramName, JsonText.Unwrap(fields[fieldIdx].Write(model)) ?? DBNull.Value));
                             }
                             sb.Append(')');
                         }
@@ -780,7 +782,7 @@ namespace Birko.Data.SQL.Connectors
                                 sb.Append(paramName);
 
                                 var model = modelList[batchStart + rowIdx];
-                                command.Parameters.Add(new MySqlParameter(paramName, fields[fieldIdx].Write(model) ?? DBNull.Value));
+                                command.Parameters.Add(new MySqlParameter(paramName, JsonText.Unwrap(fields[fieldIdx].Write(model)) ?? DBNull.Value));
                             }
                             sb.Append(')');
                         }

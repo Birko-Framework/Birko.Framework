@@ -378,6 +378,10 @@ namespace Birko.Data.SQL
         internal static bool TryRuleStoredValue(Fields.AbstractField? column, object? value, out object? stored)
         {
             stored = value;
+            // TASK-1094's merge gate: a rule compares a [JsonField] by value no more than a lambda filter may.
+            if (column is Fields.JsonColumnField && value != null)
+                throw new NotSupportedException(
+                    $"Column {column.Name} is a [JsonField]; a rule cannot compare a JSON document by value. Query its content with SQL.");
             var type = column?.Property?.PropertyType;
             if (column == null || type == null || value == null || Birko.Rules.RuleValueConverter.ComparesAsFraction(value, type))
             {

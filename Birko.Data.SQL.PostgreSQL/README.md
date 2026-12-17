@@ -6,7 +6,7 @@ PostgreSQL implementation of Birko.Data.SQL stores and repositories.
 
 - PostgreSQL stores (sync/async, single/bulk)
 - Bulk operations using COPY command
-- Native support for UUID (no JSONB or array columns yet: TASK-1094)
+- Native support for UUID and JSONB (`[JsonField]`); no array columns
 - Native bulk insert via Npgsql COPY binary protocol
 - PostgreSQL connector management
 

@@ -28,10 +28,7 @@ namespace Birko.Data.SQL.Connectors
                 foreach (var field in fields.Where(x => x != null))
                 {
                     DoDdlCommand((command) => {
-                        command.CommandText = "ALTER TABLE "
-                            + TableIdentifier(tableName)
-                            + " DROP COLUMN "
-                            + field.Name;
+                        command.CommandText = DropColumnSql(tableName, field);
                     }, (command) => {
                         command.ExecuteNonQuery();
                     }, true);

@@ -256,3 +256,6 @@ Every new public functionality must have corresponding unit tests. When adding n
 - Follow existing test patterns (xUnit + FluentAssertions)
 - Test both success and failure cases
 - Include edge cases and boundary conditions
+
+## JSON columns
+- `[JsonField]` → `JSON` (TASK-1094): MySQL validates the text (error 3140 on invalid JSON).

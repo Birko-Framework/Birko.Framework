@@ -32,10 +32,7 @@ namespace Birko.Data.SQL.Connectors
                 {
                     await DoDdlCommandAsync(async (command) =>
                     {
-                        command.CommandText = "ALTER TABLE "
-                            + TableIdentifier(tableName)
-                            + " DROP COLUMN "
-                            + field.Name;
+                        command.CommandText = DropColumnSql(tableName, field);
                         await Task.CompletedTask;
                     }, async (command) =>
                     {
