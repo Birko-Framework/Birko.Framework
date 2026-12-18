@@ -50,7 +50,7 @@ does, not a live defect.
 - [x] Decide the mechanism with the user: a version (or `UpdatedAt`) check on `SaveAsync` that refuses a stale save
       with a typed exception, or another shape
 - [x] A save of an instance loaded before another save of the same instance is refused, not applied, on every backend
-      the contract suite runs (Cosmos DB partly: see Outcome)
+      the contract suite runs (Cosmos DB in CI: see Outcome)
 - [x] The workflow spec's "Save is a non-atomic read-then-write upsert" requirement is regenerated
 
 ## Human test plan
@@ -88,7 +88,8 @@ JSON, XML, SQLite, live PostgreSQL, MySQL, SQL Server, MongoDB, RavenDB, Elastic
 **Cosmos DB partly verified:** the emulator times out creating a container in the tests' setup (503, measured: also on a
 test this change does not touch, alone or in a run), so 7 of its facts ran — including eight concurrent saves of one
 version, exactly one applied — and 8 failed in setup before their body. Cosmos decides the condition in memory on the
-read document with an ETag precondition, as RavenDB and Elasticsearch, which pass.
+read document with an ETag precondition, as RavenDB and Elasticsearch, which pass. **CI's live run after the push (2026-12-18, run
+50270119978) ran the Cosmos DB workflow suite in full: 16/16**, so Cosmos DB is verified there.
 
 Split (revert `FactoryWorkflowInstanceStore.cs` to HEAD, ten backends): **61 of 164 fail** — the six new contract facts on
 each backend and the legacy table's save; the other 103 are contract pins (ownership, lookups, ordering, deletes).
@@ -111,3 +112,4 @@ transaction).
 
 - 2026-12-17 decided with the user (above); measured the consumers and the schema-ensure path
 - 2026-12-17/18 implemented; three review passes (findings above); TASK-1095, TASK-1096, TASK-1097 filed; spec workflow-state-machine, docs/workflow.md and the store's CLAUDE.md updated; Recent Updates entry
+- 2026-12-18 pushed with CI: build-and-test and live-tests green; Cosmos DB workflow suite 16/16 in CI
