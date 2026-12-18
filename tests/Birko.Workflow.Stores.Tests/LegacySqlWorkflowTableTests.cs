@@ -31,6 +31,20 @@ public sealed class LegacySqlWorkflowTableTests : IDisposable
         TestTempDirectory.Delete(_dir);
     }
 
+    /// <summary>
+    /// TASK-1093: the legacy table has no <c>Version</c> column, and schema-ensure never alters an existing table, so the
+    /// host adds it — <c>EnsureColumns</c>, a nullable column whose null reads as version 0 — as an upgrade would.
+    /// </summary>
+    private async Task<FactoryWorkflowInstanceStore<Payload>> UpgradedLegacyStoreAsync()
+    {
+        var store = LegacyStore();
+        await store.InitAsync();
+        ((Birko.Data.SQL.Stores.ISqlConnectedStore)store.Store).Connector!
+            .EnsureColumns(typeof(Birko.Workflow.Stores.Models.WorkflowInstanceModel))
+            .Should().ContainSingle(d => d.Column == "Version");
+        return store;
+    }
+
     private FactoryWorkflowInstanceStore<Payload> LegacyStore()
     {
         var db = Path.Combine(_dir, "legacy.db");
@@ -47,7 +61,7 @@ public sealed class LegacySqlWorkflowTableTests : IDisposable
     [Fact]
     public async Task An_instance_the_SQL_package_wrote_loads_whole()
     {
-        var loaded = await LegacyStore().LoadAsync(Id);
+        var loaded = await (await UpgradedLegacyStoreAsync()).LoadAsync(Id);
 
         loaded.Should().NotBeNull();
         loaded!.CurrentState.Should().Be("Submitted");
@@ -55,12 +69,20 @@ public sealed class LegacySqlWorkflowTableTests : IDisposable
         loaded.Data.OrderId.Should().Be("ORD-7");
         loaded.Data.Amount.Should().Be(12.5m);
         loaded.History.Should().ContainSingle().Which.Trigger.Should().Be("submit");
+        loaded.Version.Should().Be(0, "the added column is null, read as version 0");
+    }
+
+    /// <summary>TASK-1093: without the upgrade the store fails loudly on the missing column; it never reads around it.</summary>
+    [Fact]
+    public async Task Before_the_Version_column_is_added_a_legacy_table_fails_loudly()
+    {
+        await FluentActions.Awaiting(() => LegacyStore().LoadAsync(Id)).Should().ThrowAsync<Exception>();
     }
 
     [Fact]
     public async Task It_is_found_by_name_state_and_status_and_a_save_updates_it_in_place()
     {
-        var store = LegacyStore();
+        var store = await UpgradedLegacyStoreAsync();
 
         (await store.FindByStateAsync("OrderApproval", "Submitted")).Should().ContainSingle();
         (await store.FindByStatusAsync("OrderApproval", WorkflowStatus.Active)).Should().ContainSingle();
@@ -68,6 +90,7 @@ public sealed class LegacySqlWorkflowTableTests : IDisposable
         var instance = (await store.LoadAsync(Id))!;
         instance.Data.Amount = 20m;
         await store.SaveAsync("OrderApproval", instance);
+        instance.Version.Should().Be(1);
 
         (await store.FindByWorkflowNameAsync("OrderApproval")).Should().ContainSingle().Which.Data.Amount.Should().Be(20m);
     }

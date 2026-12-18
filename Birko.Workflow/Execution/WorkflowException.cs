@@ -98,3 +98,36 @@ public sealed class WorkflowLockTimeoutException : WorkflowException
         Timeout = timeout;
     }
 }
+
+/// <summary>
+/// A save of a workflow instance was refused because the stored instance changed after this copy was loaded (TASK-1093):
+/// another request loaded the same instance, fired and saved first. Nothing was written. The caller either reports it
+/// (an HTTP 409: "changed by someone else, reload") or reloads the instance, fires the trigger again and saves — the
+/// guards then run against the current state, so a trigger the other save made invalid fails as an invalid transition.
+/// A rerun runs the trigger's actions again: keep side effects safe to repeat, or record them in an outbox.
+/// </summary>
+public sealed class WorkflowConcurrencyException : WorkflowException
+{
+    /// <summary>The version this copy was loaded or last saved with.</summary>
+    public long ExpectedVersion { get; }
+
+    /// <summary>
+    /// The version stored now; <c>null</c> when the instance was deleted since this copy was loaded, or when a lost race to
+    /// create it could not read the winner back (a PostgreSQL transaction the refusal aborted).
+    /// </summary>
+    public long? StoredVersion { get; }
+
+    public WorkflowConcurrencyException(string workflowName, Guid instanceId, long expectedVersion, long? storedVersion,
+        Exception? innerException = null)
+        : base(workflowName, instanceId,
+            $"Workflow instance {instanceId} of '{workflowName}' was "
+            + (storedVersion == null ? (innerException == null ? "deleted" : "created by someone else")
+                : $"saved by someone else (stored version {storedVersion})")
+            + $" after this copy was loaded at version {expectedVersion}, so saving it would overwrite that change. "
+            + "Nothing was written. Reload the instance and fire the trigger again, or report a conflict to the caller.",
+            innerException!)
+    {
+        ExpectedVersion = expectedVersion;
+        StoredVersion = storedVersion;
+    }
+}

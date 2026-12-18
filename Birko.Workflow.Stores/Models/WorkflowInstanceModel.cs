@@ -41,6 +41,13 @@ public class WorkflowInstanceModel : AbstractModel
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>
+    /// Bumped by every save; a save is applied only while the row still has the version its instance was loaded with
+    /// (TASK-1093). Null on a row written before the field existed, read as 0: a SQL column added later (schema-ensure
+    /// never alters an existing table, so the host runs <c>EnsureColumns</c>), a MongoDB document without the field.
+    /// </summary>
+    public long? Version { get; set; }
+
     // camelCase, the wire format every deleted backend package shared (STORY-029).
     private static readonly ISerializer DefaultSerializer = new SystemJsonSerializer();
 
@@ -70,7 +77,7 @@ public class WorkflowInstanceModel : AbstractModel
                        $"Workflow instance '{Guid}' DataJson deserialized to null and cannot be restored (workflow '{WorkflowName}').");
         var history = s.Deserialize<List<StateChangeRecord>>(HistoryJson) ?? new List<StateChangeRecord>();
 
-        return WorkflowInstance<TData>.Restore(Guid.Value, CurrentState, (WorkflowStatus)Status, data, history);
+        return WorkflowInstance<TData>.Restore(Guid.Value, CurrentState, (WorkflowStatus)Status, data, history, Version ?? 0);
     }
 
     public static WorkflowInstanceModel FromInstance<TData>(string workflowName, WorkflowInstance<TData> instance, ISerializer? serializer = null)
@@ -87,6 +94,7 @@ public class WorkflowInstanceModel : AbstractModel
             HistoryJson = s.Serialize(instance.History),
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
+            Version = 1,
         };
     }
 

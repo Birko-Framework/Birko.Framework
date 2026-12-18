@@ -161,8 +161,13 @@ await store.SaveAsync("HotelReservation", instance);
 - **Data the deleted document-store packages wrote** (their own collection or index names, e.g. Elasticsearch's
   `workflow-instances`) is not read: no consumer had any (measured 2026-12-02, `IWorkflowInstanceStore` had no caller).
 - On Elasticsearch each write is refreshed, so a lookup right after a save finds it.
-- `SaveAsync` is a read-then-write upsert: serialize saves per instance (CR-M274). A save onto another workflow's
-  instance id is refused (`WorkflowInstanceOwnershipException`, SH-H057).
+- `SaveAsync` saves only over the version the instance was loaded with, and bumps it (TASK-1093). A copy loaded before
+  someone else's save is refused with `WorkflowConcurrencyException` (nothing written): answer 409, or reload, fire the
+  trigger again and save — guards then see the current state. A rerun runs the trigger's actions again, so keep side
+  effects repeatable or put them in an outbox. After a transaction or unit of work rolls back, reload the instance: the
+  copy (state, data, history, version) is ahead of the store. A table created before the `Version` column needs
+  `EnsureColumns`.
+- A save onto another workflow's instance id is refused (`WorkflowInstanceOwnershipException`, SH-H057).
 
 ### Manual Restore (without store)
 

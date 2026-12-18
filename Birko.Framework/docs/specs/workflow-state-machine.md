@@ -1,7 +1,7 @@
 ---
 area: workflow-state-machine
-generated-at: c98c1b019f58dcb59bce751f2d42977236fbc1f5
-generated-on: 2026-12-15
+generated-at: 8d12b956b7ef317d88829fe6f0c1f9cef9a1edc3
+generated-on: 2026-12-17
 sources:
   - ../Birko.Workflow.Stores/FactoryWorkflowInstanceStore.cs
   - ../Birko.Workflow.Stores/Models/WorkflowInstanceModel.cs
@@ -754,7 +754,7 @@ after a save sees the write.
 - **When** `SaveAsync("OrderApproval", instance)` is awaited and then `FindByStateAsync("OrderApproval", instance.CurrentState)`
 - **Then** the saved instance is found, because the store refreshed the index after the write
 
-### Requirement: Save is a non-atomic read-then-write upsert keyed on the instance id
+### Requirement: Save is an upsert keyed on the instance id, applied only over the version it was loaded with
 
 The system SHALL, in `SaveAsync`, first read the persisted record whose `Guid`
 equals `instance.InstanceGuid`; when found it SHALL call
@@ -764,8 +764,28 @@ and return the instance id; when not found it SHALL build a new model via
 `FromInstance(workflowName, instance)` and return the underlying store's create result, throwing
 `InvalidOperationException` when that result is `Guid.Empty` (a store that wrote nothing, such as one with no
 connection, does not make a saved instance). The store never
-reassigns `WorkflowName` on the update path. The read and the write are separate operations with
-no transaction or optimistic concurrency, so concurrent saves of the same instance are not safe.
+reassigns `WorkflowName` on the update path.
+
+Each record carries a `Version` (TASK-1093, the user's decision): a create stores 1, and an update SHALL be applied
+only while the stored `Version` equals `instance.Version` — the version the instance was loaded or last saved with
+(0 when never saved) — and SHALL store that version plus one. A stale save SHALL throw `WorkflowConcurrencyException`
+(`ExpectedVersion`, `StoredVersion`) and write nothing; so SHALL a save with a version above 0 whose record is gone
+(`StoredVersion` null: deleted since it was loaded, never recreated). `instance.Version` SHALL be the stored version
+as soon as the write lands, before the refresh that follows it. Where the underlying store implements
+`IAsyncConditionalUpdateStore` (SQL, MongoDB, RavenDB, Cosmos DB, Elasticsearch, InMemory) the save SHALL be one
+`UpdateIfAsync` by id, with a read by id (a get, not a search) only to explain a refusal or to find that the row is
+missing (then created); so of concurrent saves of one loaded version exactly one is applied. On the JSON and XML stores
+the read, check and write run under a process-wide per-instance lock (64 stripes), atomic for one store object in one
+process, every store object of any `TData` sharing one stripe array. The version is recorded on the instance when the
+write returns, so after a transaction or unit of work rolls back the copy (state, data, history and version) is ahead of
+the store and a save of it is refused: it is reloaded. A row with no version deleted between its load and its first save
+is recreated by that save (it reads as version 0, like a new instance). Inside a RavenDB session, Cosmos DB batch or Elasticsearch bulk unit of work the compare-and-set is refused
+(`InvalidOperationException`), so a save of a stored instance there throws (TASK-1096 is to lift it); SQL transactions and
+MongoDB sessions decide it in the statement. `Version` is nullable: a row
+with none (a SQL column added later; a MongoDB document written before the field) reads as version 0 and is matched by
+a save at version 0. Of concurrent first saves of one new instance one creates it; the key's refusal of the others
+(`StoreUniqueViolationException`) SHALL surface as `WorkflowConcurrencyException`, with the store's exception inner. A
+table created before the `Version` column needs it added (`EnsureColumns`); schema-ensure does not alter it.
 
 #### Scenario: First save inserts
 
@@ -777,7 +797,19 @@ no transaction or optimistic concurrency, so concurrent saves of the same instan
 
 - **Given** an already-persisted instance and a save under the same `workflowName`
 - **When** `SaveAsync("OrderApproval", instance)` is awaited
-- **Then** `CurrentState`, `Status`, the serialized data/history and `UpdatedAt` are refreshed, `CreatedAt` and `WorkflowName` are left untouched, and `instance.InstanceGuid` is returned
+- **Then** `CurrentState`, `Status`, the serialized data/history and `UpdatedAt` are refreshed, `CreatedAt` and `WorkflowName` are left untouched, `Version` and `instance.Version` advance by one, and `instance.InstanceGuid` is returned
+
+#### Scenario: A copy loaded before another save is refused
+
+- **Given** two copies loaded at version 1, and the first saved (stored version 2)
+- **When** the second is saved
+- **Then** `WorkflowConcurrencyException` is thrown with `ExpectedVersion` 1 and `StoredVersion` 2, and the first save's data stands
+
+#### Scenario: Concurrent saves of one loaded version
+
+- **Given** eight copies loaded at the same version, saved at once
+- **When** the saves complete
+- **Then** exactly one is applied and the others throw `WorkflowConcurrencyException`, on every backend
 
 ### Requirement: A save aimed at another workflow's instance is refused, not applied
 

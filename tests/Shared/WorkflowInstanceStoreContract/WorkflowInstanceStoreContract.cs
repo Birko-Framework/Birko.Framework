@@ -80,8 +80,13 @@ public abstract class WorkflowInstanceStoreContract : IAsyncLifetime
         where T : class =>
         WorkflowInstance<T>.Restore(id, state, status, data, history.ToList());
 
-    private static WorkflowInstance<OrderData> Order(Guid id, string state, WorkflowStatus status = WorkflowStatus.Active, string orderId = "ORD-1", decimal amount = 1m) =>
-        Instance(id, state, status, new OrderData { OrderId = orderId, Amount = amount });
+    /// <summary>A copy built at <paramref name="version"/>: the version a save of it must find stored (TASK-1093).</summary>
+    private static WorkflowInstance<T> InstanceAt<T>(long version, Guid id, string state, WorkflowStatus status, T data, params StateChangeRecord[] history)
+        where T : class =>
+        WorkflowInstance<T>.Restore(id, state, status, data, history.ToList(), version);
+
+    private static WorkflowInstance<OrderData> Order(Guid id, string state, WorkflowStatus status = WorkflowStatus.Active, string orderId = "ORD-1", decimal amount = 1m, long version = 0) =>
+        InstanceAt(version, id, state, status, new OrderData { OrderId = orderId, Amount = amount });
 
     private async Task<Guid> SaveOrderAsync(IWorkflowInstanceStore<OrderData> store, string state, WorkflowStatus status = WorkflowStatus.Active, string orderId = "ORD-1")
     {
@@ -135,7 +140,8 @@ public abstract class WorkflowInstanceStoreContract : IAsyncLifetime
         await store.SaveAsync(Orders, Order(id, "Draft", amount: 1m));
         await SettleAsync();
 
-        var returned = await store.SaveAsync(Orders, Instance(id, "Approved", WorkflowStatus.Completed,
+        // TASK-1093: a copy built afresh is saved at the version stored (1, after the first save).
+        var returned = await store.SaveAsync(Orders, InstanceAt(1, id, "Approved", WorkflowStatus.Completed,
             new OrderData { OrderId = "ORD-1", Amount = 250m },
             new StateChangeRecord("Draft", "Submitted", "submit", at),
             new StateChangeRecord("Submitted", "Approved", "approve", at.AddMinutes(1))));
@@ -151,6 +157,121 @@ public abstract class WorkflowInstanceStoreContract : IAsyncLifetime
         loaded.History.Select(h => h.ToState).Should().Equal("Submitted", "Approved");
 
         (await store.FindByWorkflowNameAsync(Orders)).Should().ContainSingle("an update must not insert a second row");
+    }
+
+    // ---- TASK-1093: a save is applied only over the version it was loaded with ------------------------------------
+
+    [Fact]
+    public async Task Each_save_bumps_the_version_the_instance_and_a_load_carry()
+    {
+        if (!Ready()) return;
+        var store = StoreFor<OrderData>();
+        var instance = Order(Guid.NewGuid(), "Draft");
+        instance.Version.Should().Be(0, "never saved");
+
+        await store.SaveAsync(Orders, instance);
+        instance.Version.Should().Be(1);
+        await store.SaveAsync(Orders, instance);
+        await SettleAsync();
+        instance.Version.Should().Be(2, "saving the same object again is not stale: it carries the version it wrote");
+
+        (await store.LoadAsync(instance.InstanceGuid))!.Version.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task A_copy_loaded_before_another_save_is_refused_and_writes_nothing()
+    {
+        if (!Ready()) return;
+        var store = StoreFor<OrderData>();
+        var id = await SaveOrderAsync(store, "Submitted");
+        await SettleAsync();
+        var first = (await store.LoadAsync(id))!;
+        var second = (await store.LoadAsync(id))!;
+
+        first.Data.Amount = 100m;
+        await store.SaveAsync(Orders, first);
+        await SettleAsync();
+        second.Data.Amount = 999m;
+        var refused = await FluentActions.Awaiting(() => store.SaveAsync(Orders, second))
+            .Should().ThrowAsync<WorkflowConcurrencyException>();
+        await SettleAsync();
+
+        refused.Which.InstanceGuid.Should().Be(id);
+        refused.Which.ExpectedVersion.Should().Be(1);
+        refused.Which.StoredVersion.Should().Be(2);
+        second.Version.Should().Be(1, "a refused save does not move the copy's version");
+        var stored = (await store.LoadAsync(id))!;
+        stored.Data.Amount.Should().Be(100m, "the first save stands");
+        stored.Version.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task A_copy_of_an_instance_deleted_since_it_was_loaded_is_refused_not_recreated()
+    {
+        if (!Ready()) return;
+        var store = StoreFor<OrderData>();
+        var id = await SaveOrderAsync(store, "Submitted");
+        await SettleAsync();
+        var copy = (await store.LoadAsync(id))!;
+        await store.DeleteAsync(id);
+        await SettleAsync();
+
+        var refused = await FluentActions.Awaiting(() => store.SaveAsync(Orders, copy))
+            .Should().ThrowAsync<WorkflowConcurrencyException>();
+        await SettleAsync();
+
+        refused.Which.StoredVersion.Should().BeNull();
+        (await store.LoadAsync(id)).Should().BeNull("saving would undo the delete");
+    }
+
+    [Fact]
+    public async Task Of_concurrent_saves_of_one_loaded_version_exactly_one_is_applied()
+    {
+        if (!Ready()) return;
+        var store = StoreFor<OrderData>();
+        var id = await SaveOrderAsync(store, "Submitted");
+        await SettleAsync();
+        var copies = new List<WorkflowInstance<OrderData>>();
+        for (var i = 0; i < 8; i++) copies.Add((await store.LoadAsync(id))!);
+        for (var i = 0; i < copies.Count; i++) copies[i].Data.Amount = i + 1;
+
+        var outcomes = await Task.WhenAll(copies.Select(async c =>
+        {
+            try { await store.SaveAsync(Orders, c); return true; }
+            catch (WorkflowConcurrencyException) { return false; }
+        }));
+        await SettleAsync();
+
+        outcomes.Count(o => o).Should().Be(1, "the version check and the write are one decision");
+        var winner = copies[Array.IndexOf(outcomes, true)];
+        var stored = (await store.LoadAsync(id))!;
+        stored.Data.Amount.Should().Be(winner.Data.Amount);
+        stored.Version.Should().Be(2);
+    }
+
+    /// <summary>
+    /// Concurrent first saves of one new instance: one creates it, and every other is the same conflict — the key's
+    /// refusal of a second create is reported as <see cref="WorkflowConcurrencyException"/>, not a store error.
+    /// </summary>
+    [Fact]
+    public async Task Of_concurrent_first_saves_of_one_new_instance_one_creates_and_the_rest_conflict()
+    {
+        if (!Ready()) return;
+        var store = StoreFor<OrderData>();
+        var id = Guid.NewGuid();
+        var copies = Enumerable.Range(1, 8).Select(i => Order(id, "Draft", amount: i)).ToList();
+
+        var outcomes = await Task.WhenAll(copies.Select(async c =>
+        {
+            try { await store.SaveAsync(Orders, c); return true; }
+            catch (WorkflowConcurrencyException) { return false; }
+        }));
+        await SettleAsync();
+
+        outcomes.Count(o => o).Should().Be(1);
+        var stored = (await store.LoadAsync(id))!;
+        stored.Data.Amount.Should().Be(copies[Array.IndexOf(outcomes, true)].Data.Amount);
+        (await store.FindByWorkflowNameAsync(Orders)).Should().ContainSingle();
     }
 
     [Fact]
@@ -221,7 +342,7 @@ public abstract class WorkflowInstanceStoreContract : IAsyncLifetime
 
         // Re-saving the oldest makes it the newest: the order is UpdatedAt, not insertion.
         await Task.Delay(TimestampStep);
-        await store.SaveAsync(Orders, Order(oldest, "Submitted", orderId: "A"));
+        await store.SaveAsync(Orders, Order(oldest, "Submitted", orderId: "A", version: 1));
         await SettleAsync();
         (await store.FindByStateAsync(Orders, "Submitted", limit: 1)).Select(i => i.InstanceGuid).Should().Equal(oldest);
     }

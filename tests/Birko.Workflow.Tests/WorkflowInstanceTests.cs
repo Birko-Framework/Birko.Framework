@@ -53,4 +53,26 @@ public class WorkflowInstanceTests
 
         instance.History.Should().BeEmpty();
     }
+
+    /// <summary>TASK-1093: a new instance is at version 0, Restore carries the stored one, a store records what it saved.</summary>
+    [Fact]
+    public void Version_starts_at_zero_is_restored_and_is_set_by_a_store()
+    {
+        var workflow = new WorkflowBuilder<string>("Test")
+            .InitialState("A")
+            .State("A").And()
+            .State("B").IsFinal().And()
+            .Transition("go", "A", "B").And()
+            .Build();
+        WorkflowInstance<string>.Create(workflow, "data").Version.Should().Be(0);
+
+        var restored = WorkflowInstance<string>.Restore(Guid.NewGuid(), "A", WorkflowStatus.Active, "data", version: 7);
+        restored.Version.Should().Be(7);
+        restored.SetStoredVersion(8);
+        restored.Version.Should().Be(8);
+
+        FluentActions.Invoking(() => restored.SetStoredVersion(-1)).Should().Throw<ArgumentOutOfRangeException>();
+        FluentActions.Invoking(() => WorkflowInstance<string>.Restore(Guid.NewGuid(), "A", WorkflowStatus.Active, "data", version: -1))
+            .Should().Throw<ArgumentOutOfRangeException>();
+    }
 }

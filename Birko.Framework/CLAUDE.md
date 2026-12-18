@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A stale workflow save is refused: instances carry a version — breaking (2026-12-18)
+[[TASK-1093]] (the user's decisions). `SaveAsync` writes only over the version the instance was loaded with and bumps it;
+otherwise `WorkflowConcurrencyException`, nothing written (answer 409, or reload and fire again). A `Restore` without its
+version cannot overwrite a stored row; an existing SQL table needs `EnsureColumns` for `Version`. No consumer affected.
 ### A [JsonField] property is a JSON column on every SQL provider (2026-12-17)
 [[TASK-1094]], asked by the FinStat session (the user's decisions). `JSONB` (PostgreSQL, bound as jsonb), `JSON` (MySQL),
 `TEXT` (SQLite), `NVARCHAR(MAX)` + `CHECK (ISJSON(col) = 1)` (SQL Server). A string is stored as text, any other type

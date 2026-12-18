@@ -17,6 +17,23 @@ public sealed class WorkflowInstance<TData> : IWorkflowInstance<TData>
     private readonly List<StateChangeRecord> _history = new();
 
     /// <summary>
+    /// The stored version this object was loaded or last saved with; 0 for an instance never saved (TASK-1093). A store
+    /// saves it only while the stored instance still has this version, so a copy loaded before someone else's save is
+    /// refused with <see cref="WorkflowConcurrencyException"/> instead of overwriting that save.
+    /// </summary>
+    public long Version { get; private set; }
+
+    /// <summary>
+    /// Records the version a store has just saved this object at. For <see cref="Core.IWorkflowInstanceStore{TData}"/>
+    /// implementations; nothing else should call it.
+    /// </summary>
+    public void SetStoredVersion(long version)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(version);
+        Version = version;
+    }
+
+    /// <summary>
     /// Serializes independent <see cref="WorkflowEngine.FireAsync{TData}"/> calls on this object (SH-M419, the user's
     /// decision): a second waits for the first and then evaluates against the state it left. Within one process, for this
     /// object; two requests that each load the instance hold two objects — that race is the store's (TASK-1093).
@@ -66,9 +83,11 @@ public sealed class WorkflowInstance<TData> : IWorkflowInstance<TData>
         string currentState,
         WorkflowStatus status,
         TData data,
-        IEnumerable<StateChangeRecord>? history = null)
+        IEnumerable<StateChangeRecord>? history = null,
+        long version = 0)
     {
-        var instance = new WorkflowInstance<TData>(instanceId, currentState, status, data);
+        ArgumentOutOfRangeException.ThrowIfNegative(version);
+        var instance = new WorkflowInstance<TData>(instanceId, currentState, status, data) { Version = version };
         if (history != null)
         {
             instance._history.AddRange(history);

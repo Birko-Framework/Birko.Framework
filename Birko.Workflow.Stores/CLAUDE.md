@@ -16,7 +16,12 @@ serialized the payload as XML, and the SQL store took `SqlSettings`, which SQLit
 
 ## Components
 - **FactoryWorkflowInstanceStore\<TData\>** — `IWorkflowInstanceStore<TData>` over `factory.GetAsyncStore<WorkflowInstanceModel>()`.
-  - `SaveAsync` is a read-then-write upsert. Callers serialize saves per instance (CR-M274).
+  - `SaveAsync` saves only over the version the instance was loaded with (`WorkflowInstance.Version`, the model's
+    `Version` column) and bumps it; a stale save throws `WorkflowConcurrencyException` and writes nothing (TASK-1093).
+    One `UpdateIfAsync` where the store implements `IAsyncConditionalUpdateStore`; a per-instance lock (atomic for one
+    store object in the process) on JSON and XML. A lost race to create a new instance is the same exception. Inside a
+    RavenDB, Cosmos DB or Elasticsearch unit of work the compare-and-set is refused, so save outside it (TASK-1096). A table created before the column needs `EnsureColumns`; the column is nullable, and a
+    row with no version (or a MongoDB document without the field) reads and saves as version 0.
   - A save onto another workflow's instance id is refused (`WorkflowInstanceOwnership`, SH-H057).
   - `FindByState` / `FindByStatus` / `FindByWorkflowName` filter by the workflow name (SH-H056), newest `UpdatedAt`
     first, with a default limit of 100.

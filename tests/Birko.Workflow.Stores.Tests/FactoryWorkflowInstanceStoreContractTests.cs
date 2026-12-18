@@ -16,6 +16,8 @@ using Birko.Workflow.Core;
 using Birko.Workflow.Stores;
 using Birko.Workflow.Stores.Models;
 using Microsoft.Data.Sqlite;
+using FluentAssertions;
+using Xunit;
 using Xunit.Abstractions;
 
 namespace Birko.Workflow.Stores.Tests;
@@ -51,6 +53,35 @@ public abstract class FactoryWorkflowInstanceStoreContractTests : WorkflowInstan
     }
 
     protected override IWorkflowInstanceStore<T> StoreFor<T>() => new FactoryWorkflowInstanceStore<T>(Factory());
+
+    /// <summary>
+    /// TASK-1093's merge gate: a row written before the version existed (null: a SQL column added later; on MongoDB the
+    /// field may be missing, which the server's <c>Version: null</c> matches too) loads at version 0 and saves — it is not
+    /// stuck behind a conditional write that never matches it.
+    /// </summary>
+    [Fact]
+    public async Task A_row_with_no_version_loads_at_zero_and_saves()
+    {
+        if (!Ready()) return;
+        var id = Guid.NewGuid();
+        var legacy = WorkflowInstanceModel.FromInstance("OrderApproval",
+            Birko.Workflow.Execution.WorkflowInstance<OrderData>.Restore(id, "Submitted", WorkflowStatus.Active, new OrderData { OrderId = "OLD" }));
+        legacy.Version = null;
+        await Raw().CreateAsync(legacy);
+        // Written past the instance store, so made searchable here as the store does after its own writes.
+        if (Raw() is IAsyncRefreshableStore refreshable) await refreshable.RefreshAsync();
+        var store = StoreFor<OrderData>();
+
+        var loaded = (await store.LoadAsync(id))!;
+        loaded.Version.Should().Be(0);
+        loaded.Data.Amount = 5m;
+        await store.SaveAsync("OrderApproval", loaded);
+        await SettleAsync();
+
+        loaded.Version.Should().Be(1);
+        (await Raw().ReadFirstAsync(x => x.Guid == id))!.Version.Should().Be(1);
+        (await store.LoadAsync(id))!.Data.Amount.Should().Be(5m);
+    }
 
     protected override async Task<RawRow?> RawRowAsync(Guid id)
     {
@@ -173,6 +204,37 @@ public sealed class RavenDBFactoryWorkflowInstanceStoreTests(ITestOutputHelper o
 
     protected override IStoreFactory CreateFactory()
         => StoreFactory.Create("RavenDB", $"Url={Env("BIRKO_RAVEN_URL")};Database={RunName}", All);
+
+    /// <summary>
+    /// TASK-1093's merge gate: inside a unit of work, whose session saves only at commit, a first save is a plain create
+    /// and works, as before the version check; a save over a stored instance needs the compare-and-set, which the session
+    /// refuses until TASK-1096 — refused loudly, never written without its check.
+    /// </summary>
+    [Fact]
+    public async Task Inside_a_unit_of_work_a_first_save_creates_and_a_save_over_a_stored_one_is_refused()
+    {
+        if (!Ready()) return;
+        var store = new FactoryWorkflowInstanceStore<OrderData>(Factory());
+        using var documents = new Raven.Client.Documents.DocumentStore { Urls = new[] { Env("BIRKO_RAVEN_URL")! }, Database = RunName }.Initialize();
+        var instance = Birko.Workflow.Execution.WorkflowInstance<OrderData>.Restore(Guid.NewGuid(), "Draft", WorkflowStatus.Active, new OrderData { OrderId = "UOW" });
+
+        await using (var uow = new Birko.Data.RavenDB.UnitOfWork.RavenDbUnitOfWork(documents))
+        {
+            await uow.BeginAsync();
+            await store.SaveAsync("OrderApproval", instance);
+            await uow.CommitAsync();
+        }
+        instance.Version.Should().Be(1);
+        (await store.LoadAsync(instance.InstanceGuid))!.Data.OrderId.Should().Be("UOW");
+
+        await using (var uow = new Birko.Data.RavenDB.UnitOfWork.RavenDbUnitOfWork(documents))
+        {
+            await uow.BeginAsync();
+            await FluentActions.Awaiting(() => store.SaveAsync("OrderApproval", instance)).Should().ThrowAsync<InvalidOperationException>();
+            await uow.RollbackAsync();
+        }
+        (await store.LoadAsync(instance.InstanceGuid))!.Version.Should().Be(1);
+    }
 }
 
 public sealed class CosmosDBFactoryWorkflowInstanceStoreTests(ITestOutputHelper output) : LiveFactoryWorkflowInstanceStoreTests(output)
