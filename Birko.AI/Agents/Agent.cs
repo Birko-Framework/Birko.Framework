@@ -110,6 +110,68 @@ namespace Birko.AI.Agents
 
         public ILlmProvider Provider => _llmProvider;
         public IReadOnlyList<Tool> Tools => _tools;
+
+        /// <summary>
+        /// The tools offered to the model on the next call (TASK-1100, the user's decision: decided per call, so a prompt
+        /// callback set after construction counts). <c>ask_user</c> is offered only when someone can answer it — a prompt
+        /// callback on an interactive agent, or <see cref="AgentOptions.DefaultPromptResponse"/> on a non-interactive one —
+        /// and <c>display_text</c> only when a person is attached (an interactive agent whose <c>ask_user</c> has a prompt
+        /// callback; with no <c>ask_user</c> at all, an interactive agent with a message callback). Elsewhere both only ever
+        /// answered errors or showed text to nobody (DraCode TASK-300 removed them by hand). Every other tool is offered.
+        /// </summary>
+        public IReadOnlyList<Tool> OfferedTools => ToolsForCall(null);
+
+        private List<Tool> ToolsForCall(IReadOnlyList<Message>? conversation)
+        {
+            {
+                var tools = _tools;
+                // TASK-1100's merge gate: a tool the conversation already called stays defined for the rest of it — a history
+                // holding a tool_use for a tool the request no longer defines (or no tools at all) is refused by the API.
+                var used = UsedToolNames(conversation);
+                var askUser = tools.OfType<AskUserTool>().FirstOrDefault();
+                var personAttached = _options.Interactive
+                    && (askUser != null ? askUser.PromptCallback != null : _messageCallback != null);
+                if (personAttached && askUser?.PromptCallback != null) return tools;
+                return tools.Where(t => used.Contains(t.Name) || t switch
+                {
+                    AskUserTool ask => _options.Interactive ? ask.PromptCallback != null : !string.IsNullOrEmpty(_options.DefaultPromptResponse),
+                    DisplayTextTool => personAttached,
+                    _ => true,
+                }).ToList();
+            }
+        }
+
+        private static HashSet<string> UsedToolNames(IReadOnlyList<Message>? conversation)
+        {
+            var used = new HashSet<string>(StringComparer.Ordinal);
+            if (conversation == null) return used;
+            foreach (var message in conversation)
+            {
+                if (message.Role != "assistant") continue;
+                if (message.Content is IEnumerable<ContentBlock> blocks)
+                {
+                    foreach (var block in blocks)
+                        if (block.Type == "tool_use" && block.Name != null) used.Add(block.Name);
+                }
+                // A conversation read back from JSON holds its content raw (TASK-535's checkpoints, MessageText).
+                else if (message.Content is JsonElement { ValueKind: JsonValueKind.Array } array)
+                {
+                    foreach (var element in array.EnumerateArray())
+                        if (element.ValueKind == JsonValueKind.Object
+                            && TryString(element, "type") == "tool_use" && TryString(element, "name") is { } name)
+                            used.Add(name);
+                }
+            }
+            return used;
+
+            static string? TryString(JsonElement element, string property)
+            {
+                foreach (var p in element.EnumerateObject())
+                    if (string.Equals(p.Name, property, StringComparison.OrdinalIgnoreCase) && p.Value.ValueKind == JsonValueKind.String)
+                        return p.Value.GetString();
+                return null;
+            }
+        }
         public string ProviderName => _llmProvider.Name;
         public AgentOptions Options => _options;
 
@@ -313,7 +375,7 @@ Reasoning approach: Balanced
 
         private async Task<LlmResponse> GetSyncResponseAsync(List<Message> conversation, string systemPrompt, CancellationToken cancellationToken)
         {
-            var response = await _llmProvider.SendMessageAsync(conversation, _tools, systemPrompt, cancellationToken);
+            var response = await _llmProvider.SendMessageAsync(conversation, ToolsForCall(conversation), systemPrompt, cancellationToken);
             _options.OnLlmResponseReceived?.Invoke();
             return response;
         }
@@ -342,7 +404,7 @@ Reasoning approach: Balanced
             // await using disposes the streaming response — and its underlying HTTP
             // connection (LlmStreamingResponse.Resource) — even if enumeration is abandoned
             // early by an exception or cancellation (CR-M003).
-            await using var streamingResponse = await _llmProvider.SendMessageStreamingAsync(conversation, _tools, systemPrompt, cancellationToken);
+            await using var streamingResponse = await _llmProvider.SendMessageStreamingAsync(conversation, ToolsForCall(conversation), systemPrompt, cancellationToken);
 
             if (!string.IsNullOrEmpty(streamingResponse.Error))
             {
@@ -478,6 +540,10 @@ Reasoning approach: Balanced
                     toolException = ex;
                 }
                 var duration = Stopwatch.GetElapsedTime(startedAt);
+                // TASK-1100: no tool result exceeds the cap the model is given, a custom tool's included (the built-in tools
+                // cut themselves first, with a more specific note).
+                if (result != null)
+                    result = ToolOutput.Cap(result, _options.MaxToolResultCharacters);
 
                 var isError = toolException != null || result!.StartsWith("Error:", StringComparison.OrdinalIgnoreCase);
 

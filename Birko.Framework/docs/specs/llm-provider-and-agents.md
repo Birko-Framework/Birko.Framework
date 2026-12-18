@@ -1,6 +1,6 @@
 ---
 area: llm-provider-and-agents
-generated-at: 784a215b5efe900a37729143dd05ecfe2e9c836c
+generated-at: a766336ee34757202a8c9a8ddcd50906e52d1f03
 generated-on: 2026-12-18
 sources:
   - ../Birko.AI.Agents/Agents/AgentRegistration.cs
@@ -840,6 +840,14 @@ flight was given.
 - **Then** `Tools` contains nine tools named `list_files`, `read_file`, `write_file`,
   `edit_file`, `append_to_file`, `search_code`, `run_command`, `display_text`, `ask_user`
 
+#### Scenario: Only the tools someone can answer are offered (TASK-1100)
+
+- **Given** an agent with the default options (`Interactive`, no prompt callback) and a logging message callback
+- **When** the model is called
+- **Then** `OfferedTools`, the list the provider is given, leaves out `ask_user` and `display_text`; with a prompt
+  callback set on its `ask_user` (also after construction) both are offered; a non-interactive agent with a
+  `DefaultPromptResponse` is offered `ask_user` only, and `Tools` always holds all nine
+
 #### Scenario: Null provider
 
 - **Given** `llmProvider = null`
@@ -1370,7 +1378,10 @@ the check fails.
 The system SHALL require a non-empty `file_path`, normalise the workspace with
 `Path.GetFullPath`, resolve the full path through `WorkspacePath.Resolve`, apply the safety check and
 return the file's entire text; any exception SHALL be returned as
-`"Error: reading file failed: {message}"`.
+`"Error: reading file failed: {message}"`. With `offset` (1-based) or `limit`, or when the file is longer than `AgentOptions.MaxToolResultCharacters` (TASK-1100, the
+user's decision, default 30,000; 0 unlimited), it SHALL return a page of whole lines within the cap ending with
+`[Lines {first}-{last} of {total}. Read on with offset={next}.]`, so a file of any size is read in full a page at a time;
+an `offset` past the end SHALL be an error.
 
 #### Scenario: Missing file
 
@@ -1390,7 +1401,9 @@ The system SHALL treat an absent, empty, `"."` or `"./"` `directory` as the work
 enumerate files with `SearchOption.AllDirectories` when `recursive` parses to `true` and
 `TopDirectoryOnly` otherwise, project results to workspace-relative paths sorted
 lexicographically, and render them as a header line, the indented paths and a
-`"Total: {n} file(s)"` footer.
+`"Total: {n} file(s)"` footer. A recursive listing SHALL not walk into a directory named in `AgentOptions.IgnoredDirectories` (default `.git`,
+`node_modules`, `bin`, `obj`; TASK-1100) unless `include_ignored` is true or the call lists that directory itself, and SHALL
+name what it did not walk; the result SHALL be capped with a note to list a subdirectory.
 
 #### Scenario: Empty directory
 
@@ -1459,10 +1472,11 @@ A `//` prefix, a drive-rooted path and a plain relative path are unchanged. On L
 
 ### Requirement: write_file refuses to clobber by default
 
-The system SHALL require `file_path`, default `content` to the empty string when the key is
-absent, default `create_directories` and `check_exists` to `true` when absent or unparseable,
-return `"Warning: File '{path}' already exists. Use edit_file to modify it, or call write_file
-with check_exists=false to overwrite."` when the target exists and `check_exists` holds, create
+The system SHALL require `file_path`, refuse a missing or null `content` with an error naming it (an empty string writes
+an empty file; TASK-1100: it wrote an empty file and answered `"OK"`), default `create_directories` and `check_exists` to `true` when absent or unparseable,
+return `"Error: File '{path}' already exists and was not written. Use edit_file to modify it, or call write_file with
+check_exists=false to overwrite."` when the target exists and `check_exists` holds (TASK-1100: it was a `"Warning:"`, which
+the agent counted as success), create
 missing parent directories when `create_directories` holds (otherwise returning
 `"Error: Directory does not exist: {dir}"`), and return `"OK"` on success.
 
@@ -1470,8 +1484,7 @@ missing parent directories when `create_directories` holds (otherwise returning
 
 - **Given** an existing `README.md` and no `check_exists` key
 - **When** `write_file` executes
-- **Then** the warning string is returned, the file is untouched, and because the string does not
-  begin with `"Error:"` the agent does not count it as a failed tool execution
+- **Then** the error string is returned, the file is untouched, and the agent counts it as a failed tool execution
 
 #### Scenario: Explicit overwrite
 
@@ -1541,7 +1554,8 @@ to `true` (any unparseable value also yielding `true`), default `regex` and `cas
 read, and return one `"{relativePath}:{lineNumber}: {line}"` entry per match joined by
 `Environment.NewLine`. A regex query SHALL be compiled with `MatchTimeout` (2 s per line), a timed-out match SHALL
 return an `"Error: the regex timed out …"` string, and the caller's cancellation SHALL be observed between files
-(TASK-160, SH-M168: a catastrophic model-supplied pattern pinned a CPU and ignored cancellation).
+(TASK-160, SH-M168: a catastrophic model-supplied pattern pinned a CPU and ignored cancellation). It SHALL skip the ignored directories as `list_files` does (naming them, `include_ignored` to search them), and cap its
+result with a note giving the total number of matching lines and how to narrow the search (TASK-1100).
 
 #### Scenario: Case-insensitive substring search
 
@@ -1576,7 +1590,8 @@ runner): both standard streams drained concurrently from the start, the process 
 runs the command (the schema says so: builtins, pipes and redirection need an explicit `cmd /c` or `sh -c`, TASK-173
 SH-L168). On exit code 0 it SHALL return stdout, a newline and stderr when both are non-empty, stderr alone when
 stdout is empty, or stdout alone otherwise, and SHALL let the caller's cancellation propagate as
-`OperationCanceledException`.
+`OperationCanceledException`. Output longer than the cap SHALL keep its start (a third) and its end, with a note of what was omitted from the middle
+(TASK-1100: a command's errors come last, and running it again to see the rest could repeat its effects).
 
 #### Scenario: Successful command
 
@@ -1623,7 +1638,7 @@ stdout is empty, or stdout alone otherwise, and SHALL let the caller's cancellat
 The system SHALL require a non-empty `text`, prepend `title` followed by a newline when a
 non-blank title is supplied, emit the composed string as a `"display"` message and return
 `"Text displayed successfully"`, and SHALL return an `Error:` string when no message callback is attached, since the
-text then goes nowhere (TASK-173, SH-L170).
+text then goes nowhere (TASK-173, SH-L170). The agent SHALL offer it only when a person is attached (TASK-1100): a logging-only callback showed it to nobody.
 
 #### Scenario: Title and body
 
@@ -1653,7 +1668,7 @@ The system SHALL require a non-empty `question`; when `Options` is non-null and
 `PromptCallback` it SHALL emit a `"prompt"` message with the composed question and race the
 callback against `Task.Delay(Options.PromptTimeout ?? 300 seconds)`. Without a `PromptCallback`
 it SHALL emit `"prompt_console"` and return
-`"Error: Console input not available in library mode. Use PromptCallback for interactive prompts."`.
+`"Error: Console input not available in library mode. Use PromptCallback for interactive prompts."`. The agent SHALL offer it to the model only when someone can answer (see the default tool catalogue, TASK-1100).
 
 #### Scenario: Non-interactive with a canned answer
 

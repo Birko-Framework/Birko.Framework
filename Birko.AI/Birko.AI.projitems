@@ -19,6 +19,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Tools\BubblewrapSandbox.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\ListFilesTool.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\ReadFileTool.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Tools\ToolOutput.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\WriteFileTool.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\EditFileTool.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\AppendToFileTool.cs" />

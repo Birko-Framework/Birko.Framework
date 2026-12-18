@@ -20,7 +20,8 @@ namespace Birko.AI.Tools
                 pattern = new { type = "string", description = "Optional file glob pattern (e.g., *.cs)", @default = "*" },
                 recursive = new { type = "boolean", description = "Search recursively", @default = true },
                 regex = new { type = "boolean", description = "Treat query as regular expression", @default = false },
-                case_sensitive = new { type = "boolean", description = "Case sensitive search", @default = false }
+                case_sensitive = new { type = "boolean", description = "Case sensitive search", @default = false },
+                include_ignored = new { type = "boolean", description = "Also walk the ignored directories (.git, node_modules, bin, obj by default)", @default = false }
             },
             required = new[] { "query" }
         };
@@ -51,7 +52,9 @@ namespace Birko.AI.Tools
 
                 // SH-L172: an unreadable subdirectory is skipped; it aborted the whole search. TASK-1039: a link met in the
                 // tree is judged as read_file judges a path, not trusted because the starting directory was.
-                var files = SandboxedFiles.Enumerate(targetDir, filePattern, recursive, workingDirectory, Options?.AllowedExternalPaths, cancellationToken).ToList();
+                var skipped = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+                var files = SandboxedFiles.Enumerate(targetDir, filePattern, recursive, workingDirectory, Options?.AllowedExternalPaths, cancellationToken,
+                    IgnoredFor(input), skipped).ToList();
                 var results = new List<string>();
 
                 Regex? rx = null;
@@ -85,9 +88,15 @@ namespace Birko.AI.Tools
                 }
 
                 // SH-L173: "" meant "no match" and "nothing was searched" alike.
+                var notSearched = skipped.Count > 0
+                    ? $"Not searched: {string.Join(", ", skipped)} (pass include_ignored=true to search them)."
+                    : null;
                 if (results.Count == 0)
-                    return Task.FromResult($"No matches for '{query}' in {files.Count} file{(files.Count == 1 ? "" : "s")} searched ({filePattern}).");
-                return Task.FromResult(string.Join(Environment.NewLine, results));
+                    return Task.FromResult($"No matches for '{query}' in {files.Count} file{(files.Count == 1 ? "" : "s")} searched ({filePattern})."
+                        + (notSearched != null ? " " + notSearched : ""));
+                var found = (notSearched != null ? notSearched + Environment.NewLine : "") + string.Join(Environment.NewLine, results);
+                return Task.FromResult(ToolOutput.Cap(found, Options?.MaxToolResultCharacters ?? 0,
+                    string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{results.Count:N0}") + " matching lines in all; narrow the search with a directory, a file pattern or a more specific query."));
             }
             catch (RegexMatchTimeoutException)
             {
@@ -98,5 +107,11 @@ namespace Birko.AI.Tools
                 return Task.FromResult($"Error: searching code failed: {ex.Message}");
             }
         }
+    
+        // TASK-1100: the directories not walked into, from the agent's options, unless the call asks for them.
+        private IReadOnlyCollection<string>? IgnoredFor(Dictionary<string, object> input)
+            => input.TryGetValue("include_ignored", out var raw) && bool.TryParse(raw?.ToString(), out var include) && include
+                ? null
+                : Options?.IgnoredDirectories ?? (IReadOnlyCollection<string>)Birko.AI.AgentOptions.DefaultIgnoredDirectories;
     }
 }

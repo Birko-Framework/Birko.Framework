@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### An agent is offered only the tools someone can answer; tool results are capped (2026-12-18)
+[[TASK-1100]], for DraCode (the user's decisions). `ask_user` / `display_text` are offered per call only when a person can
+answer (`Agent.OfferedTools`). Results cap at `MaxToolResultCharacters` (30,000) with a note; `read_file` pages;
+`list_files` / `search_code` skip `IgnoredDirectories`. `write_file`: missing `content` and an existing file are errors.
 ### A conditional update can be enforced at a unit of work's commit, by opting in (2026-12-18)
 [[TASK-1096]] (the user's decisions). `DeferredDecision.Allow()`: inside a Cosmos DB batch (ETag) or a RavenDB session
 `UpdateIfAsync` decides now and is enforced at commit; RavenDB's cluster-wide unit of work catches only cluster-wide
@@ -383,17 +387,6 @@ used it.
 [[TASK-1073]], for DraCode's TASK-258 (asked by its session). `EscalationAlert.SuggestedAgentType` (`string?`): for a
 `WrongAgentType` escalation, the agent type the worker suggests should take the task. It is stored with the plan's
 `Escalations`, so it survives a reload; a plan written before it reads it as null.
-### An HTML-only mail's inline image is related to the HTML, so cid: resolves (2026-12-07)
-[[TASK-587]], found at TASK-585. With HTML and no plain body, `SmtpEmailSender` put an inline `ContentId` image beside
-the HTML in `multipart/mixed`, where `cid:` has no defined resolution (some clients show a broken image plus an
-attachment). The HTML now goes out as the one view carrying the image: `multipart/related`. Without an inline image an
-HTML-only mail is still one `text/html` part.
-### Grants list a resource's pending invitations and describe a link without redeeming it (2026-12-06)
-[[TASK-1046]], for Presenter's TASK-062 (the user's decisions). `IInvitationService.ListPendingForResourceAsync` lists the
-pending invitations on a resource or type-wide, in tenant scope, and checks no caller, like `ListGranteesAsync`.
-`DescribeAsync(token)` returns the state (pending, expired, redeemed, revoked) and what is offered, never the email or
-inviter. New index `IX_BirkoInvitations_Resource`; `Invitation.ResourceType` is now `[MaxLength(255)]` (SQL Server and
-MySQL could not index it). Tested on all nine backends. Presenter to be told.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

@@ -4,6 +4,25 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-07 — An HTML-only mail's inline image is related to the HTML, so cid: resolves
+
+[[TASK-587]], found at TASK-585. With HTML and no plain body, `SmtpEmailSender` put an inline `ContentId` image beside
+the HTML in `multipart/mixed`, where `cid:` has no defined resolution (some clients show a broken image plus an
+attachment). The HTML now goes out as the one view carrying the image: `multipart/related`. Without an inline image an
+HTML-only mail is still one `text/html` part.
+
+---
+
+## 2026-12-06 — Grants list a resource's pending invitations and describe a link without redeeming it
+
+[[TASK-1046]], for Presenter's TASK-062 (the user's decisions). `IInvitationService.ListPendingForResourceAsync` lists the
+pending invitations on a resource or type-wide, in tenant scope, and checks no caller, like `ListGranteesAsync`.
+`DescribeAsync(token)` returns the state (pending, expired, redeemed, revoked) and what is offered, never the email or
+inviter. New index `IX_BirkoInvitations_Resource`; `Invitation.ResourceType` is now `[MaxLength(255)]` (SQL Server and
+MySQL could not index it). Tested on all nine backends. Presenter to be told.
+
+---
+
 ## 2026-12-05 — On Linux the file tools take an absolute path as absolute
 
 [[TASK-1067]], for DraCode's TASK-008 (the user's decision). A leading `/` meant "relative to the workspace", so on Linux

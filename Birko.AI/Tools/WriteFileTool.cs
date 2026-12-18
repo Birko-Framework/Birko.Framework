@@ -24,7 +24,11 @@ namespace Birko.AI.Tools
             try
             {
                 var filePath = input["file_path"].ToString();
-                var content = input.TryGetValue("content", out object? value) ? value?.ToString() ?? string.Empty : string.Empty;
+                // TASK-1100: a missing content wrote an empty file and answered OK (DraCode TASK-318); an empty string is a
+                // deliberate empty file, a missing or null one is not.
+                if (!input.TryGetValue("content", out object? value) || value == null)
+                    return Task.FromResult("Error: content is required (pass \"\" to write an empty file).");
+                var content = value.ToString() ?? string.Empty;
                 var createDirs = !input.TryGetValue("create_directories", out var cdv) || !bool.TryParse(cdv?.ToString(), out var cdp) || cdp;
                 var checkExists = !input.TryGetValue("check_exists", out var cev) || !bool.TryParse(cev?.ToString(), out var cep) || cep;
 
@@ -37,7 +41,8 @@ namespace Birko.AI.Tools
                     return Task.FromResult("Error: Access denied. Path must be in workspace or an allowed external path.");
 
                 if (checkExists && File.Exists(fullPath))
-                    return Task.FromResult($"Warning: File '{filePath}' already exists. Use edit_file to modify it, or call write_file with check_exists=false to overwrite.");
+                    // TASK-1100: "Warning:" read as success to the agent (only "Error:" is an error), though nothing was written.
+                    return Task.FromResult($"Error: File '{filePath}' already exists and was not written. Use edit_file to modify it, or call write_file with check_exists=false to overwrite.");
 
                 var dir = Path.GetDirectoryName(fullPath);
                 if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))

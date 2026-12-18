@@ -70,6 +70,26 @@ namespace Birko.AI
         /// </summary>
         public Action? OnLlmResponseReceived { get; set; }
 
+        /// <summary>
+        /// The most characters one tool result may carry to the model (TASK-1100, the user's decision): a longer one is cut,
+        /// with a note saying so and how to get the rest (a page of <c>read_file</c>, a narrower search). One unbounded
+        /// result overflowed the context and failed the run (DraCode TASK-296). 0 = unlimited. Default: 30,000.
+        /// </summary>
+        public int MaxToolResultCharacters { get; set; } = DefaultMaxToolResultCharacters;
+
+        /// <summary>The default for <see cref="MaxToolResultCharacters"/>: about 8k tokens.</summary>
+        public const int DefaultMaxToolResultCharacters = 30_000;
+
+        /// <summary>
+        /// Directory names <c>list_files</c> and <c>search_code</c> do not walk into unless a call asks
+        /// (<c>include_ignored</c>) or targets one directly (TASK-1100). Default: <c>.git</c>, <c>node_modules</c>,
+        /// <c>bin</c>, <c>obj</c>.
+        /// </summary>
+        public List<string> IgnoredDirectories { get; set; } = new(DefaultIgnoredDirectories);
+
+        /// <summary>The default for <see cref="IgnoredDirectories"/>.</summary>
+        public static readonly IReadOnlyList<string> DefaultIgnoredDirectories = [".git", "node_modules", "bin", "obj"];
+
         public AgentOptions Clone()
         {
             return new AgentOptions
@@ -85,7 +105,9 @@ namespace Birko.AI
                 AllowedExternalPaths = new List<string>(AllowedExternalPaths),
                 EnableStreaming = EnableStreaming,
                 StreamingFallbackToSync = StreamingFallbackToSync,
-                OnLlmResponseReceived = OnLlmResponseReceived
+                OnLlmResponseReceived = OnLlmResponseReceived,
+                MaxToolResultCharacters = MaxToolResultCharacters,
+                IgnoredDirectories = new List<string>(IgnoredDirectories)
             };
         }
 
@@ -114,6 +136,10 @@ namespace Birko.AI
             if (other.StreamingFallbackToSync != defaults.StreamingFallbackToSync) StreamingFallbackToSync = other.StreamingFallbackToSync;
             if (other.OnLlmResponseReceived != null)
                 OnLlmResponseReceived = other.OnLlmResponseReceived;
+            if (other.MaxToolResultCharacters != defaults.MaxToolResultCharacters)
+                MaxToolResultCharacters = other.MaxToolResultCharacters;
+            if (!other.IgnoredDirectories.SequenceEqual(defaults.IgnoredDirectories))
+                IgnoredDirectories = new List<string>(other.IgnoredDirectories);
         }
 
         public static AgentOptions FromDictionary(Dictionary<string, string> config)
@@ -149,6 +175,10 @@ namespace Birko.AI
                 options.EnableStreaming = enableStreamingVal;
             if (config.TryGetValue("streamingFallbackToSync", out var streamingFallbackToSync) && bool.TryParse(streamingFallbackToSync, out var streamingFallbackToSyncVal))
                 options.StreamingFallbackToSync = streamingFallbackToSyncVal;
+            if (config.TryGetValue("maxToolResultCharacters", out var maxToolResult) && int.TryParse(maxToolResult, out var maxToolResultVal))
+                options.MaxToolResultCharacters = maxToolResultVal;
+            if (config.TryGetValue("ignoredDirectories", out var ignored))
+                options.IgnoredDirectories = ignored.Length == 0 ? new List<string>() : new List<string>(ignored.Split('\n'));
 
             return options;
         }
@@ -166,7 +196,9 @@ namespace Birko.AI
                 ["modelDepth"] = ModelDepth.ToString(),
                 ["allowedExternalPaths"] = string.Join('\n', AllowedExternalPaths),
                 ["enableStreaming"] = EnableStreaming.ToString(),
-                ["streamingFallbackToSync"] = StreamingFallbackToSync.ToString()
+                ["streamingFallbackToSync"] = StreamingFallbackToSync.ToString(),
+                ["maxToolResultCharacters"] = MaxToolResultCharacters.ToString(),
+                ["ignoredDirectories"] = string.Join('\n', IgnoredDirectories)
             };
 
             if (DefaultPromptResponse != null)

@@ -56,14 +56,34 @@ Core AI agent framework with LLM provider base class, agent run loop, factories,
 
 **Note:** `LlmProviderFactory` is located in the `Birko.AI.Contracts` project (namespace `Birko.AI.Contracts`) since it only depends on contracts/interfaces.
 
+### The default tool set (TASK-1100)
+Every `Agent` that does not override `CreateTools()` holds nine tools: `list_files`, `read_file`, `write_file`,
+`edit_file`, `append_to_file`, `search_code`, `run_command`, `display_text`, `ask_user` (all 21 agent types
+Birko.AI.Agents registers). **Offered per model call** (`Agent.OfferedTools`, the user's decision): `ask_user` only when
+someone can answer — a prompt callback on an interactive agent (set before or after construction), or a
+`DefaultPromptResponse` on a non-interactive one — and `display_text` only when a person is attached. So a headless agent
+(DraCode's server Kobolds: `Interactive` default, no prompt callback; Symbio: `Interactive = false`) is not offered
+either, and DraCode's CLI keeps both. `Tools` always holds all nine.
+
+**Result cap:** `AgentOptions.MaxToolResultCharacters` (default 30,000; 0 unlimited) — the agent cuts any longer result,
+a custom tool's included, with a note; the built-in tools cut first with a specific one (`ToolOutput`). **Skip list:**
+`AgentOptions.IgnoredDirectories` (default `.git`, `node_modules`, `bin`, `obj`) is not walked by `list_files` /
+`search_code` unless `include_ignored` or the directory is targeted directly.
+
 ### Tools/ListFilesTool.cs
-- `ListFilesTool` — List files in a directory
+- `ListFilesTool` — List files in a directory (skips the ignored directories and names them; capped)
 
 ### Tools/ReadFileTool.cs
-- `ReadFileTool` — Read file contents
+- `ReadFileTool` — Read file contents; `offset` / `limit` read a page of lines, and a file over the cap is returned as
+  pages ending with where the next starts
 
 ### Tools/WriteFileTool.cs
-- `WriteFileTool` — Write content to a file
+- `WriteFileTool` — Write content to a file; a missing `content` and an existing file (without `check_exists=false`) are
+  errors (TASK-1100: an empty file and a "Warning:" the agent read as success)
+
+### Tools/ToolOutput.cs
+- `ToolOutput.Cap` / `CapHeadAndTail` — a capped result with a note (invariant-culture numbers); `run_command` keeps the
+  start and the end
 
 ### Tools/EditFileTool.cs
 - `EditFileTool` — Edit file with string replacement

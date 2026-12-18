@@ -65,25 +65,29 @@ namespace Birko.AI.Tools
                 if (result.TimedOut)
                 {
                     var printed = string.Join("\n", new[] { result.StandardOutput, result.StandardError }.Where(s => s.Length > 0));
-                    return "Error: Process timed out" + (printed.Length > 0 ? "\n" + printed : "");
+                    return Capped("Error: Process timed out" + (printed.Length > 0 ? "\n" + printed : ""));
                 }
 
                 // SH-M169: a failing command with no output used to read as success ("").
                 if (result.ExitCode != 0)
                 {
                     var output = string.Join("\n", new[] { result.StandardOutput, result.StandardError }.Where(s => s.Length > 0));
-                    return $"Error: the command exited with code {result.ExitCode}." + (output.Length > 0 ? "\n" + output : "");
+                    return Capped($"Error: the command exited with code {result.ExitCode}." + (output.Length > 0 ? "\n" + output : ""));
                 }
 
                 if (!string.IsNullOrEmpty(result.StandardError))
-                    return result.StandardOutput.Length > 0 ? result.StandardOutput + "\n" + result.StandardError : result.StandardError;
+                    return Capped(result.StandardOutput.Length > 0 ? result.StandardOutput + "\n" + result.StandardError : result.StandardError);
 
-                return result.StandardOutput;
+                return Capped(result.StandardOutput);
             }
             catch (Exception ex) when (!(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
             {
                 return $"Error: running command failed: {ex.Message}";
             }
         }
+    
+        // TASK-1100: a command's output keeps its start and its end within the result cap (errors come last, and running the
+        // command again to see the rest could repeat its effects).
+        private string Capped(string output) => ToolOutput.CapHeadAndTail(output, Options?.MaxToolResultCharacters ?? 0);
     }
 }

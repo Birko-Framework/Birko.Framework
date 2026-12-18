@@ -24,7 +24,8 @@ namespace Birko.AI.Tools
         public static IEnumerable<string> Enumerate(
             string directory, string pattern, bool recursive,
             string workingDirectory, IEnumerable<string>? allowedExternalPaths,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            IReadOnlyCollection<string>? ignoredDirectories = null, ICollection<string>? skipped = null)
         {
             var options = new EnumerationOptions { IgnoreInaccessible = true, RecurseSubdirectories = false };
             var allowed = allowedExternalPaths?.ToList();
@@ -53,6 +54,12 @@ namespace Birko.AI.Tools
 
                 foreach (var sub in Directory.EnumerateDirectories(current, "*", options))
                 {
+                    // TASK-1100: the configured directories (.git, node_modules, bin, obj) are not walked into unless asked.
+                    if (ignoredDirectories != null && ignoredDirectories.Contains(Path.GetFileName(sub), StringComparer.OrdinalIgnoreCase))
+                    {
+                        skipped?.Add(Path.GetFileName(sub));
+                        continue;
+                    }
                     string subResolved;
                     if (IsLink(sub))
                     {
