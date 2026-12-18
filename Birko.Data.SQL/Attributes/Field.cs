@@ -265,11 +265,12 @@ namespace Birko.Data.SQL.Attributes
     /// Stores the property as a JSON document (TASK-1094, the user's decisions): <c>JSONB</c> on PostgreSQL, <c>JSON</c> on
     /// MySQL, <c>TEXT</c> on SQLite, and <c>NVARCHAR(MAX)</c> with <c>CHECK (ISJSON(column) = 1)</c> on SQL Server. It holds
     /// a JSON <b>object or array</b> on every provider (SQL Server's ISJSON accepts nothing else): a property type that
-    /// serializes to a scalar is refused at mapping, and text that is not an object or array is refused at write. On a
+    /// serializes to a scalar is refused at mapping, and text that is not an object or array is refused at write. The JSON
+    /// DOM types (<c>JsonNode</c>, <c>JsonObject</c>, <c>JsonArray</c>, <c>JsonElement</c>, <c>JsonDocument</c>) map; on a
     /// property declared <c>string</c> the text is stored (PostgreSQL and MySQL normalise it); on any other type the value is
     /// serialized with System.Text.Json (web defaults: camelCase) and deserialized when read. Not a key, not unique, not
-    /// indexed; nullable unless <c>[RequiredField]</c>. A filter cannot compare it by value (a null check can) — query its
-    /// content with SQL of your own.
+    /// indexed; nullable unless <c>[RequiredField]</c>. A filter cannot compare it by value or read it as text (a string
+    /// method, a rule's text operator); a null check can — query its content with SQL of your own.
     /// </summary>
     [System.AttributeUsage(System.AttributeTargets.Property, Inherited = true, AllowMultiple = false)]
     public sealed class JsonField : Field

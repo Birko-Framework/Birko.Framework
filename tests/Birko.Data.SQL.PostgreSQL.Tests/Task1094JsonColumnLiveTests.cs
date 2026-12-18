@@ -143,4 +143,56 @@ public class Task1094JsonColumnLiveTests
         read.Should().HaveCount(2);
         foreach (var w in written) ShouldRoundTrip(w, read.Single(r => r.Guid == w.Guid));
     }
+
+    // ── TASK-1095 ──
+
+    [Table("Json1095Dom")]
+    public class DomDoc : AbstractModel
+    {
+        [JsonField] public System.Text.Json.Nodes.JsonObject? Node { get; set; }
+        [JsonField] public System.Text.Json.JsonElement Element { get; set; }
+    }
+
+    /// <summary>TASK-1095: the JSON DOM types are jsonb columns and round-trip; an unset JsonElement is stored as null.</summary>
+    [Fact]
+    public void The_json_dom_types_are_jsonb_and_round_trip()
+    {
+        if (!RequireServer()) return;
+        Scalar("DROP TABLE IF EXISTS \"Json1095Dom\"");
+        var connector = Connector();
+        connector.CreateTable(new[] { typeof(DomDoc) });
+        var full = new DomDoc
+        {
+            Guid = Guid.NewGuid(),
+            Node = new System.Text.Json.Nodes.JsonObject { ["a"] = 1 },
+            Element = System.Text.Json.JsonDocument.Parse("[1,2]").RootElement,
+        };
+        var empty = new DomDoc { Guid = Guid.NewGuid() };
+
+        connector.Insert(full);
+        connector.Insert(empty);
+        var read = connector.Select(typeof(DomDoc), (System.Linq.Expressions.Expression<Func<DomDoc, bool>>)(d => true)).Cast<DomDoc>().ToList();
+
+        Scalar("SELECT data_type FROM information_schema.columns WHERE table_name = 'Json1095Dom' AND column_name = 'node'").Should().Be("jsonb");
+        read.Single(d => d.Guid == full.Guid).Node!["a"]!.GetValue<int>().Should().Be(1);
+        read.Single(d => d.Guid == full.Guid).Element.GetArrayLength().Should().Be(2);
+        read.Single(d => d.Guid == empty.Guid).Element.ValueKind.Should().Be(System.Text.Json.JsonValueKind.Undefined);
+        Scalar("DROP TABLE IF EXISTS \"Json1095Dom\"");
+    }
+
+    /// <summary>TASK-1095: a text filter on a jsonb column is refused before PostgreSQL answers "operator does not exist:
+    /// jsonb ~~ text"; a null check runs.</summary>
+    [Fact]
+    public void A_text_filter_on_a_jsonb_column_is_refused_and_a_null_check_runs()
+    {
+        if (!RequireServer()) return;
+        Drop();
+        var connector = Connector();
+        connector.CreateTable(new[] { typeof(Doc) });
+        connector.Insert(Sample("n"));
+
+        FluentActions.Invoking(() => connector.Select(typeof(Doc), (System.Linq.Expressions.Expression<Func<Doc, bool>>)(d => d.Raw!.Contains("a"))).Cast<Doc>().ToList())
+            .Should().Throw<NotSupportedException>().WithMessage("*[JsonField]*");
+        connector.Select(typeof(Doc), (System.Linq.Expressions.Expression<Func<Doc, bool>>)(d => d.Raw != null)).Cast<Doc>().Should().HaveCount(1);
+    }
 }

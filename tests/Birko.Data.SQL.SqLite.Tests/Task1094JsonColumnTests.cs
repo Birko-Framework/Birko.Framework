@@ -189,4 +189,96 @@ public class Task1094JsonColumnTests : IDisposable
         FluentActions.Invoking(() => connector.Select(typeof(Doc), Birko.Data.SQL.Conditions.RuleConditionConverter.ToConditions<Doc>(rule)).Cast<Doc>().ToList())
             .Should().Throw<NotSupportedException>().WithMessage("*[JsonField]*");
     }
+
+    // ── TASK-1095 ──
+
+    [Table("JsonDom")]
+    public class DomDoc : AbstractModel
+    {
+        [JsonField] public System.Text.Json.Nodes.JsonObject? Node { get; set; }
+        [JsonField] public System.Text.Json.Nodes.JsonArray? List { get; set; }
+        [JsonField] public JsonElement Element { get; set; }
+    }
+
+    [Table("JsonDomValue")]
+    public class DomValueDoc : AbstractModel { [JsonField] public System.Text.Json.Nodes.JsonValue? Value { get; set; } }
+
+    /// <summary>TASK-1095: System.Text.Json's DOM types are JSON columns; only JsonValue, which always holds a scalar, is
+    /// refused at mapping. An unset JsonElement is stored as null.</summary>
+    [Fact]
+    public void The_json_dom_types_map_and_round_trip()
+    {
+        JsonColumnField.IsScalarType(typeof(System.Text.Json.Nodes.JsonNode)).Should().BeFalse();
+        JsonColumnField.IsScalarType(typeof(JsonDocument)).Should().BeFalse();
+        JsonColumnField.IsScalarType(typeof(System.Text.Json.Nodes.JsonValue)).Should().BeTrue();
+        var connector = Connector();
+        connector.Invoking(c => c.CreateTable(new[] { typeof(DomValueDoc) })).Should().Throw<Exception>().WithMessage("*object or array*");
+        connector.CreateTable(new[] { typeof(DomDoc) });
+        var full = new DomDoc
+        {
+            Guid = Guid.NewGuid(),
+            Node = new System.Text.Json.Nodes.JsonObject { ["a"] = 1 },
+            List = new System.Text.Json.Nodes.JsonArray(1, 2),
+            Element = JsonDocument.Parse("{\"b\":[true]}").RootElement,
+        };
+        var empty = new DomDoc { Guid = Guid.NewGuid() };
+
+        connector.Insert(full);
+        connector.Insert(empty);
+        var read = connector.Select(typeof(DomDoc), (System.Linq.Expressions.Expression<Func<DomDoc, bool>>)(d => true)).Cast<DomDoc>().ToList();
+
+        var r = read.Single(d => d.Guid == full.Guid);
+        r.Node!["a"]!.GetValue<int>().Should().Be(1);
+        r.List!.Count.Should().Be(2);
+        r.Element.GetProperty("b")[0].GetBoolean().Should().BeTrue();
+        var e = read.Single(d => d.Guid == empty.Guid);
+        e.Node.Should().BeNull();
+        e.Element.ValueKind.Should().Be(JsonValueKind.Undefined);
+    }
+
+    /// <summary>TASK-1095: a JsonNode holding a scalar is refused at write, as any type is.</summary>
+    [Fact]
+    public void A_dom_value_holding_a_scalar_is_refused_at_write()
+    {
+        var connector = Connector();
+        connector.CreateTable(new[] { typeof(DomDoc) });
+        var scalar = new DomDoc { Guid = Guid.NewGuid(), Element = JsonDocument.Parse("42").RootElement };
+
+        connector.Invoking(c => c.Insert(scalar)).Should().Throw<ArgumentException>().WithMessage("*object or array*");
+    }
+
+    /// <summary>TASK-1095: every string method over a [JsonField] column is refused, on the lambda and rule paths; a null
+    /// check still runs.</summary>
+    [Fact]
+    public void String_methods_on_a_json_column_are_refused()
+    {
+        var connector = Connector();
+        connector.CreateTable(new[] { typeof(Doc) });
+        connector.Insert(new Doc { Guid = Guid.NewGuid() });
+        System.Collections.Generic.List<Doc> Run(System.Linq.Expressions.Expression<Func<Doc, bool>> filter)
+            => connector.Select(typeof(Doc), filter).Cast<Doc>().ToList();
+
+        foreach (var filter in new System.Linq.Expressions.Expression<Func<Doc, bool>>[]
+        {
+            d => d.Raw!.Contains("a"),
+            d => d.Raw!.StartsWith("{"),
+            d => d.Raw!.EndsWith("}"),
+            d => d.Raw!.ToLower() == "{}",
+            d => string.Equals(d.Raw, "{}", StringComparison.Ordinal),
+            d => string.IsNullOrEmpty(d.Raw),
+            d => d.Raw!.ToLower() == d.Raw,
+            d => d.Raw == d.Raw,
+            d => (d.Raw ?? "{}") == "{}",
+            d => (d.Raw ?? d.Raw) == null,
+        })
+            FluentActions.Invoking(() => Run(filter)).Should().Throw<NotSupportedException>(filter.ToString()).WithMessage("*[JsonField]*");
+
+        foreach (var op in new[] { Birko.Rules.ComparisonOperator.Contains, Birko.Rules.ComparisonOperator.StartsWith, Birko.Rules.ComparisonOperator.EndsWith })
+            FluentActions.Invoking(() => connector.Select(typeof(Doc),
+                    Birko.Data.SQL.Conditions.RuleConditionConverter.ToConditions<Doc>(new Birko.Rules.Rule("Raw", op, "a"))).Cast<Doc>().ToList())
+                .Should().Throw<NotSupportedException>(op.ToString()).WithMessage("*[JsonField]*");
+
+        Run(d => d.Raw == null).Should().HaveCount(1);
+        Run(d => d.Raw != null).Should().BeEmpty();
+    }
 }

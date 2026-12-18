@@ -54,6 +54,9 @@ namespace Birko.Data.SQL.Fields
         protected override object? ToStorage(object? raw)
         {
             if (raw is null) return null;
+            // TASK-1095: an unset JsonElement (default, ValueKind Undefined) is no document; it is stored as null, as a null
+            // column reads back as an unset JsonElement.
+            if (raw is JsonElement { ValueKind: JsonValueKind.Undefined }) return null;
             var type = Property?.PropertyType ?? raw.GetType();
             // Only a property DECLARED string is stored as given; a string held by an `object` property is serialized like
             // any other value (TASK-1094's merge gate). The text is checked here, on every provider, to be a document — an
@@ -89,6 +92,11 @@ namespace Birko.Data.SQL.Fields
             type = Nullable.GetUnderlyingType(type) ?? type;
             // A string is stored as given and checked at write; an object is decided by the value it holds.
             if (type == typeof(string) || type == typeof(object)) return false;
+            // TASK-1095: System.Text.Json's DOM types write through custom converters, so their metadata kind is None too,
+            // yet they hold documents. JsonValue only ever holds a scalar; the rest are checked at write like object.
+            if (typeof(System.Text.Json.Nodes.JsonValue).IsAssignableFrom(type)) return true;
+            if (type == typeof(JsonElement) || type == typeof(JsonDocument) || typeof(System.Text.Json.Nodes.JsonNode).IsAssignableFrom(type))
+                return false;
             // Asked of the serializer itself, not a hand-kept list (TASK-1094's merge gate: byte[], Uri, BigInteger, Half
             // and friends slipped through one): a type its converter writes as a single value has no object or collection
             // contract — JsonTypeInfoKind.None.

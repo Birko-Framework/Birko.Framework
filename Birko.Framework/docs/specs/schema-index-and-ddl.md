@@ -1,7 +1,7 @@
 ---
 area: schema-index-and-ddl
-generated-at: 6cf037d95ef8a51f0a63b1280c1f259483c62b29
-generated-on: 2026-12-16
+generated-at: 6fd037c58334f95a35058f9e2ebf8210b991780b
+generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/IndexManagement/CosmosDBIndexManager.cs
   - ../Birko.Data.ElasticSearch/IndexManagement/ElasticSearchIndexManagerAdapter.cs
@@ -3009,12 +3009,16 @@ property's type, and SHALL refuse one that is also a primary or auto-increment k
 column SHALL be `JSONB` on PostgreSQL, `JSON` on MySQL, `TEXT` on SQLite, and `NVARCHAR(MAX)` with
 `CHECK (ISJSON(column) = 1)` on SQL Server (the user's decisions, TASK-1094). It SHALL hold a JSON object or array on
 every provider (SQL Server's ISJSON refuses scalars, measured on 2022): a property type that serializes to a scalar
-(numbers, bool, enum, decimal, dates, Guid, TimeSpan) SHALL be refused at mapping, and text that is not an object or
-array SHALL be refused with `ArgumentException` at write, on every path. A property declared `string` SHALL be stored as
+(numbers, bool, enum, decimal, dates, Guid, TimeSpan, `JsonValue`; asked of the serializer's metadata) SHALL be refused
+at mapping, while `string`, `object` and System.Text.Json's DOM types (`JsonNode`, `JsonObject`, `JsonArray`,
+`JsonElement`, `JsonDocument`) SHALL map (TASK-1095), and a value that is not an object or array SHALL be refused with
+`ArgumentException` at write, on every path; an unset `JsonElement` SHALL be stored as null. A property declared `string` SHALL be stored as
 text; any other type SHALL be serialized with System.Text.Json web defaults (camelCase) and deserialized on read; null
 SHALL round-trip as null. `[JsonField]` together with unique, `[IndexedField]`, `[CompositeIndex]`, a length,
 precision, scale or UTC SHALL be refused (rule 41); a filter — a lambda or a rule — comparing the column with a non-null
-value SHALL throw `NotSupportedException` (a null check is allowed). SQL Server SHALL bulk-copy such a table with
+value, or reading it as text (a `string` method: `Contains`, `StartsWith`, `EndsWith`, a case fold, `string.Equals`,
+`IsNullOrEmpty`; a rule's `Like`, `Contains`, `StartsWith`, `EndsWith`), SHALL throw `NotSupportedException` (a null check
+is allowed; TASK-1095). SQL Server SHALL bulk-copy such a table with
 `SqlBulkCopyOptions.CheckConstraints`, and SHALL drop any check constraint on a column before dropping the column,
 whatever field names it (a migration drops a former `[JsonField]` through a plain field). The stored value SHALL be a `JsonText` marker, bound as `jsonb` on PostgreSQL (in parameters
 and in the binary `COPY`) and as its text everywhere else (parameters, SQL Server's bulk `DataTable`, SQLite's bulk

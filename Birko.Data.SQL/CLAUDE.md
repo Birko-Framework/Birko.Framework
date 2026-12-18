@@ -79,7 +79,7 @@ Extends AsyncDataBaseStore with async bulk operations.
   refuses scalars, measured on 2022): a scalar-typed property is refused at mapping, scalar or invalid text at write. On
   a `string` the text is stored; on any other type the field (`JsonColumnField`) serializes with System.Text.Json web
   defaults (camelCase) and deserializes on read. Refused together with unique, an index (`[IndexedField]`,
-  `[CompositeIndex]`), a length/precision/scale or UTC; a filter or rule comparing it by value is refused (null checks
+  `[CompositeIndex]`), a length/precision/scale or UTC; a filter or rule comparing it by value or as text (string methods, `Like`) is refused (null checks
   are not). SQL Server bulk copy checks constraints for such a table, and its `DropColumnSql` drops any check on a
   column before the column (a migration drops a former JSON column through a plain field). Its
   stored value is a `JsonText` marker, so PostgreSQL binds it as `jsonb` (Npgsql requires it) and every other path binds

@@ -359,8 +359,17 @@ namespace Birko.Data.SQL
         /// TASK-882 — whether a rule's string operator (<c>Like</c>, <c>Contains</c>, <c>StartsWith</c>, <c>EndsWith</c>) applies to
         /// <paramref name="column"/>: a string property, or a column nothing describes (the type-less overloads).
         /// </summary>
+        /// <exception cref="NotSupportedException">
+        /// The column is a <c>[JsonField]</c> (TASK-1095): its text is a document, which a rule's string operator would read
+        /// as text (LIKE on jsonb is refused by PostgreSQL), so it is refused as a comparison by value is.
+        /// </exception>
         internal static bool RuleColumnHoldsText(Fields.AbstractField? column)
-            => column?.Property == null || UnwrapNullable(column.Property.PropertyType) == typeof(string);
+        {
+            if (column is Fields.JsonColumnField)
+                throw new NotSupportedException(
+                    $"Column {column.Name} is a [JsonField]; a rule cannot match a JSON document as text. Query its content with SQL.");
+            return column?.Property == null || UnwrapNullable(column.Property.PropertyType) == typeof(string);
+        }
 
         /// <summary>
         /// TASK-882 — a rule value in <paramref name="column"/>'s stored form: read as a value of the property's type by

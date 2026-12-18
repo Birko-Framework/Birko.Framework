@@ -546,6 +546,48 @@ namespace Birko.Data.SQL
             condition.Values = condition.Values.Cast<object?>().Select(v => v == null ? null : field.ToStoredValue(v)).ToArray();
         }
 
+        /// <summary>
+        /// TASK-1095's merge gate: a comparison that reads a <c>[JsonField]</c> column anywhere in an operand — against a
+        /// value, another column, through a case fold or a coalesce — compares the document as data, which each provider does
+        /// differently (PostgreSQL has no <c>lower(jsonb)</c>), so it is refused. Only a null check of the bare column passes.
+        /// </summary>
+        private static void RefuseJsonComparison(BinaryExpression comparison, Type? exprType)
+        {
+            if (exprType == null) return;
+            var left = UnwrapConvert(comparison.Left);
+            var right = UnwrapConvert(comparison.Right);
+            // Only a bare column of the row against null: `(x.Raw ?? x.Name) == null` reads the document inside a COALESCE,
+            // and `x.Raw.Length == null` through LENGTH().
+            if ((IsNullConstant(right) && ComparedField(left, exprType) != null)
+                || (IsNullConstant(left) && ComparedField(right, exprType) != null)) return;
+            var json = new[] { left, right }.SelectMany(side => JsonColumnsRead(side, exprType)).FirstOrDefault();
+            if (json != null)
+                throw new NotSupportedException(
+                    $"Cannot translate '{comparison}' to SQL: column {json.Name} is a [JsonField], and a filter cannot compare a JSON "
+                    + "document (a null check can); query its content with SQL.");
+
+            static bool IsNullConstant(Expression e) => e is ConstantExpression { Value: null };
+        }
+
+        /// <summary>The <c>[JsonField]</c> columns of the lambda's row that <paramref name="side"/> reads.</summary>
+        private static IEnumerable<Fields.JsonColumnField> JsonColumnsRead(Expression side, Type exprType)
+        {
+            var finder = new JsonColumnFinder(exprType);
+            finder.Visit(side);
+            return finder.Found;
+        }
+
+        private sealed class JsonColumnFinder(Type exprType) : ExpressionVisitor
+        {
+            public List<Fields.JsonColumnField> Found { get; } = new();
+
+            protected override Expression VisitMember(MemberExpression node)
+            {
+                if (ComparedField(node, exprType) is Fields.JsonColumnField json) Found.Add(json);
+                return base.VisitMember(node);
+            }
+        }
+
         private static Fields.AbstractField? ComparedField(Expression side, Type exprType)
         {
             while (side is UnaryExpression { NodeType: ExpressionType.Convert } convert)
@@ -820,6 +862,7 @@ namespace Birko.Data.SQL
                         // recursed into and its column kept: `x.Code.Substring(1) == "bc"` compared Code with 'bc'.
                         RequireTranslatableComparand(binaryExpression.Left, exprType);
                         RequireTranslatableComparand(binaryExpression.Right, exprType);
+                        RefuseJsonComparison(binaryExpression, exprType);
 
                         // Value-expression operand — column arithmetic (x.A + x.B > 5, x.Price * 2 >= 10),
                         // null-coalescing ((x.Score ?? 0) > 5) or a value-position ternary
@@ -924,6 +967,16 @@ namespace Birko.Data.SQL
                 else if (expr is MethodCallExpression methodExpression)
                 {
                     var condition = parent ?? new Conditions.Condition(null, null);
+
+                    // TASK-1095: a string method over a [JsonField] column (Contains, StartsWith, EndsWith, a case fold,
+                    // string.Equals, IsNullOrEmpty) compares the document as text — LIKE or '' on jsonb is refused by
+                    // PostgreSQL and answered by text elsewhere — so it is refused, as a comparison by value is.
+                    if (exprType != null && methodExpression.Method.DeclaringType == typeof(string)
+                        && new[] { methodExpression.Object }.Concat(methodExpression.Arguments)
+                            .Any(operand => operand != null && ComparedField(operand, exprType) is Fields.JsonColumnField))
+                        throw new NotSupportedException(
+                            $"Cannot translate '{methodExpression}' to SQL: it reads a [JsonField] column as text. A filter cannot "
+                            + "compare a JSON document (a null check can); query its content with SQL.");
 
                     // SH-M127 (TASK-153): `string.IsNullOrEmpty(x.Col)` matched no case below, so the column became the
                     // Name with no value bound: `Col = NULL`, no rows, and its negation no rows either.
