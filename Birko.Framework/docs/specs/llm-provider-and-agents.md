@@ -1,7 +1,7 @@
 ---
 area: llm-provider-and-agents
-generated-at: 88a6c913b1bd96325122552580fe129613f749d1
-generated-on: 2026-12-05
+generated-at: 784a215b5efe900a37729143dd05ecfe2e9c836c
+generated-on: 2026-12-18
 sources:
   - ../Birko.AI.Agents/Agents/AgentRegistration.cs
   - ../Birko.AI.Agents/Agents/Coding/DebugAgent.cs
@@ -1800,7 +1800,10 @@ The system SHALL send Claude requests to the configured URL with headers `x-api-
 (`{name, description, input_schema}`), mapping a `ContentBlock` list to `{type, text}` / `{type, id, name, input}`
 dictionaries and passing any other content (a string, the agent's anonymous tool_result objects) through as-is. The
 sync parser SHALL take `StopReason` verbatim from `stop_reason`, keep text and tool_use blocks in order (tool input
-deserialised whole, CR-L011), read `usage.input_tokens` / `output_tokens` and `model`, classify a body `error` object
+deserialised whole, CR-L011) — but no tool_use block when the reply was cut off (`stop_reason` `"max_tokens"` or
+`"model_context_window_exceeded"`, `ClaudeProvider.IsCutOff`), whose last call the docs describe as an incomplete tool use
+block that may still parse (TASK-1098: it was kept, so a caller continuing after `Truncated` sent a tool_use with no
+tool_result); a cut-off reply left with no content SHALL carry one short text note, never an empty assistant turn, read `usage.input_tokens` / `output_tokens` and `model`, classify a body `error` object
 by its `type` (`rate_limit_error` RateLimited, `overloaded_error`/`api_error` ServerError, `timeout_error` Timeout,
 `invalid_request_error`/`request_too_large` BadRequest, `authentication_error` Unauthorized, `billing_error` Billing,
 `permission_error` Forbidden, `not_found_error` NotFound, else Unknown) and turn any parse exception into
@@ -1809,15 +1812,16 @@ assemble each `tool_use` block from `input_json_delta` fragments at `content_blo
 `{"_raw": …}` when they do not parse), take `stop_reason` from `message_delta` and token counts from `message_start` /
 `message_delta`, and default the stop reason to `"end_turn"` when none arrived. An `error` event SHALL end the stream
 with `FinalResponse = LlmResponse.Error("Claude API returned error: {type} - {message}")`, classified as the sync
-parser classifies a body error, and `Error` set; a `"max_tokens"` stop SHALL return no tool_use block, as its input is
-cut off (TASK-716: the event was ignored and the cut-off call kept, both measured).
+parser classifies a body error, and `Error` set; a cut-off stop (`IsCutOff`) SHALL return no tool_use block, as its input
+is cut off (TASK-716: the event was ignored and the cut-off call kept, both measured), and the same note when nothing else
+is left (TASK-1098).
 
-#### Scenario: Claude stop reasons pass through
+#### Scenario: Claude stop reasons pass through; a tool call cut off by the token limit is not returned (TASK-1098)
 
-- **Given** a Claude body with `stop_reason = "max_tokens"` and a `tool_use` block
+- **Given** a Claude body with `stop_reason = "max_tokens"`, a text block and a `tool_use` block
 - **When** it is parsed
-- **Then** `StopReason` is `"max_tokens"`, the tool_use block is still in `Content`, and the agent ends the run as
-  `Truncated` without executing it
+- **Then** `StopReason` is `"max_tokens"`, the text is in `Content` and the tool_use block is not, and the agent ends the
+  run as `Truncated`; the same body with `stop_reason = "tool_use"` keeps its tool_use block
 
 #### Scenario: A mid-stream error event fails the turn (TASK-716)
 

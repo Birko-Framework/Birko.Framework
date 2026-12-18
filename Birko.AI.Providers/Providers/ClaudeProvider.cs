@@ -147,6 +147,11 @@ namespace Birko.AI.Providers
                     }
                     else if (blockType == "tool_use")
                     {
+                        // TASK-1098 (FIELD-1093, from DraCode): not when the reply was cut off, as the streaming parse
+                        // (TASK-716). The docs: such a reply "contains an incomplete tool use block" — its input usually
+                        // still parses as a valid partial object, so only the stop reason tells — and is retried with a higher
+                        // max_tokens; kept, a caller continuing after Truncated sends a tool_use with no tool_result.
+                        if (IsCutOff(llmResponse.StopReason)) continue;
                         // Deserialize the whole input object so nested objects/arrays are preserved
                         // as structured JsonElement values instead of being flattened to raw JSON
                         // strings via per-property ToString() (CR-L011).
@@ -161,6 +166,8 @@ namespace Birko.AI.Providers
                         });
                     }
                 }
+
+                EnsureCutOffContent(llmResponse.StopReason, llmResponse.Content);
 
                 // Extract token usage (Claude: input_tokens, output_tokens)
                 if (result.TryGetProperty("usage", out var usage))
@@ -505,10 +512,11 @@ namespace Birko.AI.Providers
                 finalContent.Add(new ContentBlock { Type = "text", Text = accumulatedText });
             }
 
-            // Add any tool_use blocks. TASK-716: not when the token limit cut the message off — the last call's input is
-            // truncated, and it was kept (measured), as the OpenAI-style stream parser already refuses (SH-M161).
-            if (stopReason != "max_tokens")
+            // Add any tool_use blocks. TASK-716: not when the reply was cut off — the last call's input is truncated, and it
+            // was kept (measured), as the OpenAI-style stream parser already refuses (SH-M161).
+            if (!IsCutOff(stopReason))
                 finalContent.AddRange(contentBlocks);
+            EnsureCutOffContent(stopReason, finalContent);
 
             if (streamError is { } failed)
             {
@@ -535,6 +543,27 @@ namespace Birko.AI.Providers
             streamingResponse.AccumulatedText = accumulatedText;
             streamingResponse.Usage = tokenUsage;
             streamingResponse.IsComplete = true;
+        }
+
+        /// <summary>
+        /// TASK-1098: the stop reasons that cut a reply off mid-output — the token limit, and the context window (which the
+        /// Messages API docs say to treat as truncated; returned on Claude 4.5 and later). A tool call in such a reply may be
+        /// incomplete, its input still parseable, so neither parse returns it.
+        /// </summary>
+        internal static bool IsCutOff(string? stopReason) => stopReason is "max_tokens" or "model_context_window_exceeded";
+
+        /// <summary>
+        /// TASK-1098's merge gate: a cut-off reply that held only the dropped tool call (or only blank text beside it) would
+        /// leave an assistant turn the API refuses when the conversation continues — no content, or an empty text block. Blank
+        /// text is dropped, and a reply left with nothing gets a short note, as the Messages API docs' own truncation example
+        /// appends one.
+        /// </summary>
+        private static void EnsureCutOffContent(string? stopReason, List<ContentBlock> content)
+        {
+            if (!IsCutOff(stopReason)) return;
+            content.RemoveAll(b => b.Type == "text" && string.IsNullOrWhiteSpace(b.Text));
+            if (content.Count == 0)
+                content.Add(new ContentBlock { Type = "text", Text = "[Output cut off before the tool call was complete.]" });
         }
     }
 }

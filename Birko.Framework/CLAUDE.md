@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Claude's non-streamed reply drops a tool call the token limit cut off (2026-12-18)
+[[TASK-1098]], from DraCode (FIELD-1093). Streamed or not, a reply cut off by `max_tokens` or
+`model_context_window_exceeded` returns no `tool_use` block (the docs call it incomplete; its input may still parse), and
+a short note if nothing else is left. DraCode's `Kobold.WithoutCutToolCalls` is now redundant (it stays harmless).
 ### The JSON and XML stores hand out copies, survive a failed write, and are safe to share (2026-12-18)
 [[TASK-1097]] (the user's decisions). Reads hand out copies and writes keep copies, as the in-memory store does: changing a
 read result changes nothing without `Update`. A failed write re-reads the files (a doubtful read-back keeps the cache).

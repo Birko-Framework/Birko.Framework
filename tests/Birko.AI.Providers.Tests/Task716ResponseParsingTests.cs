@@ -141,7 +141,96 @@ public class Task716ResponseParsingTests
         final.Content!.Should().NotContain(b => b.Type == "tool_use");
     }
 
+    /// <summary>
+    /// TASK-1098's merge gate: a streamed reply that held only the cut call keeps a short note, never an empty turn (the API
+    /// refuses an assistant turn with no content when the conversation continues).
+    /// </summary>
+    [Fact]
+    public async Task Claude_streamed_cut_reply_with_only_a_tool_call_keeps_a_note()
+    {
+        var final = await Stream(new ClaudeProvider("key", "claude", "http://claude", new Canned(Sse(
+            """{"type":"message_start","message":{"usage":{"input_tokens":10}}}""",
+            """{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"tu_1","name":"write_file","input":{}}}""",
+            """{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"path\":\"a"}}""",
+            """{"type":"content_block_stop","index":0}""",
+            """{"type":"message_delta","delta":{"stop_reason":"model_context_window_exceeded"},"usage":{"output_tokens":90}}""",
+            """{"type":"message_stop"}"""))));
+
+        final.StopReason.Should().Be("model_context_window_exceeded");
+        final.Content!.Should().ContainSingle().Which.Type.Should().Be("text");
+    }
+
     // ── OpenAI-compatible ───────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// TASK-1098 (FIELD-1093, found by DraCode): the non-streamed parse kept a tool call the token limit cut off, as the
+    /// streamed one did before TASK-716. Per the Messages API docs such a reply carries an incomplete tool_use block whose
+    /// input may still parse; a caller continuing after Truncated then sent it with no tool_result, which the API refuses.
+    /// </summary>
+    [Fact]
+    public async Task Claude_non_streamed_tool_call_cut_off_by_the_token_limit_is_not_returned()
+    {
+        var provider = new ClaudeProvider("key", "claude", "http://claude", new Canned("""
+            {"id":"msg_1","type":"message","role":"assistant","model":"claude","stop_reason":"max_tokens",
+             "content":[{"type":"text","text":"Writing the file."},
+                        {"type":"tool_use","id":"toolu_1","name":"write_file","input":{"path":"a.txt"}}],
+             "usage":{"input_tokens":10,"output_tokens":8192}}
+            """));
+
+        var response = await provider.SendMessageAsync(Hi, new List<Tool>(), "sys");
+
+        response.StopReason.Should().Be("max_tokens");
+        response.Content.Should().NotContain(b => b.Type == "tool_use");
+        response.Content.Should().ContainSingle(b => b.Type == "text").Which.Text.Should().Be("Writing the file.");
+    }
+
+    /// <summary>
+    /// A reply that filled the context window is cut off too (the docs: treat it as truncated): its tool call is dropped, and
+    /// a reply that held nothing else keeps a short note instead of an empty assistant turn.
+    /// </summary>
+    [Fact]
+    public async Task Claude_non_streamed_context_window_cut_with_only_a_tool_call_keeps_a_note()
+    {
+        var provider = new ClaudeProvider("key", "claude", "http://claude", new Canned("""
+            {"id":"msg_1","type":"message","role":"assistant","model":"claude","stop_reason":"model_context_window_exceeded",
+             "content":[{"type":"tool_use","id":"toolu_1","name":"write_file","input":{"path":"a.txt"}}],
+             "usage":{"input_tokens":10,"output_tokens":90}}
+            """));
+
+        var response = await provider.SendMessageAsync(Hi, new List<Tool>(), "sys");
+
+        response.Content.Should().ContainSingle().Which.Type.Should().Be("text");
+    }
+
+    /// <summary>A cut-off reply of blank text and the cut call keeps only the note: an empty text block is refused too.</summary>
+    [Fact]
+    public async Task Claude_non_streamed_cut_reply_with_blank_text_keeps_only_a_note()
+    {
+        var provider = new ClaudeProvider("key", "claude", "http://claude", new Canned("""
+            {"id":"msg_1","type":"message","role":"assistant","model":"claude","stop_reason":"max_tokens",
+             "content":[{"type":"text","text":""},{"type":"tool_use","id":"toolu_1","name":"write_file","input":{"path":"a"}}],
+             "usage":{"input_tokens":10,"output_tokens":8192}}
+            """));
+
+        var response = await provider.SendMessageAsync(Hi, new List<Tool>(), "sys");
+
+        response.Content.Should().ContainSingle().Which.Text.Should().NotBeNullOrWhiteSpace();
+    }
+
+    /// <summary>The same reply ending normally on its tool call keeps it.</summary>
+    [Fact]
+    public async Task Claude_non_streamed_tool_call_is_returned_when_the_turn_ends_on_it()
+    {
+        var provider = new ClaudeProvider("key", "claude", "http://claude", new Canned("""
+            {"id":"msg_1","type":"message","role":"assistant","model":"claude","stop_reason":"tool_use",
+             "content":[{"type":"tool_use","id":"toolu_1","name":"write_file","input":{"path":"a.txt"}}],
+             "usage":{"input_tokens":10,"output_tokens":20}}
+            """));
+
+        var response = await provider.SendMessageAsync(Hi, new List<Tool>(), "sys");
+
+        response.Content.Should().ContainSingle(b => b.Type == "tool_use").Which.Name.Should().Be("write_file");
+    }
 
     private sealed class Compat(HttpMessageHandler handler) : OpenAiCompatibleProviderBase("m", "http://local", null, handler)
     {
