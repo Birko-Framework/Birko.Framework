@@ -54,10 +54,14 @@ namespace Birko.Data.JSON.Stores
 
         #region Core CRUD Operations - Single Item
 
+        protected sealed override T? ReadCore(Expression<Func<T, bool>>? filter = null)
+            => Exclusive(() => ReadCoreLocked(filter));
+
         /// <inheritdoc />
-        protected override T? ReadCore(Expression<Func<T, bool>>? filter = null)
+        protected virtual T? ReadCoreLocked(Expression<Func<T, bool>>? filter = null)
         {
-            return _items?.Values.Where(x => filter?.Compile()?.Invoke(x) ?? true)?.FirstOrDefault() ?? null;
+            var found = _items?.Values.Where(x => filter?.Compile()?.Invoke(x) ?? true)?.FirstOrDefault();
+            return found == null ? null : Snapshot(found);
         }
 
         /// <inheritdoc />
@@ -66,27 +70,29 @@ namespace Birko.Data.JSON.Stores
             // TASK-812: this overrides the public wrapper, so it opens the gate itself — which refuses an unconfigured
             // store and loads the data before the first read.
             EnsureInitialized();
-            if (_items != null && guid != Guid.Empty && _items.ContainsKey(guid))
-            {
-                return _items[guid];
-            }
-            return null;
+            return Exclusive(() => _items != null && guid != Guid.Empty && _items.TryGetValue(guid, out var found) ? Snapshot(found) : null);
         }
 
+        protected sealed override Guid CreateCore(T data, StoreDataDelegate<T>? storeDelegate = null)
+            => Exclusive(() => CreateCoreLocked(data, storeDelegate));
+
         /// <inheritdoc />
-        protected override Guid CreateCore(T data, StoreDataDelegate<T>? storeDelegate = null)
+        protected virtual Guid CreateCoreLocked(T data, StoreDataDelegate<T>? storeDelegate = null)
         {
             EnsureWritable();
             data.EnsureGuid();
             data = StoreDelegates.Apply(storeDelegate, data);
+            var stored = Snapshot(data);
             // TASK-625: refused with the shared StoreException (Add threw ArgumentException).
-            StoredKeyGuard.AddNew(_items, new[] { data });
-            SaveData();
+            WriteThrough(new[] { data.Guid!.Value }, () => StoredKeyGuard.AddNew(_items, new[] { stored }));
             return data.Guid.Value;
         }
 
+        protected sealed override void UpdateCore(T data, StoreDataDelegate<T>? storeDelegate = null)
+            => Exclusive(() => UpdateCoreLocked(data, storeDelegate));
+
         /// <inheritdoc />
-        protected override void UpdateCore(T data, StoreDataDelegate<T>? storeDelegate = null)
+        protected virtual void UpdateCoreLocked(T data, StoreDataDelegate<T>? storeDelegate = null)
         {
             EnsureWritable();
             // SH-M306 (TASK-555): an update of an entity that is not stored throws instead of writing nothing.
@@ -95,18 +101,26 @@ namespace Birko.Data.JSON.Stores
                 throw new EntityNotFoundException(typeof(T), data?.Guid);
             }
             data = StoreDelegates.Apply(storeDelegate, data);
-            _items[data.Guid.Value] = data;
-            SaveData();
+            var stored = Snapshot(data);
+            WriteThrough(new[] { data.Guid!.Value }, () =>
+            {
+                // Checked again in the write's turn: a delete that ran since the check above is not undone by an insert.
+                if (!_items.ContainsKey(stored.Guid!.Value)) throw new EntityNotFoundException(typeof(T), stored.Guid);
+                _items[stored.Guid!.Value] = stored;
+            });
         }
 
+        protected sealed override void DeleteCore(T data)
+            => Exclusive(() => DeleteCoreLocked(data));
+
         /// <inheritdoc />
-        protected override void DeleteCore(T data)
+        protected virtual void DeleteCoreLocked(T data)
         {
             EnsureWritable();
             if (data.Guid != null && (_items?.ContainsKey(data.Guid.Value) ?? false))
             {
-                _items.Remove(data.Guid.Value);
-                SaveData();
+                var id = data.Guid.Value;
+                WriteThrough(new[] { id }, () => _items.Remove(id));
             }
         }
 
@@ -114,8 +128,11 @@ namespace Birko.Data.JSON.Stores
 
         #region Query and Count Operations
 
+        protected sealed override long CountCore(Expression<Func<T, bool>>? filter = null)
+            => Exclusive(() => CountCoreLocked(filter));
+
         /// <inheritdoc />
-        protected override long CountCore(Expression<Func<T, bool>>? filter = null)
+        protected virtual long CountCoreLocked(Expression<Func<T, bool>>? filter = null)
         {
             return _items?.Where(x => filter?.Compile()?.Invoke(x.Value) ?? true)?.Count() ?? 0;
         }
@@ -161,6 +178,100 @@ namespace Birko.Data.JSON.Stores
         {
         }
 
+        /// <summary>
+        /// A detached copy of <paramref name="item"/>, through this store's serializer as the declared type — what the file
+        /// would hand back (TASK-1097, the user's decision, as the in-memory store's SH-M311). The cache keeps copies and
+        /// reads hand out copies, so a caller's change to an entity it created or read never changes the store without a
+        /// write, and the filtered update's action runs on a copy.
+        /// </summary>
+        protected virtual T Snapshot(T item)
+            => (T)(_serializer.Deserialize(_serializer.Serialize<T>(item), typeof(T))
+                   ?? throw new InvalidOperationException($"A {typeof(T).Name} did not survive a round trip through the store's serializer."));
+
+        /// <summary>
+        /// Applies <paramref name="change"/> to the cache and writes it; if the write throws, the cache is re-read from the
+        /// files, so it holds exactly what they do (TASK-1097) — also after a save of several files (separate, batch) that
+        /// failed partway, with some of them written. If the re-read fails too, the entries under <paramref name="keys"/>
+        /// are put back as they were. A change that throws (a refused duplicate) writes nothing, reads nothing and leaves
+        /// the cache as it found it.
+        /// </summary>
+        protected void WriteThrough(IEnumerable<Guid> keys, Action change)
+        {
+            var before = keys.Distinct().Select(k => (Key: k, Had: _items.TryGetValue(k, out var v), Value: v)).ToList();
+            var heldBefore = _items.Count;
+            var touched = before.Select(b => b.Key).ToHashSet();
+            var untouched = _items.Keys.Where(k => !touched.Contains(k)).ToList();
+            // A change that throws (a refused duplicate: the guard refuses the whole batch before adding any) has changed
+            // nothing, so it is outside the recovery below — which re-reads the files, only for a write that failed.
+            change();
+            try
+            {
+                SaveData();
+            }
+            catch
+            {
+                if (!ReloadAfterFailedWrite(heldBefore, untouched))
+                {
+                    foreach (var (key, had, value) in before)
+                    {
+                        if (had) _items[key] = value!;
+                        else _items.Remove(key);
+                    }
+                    // A multi-file save may have landed some files: the cache is then behind them until the next
+                    // save, which rewrites every file from it — undoing on disk the write the caller was told failed.
+                }
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Every operation on this store takes turns (TASK-1097, the user's decision): the cache is a plain dictionary, and the
+        /// store factory caches stores, so one is shared between callers — a read during a write, or a failed write's re-read,
+        /// was a race. Lifecycle calls (Init, Destroy, settings) are not gated: run them before or after the store is shared.
+        /// </summary>
+        private readonly object _gate = new();
+
+        private TResult Exclusive<TResult>(Func<TResult> work)
+        {
+            lock (_gate) return work();
+        }
+
+        private void Exclusive(Action work)
+        {
+            lock (_gate) work();
+        }
+
+        /// <summary>
+        /// Re-reads the cache from the files after a failed write; false, with the cache as it was, if that fails.
+        /// <paramref name="heldBefore"/> is how many entities the cache held before the write's change, and
+        /// <paramref name="untouched"/> the ones it held that the write did not touch, which must all read back.
+        /// </summary>
+        private bool ReloadAfterFailedWrite(int heldBefore, IReadOnlyCollection<Guid> untouched)
+        {
+            var kept = _items;
+            try
+            {
+                _items = new();
+                LoadData();
+                // The loaders read a missing (or unreachable) file or directory as an empty store. After a failed write that
+                // is far likelier a share or drive that dropped than a store emptied, and accepting it would let the next
+                // save delete every record — so an empty re-read of a cache that held entities is no answer.
+                if (_items.Count == 0 && heldBefore > 0)   // held before the change: a delete of the last entity is not an empty store
+                    throw new IOException("The store's files read back as empty after a failed write; the cache is kept.");
+                // Every entity the write did not touch must read back: a batch save that failed partway can leave an entity
+                // that moved between batch files in neither, and accepting that would let the next save drop it for good.
+                var missing = untouched.Where(k => !_items.ContainsKey(k)).Take(5).ToList();
+                if (missing.Count > 0)
+                    throw new IOException($"Entities the failed write did not touch did not read back ({string.Join(", ", missing)}); the cache is kept.");
+                return true;
+            }
+            catch
+            {
+                _items = kept;
+                return false;
+            }
+        }
+
 
         /// <summary>
         /// Deserializes data from a stream using the configured serializer.
@@ -188,8 +299,11 @@ namespace Birko.Data.JSON.Stores
 
         #region Core CRUD Operations - Bulk
 
+        protected sealed override IEnumerable<T> ReadCore(Expression<Func<T, bool>>? filter = null, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null)
+            => Exclusive(() => ReadCoreLocked(filter, orderBy, limit, offset));
+
         /// <inheritdoc />
-        protected override IEnumerable<T> ReadCore(Expression<Func<T, bool>>? filter = null, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null)
+        protected virtual IEnumerable<T> ReadCoreLocked(Expression<Func<T, bool>>? filter = null, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null)
         {
             var result = _items?.Values?.Where(x => filter?.Compile()?.Invoke(x) ?? true);
 
@@ -206,11 +320,14 @@ namespace Birko.Data.JSON.Stores
             {
                 result = result?.Take(limit.Value);
             }
-            return result ?? Enumerable.Empty<T>();
+            return result?.Select(Snapshot).ToList() ?? Enumerable.Empty<T>();
         }
 
+        protected sealed override void CreateCore(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null)
+            => Exclusive(() => CreateCoreLocked(data, storeDelegate));
+
         /// <inheritdoc />
-        protected override void CreateCore(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null)
+        protected virtual void CreateCoreLocked(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null)
         {
             EnsureWritable();
             bool save = false;
@@ -222,24 +339,26 @@ namespace Birko.Data.JSON.Stores
                 // upserted.
                 item.EnsureGuid();
                 item = StoreDelegates.Apply(storeDelegate, item);
-                pending.Add(item);
+                pending.Add(Snapshot(item));
                 save = true;
             }
             // TASK-567: a Guid already stored refuses the whole batch; nothing is written.
-            StoredKeyGuard.AddNew(_items, pending);
             if (save)
             {
-                SaveData();
+                WriteThrough(pending.Select(p => p.Guid!.Value), () => StoredKeyGuard.AddNew(_items, pending));
             }
         }
 
+        protected sealed override void UpdateCore(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null)
+            => Exclusive(() => UpdateCoreLocked(data, storeDelegate));
+
         /// <inheritdoc />
-        protected override void UpdateCore(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null)
+        protected virtual void UpdateCoreLocked(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null)
         {
             EnsureWritable();
             // TASK-555: an entity that is not stored is reported, not skipped — the stored ones are still written.
             var missing = new List<Guid>();
-            bool save = false;
+            var replacements = new List<T>();
             foreach (var itemSource in data.Where(x => x != null))
             {
                 var item = itemSource;
@@ -249,12 +368,19 @@ namespace Birko.Data.JSON.Stores
                     continue;
                 }
                 item = StoreDelegates.Apply(storeDelegate, item);
-                _items[item.Guid.Value] = item;
-                save = true;
+                replacements.Add(Snapshot(item));
             }
-            if (save)
+            if (replacements.Count > 0)
             {
-                SaveData();
+                WriteThrough(replacements.Select(r => r.Guid!.Value), () =>
+                {
+                    foreach (var r in replacements)
+                    {
+                        // Checked again in the write's turn: one deleted since the check above is reported, not re-inserted.
+                        if (_items.ContainsKey(r.Guid!.Value)) _items[r.Guid!.Value] = r;
+                        else missing.Add(r.Guid!.Value);
+                    }
+                });
             }
             if (missing.Count > 0)
             {
@@ -262,23 +388,55 @@ namespace Birko.Data.JSON.Stores
             }
         }
 
+        protected sealed override void DeleteCore(IEnumerable<T> data)
+            => Exclusive(() => DeleteCoreLocked(data));
+
         /// <inheritdoc />
-        protected override void DeleteCore(IEnumerable<T> data)
+        protected virtual void DeleteCoreLocked(IEnumerable<T> data)
         {
             EnsureWritable();
-            bool save = false;
-            foreach (var item in data.Where(x => x != null))
+            var ids = data.Where(x => x != null && x.Guid != null && (_items?.ContainsKey(x.Guid.Value) ?? false))
+                .Select(x => x.Guid!.Value).Distinct().ToList();
+            if (ids.Count > 0)
             {
-                if (item.Guid != null && (_items?.ContainsKey(item.Guid.Value) ?? false))
+                WriteThrough(ids, () =>
                 {
-                    _items.Remove(item.Guid.Value);
-                    save = true;
-                }
+                    foreach (var id in ids) _items.Remove(id);
+                });
             }
-            if (save)
+        }
+
+        /// <summary>
+        /// TASK-1097's merge gate: reads hand out copies, so the base's filtered update — a read in one turn, a write in
+        /// another — let two concurrent increments land as one. Here the read, the action on the copies and the write are
+        /// one turn of the store's gate, so a <c>PropertyUpdate</c> increment is not lost.
+        /// </summary>
+        public override void Update(Expression<Func<T, bool>> filter, Action<T> updateAction)
+        {
+            RequireFilter(filter, "update", "UpdateAll(updateAction)");
+            RequireBoundedFilter(filter, "update", "UpdateAll(updateAction)");
+            UpdateInOneTurn(filter, updateAction);
+        }
+
+        /// <inheritdoc cref="Update(Expression{Func{T, bool}}, Action{T})"/>
+        public override void UpdateAll(Action<T> updateAction) => UpdateInOneTurn(null, updateAction);
+
+        private void UpdateInOneTurn(Expression<Func<T, bool>>? filter, Action<T> updateAction)
+        {
+            ArgumentNullException.ThrowIfNull(updateAction);
+            EnsureInitialized();
+            Exclusive(() =>
             {
-                SaveData();
-            }
+                var items = ReadCoreLocked(filter, null, null, null).ToList();
+                foreach (var item in items) updateAction(item);
+                // SH-M434 (TASK-170): a row deleted since the read (a callback re-entering the turn) is skipped, as SQL's
+                // UPDATE … WHERE skips it; the rows still stored are written.
+                if (items.Count > 0)
+                {
+                    try { UpdateCoreLocked(items, null); }
+                    catch (EntityNotFoundException) { }
+                }
+            });
         }
 
         #endregion
@@ -291,7 +449,7 @@ namespace Birko.Data.JSON.Stores
         public IReadOnlyList<AggregateResult> Aggregate(AggregateQuery<T> query)
         {
             EnsureInitialized();
-            return AggregateHelper.LinqAggregate(_items.Values, query);
+            return Exclusive(() => AggregateHelper.LinqAggregate(_items.Values, query));
         }
 
         #endregion

@@ -1,7 +1,7 @@
 ---
 area: backend-store-implementations
-generated-at: e8e99d223537ec8a828a3b15529636c9e785abb0
-generated-on: 2026-12-03
+generated-at: 3142359587e7a84a0f8e5250212b7e9650c93428
+generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
   - ../Birko.Data.CosmosDB/Repositories/CosmosDBModelRepository.cs
@@ -1002,10 +1002,33 @@ Cosmos DB and Elasticsearch order and page the rows in memory, ordering strings 
 - **When** `AggregateAsync` runs with one GROUP BY field
 - **Then** the documents are read with one query and grouped in memory, and no facet query is sent
 
-### Requirement: File stores keep the caller's instances and differ in how they persist
+### Requirement: File stores keep and hand out copies, change the cache only with the file, and differ in how they persist
 
-The system SHALL, on the JSON and XML stores, keep entities in a non-concurrent `Dictionary<Guid, T>` holding the
-caller's own instances (no copy on write or read), and persist as follows:
+The system SHALL, on the JSON and XML stores, keep entities in a non-concurrent `Dictionary<Guid, T>` holding copies:
+a create or update stores a copy of the caller's entity, and every read hands out a copy, each made by the store's
+serializer as the declared type (`Snapshot`, TASK-1097, the user's decision, as the in-memory store's SH-M311). The caller's
+entity still gets its Guid from a create; a subclass instance is kept as the declared type, as a reload from the file
+returns it (an abstract `T` cannot be copied, nor read back from a file). When a write throws, the cache SHALL be re-read
+from the files (`WriteThrough` / `WriteThroughAsync`), so after a save of several files that failed partway it shows what
+was written (an XML re-read's skipped files are judged below; a re-read that comes back empty for a cache that held
+entities before the change — a missing or unreachable directory reads as empty — counts as failed, and so does one
+missing any entity the write did not touch, which a batch save failing partway can leave in no file). A save across several files (the
+separate- and batch-file stores) is not atomic: one that fails partway leaves what landed, and the store shows it. Only
+if the
+re-read fails are the touched entries put back, and the next successful save then rewrites every file from the cache.
+Every operation on one store SHALL take turns — reads, counts, aggregates and writes alike (a per-store gate around the
+sealed `*Core` overrides, whose bodies are the `*CoreLocked` methods the separate- and batch-file stores override; the
+user's decision): the cache is a plain dictionary and the store factory shares a store between callers. Lifecycle calls
+(settings, Init, Destroy) are not gated. The async gate SHALL let the turn that holds it back in (a store delegate or
+filter that reads the store), as the sync stores' `lock` does; a task started during a turn and calling after it waits,
+while one forked and running during the turn shares it (parallel work on the same store from a callback is unsupported,
+as the sync `lock` would deadlock on it). A row deleted between the filtered update's read and write is skipped (SH-M434). The filtered update and `UpdateAll` SHALL read, apply the
+action to the copies and write in one turn, so concurrent `PropertyUpdate` increments all land. An update SHALL re-check,
+in its turn, that the entity is still stored (a delete in between is reported, never re-inserted). An XML re-read after a
+failed write SHALL count as failed when it skips a file, by path, that the load before it read. The XML separate-file store SHALL change its
+cache only once the entity's file is written or deleted (a create resolves the file's path, then claims its key, so a
+duplicate is refused before any write, and gives the key back if the write fails). So the cache never holds what the files do not. The stores
+persist as follows:
 - every file a JSON or XML store writes is written through `Birko.Helpers.AtomicFile`: to `.{name}.{random}.tmp` beside
   it, then moved over it, so a failed write leaves the previous file and no temp file (TASK-721; JSON used to delete the
   file first, measured: an empty file after a failed write).
@@ -1034,11 +1057,18 @@ async XML separate and batch stores SHALL load in `InitCoreAsync`, before their 
 (TASK-939: a fresh store whose first call was a write saw an empty store, measured: a batch create left 1 of 6 entities,
 an update threw not-found and a delete did nothing).
 
-#### Scenario: Mutating an entity after creating it in a JSON store
+#### Scenario: Mutating an entity after creating or reading it
 
-- **Given** an entity created in a `JsonStore<T>`
-- **When** the caller changes a property without calling `Update`
-- **Then** `Read(guid)` returns the changed instance, though the file still holds the old value (`AbstractJsonStore.cs:95`)
+- **Given** an entity created in a JSON or XML store, of any kind, sync or async
+- **When** the caller changes a property of the created object, or of one a read returned, without calling `Update`
+- **Then** the store's next read returns the stored value, unchanged
+
+#### Scenario: A write that fails (TASK-1097)
+
+- **Given** a JSON or XML store holding an entity, whose next file write throws
+- **When** a create, update, filtered update or delete (single or bulk) runs
+- **Then** the operation throws, the store's reads return what they did before it, and a retry once the write succeeds
+  applies
 
 #### Scenario: A failed JSON save (TASK-721)
 

@@ -104,19 +104,20 @@ namespace Birko.Data.XML.Stores
         // SaveDataAsync for every CRUD path (single + bulk).
 
         /// <inheritdoc />
-        protected override async Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        protected override async Task<Guid> CreateCoreLockedAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             EnsureWritable();
             data.EnsureGuid();
             data = StoreDelegates.Apply(storeDelegate, data);
             // TASK-567: create never overwrites a stored entity.
-            StoredKeyGuard.AddNew(_items, new[] { data });
-            await SaveDataAsync(ct);
+            // TASK-1097: the cache keeps a copy, put back if the write fails.
+            var stored = Snapshot(data);
+            await WriteThroughAsync(new[] { data.Guid!.Value }, () => StoredKeyGuard.AddNew(_items, new[] { stored }), ct);
             return data.Guid.Value;
         }
 
         /// <inheritdoc />
-        protected override async Task UpdateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        protected override async Task UpdateCoreLockedAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             EnsureWritable();
             // SH-M306 (TASK-555): an update of an entity that is not stored throws instead of writing nothing.
@@ -125,22 +126,28 @@ namespace Birko.Data.XML.Stores
                 throw new EntityNotFoundException(typeof(T), data?.Guid);
             }
             data = StoreDelegates.Apply(storeDelegate, data);
-            _items[data.Guid.Value] = data;
-            await SaveDataAsync(ct);
+            var stored = Snapshot(data);
+            await WriteThroughAsync(new[] { stored.Guid!.Value }, () =>
+            {
+                // Checked again in the write's turn: a delete that ran since the check above is not undone by an insert.
+                if (!_items.ContainsKey(stored.Guid!.Value)) throw new EntityNotFoundException(typeof(T), stored.Guid);
+                _items[stored.Guid!.Value] = stored;
+            }, ct);
         }
 
         /// <inheritdoc />
-        protected override async Task DeleteCoreAsync(T data, CancellationToken ct = default)
+        protected override async Task DeleteCoreLockedAsync(T data, CancellationToken ct = default)
         {
             EnsureWritable();
-            if (data.Guid != null && _items.Remove(data.Guid.Value))
+            if (data.Guid != null && _items.ContainsKey(data.Guid.Value))
             {
-                await SaveDataAsync(ct);
+                var id = data.Guid.Value;
+                await WriteThroughAsync(new[] { id }, () => _items.Remove(id), ct);
             }
         }
 
         /// <inheritdoc />
-        protected override async Task CreateCoreAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        protected override async Task CreateCoreLockedAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             EnsureWritable();
             var changed = false;
@@ -150,20 +157,20 @@ namespace Birko.Data.XML.Stores
                 var item = itemSource;
                 item.EnsureGuid();
                 item = StoreDelegates.Apply(storeDelegate, item);
-                pending.Add(item);
+                pending.Add(Snapshot(item));
                 changed = true;
             }
             // TASK-567: a Guid already stored refuses the whole batch; nothing is written.
-            StoredKeyGuard.AddNew(_items, pending);
-            if (changed) await SaveDataAsync(ct);
+            if (changed) await WriteThroughAsync(pending.Select(p => p.Guid!.Value), () => StoredKeyGuard.AddNew(_items, pending), ct);
         }
 
         /// <inheritdoc />
-        protected override async Task UpdateCoreAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        protected override async Task UpdateCoreLockedAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             EnsureWritable();
             // TASK-555: an entity that is not stored is reported, not skipped — the stored ones are still written.
             var missing = new List<Guid>();
+            var replacements = new List<T>();
             var changed = false;
             foreach (var itemSource in data.Where(x => x != null))
             {
@@ -174,10 +181,21 @@ namespace Birko.Data.XML.Stores
                     continue;
                 }
                 item = StoreDelegates.Apply(storeDelegate, item);
-                _items[item.Guid.Value] = item;
+                replacements.Add(Snapshot(item));
                 changed = true;
             }
-            if (changed) await SaveDataAsync(ct);
+            if (changed)
+            {
+                await WriteThroughAsync(replacements.Select(r => r.Guid!.Value), () =>
+                {
+                    foreach (var r in replacements)
+                    {
+                        // Checked again in the write's turn: one deleted since the check above is reported, not re-inserted.
+                        if (_items.ContainsKey(r.Guid!.Value)) _items[r.Guid!.Value] = r;
+                        else missing.Add(r.Guid!.Value);
+                    }
+                }, ct);
+            }
             if (missing.Count > 0)
             {
                 throw new EntityNotFoundException(typeof(T), missing);
@@ -185,23 +203,32 @@ namespace Birko.Data.XML.Stores
         }
 
         /// <inheritdoc />
-        protected override async Task DeleteCoreAsync(IEnumerable<T> data, CancellationToken ct = default)
+        protected override async Task DeleteCoreLockedAsync(IEnumerable<T> data, CancellationToken ct = default)
         {
             EnsureWritable();
+            var ids = new List<Guid>();
             var changed = false;
             foreach (var item in data.Where(x => x != null))
             {
-                if (item.Guid != null && _items.Remove(item.Guid.Value))
+                if (item.Guid != null && _items.ContainsKey(item.Guid.Value))
                 {
+                    ids.Add(item.Guid.Value);
                     changed = true;
                 }
             }
-            if (changed) await SaveDataAsync(ct);
+            if (changed)
+            {
+                await WriteThroughAsync(ids, () =>
+                {
+                    foreach (var id in ids) _items.Remove(id);
+                }, ct);
+            }
         }
 
         /// <inheritdoc />
         protected override async Task LoadDataAsync(CancellationToken ct)
         {
+            SkippedFiles = new();   // TASK-1097: this load's, the baseline a re-read is judged by
             if (string.IsNullOrEmpty(PathDirectory) || !Directory.Exists(PathDirectory) || string.IsNullOrEmpty(_settings?.Name))
             {
                 _items ??= new();
@@ -242,7 +269,8 @@ namespace Birko.Data.XML.Stores
                 }
                 catch
                 {
-                    // Skip files that cannot be read
+                    // Skip files that cannot be read (counted: TASK-1097's re-read after a failed write refuses a partial load)
+                    SkippedFiles.Add(file);
                     continue;
                 }
             }

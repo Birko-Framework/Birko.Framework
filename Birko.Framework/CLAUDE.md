@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### The JSON and XML stores hand out copies, survive a failed write, and are safe to share (2026-12-18)
+[[TASK-1097]] (the user's decisions). Reads hand out copies and writes keep copies, as the in-memory store does: changing a
+read result changes nothing without `Update`. A failed write re-reads the files (a doubtful read-back keeps the cache).
+Every call on a store takes turns, so the filtered update and `Increment` land under concurrency. Symbio's Affiliate.Import unaffected.
 ### A stale workflow save is refused: instances carry a version — breaking (2026-12-18)
 [[TASK-1093]] (the user's decisions). `SaveAsync` writes only over the version the instance was loaded with and bumps it;
 otherwise `WorkflowConcurrencyException`, nothing written (answer 409, or reload and fire again). A `Restore` without its
@@ -382,17 +386,6 @@ pending invitations on a resource or type-wide, in tenant scope, and checks no c
 `DescribeAsync(token)` returns the state (pending, expired, redeemed, revoked) and what is offered, never the email or
 inviter. New index `IX_BirkoInvitations_Resource`; `Invitation.ResourceType` is now `[MaxLength(255)]` (SQL Server and
 MySQL could not index it). Tested on all nine backends. Presenter to be told.
-### On Linux the file tools take an absolute path as absolute (2026-12-05)
-[[TASK-1067]], for DraCode's TASK-008 (the user's decision). A leading `/` meant "relative to the workspace", so on Linux
-every absolute path was re-rooted into it: an allowed external path was unreachable, and `/etc/passwd` read as a missing
-workspace file instead of being refused. `WorkspacePath.Resolve`: absolute when it lands in the workspace or an allowed
-path; relative when its first segment exists in the workspace (`/src/a.ts`); absolute when it exists at the root (then
-refused); else relative (`/newdir/a.ts`). `list_files` and `search_code` now resolve paths the same way.
-### Store spans and metrics carry readable names (2026-12-04)
-[[TASK-1064]], for DraCode's TASK-124 (the user's decision). A store wrapped through its interface named its span
-`IAsyncBulkStore`1[[…, Version=1.0.0.0, …]].Read`. Spans are now `"{Entity}.{Operation}"` (`Order.Read`), and
-`birko.store.type` is the inner store's runtime type, short (`AsyncInMemoryStore<Order>`), in spans and metrics alike.
-Dashboards keyed on the old names need the new ones (Symbio told).
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

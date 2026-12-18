@@ -100,6 +100,7 @@ namespace Birko.Data.XML.Stores
         /// <inheritdoc />
         protected override async Task LoadDataAsync(CancellationToken ct)
         {
+            SkippedFiles = new();   // TASK-1097: this load's, the baseline a re-read is judged by
             if (string.IsNullOrEmpty(PathDirectory) || !Directory.Exists(PathDirectory) || string.IsNullOrEmpty(_settings?.Name))
             {
                 _items ??= new();
@@ -135,7 +136,8 @@ namespace Birko.Data.XML.Stores
                 }
                 catch
                 {
-                    // Skip files that cannot be read
+                    // Skip files that cannot be read (counted: TASK-1097's re-read after a failed write refuses a partial load)
+                    SkippedFiles.Add(file);
                     continue;
                 }
             }
@@ -150,32 +152,44 @@ namespace Birko.Data.XML.Stores
         }
 
         /// <inheritdoc />
-        protected override async Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        protected override async Task<Guid> CreateCoreLockedAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             EnsureWritable();
             data.EnsureGuid();
             data = StoreDelegates.Apply(storeDelegate, data);
-            // TASK-625: refused with the shared StoreException (Add threw ArgumentException).
-            StoredKeyGuard.AddNew(_items, new[] { data });
-
-            var fileName = $"{RequireSettings().Name}-{data.Guid.Value}.xml";
+            var stored = Snapshot(data);
+            var id = data.Guid!.Value;
+            // TASK-1097: the cache keeps a copy, and changes only once the file write has landed; a create claims its key
+            // first (a duplicate is refused before anything is written) and gives it back if the write fails.
+            // The path is resolved before the key is claimed: a refused path must not leave a key with no file.
+            var fileName = $"{RequireSettings().Name}-{id}.xml";
             var filePath = PathValidator.CombineAndValidate(PathDirectory!, fileName);
 
-            AddFile(data.Guid.Value, filePath);
+            // TASK-625: refused with the shared StoreException (Add threw ArgumentException).
+            StoredKeyGuard.AddNew(_items, new[] { stored });
 
-            await Task.Run(() =>
+            try
             {
-                // File.Create truncates; File.OpenWrite would leave trailing bytes of a stale/longer
-                // file, corrupting the XML (CR-H111).
-                // TASK-721: and atomically, so a failed write leaves no half-written file.
-                Birko.Helpers.AtomicFile.Write(filePath, stream => WriteToStream(stream, data));
-            }, ct);
+                await Task.Run(() =>
+                {
+                    // File.Create truncates; File.OpenWrite would leave trailing bytes of a stale/longer
+                    // file, corrupting the XML (CR-H111).
+                    // TASK-721: and atomically, so a failed write leaves no half-written file.
+                    Birko.Helpers.AtomicFile.Write(filePath, stream => WriteToStream(stream, stored));
+                }, ct);
+            }
+            catch
+            {
+                _items.Remove(id);
+                throw;
+            }
+            AddFile(id, filePath);
 
-            return data.Guid.Value;
+            return id;
         }
 
         /// <inheritdoc />
-        protected override async Task UpdateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        protected override async Task UpdateCoreLockedAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             EnsureWritable();
             // SH-M306 (TASK-555): an update of an entity that is not stored throws instead of writing nothing.
@@ -184,32 +198,34 @@ namespace Birko.Data.XML.Stores
                 throw new EntityNotFoundException(typeof(T), data?.Guid);
             }
             data = StoreDelegates.Apply(storeDelegate, data);
-            _items[data.Guid.Value] = data;
-
-            if (_files.ContainsKey(data.Guid.Value))
+            var stored = Snapshot(data);
+            // TASK-1097: the cache keeps a copy, and changes only once the file write has landed; a create claims its key
+            // first (a duplicate is refused before anything is written) and gives it back if the write fails.
+            if (_files.ContainsKey(stored.Guid!.Value))
             {
-                var filePath = _files[data.Guid.Value];
+                var filePath = _files[stored.Guid.Value];
                 await Task.Run(() =>
                 {
-                    Birko.Helpers.AtomicFile.Write(filePath, stream => WriteToStream(stream, data));   // TASK-721: was delete-then-write
+                    Birko.Helpers.AtomicFile.Write(filePath, stream => WriteToStream(stream, stored));   // TASK-721: was delete-then-write
                 }, ct);
             }
+            _items[stored.Guid.Value] = stored;
         }
 
         /// <inheritdoc />
-        protected override async Task DeleteCoreAsync(T data, CancellationToken ct = default)
+        protected override async Task DeleteCoreLockedAsync(T data, CancellationToken ct = default)
         {
             EnsureWritable();
             if (data.Guid != null && (_items?.ContainsKey(data.Guid.Value) ?? false))
             {
-                _items.Remove(data.Guid.Value);
-
+                // TASK-1097: the file goes first; a delete that fails leaves the entity cached and on disk.
                 if (_files.ContainsKey(data.Guid.Value))
                 {
                     var filePath = _files[data.Guid.Value];
                     await Task.Run(() => File.Delete(filePath), ct);
                     _files.Remove(data.Guid.Value);
                 }
+                _items.Remove(data.Guid.Value);
             }
         }
 
@@ -218,17 +234,17 @@ namespace Birko.Data.XML.Stores
         // Route them through the per-file single-item CoreAsync methods so they persist to disk.
 
         /// <inheritdoc />
-        protected override async Task CreateCoreAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        protected override async Task CreateCoreLockedAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             EnsureWritable();
             foreach (var item in data.Where(x => x != null))
             {
-                await CreateCoreAsync(item, storeDelegate, ct);
+                await CreateCoreLockedAsync(item, storeDelegate, ct);
             }
         }
 
         /// <inheritdoc />
-        protected override async Task UpdateCoreAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        protected override async Task UpdateCoreLockedAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             EnsureWritable();
             // TASK-555: each item's miss is collected rather than ending the batch — the stored ones are still written.
@@ -237,7 +253,7 @@ namespace Birko.Data.XML.Stores
             {
                 try
                 {
-                    await UpdateCoreAsync(item, storeDelegate, ct);
+                    await UpdateCoreLockedAsync(item, storeDelegate, ct);
                 }
                 catch (EntityNotFoundException ex)
                 {
@@ -251,12 +267,12 @@ namespace Birko.Data.XML.Stores
         }
 
         /// <inheritdoc />
-        protected override async Task DeleteCoreAsync(IEnumerable<T> data, CancellationToken ct = default)
+        protected override async Task DeleteCoreLockedAsync(IEnumerable<T> data, CancellationToken ct = default)
         {
             EnsureWritable();
             foreach (var item in data.Where(x => x != null))
             {
-                await DeleteCoreAsync(item, ct);
+                await DeleteCoreLockedAsync(item, ct);
             }
         }
 

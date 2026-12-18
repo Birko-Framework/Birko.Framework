@@ -93,6 +93,7 @@ namespace Birko.Data.XML.Stores
         /// <inheritdoc />
         protected override void LoadData()
         {
+            SkippedFiles = new();   // TASK-1097: this load's, the baseline a re-read is judged by
             if (string.IsNullOrEmpty(PathDirectory) || !Directory.Exists(PathDirectory) || string.IsNullOrEmpty(_settings.Name))
             {
                 _items ??= new();
@@ -121,7 +122,8 @@ namespace Birko.Data.XML.Stores
                 }
                 catch
                 {
-                    // Skip files that cannot be read
+                    // Skip files that cannot be read (counted: TASK-1097's re-read after a failed write refuses a partial load)
+                    SkippedFiles.Add(file);
                     continue;
                 }
             }
@@ -135,30 +137,42 @@ namespace Birko.Data.XML.Stores
         }
 
         /// <inheritdoc />
-        protected override Guid CreateCore(T data, StoreDataDelegate<T>? storeDelegate = null)
+        protected override Guid CreateCoreLocked(T data, StoreDataDelegate<T>? storeDelegate = null)
         {
             EnsureWritable();
             data.EnsureGuid();
             data = StoreDelegates.Apply(storeDelegate, data);
-            // TASK-625: refused with the shared StoreException (Add threw ArgumentException).
-            StoredKeyGuard.AddNew(_items, new[] { data });
-
-            var fileName = $"{RequireSettings().Name}-{data.Guid.Value}.xml";
+            var stored = Snapshot(data);
+            var id = data.Guid!.Value;
+            // TASK-1097: the cache keeps a copy, and changes only once the file write has landed; a create claims its key
+            // first (a duplicate is refused before anything is written) and gives it back if the write fails.
+            // The path is resolved before the key is claimed: a refused path must not leave a key with no file.
+            var fileName = $"{RequireSettings().Name}-{id}.xml";
             var filePath = PathValidator.CombineAndValidate(PathDirectory!, fileName);
 
-            AddFile(data.Guid.Value, filePath);
+            // TASK-625: refused with the shared StoreException (Add threw ArgumentException).
+            StoredKeyGuard.AddNew(_items, new[] { stored });
 
             // Use File.Create (truncating): File.OpenWrite opens at offset 0 WITHOUT truncating, so a
             // shorter payload over a stale/longer {Name}-{Guid}.xml (crash re-create / reused Guid)
             // left trailing bytes → malformed XML silently skipped on load (CR-H111).
             // TASK-721: and atomically, so a failed write leaves no half-written file the loader would skip.
-            Birko.Helpers.AtomicFile.Write(filePath, stream => WriteToStream(stream, data));
+            try
+            {
+                Birko.Helpers.AtomicFile.Write(filePath, stream => WriteToStream(stream, stored));
+            }
+            catch
+            {
+                _items.Remove(id);
+                throw;
+            }
+            AddFile(id, filePath);
 
-            return data.Guid.Value;
+            return id;
         }
 
         /// <inheritdoc />
-        protected override void UpdateCore(T data, StoreDataDelegate<T>? storeDelegate = null)
+        protected override void UpdateCoreLocked(T data, StoreDataDelegate<T>? storeDelegate = null)
         {
             EnsureWritable();
             // SH-M306 (TASK-555): an update of an entity that is not stored throws instead of writing nothing.
@@ -167,29 +181,31 @@ namespace Birko.Data.XML.Stores
                 throw new EntityNotFoundException(typeof(T), data?.Guid);
             }
             data = StoreDelegates.Apply(storeDelegate, data);
-            _items[data.Guid.Value] = data;
-
-            if (_files.ContainsKey(data.Guid.Value))
+            var stored = Snapshot(data);
+            // TASK-1097: the cache keeps a copy, and changes only once the file write has landed; a create claims its key
+            // first (a duplicate is refused before anything is written) and gives it back if the write fails.
+            if (_files.ContainsKey(stored.Guid!.Value))
             {
-                var filePath = _files[data.Guid.Value];
-                Birko.Helpers.AtomicFile.Write(filePath, stream => WriteToStream(stream, data));   // TASK-721: was delete-then-write
+                var filePath = _files[stored.Guid.Value];
+                Birko.Helpers.AtomicFile.Write(filePath, stream => WriteToStream(stream, stored));   // TASK-721: was delete-then-write
             }
+            _items[stored.Guid.Value] = stored;
         }
 
         /// <inheritdoc />
-        protected override void DeleteCore(T data)
+        protected override void DeleteCoreLocked(T data)
         {
             EnsureWritable();
             if (data.Guid != null && (_items?.ContainsKey(data.Guid.Value) ?? false))
             {
-                _items.Remove(data.Guid.Value);
-
+                // TASK-1097: the file goes first; a delete that fails leaves the entity cached and on disk.
                 if (_files.ContainsKey(data.Guid.Value))
                 {
                     var filePath = _files[data.Guid.Value];
                     File.Delete(filePath);
                     _files.Remove(data.Guid.Value);
                 }
+                _items.Remove(data.Guid.Value);
             }
         }
 
@@ -198,17 +214,17 @@ namespace Birko.Data.XML.Stores
         // through the per-file single-item Core methods so bulk operations persist to disk.
 
         /// <inheritdoc />
-        protected override void CreateCore(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null)
+        protected override void CreateCoreLocked(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null)
         {
             EnsureWritable();
             foreach (var item in data.Where(x => x != null))
             {
-                CreateCore(item, storeDelegate);
+                CreateCoreLocked(item, storeDelegate);
             }
         }
 
         /// <inheritdoc />
-        protected override void UpdateCore(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null)
+        protected override void UpdateCoreLocked(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null)
         {
             EnsureWritable();
             // TASK-555: each item's miss is collected rather than ending the batch — the stored ones are still written.
@@ -217,7 +233,7 @@ namespace Birko.Data.XML.Stores
             {
                 try
                 {
-                    UpdateCore(item, storeDelegate);
+                    UpdateCoreLocked(item, storeDelegate);
                 }
                 catch (EntityNotFoundException ex)
                 {
@@ -231,12 +247,12 @@ namespace Birko.Data.XML.Stores
         }
 
         /// <inheritdoc />
-        protected override void DeleteCore(IEnumerable<T> data)
+        protected override void DeleteCoreLocked(IEnumerable<T> data)
         {
             EnsureWritable();
             foreach (var item in data.Where(x => x != null))
             {
-                DeleteCore(item);
+                DeleteCoreLocked(item);
             }
         }
 

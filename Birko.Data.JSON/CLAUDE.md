@@ -113,6 +113,17 @@ File locking ensures safe concurrent access.
 ### Auto-save
 Changes are written immediately to disk.
 
+### Copies, and a failed write (TASK-1097)
+The cache holds copies and every read hands out a copy (made by the store's serializer as the declared type), as the
+in-memory store does: changing an entity you created or read changes nothing until you call `Update`. A copy is the
+declared type (a subclass's own members are dropped, as a reload drops them). A write that fails re-reads the cache from
+the files (`WriteThrough`), so the store reports what they hold (an empty read-back of a non-empty cache — a directory
+that dropped — is not trusted). A separate- or batch-file save is not atomic across files: one that fails partway leaves
+what landed, and the store shows it. Every
+operation on a store takes turns (a per-store gate around the sealed `*Core` methods; a store that overrides a CRUD body
+overrides `*CoreLocked`), so a store the factory shares between callers is safe; settings, Init and Destroy are not gated.
+A store delegate or filter may read the store (it re-enters its turn), but must not start parallel work on it.
+
 ### Writes, Destroy and loading (TASK-721)
 - Every file is written through `Birko.Helpers.AtomicFile`: a temp file `.{name}.{random}.tmp` beside it, then moved over
   it, so a failed write leaves the previous file. A killed process can leave a temp file; no store reads it.

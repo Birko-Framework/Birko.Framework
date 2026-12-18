@@ -63,15 +63,22 @@ namespace Birko.Data.JSON.Stores
 
         #region Core CRUD Operations - Single Item
 
-        /// <inheritdoc />
-        protected override async Task<T?> ReadCoreAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default)
-        {
-            await EnsureDataLoadedAsync(ct);
-            return _items?.Values.Where(x => filter?.Compile()?.Invoke(x) ?? true)?.FirstOrDefault() ?? null;
-        }
+        protected sealed override Task<T?> ReadCoreAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default)
+            => ExclusiveAsync(() => ReadCoreLockedAsync(filter, ct), ct);
 
         /// <inheritdoc />
-        protected override async Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        protected virtual async Task<T?> ReadCoreLockedAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default)
+        {
+            await EnsureDataLoadedAsync(ct);
+            var found = _items?.Values.Where(x => filter?.Compile()?.Invoke(x) ?? true)?.FirstOrDefault();
+            return found == null ? null : Snapshot(found);
+        }
+
+        protected sealed override Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+            => ExclusiveAsync(() => CreateCoreLockedAsync(data, storeDelegate, ct), ct);
+
+        /// <inheritdoc />
+        protected virtual async Task<Guid> CreateCoreLockedAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             EnsureWritable();
             await EnsureDataLoadedAsync(ct);
@@ -80,16 +87,18 @@ namespace Birko.Data.JSON.Stores
 
             data.EnsureGuid();
             data = StoreDelegates.Apply(storeDelegate, data);
+            var stored = Snapshot(data);
             // TASK-625: refused with the shared StoreException (Add threw ArgumentException).
-            StoredKeyGuard.AddNew(_items, new[] { data });
-
-            await SaveDataAsync(ct);
+            await WriteThroughAsync(new[] { data.Guid!.Value }, () => StoredKeyGuard.AddNew(_items, new[] { stored }), ct);
 
             return data.Guid.Value;
         }
 
+        protected sealed override Task UpdateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+            => ExclusiveAsync(() => UpdateCoreLockedAsync(data, storeDelegate, ct), ct);
+
         /// <inheritdoc />
-        protected override async Task UpdateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        protected virtual async Task UpdateCoreLockedAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             EnsureWritable();
             await EnsureDataLoadedAsync(ct);
@@ -100,20 +109,28 @@ namespace Birko.Data.JSON.Stores
                 throw new EntityNotFoundException(typeof(T), data?.Guid);
             }
             data = StoreDelegates.Apply(storeDelegate, data);
-            _items[data.Guid.Value] = data;
-            await SaveDataAsync(ct);
+            var stored = Snapshot(data);
+            await WriteThroughAsync(new[] { data.Guid!.Value }, () =>
+            {
+                // Checked again in the write's turn: a delete that ran since the check above is not undone by an insert.
+                if (!_items.ContainsKey(stored.Guid!.Value)) throw new EntityNotFoundException(typeof(T), stored.Guid);
+                _items[stored.Guid!.Value] = stored;
+            }, ct);
         }
 
+        protected sealed override Task DeleteCoreAsync(T data, CancellationToken ct = default)
+            => ExclusiveAsync(() => DeleteCoreLockedAsync(data, ct), ct);
+
         /// <inheritdoc />
-        protected override async Task DeleteCoreAsync(T data, CancellationToken ct = default)
+        protected virtual async Task DeleteCoreLockedAsync(T data, CancellationToken ct = default)
         {
             EnsureWritable();
             await EnsureDataLoadedAsync(ct);
 
             if (data?.Guid != null && (_items?.ContainsKey(data.Guid.Value) ?? false))
             {
-                _items.Remove(data.Guid.Value);
-                await SaveDataAsync(ct);
+                var id = data.Guid.Value;
+                await WriteThroughAsync(new[] { id }, () => _items.Remove(id), ct);
             }
         }
 
@@ -121,8 +138,11 @@ namespace Birko.Data.JSON.Stores
 
         #region Query and Count Operations
 
+        protected sealed override Task<long> CountCoreAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default)
+            => ExclusiveAsync(() => CountCoreLockedAsync(filter, ct), ct);
+
         /// <inheritdoc />
-        protected override async Task<long> CountCoreAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default)
+        protected virtual async Task<long> CountCoreLockedAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default)
         {
             await EnsureDataLoadedAsync(ct);
             return _items?.Where(x => filter?.Compile()?.Invoke(x.Value) ?? true)?.Count() ?? 0;
@@ -175,6 +195,123 @@ namespace Birko.Data.JSON.Stores
         /// </remarks>
         protected virtual void EnsureWritable()
         {
+        }
+
+        /// <summary>
+        /// A detached copy of <paramref name="item"/>, through this store's serializer as the declared type — what the file
+        /// would hand back (TASK-1097, the user's decision, as the in-memory store's SH-M311). The cache keeps copies and
+        /// reads hand out copies, so a caller's change to an entity it created or read never changes the store without a
+        /// write, and the filtered update's action runs on a copy.
+        /// </summary>
+        protected virtual T Snapshot(T item)
+            => (T)(_serializer.Deserialize(_serializer.Serialize<T>(item), typeof(T))
+                   ?? throw new InvalidOperationException($"A {typeof(T).Name} did not survive a round trip through the store's serializer."));
+
+        /// <summary>
+        /// Applies <paramref name="change"/> to the cache and writes it; if the write throws, the cache is re-read from the
+        /// files, so it holds exactly what they do (TASK-1097) — also after a save of several files (separate, batch) that
+        /// failed partway, with some of them written. If the re-read fails too, the entries under <paramref name="keys"/>
+        /// are put back as they were. A change that throws (a refused duplicate) writes nothing, reads nothing and leaves
+        /// the cache as it found it.
+        /// </summary>
+        protected async Task WriteThroughAsync(IEnumerable<Guid> keys, Action change, CancellationToken ct)
+        {
+            var before = keys.Distinct().Select(k => (Key: k, Had: _items.TryGetValue(k, out var v), Value: v)).ToList();
+            var heldBefore = _items.Count;
+            var touched = before.Select(b => b.Key).ToHashSet();
+            var untouched = _items.Keys.Where(k => !touched.Contains(k)).ToList();
+            // A change that throws (a refused duplicate: the guard refuses the whole batch before adding any) has changed
+            // nothing, so it is outside the recovery below — which re-reads the files, only for a write that failed.
+            change();
+            try
+            {
+                await SaveDataAsync(ct);
+            }
+            catch
+            {
+                if (!await ReloadAfterFailedWriteAsync(heldBefore, untouched))
+                {
+                    foreach (var (key, had, value) in before)
+                    {
+                        if (had) _items[key] = value!;
+                        else _items.Remove(key);
+                    }
+                    // A multi-file save may have landed some files: the cache is then behind them until the next
+                    // save, which rewrites every file from it — undoing on disk the write the caller was told failed.
+                }
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Every operation on this store takes turns (TASK-1097, the user's decision): the cache is a plain dictionary, and the
+        /// store factory caches stores, so one is shared between callers — a read during a write, or a failed write's re-read,
+        /// was a race. Lifecycle calls (Init, Destroy, settings) are not gated: run them before or after the store is shared.
+        /// An operation's own work calls the <c>…Locked</c> methods; a callback into the store from its delegates re-enters.
+        /// </summary>
+        private readonly SemaphoreSlim _gate = new(1, 1);
+
+        /// <summary>
+        /// The turn that holds the gate, and the turn the current flow belongs to: a store delegate or filter that calls back
+        /// into this store runs in the turn it is part of, as the sync stores' <c>lock</c> lets the same thread back in
+        /// (TASK-1097's merge gate: a <see cref="SemaphoreSlim"/> is not re-entrant, and such a call waited forever). Each
+        /// turn is its own object, so a task started during a turn and running after it no longer matches and waits.
+        /// A task forked during a turn shares it until the turn ends (an <see cref="AsyncLocal{T}"/> cannot tell a forked
+        /// child from the call chain): a callback that starts parallel work on the same store is not protected — as with the
+        /// sync stores, whose <c>lock</c> would deadlock instead.
+        /// </summary>
+        private object? _currentTurn;
+        private readonly AsyncLocal<object?> _flowTurn = new();
+
+        private async Task<TResult> ExclusiveAsync<TResult>(Func<Task<TResult>> work, CancellationToken ct)
+        {
+            var flow = _flowTurn.Value;
+            if (flow != null && ReferenceEquals(flow, Volatile.Read(ref _currentTurn))) return await work();
+            await _gate.WaitAsync(ct);
+            var turn = new object();
+            Volatile.Write(ref _currentTurn, turn);
+            _flowTurn.Value = turn;   // set within this method: it flows into the work, never back to the caller
+            try { return await work(); }
+            finally
+            {
+                Volatile.Write(ref _currentTurn, null);
+                _flowTurn.Value = null;
+                _gate.Release();
+            }
+        }
+
+        private Task ExclusiveAsync(Func<Task> work, CancellationToken ct)
+            => ExclusiveAsync(async () => { await work(); return true; }, ct);
+
+        /// <summary>
+        /// Re-reads the cache from the files after a failed write; false, with the cache as it was, if that fails.
+        /// <paramref name="heldBefore"/> is how many entities the cache held before the write's change, and
+        /// <paramref name="untouched"/> the ones it held that the write did not touch, which must all read back.
+        /// </summary>
+        private async Task<bool> ReloadAfterFailedWriteAsync(int heldBefore, IReadOnlyCollection<Guid> untouched)
+        {
+            var kept = _items;
+            try
+            {
+                _items = new();
+                await LoadDataAsync(CancellationToken.None);
+                // The loaders read a missing (or unreachable) file or directory as an empty store. After a failed write that
+                // is far likelier a share or drive that dropped than a store emptied, and accepting it would let the next
+                // save delete every record — so an empty re-read of a cache that held entities is no answer.
+                if (_items.Count == 0 && heldBefore > 0)   // held before the change: a delete of the last entity is not an empty store
+                    throw new IOException("The store's files read back as empty after a failed write; the cache is kept.");
+                // Every entity the write did not touch must read back: a batch save that failed partway can leave an entity
+                // that moved between batch files in neither, and accepting that would let the next save drop it for good.
+                var missing = untouched.Where(k => !_items.ContainsKey(k)).Take(5).ToList();
+                if (missing.Count > 0)
+                    throw new IOException($"Entities the failed write did not touch did not read back ({string.Join(", ", missing)}); the cache is kept.");
+                return true;
+            }
+            catch
+            {
+                _items = kept;
+                return false;
+            }
         }
 
         protected abstract Task LoadDataAsync(CancellationToken ct);
@@ -243,8 +380,16 @@ namespace Birko.Data.JSON.Stores
             return await ReadAsync(null, null, null, null, ct);
         }
 
+        protected sealed override Task<IEnumerable<T>> ReadCoreAsync(
+            Expression<Func<T, bool>>? filter = null,
+            OrderBy<T>? orderBy = null,
+            int? limit = null,
+            int? offset = null,
+            CancellationToken ct = default)
+            => ExclusiveAsync(() => ReadCoreLockedAsync(filter, orderBy, limit, offset, ct), ct);
+
         /// <inheritdoc />
-        protected override async Task<IEnumerable<T>> ReadCoreAsync(
+        protected virtual async Task<IEnumerable<T>> ReadCoreLockedAsync(
             Expression<Func<T, bool>>? filter = null,
             OrderBy<T>? orderBy = null,
             int? limit = null,
@@ -269,11 +414,14 @@ namespace Birko.Data.JSON.Stores
                 query = query.Take(limit.Value);
             }
 
-            return [.. query];
+            return [.. query.Select(Snapshot)];
         }
 
+        protected sealed override Task CreateCoreAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+            => ExclusiveAsync(() => CreateCoreLockedAsync(data, storeDelegate, ct), ct);
+
         /// <inheritdoc />
-        protected override async Task CreateCoreAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        protected virtual async Task CreateCoreLockedAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             EnsureWritable();
             await EnsureDataLoadedAsync(ct);
@@ -286,16 +434,17 @@ namespace Birko.Data.JSON.Stores
                 var item = itemSource;
                 item.EnsureGuid();
                 item = StoreDelegates.Apply(storeDelegate, item);
-                pending.Add(item);
+                pending.Add(Snapshot(item));
             }
             // TASK-567: a Guid already stored refuses the whole batch; nothing is written.
-            StoredKeyGuard.AddNew(_items, pending);
-
-            await SaveDataAsync(ct);
+            await WriteThroughAsync(pending.Select(p => p.Guid!.Value), () => StoredKeyGuard.AddNew(_items, pending), ct);
         }
 
+        protected sealed override Task UpdateCoreAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+            => ExclusiveAsync(() => UpdateCoreLockedAsync(data, storeDelegate, ct), ct);
+
         /// <inheritdoc />
-        protected override async Task UpdateCoreAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        protected virtual async Task UpdateCoreLockedAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             EnsureWritable();
             await EnsureDataLoadedAsync(ct);
@@ -306,7 +455,7 @@ namespace Birko.Data.JSON.Stores
             // entity, making async-bulk Update behave as an upsert (inconsistent with Update semantics).
             // TASK-555: an entity that is not stored is reported, not skipped — the stored ones are still written.
             var missing = new List<Guid>();
-            var updated = false;
+            var replacements = new List<T>();
             foreach (var itemSource in data.Where(x => x != null))
             {
                 var item = itemSource;
@@ -317,13 +466,20 @@ namespace Birko.Data.JSON.Stores
                     continue;
                 }
                 item = StoreDelegates.Apply(storeDelegate, item);
-                _items[item.Guid!.Value] = item;
-                updated = true;
+                replacements.Add(Snapshot(item));
             }
 
-            if (updated)
+            if (replacements.Count > 0)
             {
-                await SaveDataAsync(ct);
+                await WriteThroughAsync(replacements.Select(r => r.Guid!.Value), () =>
+                {
+                    foreach (var r in replacements)
+                    {
+                        // Checked again in the write's turn: one deleted since the check above is reported, not re-inserted.
+                        if (_items.ContainsKey(r.Guid!.Value)) _items[r.Guid!.Value] = r;
+                        else missing.Add(r.Guid!.Value);
+                    }
+                }, ct);
             }
             if (missing.Count > 0)
             {
@@ -331,19 +487,55 @@ namespace Birko.Data.JSON.Stores
             }
         }
 
+        protected sealed override Task DeleteCoreAsync(IEnumerable<T> data, CancellationToken ct = default)
+            => ExclusiveAsync(() => DeleteCoreLockedAsync(data, ct), ct);
+
         /// <inheritdoc />
-        protected override async Task DeleteCoreAsync(IEnumerable<T> data, CancellationToken ct = default)
+        protected virtual async Task DeleteCoreLockedAsync(IEnumerable<T> data, CancellationToken ct = default)
         {
             EnsureWritable();
             await EnsureDataLoadedAsync(ct);
             if (data == null) return;
 
-            foreach (var item in data.Where(x => x != null && x.Guid.HasValue))
+            var ids = data.Where(x => x != null && x.Guid.HasValue).Select(x => x.Guid!.Value).ToList();
+            await WriteThroughAsync(ids, () =>
             {
-                _items.Remove(item.Guid!.Value);
-            }
+                foreach (var id in ids) _items.Remove(id);
+            }, ct);
+        }
 
-            await SaveDataAsync(ct);
+        /// <summary>
+        /// TASK-1097's merge gate: reads hand out copies, so the base's filtered update — a read in one turn, a write in
+        /// another — let two concurrent increments land as one. Here the read, the action on the copies and the write are
+        /// one turn of the store's gate, so a <c>PropertyUpdate</c> increment is not lost.
+        /// </summary>
+        public override async Task UpdateAsync(Expression<Func<T, bool>> filter, Action<T> updateAction, CancellationToken ct = default)
+        {
+            RequireFilter(filter, "update", "UpdateAllAsync(updateAction)");
+            RequireBoundedFilter(filter, "update", "UpdateAllAsync(updateAction)");
+            await UpdateInOneTurnAsync(filter, updateAction, ct);
+        }
+
+        /// <inheritdoc cref="UpdateAsync(Expression{Func{T, bool}}, Action{T}, CancellationToken)"/>
+        public override Task UpdateAllAsync(Action<T> updateAction, CancellationToken ct = default)
+            => UpdateInOneTurnAsync(null, updateAction, ct);
+
+        private async Task UpdateInOneTurnAsync(Expression<Func<T, bool>>? filter, Action<T> updateAction, CancellationToken ct)
+        {
+            ArgumentNullException.ThrowIfNull(updateAction);
+            await EnsureInitializedAsync(ct);
+            await ExclusiveAsync(async () =>
+            {
+                var items = (await ReadCoreLockedAsync(filter, null, null, null, ct)).ToList();
+                foreach (var item in items) updateAction(item);
+                // SH-M434 (TASK-170): a row deleted since the read (a callback re-entering the turn) is skipped, as SQL's
+                // UPDATE … WHERE skips it; the rows still stored are written.
+                if (items.Count > 0)
+                {
+                    try { await UpdateCoreLockedAsync(items, null, ct); }
+                    catch (EntityNotFoundException) { }
+                }
+            }, ct);
         }
 
         #endregion
@@ -358,8 +550,11 @@ namespace Birko.Data.JSON.Stores
             CancellationToken ct = default)
         {
             await EnsureInitializedAsync(ct);   // TASK-1003: the TASK-812 gate, as every read; this only loaded, so it answered an empty list on an unconfigured store.
-            await EnsureDataLoadedAsync(ct);
-            return await AggregateHelper.LinqAggregateAsync(_items.Values, query, ct);
+            return await ExclusiveAsync(async () =>
+            {
+                await EnsureDataLoadedAsync(ct);
+                return await AggregateHelper.LinqAggregateAsync(_items.Values, query, ct);
+            }, ct);
         }
 
         #endregion

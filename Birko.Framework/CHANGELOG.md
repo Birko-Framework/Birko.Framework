@@ -4,6 +4,25 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-05 — On Linux the file tools take an absolute path as absolute
+
+[[TASK-1067]], for DraCode's TASK-008 (the user's decision). A leading `/` meant "relative to the workspace", so on Linux
+every absolute path was re-rooted into it: an allowed external path was unreachable, and `/etc/passwd` read as a missing
+workspace file instead of being refused. `WorkspacePath.Resolve`: absolute when it lands in the workspace or an allowed
+path; relative when its first segment exists in the workspace (`/src/a.ts`); absolute when it exists at the root (then
+refused); else relative (`/newdir/a.ts`). `list_files` and `search_code` now resolve paths the same way.
+
+---
+
+## 2026-12-04 — Store spans and metrics carry readable names
+
+[[TASK-1064]], for DraCode's TASK-124 (the user's decision). A store wrapped through its interface named its span
+`IAsyncBulkStore`1[[…, Version=1.0.0.0, …]].Read`. Spans are now `"{Entity}.{Operation}"` (`Order.Read`), and
+`birko.store.type` is the inner store's runtime type, short (`AsyncInMemoryStore<Order>`), in spans and metrics alike.
+Dashboards keyed on the old names need the new ones (Symbio told).
+
+---
+
 ## 2026-12-04 — Birko.AI traces and measures every LLM call; providers implement *CoreAsync
 
 [[TASK-1063]], for DraCode's TASK-124 (the user's decision). Every `LlmProviderBase` call is one `chat {model}` span

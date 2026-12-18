@@ -32,9 +32,13 @@ namespace Birko.Data.XML.Tests;
 /// </remarks>
 public class WriteSeamGuardCoverageTests
 {
-    /// <summary>A write seam: the overrides that mutate stored state.</summary>
+    /// <summary>
+    /// A write seam: the bodies that mutate stored state. TASK-1097 moved them behind the store's gate: the bases' sealed
+    /// <c>…Core</c> overrides only take the gate (expression-bodied, so not matched here) and the bodies are the
+    /// <c>…CoreLocked</c> methods — <c>virtual</c> in the bases, <c>override</c> in the separate- and batch-file stores.
+    /// </summary>
     private static readonly Regex WriteSeam = new(
-        @"protected override (?:async )?[^\n(]*\b(?<name>(?:Create|Update|Delete)Core(?:Async)?)\s*\([^;{]*?\)\s*\r?\n(?<indent>\s*)\{\r?\n(?<first>[^\n]*)",
+        @"protected (?:override|virtual) (?:async )?[^\n(]*\b(?<name>(?:Create|Update|Delete)Core(?:Locked)?(?:Async)?)\s*\([^;{]*?\)\s*\r?\n(?<indent>\s*)\{\r?\n(?<first>[^\n]*)",
         RegexOptions.Compiled);
 
     private static IEnumerable<string> StoreSources()
