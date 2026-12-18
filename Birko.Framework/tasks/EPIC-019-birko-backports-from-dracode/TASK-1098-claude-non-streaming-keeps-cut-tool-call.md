@@ -76,7 +76,11 @@ fact was added after; the pin passes. Provider suite 280/280; Birko.AI.Agents 86
 `model_context_window_exceeded` (fixed in the provider). Pass 2: blank text beside the cut call (fixed). **Not changed,
 deliberately:** the `Agent` still reports `model_context_window_exceeded` as `UnexpectedStop`, not `Truncated` — a caller
 that continues after `Truncated` (DraCode) would continue into a full context window and fail again; offered to the user
-as a decision.
+as a decision. **Decided 2026-12-18 (the user): keep `UnexpectedStop`**, after measuring DraCode: on `Truncated` it
+continues once or twice with a note about the *output* limit ("write in parts"), which cannot help a full context window
+(the conversation plus the note exceeds it, so the retry is refused or cut again) and costs a full window of input per
+attempt; on `UnexpectedStop` it fails the run at once. The API's exact answer to such a retry was not measured live (no
+credentials here).
 
 DraCode's `Kobold.WithoutCutToolCalls` (its TASK-295) is now redundant and harmless.
 
