@@ -444,19 +444,27 @@ public class AsyncCosmosDBStore<T>
     /// </summary>
     /// <returns>The item as written, or <c>null</c> when it is missing or the condition does not hold.</returns>
     /// <exception cref="StoreConcurrencyException">The item kept changing for <see cref="MaxConditionalUpdateAttempts"/> reads.</exception>
-    /// <exception cref="InvalidOperationException">Called inside a transactional batch, which cannot read and decide.</exception>
+    /// <remarks>
+    /// TASK-1096 (the user's decision): inside a transactional batch the item is read now, the condition asked, and the
+    /// replace queued with the read's <c>IfMatchEtag</c>, so a write by anyone in between fails the whole batch at its commit
+    /// (412). Inside a batch two callers can both get the item back; at most one batch commits.
+    /// </remarks>
     public virtual async Task<T?> UpdateIfAsync(Guid guid, Func<T, bool> condition, Action<T> update, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(condition);
         ArgumentNullException.ThrowIfNull(update);
         await EnsureInitializedAsync(ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
-        if (TransactionContext != null)
-        {
-            throw new InvalidOperationException(
-                "UpdateIfAsync reads the item and decides before it writes; a transactional batch defers every write to its commit, so it cannot run inside one.");
-        }
         if (_container == null || guid == Guid.Empty) return null;
+        if (TransactionContext is { } batch)
+        {
+            if (!Data.Stores.DeferredDecision.IsAllowed)
+                throw new InvalidOperationException(
+                    "UpdateIfAsync decides and writes at once; this transactional batch writes only at its commit, so it cannot run inside one "
+                    + "unless the caller allows a decision enforced at commit (DeferredDecision.Allow) — never for a claim the "
+                    + "caller acts on at once.");
+            return await UpdateIfInBatchAsync(batch, guid, condition, update, ct).ConfigureAwait(false);
+        }
 
         var id = guid.ToString();
         var partition = new PartitionKey(id);
@@ -494,6 +502,37 @@ public class AsyncCosmosDBStore<T>
         throw new StoreConcurrencyException(
             $"Item {guid} of {typeof(T).Name} changed under {MaxConditionalUpdateAttempts} consecutive conditional updates.",
             applied: 0, conflicts: MaxConditionalUpdateAttempts);
+    }
+
+    /// <summary>TASK-1096: the conditional update inside a transactional batch — decided now, enforced at its commit.</summary>
+    private async Task<T?> UpdateIfInBatchAsync(TransactionalBatch batch, Guid guid, Func<T, bool> condition, Action<T> update,
+        CancellationToken ct)
+    {
+        var id = guid.ToString();
+        // TASK-1096's merge gate: the batch holds one item (each is its own partition). If it already writes this one, the
+        // stored item is not what the batch will leave: deciding on it would judge stale state, and a second replace with the
+        // stored ETag would fail the batch on its own first write. Refused, as a scope the batch cannot keep (rule 55). Only
+        // this store object's writes are seen: two store objects queueing into one batch are not detected.
+        if (string.Equals(_batchPartitionKey, id, StringComparison.Ordinal))
+            throw new InvalidOperationException(
+                $"Item {id} is already written in this transactional batch; a conditional update decides on the stored item, "
+                + "which the batch has not changed yet. Decide before the first write, or in a new batch.");
+        ItemResponse<T> read;
+        try
+        {
+            read = await _container!.ReadItemAsync<T>(id, new PartitionKey(id), cancellationToken: ct).ConfigureAwait(false);
+        }
+        catch (CosmosException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+        var item = read.Resource;
+        if (item == null || !condition(item)) return null;
+        update(item);
+        // The batch's one partition is claimed only when a write joins it, not by a condition that did not hold.
+        RequireBatchPartition(guid);
+        batch.ReplaceItem(id, item, new TransactionalBatchItemRequestOptions { IfMatchEtag = read.ETag });
+        return item;
     }
 
     /// <summary>TASK-1013: <see cref="IAsyncConditionalUpdateStore{T}"/> over the compare-and-set above, with the

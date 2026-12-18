@@ -311,7 +311,13 @@ session.Advanced.UseOptimisticConcurrency = true;
 `AsyncRavenDBStore.UpdateIfAsync(guid, condition, update)` (TASK-665) is a compare-and-set built on it: load by id
 (never an index), apply only where `condition` holds, save with the change vector; a `ConcurrencyException` reloads
 and asks again, up to `MaxConditionalUpdateAttempts` (16), then `StoreConcurrencyException`. Returns the written
-document, or `null` when missing or the condition fails. Refused inside a unit of work.
+document, or `null` when missing or the condition fails. Inside a unit of work it refuses, unless the caller allows a
+decision enforced at commit (`DeferredDecision.Allow`, TASK-1096): then it loads in the session (refusing a copy the
+session already changed), asks the condition, stamps the document so the commit writes it, and leaves the update to the
+commit: a plain session pins the change vector (any write in between
+fails the save); a cluster-wide one (`RavenDbUnitOfWork`) refuses that, so only its atomic guard applies — a
+cluster-wide write in between fails the commit, a **plain write in between is overwritten** (measured). A single-winner
+claim (a code redemption, a job claim) never opts in: refusing is the default.
 It also implements `IAsyncConditionalUpdateStore<T>` (TASK-1013) explicitly, with the expression compiled; the `Func`
 overload stays public (job queues call it, and a second public overload would make their lambdas ambiguous).
 

@@ -298,7 +298,11 @@ Oracle as above, compared strictly (same CLR type, same value). Measured on the 
 - `AsyncCosmosDBStore.UpdateIfAsync(guid, condition, update)` is a compare-and-set on one item: read with its ETag, apply
   only where `condition` holds, replace with `IfMatchEtag`; a 412 re-reads and asks again, up to
   `MaxConditionalUpdateAttempts` (16), then `StoreConcurrencyException`. Returns the written item, or `null` when the item
-  is missing or the condition fails. Refused inside a transactional batch. Async store only.
+  is missing or the condition fails. Inside a transactional batch it refuses, unless the caller allows a decision enforced
+  at commit (`DeferredDecision.Allow`, TASK-1096): then it reads now, asks the condition and queues the replace with the
+  read's `IfMatchEtag` — a write by anyone in between fails the whole batch at commit (412); an item the batch already
+  writes (through this store object) is refused.
+  Async store only.
 - It also implements `IAsyncConditionalUpdateStore<T>` (TASK-1013) explicitly, with the expression compiled; the `Func`
   overload stays public (job queues call it, and a second public overload would make their lambdas ambiguous).
 

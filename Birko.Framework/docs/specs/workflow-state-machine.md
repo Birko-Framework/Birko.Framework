@@ -1,7 +1,7 @@
 ---
 area: workflow-state-machine
-generated-at: 8d12b956b7ef317d88829fe6f0c1f9cef9a1edc3
-generated-on: 2026-12-17
+generated-at: ace506d2f2b48ceb6d76fa4959a24e32ff82e343
+generated-on: 2026-12-18
 sources:
   - ../Birko.Workflow.Stores/FactoryWorkflowInstanceStore.cs
   - ../Birko.Workflow.Stores/Models/WorkflowInstanceModel.cs
@@ -779,9 +779,11 @@ the read, check and write run under a process-wide per-instance lock (64 stripes
 process, every store object of any `TData` sharing one stripe array. The version is recorded on the instance when the
 write returns, so after a transaction or unit of work rolls back the copy (state, data, history and version) is ahead of
 the store and a save of it is refused: it is reloaded. A row with no version deleted between its load and its first save
-is recreated by that save (it reads as version 0, like a new instance). Inside a RavenDB session, Cosmos DB batch or Elasticsearch bulk unit of work the compare-and-set is refused
-(`InvalidOperationException`), so a save of a stored instance there throws (TASK-1096 is to lift it); SQL transactions and
-MongoDB sessions decide it in the statement. `Version` is nullable: a row
+is recreated by that save (it reads as version 0, like a new instance). Inside a unit of work whose writes wait for its commit, a save of a stored instance SHALL be decided now and enforced at
+the commit (TASK-1096; the store opts in with `DeferredDecision.Allow`, which claims never do): a Cosmos DB batch by the item's ETag; a RavenDB cluster-wide unit of work by its atomic guard,
+which catches a cluster-wide write in between but not a plain one (measured). The conflict surfaces at the commit as that
+unit of work's exception. SQL transactions and MongoDB sessions decide in the statement; Elasticsearch's unit of work is a
+bulk buffer the store does not join. `Version` is nullable: a row
 with none (a SQL column added later; a MongoDB document written before the field) reads as version 0 and is matched by
 a save at version 0. Of concurrent first saves of one new instance one creates it; the key's refusal of the others
 (`StoreUniqueViolationException`) SHALL surface as `WorkflowConcurrencyException`, with the store's exception inner. A

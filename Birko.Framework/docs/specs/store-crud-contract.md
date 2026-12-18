@@ -1,7 +1,7 @@
 ---
 area: store-crud-contract
-generated-at: 22cd73f3630d64bfb02524fa2b85dc025bf59474
-generated-on: 2026-11-07
+generated-at: ace506d2f2b48ceb6d76fa4959a24e32ff82e343
+generated-on: 2026-12-18
 sources:
   - ../Birko.Data.Core/Exceptions/EntityNotFoundException.cs
   - ../Birko.Data.Core/Exceptions/StoreConcurrencyException.cs
@@ -1110,10 +1110,12 @@ exception that already is a `StoreUniqueViolationException` SHALL pass through u
 The system SHALL provide `AsyncCosmosDBStore<T>.UpdateIfAsync(guid, condition, update, ct)`, which reads the item with its
 ETag, returns `null` without writing when the item is missing or `condition` is false for it, and otherwise applies
 `update` and replaces the item with `IfMatchEtag`. A replace refused with 412 SHALL read the item again and re-evaluate
-`condition`, up to `MaxConditionalUpdateAttempts` (16) times, then throw `StoreConcurrencyException`. It SHALL refuse
-to run inside a transactional batch (`InvalidOperationException`). (TASK-661.) `AsyncRavenDBStore<T>.UpdateIfAsync` SHALL
-do the same with a load by id and optimistic concurrency (the change vector), retrying on `ConcurrencyException`, and
-SHALL refuse inside a unit of work (TASK-665). `AsyncElasticSearchStore<T>.UpdateIfAsync` SHALL do the same with a
+`condition`, up to `MaxConditionalUpdateAttempts` (16) times, then throw `StoreConcurrencyException`. Inside a
+transactional batch it SHALL refuse unless the caller allows it (`DeferredDecision.Allow`); allowed, it SHALL decide now and
+queue the replace with `IfMatchEtag`, enforced at the batch's commit (TASK-1096). (TASK-661.) `AsyncRavenDBStore<T>.UpdateIfAsync` SHALL do the same with a load by id and
+optimistic concurrency (the change vector), retrying on `ConcurrencyException`; inside a unit of work it SHALL refuse
+(TASK-665) unless allowed (`DeferredDecision.Allow`), then decide now and save at the commit — a plain session pinned to the
+change vector, a cluster-wide one guarded only against cluster-wide writers (TASK-1096). `AsyncElasticSearchStore<T>.UpdateIfAsync` SHALL do the same with a
 realtime GET and a write conditioned on `_seq_no` / `_primary_term`, retrying on 409 (TASK-667). On Cosmos DB and RavenDB
 the filtered `UpdateAsync` is a read followed by unconditional writes; on Elasticsearch it is an `update_by_query`, which
 matches the search index as of its last refresh. So a condition that must hold at the moment of writing needs

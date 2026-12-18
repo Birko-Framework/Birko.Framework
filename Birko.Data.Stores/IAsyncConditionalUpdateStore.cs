@@ -35,10 +35,50 @@ namespace Birko.Data.Stores
         /// <returns>The entity as written, or <c>null</c> when it is missing or does not (or no longer) match.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="condition"/> or <paramref name="update"/> is null.</exception>
         /// <exception cref="InvalidOperationException">
-        /// Called inside a unit of work or transaction whose writes the backend applies only at commit (RavenDB's session,
-        /// Cosmos DB's transactional batch), where it cannot decide at once. A SQL transaction and a MongoDB session are
-        /// allowed: their conditional write is decided by the statement itself.
+        /// Called inside a unit of work whose writes the backend applies only at commit (RavenDB's session, Cosmos DB's
+        /// transactional batch) without <see cref="DeferredDecision.Allow"/>: it cannot decide at once there. Allowed, the
+        /// condition is asked now and the write enforced at the commit (TASK-1096), where "exactly one caller gets the entity"
+        /// becomes "at most one commit succeeds". A SQL transaction and a MongoDB session decide it in the statement itself.
         /// </exception>
         Task<T?> UpdateIfAsync(Guid guid, Expression<Func<T, bool>> condition, Action<T> update, CancellationToken ct = default);
+    }
+
+    /// <summary>
+    /// TASK-1096 (the user's decision; refusing by default came from its merge gate): lets the conditional updates in the
+    /// current flow be <b>decided now and enforced at the commit</b> of a unit of work that writes only then (RavenDB's
+    /// session, Cosmos DB's transactional batch). Without it those stores refuse a conditional update there
+    /// (<see cref="InvalidOperationException"/>), as before: a single-winner claim — a code redemption, a job claim — whose
+    /// caller acts on the win at once must never "win" before anything is stored. A caller that only needs its own write
+    /// protected (the workflow store's versioned save) opts in. What enforces it at commit: Cosmos DB the item's ETag (any
+    /// write in between fails the batch); a plain RavenDB session the change vector; a cluster-wide RavenDB unit of work only
+    /// its atomic guard — a plain write in between is overwritten (measured; the user's "guarded partly").
+    /// </summary>
+    /// <example><code>using var deferred = DeferredDecision.Allow();</code></example>
+    public static class DeferredDecision
+    {
+        private static readonly System.Threading.AsyncLocal<bool> Allowed = new();
+
+        /// <summary>Whether the current flow's conditional updates may be decided now and enforced at a later commit.</summary>
+        public static bool IsAllowed => Allowed.Value;
+
+        /// <summary>Allows it until the returned scope is disposed (then the previous value is restored).</summary>
+        public static IDisposable Allow()
+        {
+            var previous = Allowed.Value;
+            Allowed.Value = true;
+            return new Scope(previous);
+        }
+
+        private sealed class Scope(bool previous) : IDisposable
+        {
+            private bool _disposed;
+
+            public void Dispose()
+            {
+                if (_disposed) return;
+                _disposed = true;
+                Allowed.Value = previous;
+            }
+        }
     }
 }

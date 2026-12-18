@@ -1,6 +1,6 @@
 ---
 area: backend-store-implementations
-generated-at: 3142359587e7a84a0f8e5250212b7e9650c93428
+generated-at: ace506d2f2b48ceb6d76fa4959a24e32ff82e343
 generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
@@ -697,7 +697,10 @@ InfluxDB's `SaveAsync` routes to `CreateAsync` / `UpdateAsync`.
 The system SHALL partition every Cosmos DB item by its Guid string (id = partition key) and SHALL refuse a
 `Settings.PartitionKeyPath` other than `/id` with `NotSupportedException`. Inside a `TransactionalBatch`, the first item
 added SHALL fix the batch's partition, and an item with any other Guid SHALL throw `CosmosTransactionScopeException`
-(a `UnitOfWorkException`). `UpdateIfAsync` SHALL refuse to run inside a batch.
+(a `UnitOfWorkException`). Inside a batch `UpdateIfAsync` SHALL refuse (`InvalidOperationException`) unless the caller
+allows a decision enforced at commit (`DeferredDecision.Allow`, TASK-1096); allowed, it SHALL read the item now, ask the
+condition, and queue the replace with the read's `IfMatchEtag` (claiming the batch's partition only then), so a write by
+anyone in between fails the whole batch at its commit with 412, and SHALL refuse an item the batch already writes.
 
 #### Scenario: Two entities in one Cosmos DB batch
 
@@ -952,7 +955,13 @@ TASK-905).
 The system SHALL, on RavenDB, address documents as `{collection}/{guid}`; inside a unit-of-work session store, update
 and delete without calling `SaveChanges` (the commit saves); and apply an update by loading the stored document and
 copying every public settable property and non-readonly field of the entity onto it (`RavenTrackedCopy.Into`), refusing
-with `InvalidOperationException` when the runtime types differ. `UpdateIfAsync` SHALL refuse to run inside a session.
+with `InvalidOperationException` when the runtime types differ. Inside a session `UpdateIfAsync` SHALL refuse unless the
+caller allows a decision enforced at commit (`DeferredDecision.Allow`, TASK-1096); allowed, it SHALL load the document in
+it (refusing a copy the session already changed), ask the condition, apply the update and stamp its metadata so the commit
+writes it: a plain session stores it with the change vector it was loaded with, so any write in between fails the save
+(`ConcurrencyException`); a cluster-wide session (`RavenDbUnitOfWork`'s), which refuses an explicit change vector, relies on
+its atomic guard — a cluster-wide write in between fails the commit (`ClusterTransactionConcurrencyException`), a plain
+write in between is overwritten (measured; the user's "guarded partly").
 
 #### Scenario: Updating with a different runtime type
 

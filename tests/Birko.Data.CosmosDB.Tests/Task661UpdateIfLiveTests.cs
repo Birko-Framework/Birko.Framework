@@ -80,16 +80,85 @@ public class Task661UpdateIfLiveTests(ITestOutputHelper output)
         finally { await DropAsync(store); }
     }
 
+    // ── TASK-1096 (the user's decision): inside a transactional batch — decided now, enforced at commit (IfMatchEtag) ──
+    // The test that asserted the refusal is inverted, not deleted (rule 56).
+
     [Fact]
-    public async Task It_refuses_to_run_inside_a_transactional_batch()
+    public async Task Inside_a_batch_it_decides_now_and_writes_at_commit()
+    {
+        using var deferred = Birko.Data.Stores.DeferredDecision.Allow();   // opted in: decided now, enforced at commit
+        if (Open() is not { } store) return;
+        try
+        {
+            var id = await store.CreateAsync(new Counter { State = "open" });
+            var batch = store.Container!.CreateTransactionalBatch(new PartitionKey(id.ToString()));
+            store.SetTransactionContext(batch);
+            (await store.UpdateIfAsync(id, c => c.State == "closed", c => c.Hits = 99)).Should().BeNull();
+            (await store.UpdateIfAsync(id, c => c.State == "open", c => { c.State = "closed"; c.Hits = 1; }))!.Hits.Should().Be(1);
+            store.SetTransactionContext(null);
+            (await store.ReadAsync(id))!.Hits.Should().Be(0, "nothing is written before the commit");
+
+            using var response = await batch.ExecuteAsync();
+
+            response.IsSuccessStatusCode.Should().BeTrue();
+            (await store.ReadAsync(id))!.State.Should().Be("closed");
+        }
+        finally { await DropAsync(store); }
+    }
+
+    [Fact]
+    public async Task Inside_a_batch_a_write_in_between_fails_the_commit()
+    {
+        using var deferred = Birko.Data.Stores.DeferredDecision.Allow();   // opted in: decided now, enforced at commit
+        if (Open() is not { } store) return;
+        try
+        {
+            var id = await store.CreateAsync(new Counter { State = "open" });
+            var batch = store.Container!.CreateTransactionalBatch(new PartitionKey(id.ToString()));
+            store.SetTransactionContext(batch);
+            await store.UpdateIfAsync(id, _ => true, c => c.Hits = 1);
+            store.SetTransactionContext(null);
+
+            await store.UpdateIfAsync(id, _ => true, c => c.Hits = 2);
+            using var response = await batch.ExecuteAsync();
+
+            response.IsSuccessStatusCode.Should().BeFalse();
+            response.StatusCode.Should().Be(System.Net.HttpStatusCode.PreconditionFailed);
+            (await store.ReadAsync(id))!.Hits.Should().Be(2, "the write in between stands");
+        }
+        finally { await DropAsync(store); }
+    }
+
+    /// <summary>A second conditional update to the item the batch already writes is refused, not judged on stale state.</summary>
+    [Fact]
+    public async Task Inside_a_batch_a_second_conditional_update_of_its_item_is_refused()
+    {
+        using var deferred = Birko.Data.Stores.DeferredDecision.Allow();   // opted in: decided now, enforced at commit
+        if (Open() is not { } store) return;
+        try
+        {
+            var id = await store.CreateAsync(new Counter { State = "open" });
+            store.SetTransactionContext(store.Container!.CreateTransactionalBatch(new PartitionKey(id.ToString())));
+            await store.UpdateIfAsync(id, _ => true, c => c.Hits = 1);
+
+            await FluentActions.Awaiting(() => store.UpdateIfAsync(id, _ => true, c => c.Hits = 2))
+                .Should().ThrowAsync<InvalidOperationException>().WithMessage("*already written in this transactional batch*");
+            store.SetTransactionContext(null);
+        }
+        finally { await DropAsync(store); }
+    }
+
+    /// <summary>Refusing is the default: without DeferredDecision.Allow a conditional update inside a batch is refused.</summary>
+    [Fact]
+    public async Task Inside_a_batch_without_opting_in_it_is_refused()
     {
         if (Open() is not { } store) return;
         try
         {
             var id = await store.CreateAsync(new Counter { State = "open" });
             store.SetTransactionContext(store.Container!.CreateTransactionalBatch(new PartitionKey(id.ToString())));
-            var act = () => store.UpdateIfAsync(id, _ => true, c => c.Hits = 1);
-            await act.Should().ThrowAsync<InvalidOperationException>();
+            await FluentActions.Awaiting(() => store.UpdateIfAsync(id, _ => true, c => c.Hits = 1))
+                .Should().ThrowAsync<InvalidOperationException>().WithMessage("*DeferredDecision.Allow*");
             store.SetTransactionContext(null);
         }
         finally { await DropAsync(store); }

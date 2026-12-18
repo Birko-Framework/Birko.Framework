@@ -206,12 +206,11 @@ public sealed class RavenDBFactoryWorkflowInstanceStoreTests(ITestOutputHelper o
         => StoreFactory.Create("RavenDB", $"Url={Env("BIRKO_RAVEN_URL")};Database={RunName}", All);
 
     /// <summary>
-    /// TASK-1093's merge gate: inside a unit of work, whose session saves only at commit, a first save is a plain create
-    /// and works, as before the version check; a save over a stored instance needs the compare-and-set, which the session
-    /// refuses until TASK-1096 — refused loudly, never written without its check.
+    /// Inside a unit of work, whose session saves only at commit: a first save is a plain create (TASK-1093's merge gate),
+    /// and a save over a stored instance is decided now and written at commit (TASK-1096: it was refused).
     /// </summary>
     [Fact]
-    public async Task Inside_a_unit_of_work_a_first_save_creates_and_a_save_over_a_stored_one_is_refused()
+    public async Task Inside_a_unit_of_work_a_first_save_creates_and_a_save_over_a_stored_one_applies_at_commit()
     {
         if (!Ready()) return;
         var store = new FactoryWorkflowInstanceStore<OrderData>(Factory());
@@ -225,15 +224,19 @@ public sealed class RavenDBFactoryWorkflowInstanceStoreTests(ITestOutputHelper o
             await uow.CommitAsync();
         }
         instance.Version.Should().Be(1);
-        (await store.LoadAsync(instance.InstanceGuid))!.Data.OrderId.Should().Be("UOW");
 
+        instance.Data.OrderId = "UOW-2";
         await using (var uow = new Birko.Data.RavenDB.UnitOfWork.RavenDbUnitOfWork(documents))
         {
             await uow.BeginAsync();
-            await FluentActions.Awaiting(() => store.SaveAsync("OrderApproval", instance)).Should().ThrowAsync<InvalidOperationException>();
-            await uow.RollbackAsync();
+            await store.SaveAsync("OrderApproval", instance);
+            (await store.LoadAsync(instance.InstanceGuid))!.Data.OrderId.Should().Be("UOW-2", "the unit of work's session sees its own write");
+            await uow.CommitAsync();
         }
-        (await store.LoadAsync(instance.InstanceGuid))!.Version.Should().Be(1);
+
+        var stored = (await store.LoadAsync(instance.InstanceGuid))!;
+        stored.Data.OrderId.Should().Be("UOW-2");
+        stored.Version.Should().Be(2);
     }
 }
 

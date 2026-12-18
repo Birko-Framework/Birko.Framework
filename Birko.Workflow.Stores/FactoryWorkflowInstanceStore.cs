@@ -35,10 +35,16 @@ namespace Birko.Workflow.Stores;
 /// as version 0, like a new instance, so if it is deleted between its load and its first save, that save recreates it.
 /// </para>
 /// <para>
-/// Inside a RavenDB session, a Cosmos DB transactional batch or an Elasticsearch bulk unit of work, whose writes happen
-/// only at commit, the compare-and-set is refused (<see cref="InvalidOperationException"/>), so a save of a stored
-/// instance there throws: save it outside the unit of work. A first save there is a plain create and works. A SQL transaction and a MongoDB session decide it in the
-/// statement and are fine. TASK-1096 adds the commit-time precondition that lifts this.
+/// Inside a unit of work whose writes happen only at commit, a save of a stored instance is decided now and enforced at
+/// the commit (TASK-1096): in a Cosmos DB transactional batch by the item's ETag (any write in between fails the batch);
+/// in a RavenDB cluster-wide unit of work by its atomic guard — another cluster-wide write in between fails the commit,
+/// but a plain write in between is overwritten (measured; the user's "guarded partly"). A conflict surfaces at the
+/// commit, as that unit of work's own exception, not as <see cref="WorkflowConcurrencyException"/>. SQL transactions and
+/// MongoDB sessions decide in the statement. (Elasticsearch's unit of work is a bulk buffer the store does not join.)
+/// On RavenDB that means a save inside a unit of work can overwrite this store's own save of the instance made outside one
+/// in between (it is a plain write) — the accepted limit. One save of an instance per unit of work: a second is refused
+/// (the unit of work already writes it). The instance's version moves when the save returns, so after a failed or
+/// rolled-back commit it is reloaded, as after any rolled-back transaction.
 /// </para>
 /// <para>
 /// A table created before the <c>Version</c> column needs it added: schema-ensure never alters an existing table, so the
@@ -122,6 +128,8 @@ public class FactoryWorkflowInstanceStore<TData> : IWorkflowInstanceStore<TData>
             // Over a stored row the conditional write decides, by the id (on Elasticsearch a search can lag the write, so a
             // pre-read by query could call a live row deleted). A read by id only explains a refusal.
             var next = expected + 1;
+            // TASK-1096: inside a unit of work that writes at commit, the versioned save is decided now and enforced there.
+            using var deferred = Birko.Data.Stores.DeferredDecision.Allow();
             var written = await _claims.UpdateIfAsync(
                 id,
                 StoredAt(expected, workflowName),

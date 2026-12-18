@@ -339,19 +339,31 @@ public class AsyncRavenDBStore<T>
     /// </summary>
     /// <returns>The document as written, or <c>null</c> when it is missing or the condition does not hold.</returns>
     /// <exception cref="StoreConcurrencyException">The document kept changing for <see cref="MaxConditionalUpdateAttempts"/> loads.</exception>
-    /// <exception cref="InvalidOperationException">Called inside a unit of work, whose session saves only at commit.</exception>
+    /// <remarks>
+    /// TASK-1096 (the user's decision): inside a unit of work the condition is asked now, on the document loaded in the unit
+    /// of work's session, and the update is saved at its commit. A plain session stores it with the change vector it was
+    /// loaded with, so a write by anyone in between fails the commit (<c>ConcurrencyException</c>). A cluster-wide session
+    /// (<c>RavenDbUnitOfWork</c>'s) refuses an explicit change vector, so there the cluster-wide atomic guard decides: a
+    /// cluster-wide write in between fails the commit (<c>ClusterTransactionConcurrencyException</c>), but a <b>plain</b> write
+    /// in between is overwritten (measured) — the guard is partial. Inside a unit of work two callers can both get the entity
+    /// back; at most one commit succeeds against a cluster-wide writer.
+    /// </remarks>
     public virtual async Task<T?> UpdateIfAsync(Guid guid, Func<T, bool> condition, Action<T> update, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(condition);
         ArgumentNullException.ThrowIfNull(update);
         await EnsureInitializedAsync(ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
-        if (Session != null)
-        {
-            throw new InvalidOperationException(
-                "UpdateIfAsync decides and saves at once; a unit of work's session saves only at commit, so it cannot run inside one.");
-        }
         if (_documentStore == null || guid == Guid.Empty) return null;
+        if (Session is { } unitSession)
+        {
+            if (!Data.Stores.DeferredDecision.IsAllowed)
+                throw new InvalidOperationException(
+                    "UpdateIfAsync decides and writes at once; this unit of work's session writes only at its commit, so it cannot run inside one "
+                    + "unless the caller allows a decision enforced at commit (DeferredDecision.Allow) — never for a claim the "
+                    + "caller acts on at once.");
+            return await UpdateIfInSessionAsync(unitSession, guid, condition, update, ct).ConfigureAwait(false);
+        }
 
         for (var attempt = 1; attempt <= MaxConditionalUpdateAttempts; attempt++)
         {
@@ -374,6 +386,44 @@ public class AsyncRavenDBStore<T>
         throw new StoreConcurrencyException(
             $"Document {guid} of {typeof(T).Name} changed under {MaxConditionalUpdateAttempts} consecutive conditional updates.",
             applied: 0, conflicts: MaxConditionalUpdateAttempts);
+    }
+
+    /// <summary>TASK-1096: the conditional update inside a unit of work's session — decided now, enforced at its commit.</summary>
+    private async Task<T?> UpdateIfInSessionAsync(Raven.Client.Documents.Session.IAsyncDocumentSession session, Guid guid,
+        Func<T, bool> condition, Action<T> update, CancellationToken ct)
+    {
+        var id = IdOf(guid);
+        var item = await session.LoadAsync<T>(id, ct).ConfigureAwait(false);
+        if (item == null) return null;
+        // TASK-1096's merge gate: a copy this session already changed is not what is stored, and deciding on it would judge
+        // unsaved state — refused, as Cosmos DB refuses its batch's own item. An unchanged loaded copy is the stored state as
+        // of that load, which the commit checks against.
+        if (session.Advanced.HasChanged(item))
+            throw new InvalidOperationException(
+                $"Document {id} is already changed in this unit of work; a conditional update decides on the stored document. "
+                + "Decide before changing it, or in a new unit of work.");
+        if (!condition(item)) return null;
+        var changeVector = session.Advanced.GetChangeVectorFor(item);
+        try
+        {
+            update(item);
+        }
+        catch
+        {
+            // The session tracks this document: a callback that threw partway must not leave its half-change for the commit
+            // to save (outside a unit of work the throwaway session is simply dropped). Evicted, the commit does not write it.
+            session.Advanced.Evict(item);
+            throw;
+        }
+        // An update that changes nothing would send no write at commit, so nothing would check the decision; the stamp makes
+        // the commit write the document, and with it check the change vector or the atomic guard.
+        session.Advanced.GetMetadataFor(item)["@birko-conditional"] = Guid.NewGuid().ToString("N");
+        var clusterWide = session is Raven.Client.Documents.Session.InMemoryDocumentSessionOperations operations
+            && operations.TransactionMode == Raven.Client.Documents.Session.TransactionMode.ClusterWide;
+        // A plain session pins the version read; a cluster-wide one refuses that, and its atomic guard decides instead.
+        if (!clusterWide)
+            await session.StoreAsync(item, changeVector, id, ct).ConfigureAwait(false);
+        return item;
     }
 
     /// <summary>TASK-1013: <see cref="IAsyncConditionalUpdateStore{T}"/> over the compare-and-set above, with the

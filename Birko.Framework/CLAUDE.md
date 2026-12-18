@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A conditional update can be enforced at a unit of work's commit, by opting in (2026-12-18)
+[[TASK-1096]] (the user's decisions). `DeferredDecision.Allow()`: inside a Cosmos DB batch (ETag) or a RavenDB session
+`UpdateIfAsync` decides now and is enforced at commit; RavenDB's cluster-wide unit of work catches only cluster-wide
+writers. Without it, it refuses as before; claims never opt in. The workflow save opts in.
 ### Claude's non-streamed reply drops a tool call the token limit cut off (2026-12-18)
 [[TASK-1098]], from DraCode (FIELD-1093). Streamed or not, a reply cut off by `max_tokens` or
 `model_context_window_exceeded` returns no `tool_use` block (the docs call it incomplete; its input may still parse), and
