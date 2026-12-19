@@ -86,6 +86,8 @@ namespace Birko.AI.Agents
                 new WriteFileTool(),
                 new EditFileTool(),
                 new AppendToFileTool(),
+                new DeleteFileTool(),
+                new MoveFileTool(),
                 new SearchCodeTool(),
                 new RunCommandTool(),
                 new DisplayTextTool(),

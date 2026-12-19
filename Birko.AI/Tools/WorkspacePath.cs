@@ -39,5 +39,196 @@ namespace Birko.AI.Tools
                 return (root, absolute);
             return (root, relative);
         }
+
+        /// <summary>
+        /// The path a destructive tool acts on: as given when that names an existing entry, else trimmed. A space is part
+        /// of a name on Linux, so trimming first made <c>delete_file 'notes '</c> delete <c>notes</c> (TASK-1101's eleventh
+        /// review); the trim stays for the stray whitespace a model adds around a name that has none.
+        /// </summary>
+        public static (string Root, string FullPath) ResolveForChange(string workingDirectory, string path, IEnumerable<string>? allowedExternalPaths)
+        {
+            if (path != path.Trim())
+            {
+                var asGiven = Resolve(workingDirectory, path, allowedExternalPaths);
+                if (File.Exists(asGiven.FullPath) || Directory.Exists(asGiven.FullPath) || IsLink(asGiven.FullPath))
+                    return asGiven;
+            }
+            return Resolve(workingDirectory, path.Trim(), allowedExternalPaths);
+        }
+
+        /// <summary>
+        /// Why a destructive tool (delete_file, move_file; TASK-1101) must not touch <paramref name="fullPath"/>, or null when
+        /// it may: outside the workspace and the allowed external paths, the workspace or an allowed path itself or anything
+        /// that contains one (a recursive delete of an ancestor would take the workspace with it), or anything under (or
+        /// named) <c>.git</c>, where a model's housekeeping would destroy the repository. Each check runs on the path as
+        /// written and on where the file system takes it, so a link to <c>.git</c> or to the root is refused too
+        /// (TASK-1101's merge gate); a Windows 8.3 alias (<c>GIT~1</c>) is already expanded by <see cref="Path.GetFullPath(string)"/>.
+        /// </summary>
+        public static string? RefuseDestructive(string root, string fullPath, IEnumerable<string>? allowedExternalPaths)
+        {
+            // Windows opens a segment without an NTFS stream suffix and trailing dots or spaces, so 'ws::$INDEX_ALLOCATION'
+            // is the directory 'ws' and every textual comparison below would miss it. Such a segment is refused before any
+            // of them (TASK-1101's fifth review; the earlier per-check stripping covered only .git).
+            if (OperatingSystem.IsWindows() && HasAliasedSegment(fullPath))
+                return "Error: Access denied. A path segment with ':' or a trailing dot or space is not accepted here.";
+            // A link is deleted or moved itself, never what it points at, so it is judged where it sits: its directory
+            // resolved, its own name kept (TASK-1101's merge gate: a link to a folder outside the workspace was refused).
+            var isLink = IsLink(fullPath);
+            var judged = fullPath;
+            var parent = Path.GetDirectoryName(fullPath);
+            if (isLink && !string.IsNullOrEmpty(parent))
+                judged = parent;
+            if (!PathHelper.IsPathSafe(judged, root, allowedExternalPaths))
+                return "Error: Access denied. Path must be in workspace or an allowed external path.";
+            // The same allowed paths IsPathSafe accepts (it skips only null and empty: a blank one is the current
+            // directory), also as IsPathSafe resolves them, so every directory it lets through as a root is protected as
+            // one (TASK-1101's fourth review); a root that cannot be resolved is still compared as written.
+            var roots = Roots(root, allowedExternalPaths);
+            var candidates = new List<string> { fullPath };
+            try
+            {
+                candidates.Add(isLink && !string.IsNullOrEmpty(parent)
+                    ? Path.Combine(PathHelper.ResolveLinks(parent), Path.GetFileName(fullPath))
+                    : PathHelper.ResolveLinks(fullPath));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return "Error: Access denied. The path could not be resolved.";
+            }
+
+            // IsPathSafe compares ignoring case, which on a case-sensitive file system lets '/home/u/WS' pass as inside
+            // '/home/u/ws' (TASK-1101's sixth review; the shared helper's own fix is TASK-1106). A destructive tool also
+            // needs every candidate, the resolved one included, under a root with its case exact, wherever the file system
+            // may be case-sensitive (not Windows; seventh review: any one candidate passing let a link through).
+            if (!candidates.All(c => IsUnderARootExactly(c, roots)))
+                return "Error: Access denied. Path must be in workspace or an allowed external path (letter case included).";
+
+            foreach (var candidate in candidates)
+            {
+                if (roots.Any(r => PathHelper.IsUnderDirectory(r, candidate)))
+                    return "Error: Access denied. The workspace root, an allowed path's root, or a directory holding one cannot be deleted or moved.";
+                // Read from every root the path is under, so a .git above an allowed path that sits inside it is seen too
+                // (TASK-1101's fifth review: only the longest root was read).
+                var containing = roots.Where(r => PathHelper.IsUnderDirectory(candidate, r)).ToList();
+                var relatives = containing.Count > 0 ? containing.Select(r => Path.GetRelativePath(r, candidate)) : [candidate];
+                if (relatives.Any(rel => rel.Split('/', '\\').Any(s => SegmentName(s).Equals(".git", StringComparison.OrdinalIgnoreCase))))
+                    return "Error: Access denied. Files under .git cannot be deleted or moved by a tool; use git.";
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The name a path segment opens on Windows: without an NTFS stream suffix (<c>.git::$INDEX_ALLOCATION</c> opens
+        /// <c>.git</c>) and without trailing dots and spaces (TASK-1101's merge gate). On Linux a ':' is an ordinary
+        /// character, so a name cut there is compared too, which only ever refuses more.
+        /// </summary>
+        private static string SegmentName(string segment)
+        {
+            var colon = segment.IndexOf(':');
+            return (colon >= 0 ? segment[..colon] : segment).TrimEnd('.', ' ');
+        }
+
+        /// <summary>
+        /// The mount points at or under <paramref name="directory"/>, from <c>/proc/self/mountinfo</c> on Linux, so a
+        /// recursive delete never crosses into another file system (a Docker bind mount would lose the host's files;
+        /// TASK-1101's fourth review). Empty on Windows, where a mount point is a reparse point a recursive delete does not
+        /// enter. <b>Null</b> means "unknown", never "none", and the caller refuses: on Linux when the table cannot be read
+        /// (ninth review), and on every other system, which has no such table (macOS: a share or disk image under the
+        /// workspace would be emptied; tenth review, the user's decision).
+        /// </summary>
+        internal static IReadOnlyList<string>? MountPointsUnder(string directory, string table = "/proc/self/mountinfo")
+        {
+            if (OperatingSystem.IsWindows()) return [];
+            if (!OperatingSystem.IsLinux()) return null;
+            string[] lines;
+            try { lines = File.ReadAllLines(table); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+            var resolved = directory;
+            try { resolved = PathHelper.ResolveLinks(directory); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            var found = new List<string>();
+            foreach (var line in lines)
+            {
+                var fields = line.Split(' ');
+                if (fields.Length < 5) continue;
+                var mountPoint = UnescapeOctal(fields[4]);
+                if (PathHelper.IsUnderDirectory(mountPoint, directory) || PathHelper.IsUnderDirectory(mountPoint, resolved))
+                    found.Add(mountPoint);
+            }
+            return found;
+        }
+
+        // mountinfo writes a space, a tab, a newline and a backslash in a path as \040, \011, \012 and \134.
+        private static string UnescapeOctal(string field)
+        {
+            if (!field.Contains('\\')) return field;
+            var sb = new System.Text.StringBuilder(field.Length);
+            for (var i = 0; i < field.Length; i++)
+            {
+                if (field[i] == '\\' && i + 3 < field.Length && IsOctal(field[i + 1]) && IsOctal(field[i + 2]) && IsOctal(field[i + 3]))
+                {
+                    sb.Append((char)Convert.ToInt32(field.Substring(i + 1, 3), 8));
+                    i += 3;
+                }
+                else sb.Append(field[i]);
+            }
+            return sb.ToString();
+        }
+
+        private static bool IsOctal(char c) => c is >= '0' and <= '7';
+
+        // A segment after the drive with a ':' (an NTFS stream) or ending in '.' or ' ', which Windows drops on open.
+        private static bool HasAliasedSegment(string fullPath)
+        {
+            var rootLength = Path.GetPathRoot(fullPath)?.Length ?? 0;
+            return fullPath[rootLength..].Split('/', '\\').Any(s => s.Length > 0 && s != "." && s != ".."
+                && (s.Contains(':') || s.EndsWith('.') || s.EndsWith(' ')));
+        }
+
+        /// <summary>
+        /// Whether <paramref name="path"/> is under one of <paramref name="roots"/> with its letter case exact, except on
+        /// Windows, where case is ignored as every other file tool ignores it (the user's decision, TASK-1101's tenth
+        /// review: exact case there refused workspace files behind a junction spelled 'C:' against a root 'c:'). A
+        /// case-sensitive Windows folder (fsutil setCaseSensitiveInfo, WSL) is therefore a known gap, left with the shared
+        /// check's fix, TASK-1106. The case-blind <see cref="PathHelper.IsPathSafe(string, string, IEnumerable{string}?)"/>
+        /// passes first; this narrows it.
+        /// </summary>
+        internal static bool IsUnderARootExactly(string path, IEnumerable<string> roots)
+            => OperatingSystem.IsWindows() || roots.Any(r => IsUnderExactly(path, r));
+
+        /// <summary>The workspace root and every allowed path, as written and resolved, as <see cref="RefuseDestructive"/> compares them.</summary>
+        internal static List<string> Roots(string root, IEnumerable<string>? allowedExternalPaths)
+        {
+            var roots = new List<string> { root };
+            foreach (var allowed in allowedExternalPaths ?? [])
+            {
+                if (string.IsNullOrEmpty(allowed)) continue;
+                try { roots.Add(Path.GetFullPath(allowed)); }
+                catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException) { }
+                try { roots.Add(PathHelper.ResolveLinks(allowed)); }
+                catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException) { }
+            }
+            foreach (var r in roots.ToList())
+            {
+                try { roots.Add(PathHelper.ResolveLinks(r)); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+            return roots;
+        }
+
+        private static bool IsUnderExactly(string path, string directory)
+        {
+            var dir = Path.TrimEndingDirectorySeparator(directory);
+            var full = Path.TrimEndingDirectorySeparator(path);
+            var separator = Path.DirectorySeparatorChar;
+            return string.Equals(full, dir, StringComparison.Ordinal)
+                || full.StartsWith(dir.EndsWith(separator) ? dir : dir + separator, StringComparison.Ordinal);
+        }
+
+        internal static bool IsLink(string path)
+        {
+            try { return new FileInfo(path).LinkTarget != null; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        }
     }
 }

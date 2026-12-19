@@ -23,6 +23,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)Tools\WriteFileTool.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\EditFileTool.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\AppendToFileTool.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Tools\DeleteFileTool.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Tools\MoveFileTool.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\SearchCodeTool.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\RunCommandTool.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\WorkspacePath.cs" />

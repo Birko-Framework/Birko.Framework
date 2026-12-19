@@ -71,6 +71,36 @@ namespace Birko.AI.Orchestration.Tests
             (await new FileModificationValidator().ValidateAsync(step, _dir)).Success.Should().BeTrue();
         }
 
+        /// <summary>
+        /// TASK-1104 (the user's decision: 2 s, settable): a file system with coarse write times (FAT keeps 2-second steps)
+        /// rounds a write made just after the step started down to before it, and the exact comparison called it unmodified.
+        /// </summary>
+        [Fact]
+        public async Task FileModification_allows_a_write_time_rounded_down_by_a_coarse_file_system()
+        {
+            var path = Write("a.cs", "x");
+            var step = new ImplementationStep { FilesToModify = { "a.cs" }, StartedAt = new DateTime(2026, 12, 19, 10, 0, 1, 500, DateTimeKind.Utc) };
+            File.SetLastWriteTimeUtc(path, new DateTime(2026, 12, 19, 10, 0, 0, DateTimeKind.Utc)); // FAT's 2 s step, rounded down
+
+            (await new FileModificationValidator().ValidateAsync(step, _dir)).Success.Should().BeTrue("1.5 s early is within the 2 s slack");
+            (await new FileModificationValidator { Slack = TimeSpan.Zero }.ValidateAsync(step, _dir)).Issues
+                .Should().Equal("File not modified since step started: a.cs");
+            (await new FileModificationValidator { Slack = TimeSpan.FromSeconds(-5) }.ValidateAsync(step, _dir)).Success
+                .Should().BeFalse("a negative slack is read as none");
+
+            File.SetLastWriteTimeUtc(path, step.StartedAt.Value.AddSeconds(-2.5));
+            (await new FileModificationValidator().ValidateAsync(step, _dir)).Success.Should().BeFalse("2.5 s early is a write before the step");
+        }
+
+        [Fact]
+        public async Task FileModification_slack_does_not_underflow_an_early_start()
+        {
+            Write("a.cs", "x");
+            var step = new ImplementationStep { FilesToModify = { "a.cs" }, StartedAt = DateTime.MinValue.AddSeconds(1) };
+
+            (await new FileModificationValidator().ValidateAsync(step, _dir)).Success.Should().BeTrue();
+        }
+
         // ── ContentExpectation ──
 
         [Fact]

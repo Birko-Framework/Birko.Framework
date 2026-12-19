@@ -51,7 +51,7 @@ Multi-agent task orchestration — dispatch, planning, dependency analysis, esca
 
 ### Validation/
 - `IStepValidator` → `StepValidationResult` (named apart from `Birko.Validation.ValidationResult`)
-- `FileCreationValidator`, `FileModificationValidator` (written after `StartedAt`), `ContentExpectationValidator`
+- `FileCreationValidator`, `FileModificationValidator` (written after `StartedAt`, less `Slack`: 2 s by default for coarse file-system times, TASK-1104), `ContentExpectationValidator`
 - `StepValidationService` — runs them, `CombinedStepValidationResult`; a throwing validator is a failed check
 
 ## Rules

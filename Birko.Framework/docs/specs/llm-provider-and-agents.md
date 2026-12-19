@@ -837,8 +837,9 @@ flight was given.
 
 - **Given** an `Agent` subclass that does not override `CreateTools`
 - **When** it is constructed
-- **Then** `Tools` contains nine tools named `list_files`, `read_file`, `write_file`,
-  `edit_file`, `append_to_file`, `search_code`, `run_command`, `display_text`, `ask_user`
+- **Then** `Tools` contains eleven tools named `list_files`, `read_file`, `write_file`,
+  `edit_file`, `append_to_file`, `delete_file`, `move_file`, `search_code`, `run_command`, `display_text`, `ask_user`
+  (TASK-1101 added `delete_file` and `move_file`)
 
 #### Scenario: Only the tools someone can answer are offered (TASK-1100)
 
@@ -1403,7 +1404,9 @@ enumerate files with `SearchOption.AllDirectories` when `recursive` parses to `t
 lexicographically, and render them as a header line, the indented paths and a
 `"Total: {n} file(s)"` footer. A recursive listing SHALL not walk into a directory named in `AgentOptions.IgnoredDirectories` (default `.git`,
 `node_modules`, `bin`, `obj`; TASK-1100) unless `include_ignored` is true or the call lists that directory itself, and SHALL
-name what it did not walk; the result SHALL be capped with a note to list a subdirectory.
+name what it did not walk, a hidden one included; other hidden and system directories SHALL not be walked either, except
+with `include_ignored`, which walks every directory (TASK-1101: `.git`, hidden on Linux, stayed unwalked). The result
+SHALL be capped with a note to list a subdirectory.
 
 #### Scenario: Empty directory
 
@@ -1500,18 +1503,27 @@ missing parent directories when `create_directories` holds (otherwise returning
 
 ### Requirement: edit_file performs a single unambiguous replacement
 
-The system SHALL require `file_path` and a non-empty `old_text`, require the file to exist,
-return the full file content (truncated to 8000 characters with a
-`"... (truncated, {n} chars total)"` marker) inside an error message when `old_text` is not
-found, refuse the edit when `old_text` occurs more than once, and otherwise replace the single
-occurrence and return `"OK"`.
+The system SHALL require `file_path` and a non-empty `old_text`, require the file to exist, refuse the edit when
+`old_text` occurs more than once, and otherwise replace the single occurrence and return `"OK"`. When `old_text` is not
+found as written but is found once after its line endings are converted to the file's (`\r\n` when the file holds any,
+else `\n`), it SHALL apply the edit with `new_text` converted the same way and return `"OK"` with a note naming the
+ending (TASK-1103, the user's decision). Any other miss SHALL return `"Error: old_text not found in {path}."` with the
+file's line count and the lines that look most like `old_text` (trimmed lines lined up; else the line most like its
+first non-blank line), numbered, with three lines around them, at most 4,000 characters and within the result cap;
+when every line matches apart from surrounding whitespace it SHALL say to check the indentation, and when nothing
+resembles it SHALL say so and show no lines (TASK-1103: it returned the file's first 8,000 characters on every miss).
 
 #### Scenario: old_text not present
 
-- **Given** a file whose text does not contain `old_text`
+- **Given** a 5,000-line file whose line 4,001 resembles `old_text`
 - **When** `edit_file` executes
-- **Then** the returned string starts with `"Error: old_text not found in file."` and embeds the
-  file content in a fenced block so the model can retry with exact text
+- **Then** the returned string starts with `"Error: old_text not found"` and shows line 4,001 numbered, not the file's head
+
+#### Scenario: old_text differs only in line endings
+
+- **Given** a file with `\r\n` endings and `old_text` written with `\n`, found once
+- **When** `edit_file` executes
+- **Then** the edit is applied with `\r\n` endings and `"OK"` is returned with a note naming CRLF
 
 #### Scenario: Ambiguous old_text
 
@@ -1582,13 +1594,43 @@ result with a note giving the total number of matching lines and how to narrow t
 - **When** `File.ReadAllLines` throws
 - **Then** that file is skipped and the scan continues over the rest
 
+### Requirement: delete_file and move_file stay inside the workspace and away from .git
+
+The system SHALL offer `delete_file` (`path`, `recursive` default false) and `move_file` (`source_path`,
+`destination_path`, `overwrite` default false, `create_directories` default true) in the default set (TASK-1101, the
+user's decision: files and directories). Both SHALL refuse a path outside the workspace and the allowed external paths,
+the workspace root or an allowed path's root or any directory holding one, and any path under or named `.git`, judged
+on the path as written and on where links take it (with exact letter case off Windows, where `IsPathSafe` alone would
+pass a case-variant sibling), `.git` below every root the path is under, with
+`"Error: Access denied. …"` and nothing changed; on Windows a segment with ':' or a trailing dot or space SHALL be refused
+first. `move_file` SHALL not move a link whose existing target is outside the allowed paths (a move across file systems
+copies what a link points at). A link SHALL be judged where it sits, and
+deleting one SHALL remove only the link. `delete_file` SHALL delete a file, an empty directory, or with `recursive` a directory tree (a hidden
+entry counts as content), refuse a non-empty directory without `recursive`, refuse a tree that holds a `.git` entry
+or (on Linux, from `/proc/self/mountinfo`) a mount point, and off Linux and Windows, or with the table unreadable,
+any non-empty directory (mounts unknown there),
+and answer a missing path with an error; a recursive delete that fails part way SHALL say that some contents may
+already be deleted. `move_file` SHALL move a file or a directory, creating the destination's
+directories, refuse a missing source, replace an existing destination file only with `overwrite` and only by a file,
+and never replace an existing directory; a rename that changes only letter case SHALL skip those checks only when no
+entry has the destination's exact name. Each SHALL return `"OK"` on success.
+
+#### Scenario: A nested repository is not deleted
+
+- **Given** a directory holding a `.git` entry
+- **When** `delete_file` runs on it with `recursive = true`
+- **Then** an error naming the `.git` repository is returned and nothing is deleted
+
 ### Requirement: run_command executes a process and returns its combined output
 
-The system SHALL require a non-empty `command`, an existing `workingDirectory` and a positive
-`timeout_seconds` (default 120), and run the process through `Birko.Helpers.ProcessRunner` (TASK-534, the one
-runner): both standard streams drained concurrently from the start, the process tree killed on timeout. No shell
-runs the command (the schema says so: builtins, pipes and redirection need an explicit `cmd /c` or `sh -c`, TASK-173
-SH-L168). On exit code 0 it SHALL return stdout, a newline and stderr when both are non-empty, stderr alone when
+The system SHALL require either `command` (with optional `arguments`) or `command_line`, not both, an existing
+`workingDirectory` and a positive `timeout_seconds` (default 120), and run the process through
+`Birko.Helpers.ProcessRunner` (TASK-534, the one runner): both standard streams drained concurrently from the start,
+the process tree killed on timeout. `command` runs one program with no shell (TASK-173 SH-L168); `command_line` runs the
+whole line through the platform shell, `cmd.exe /d /s /c "{line}"` on Windows and `/bin/sh -c {line}` elsewhere, so
+pipes, redirection and builtins work (TASK-1102, the user's decision), and the request still passes through the
+`ICommandSandbox`. Both or neither SHALL return an error and run nothing, and so SHALL a `command_line` holding a line
+break on Windows, where `cmd /c` would run only its first line. On exit code 0 it SHALL return stdout, a newline and stderr when both are non-empty, stderr alone when
 stdout is empty, or stdout alone otherwise, and SHALL let the caller's cancellation propagate as
 `OperationCanceledException`. Output longer than the cap SHALL keep its start (a third) and its end, with a note of what was omitted from the middle
 (TASK-1100: a command's errors come last, and running it again to see the rest could repeat its effects).
@@ -2232,8 +2274,9 @@ The system SHALL run, in `StepValidationService.ValidateStepAsync`, every valida
 `[{validator}]`, record a validator that throws as the issue `"Validation error: {message}"` (never a pass), let
 cancellation propagate, and succeed only with no issues. Step paths SHALL resolve under the working directory unless
 rooted, with no workspace confinement. `FileCreation` SHALL require every `FilesToCreate` to exist;
-`FileModification` every `FilesToModify` to exist and, once the step has started, to have been written after
-`StartedAt`; `ContentExpectation` SHALL pass a step with no non-blank expected content, fail one that declares content
+`FileModification` every `FilesToModify` to exist and, once the step has started, to have been written no earlier
+than `StartedAt` less its `Slack` (default 2 s, FAT's write-time resolution; zero compares exactly, a negative value
+reads as zero; TASK-1104); `ContentExpectation` SHALL pass a step with no non-blank expected content, fail one that declares content
 but names no files, report an unreadable file, and require each expected string (ordinal) in at least one existing file.
 
 #### Scenario: Touching a file without doing the work

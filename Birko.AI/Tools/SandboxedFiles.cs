@@ -28,6 +28,11 @@ namespace Birko.AI.Tools
             IReadOnlyCollection<string>? ignoredDirectories = null, ICollection<string>? skipped = null)
         {
             var options = new EnumerationOptions { IgnoreInaccessible = true, RecurseSubdirectories = false };
+            // Directories are enumerated with nothing skipped, so an ignored one is named even when it is hidden (on Linux
+            // and macOS every dot-name is, so .git was skipped unnamed: TASK-1100's CI run); the hidden and system ones are
+            // then skipped as the default options skip them, except with no ignore list (include_ignored), which walks
+            // everything, as the "Not walked" note promises (TASK-1101's merge gate: .git was still skipped).
+            var directoryOptions = new EnumerationOptions { IgnoreInaccessible = true, RecurseSubdirectories = false, AttributesToSkip = 0 };
             var allowed = allowedExternalPaths?.ToList();
             string resolvedStart;
             try { resolvedStart = PathHelper.ResolveLinks(directory); }
@@ -52,7 +57,7 @@ namespace Birko.AI.Tools
                 if (!recursive)
                     continue;
 
-                foreach (var sub in Directory.EnumerateDirectories(current, "*", options))
+                foreach (var sub in Directory.EnumerateDirectories(current, "*", directoryOptions))
                 {
                     // TASK-1100: the configured directories (.git, node_modules, bin, obj) are not walked into unless asked.
                     if (ignoredDirectories != null && ignoredDirectories.Contains(Path.GetFileName(sub), StringComparer.OrdinalIgnoreCase))
@@ -60,6 +65,8 @@ namespace Birko.AI.Tools
                         skipped?.Add(Path.GetFileName(sub));
                         continue;
                     }
+                    if (ignoredDirectories != null && IsHiddenOrSystem(sub))
+                        continue;
                     string subResolved;
                     if (IsLink(sub))
                     {
@@ -104,6 +111,13 @@ namespace Birko.AI.Tools
                 }
                 return false;
             }
+        }
+
+        // What EnumerationOptions skips by default; an entry whose attributes cannot be read is skipped as well.
+        private static bool IsHiddenOrSystem(string path)
+        {
+            try { return (File.GetAttributes(path) & (FileAttributes.Hidden | FileAttributes.System)) != 0; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
         }
 
         private static bool IsLink(string path)

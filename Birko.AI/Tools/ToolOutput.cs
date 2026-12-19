@@ -42,7 +42,7 @@ namespace Birko.AI.Tools
             return text[..head]
                 + string.Create(CultureInfo.InvariantCulture,
                     $"\n\n[Output cut: {text.Length - room:N0} of {text.Length:N0} characters omitted from the middle; the start and the ")
-                + "end are shown. Redirect the output to a file and read it in pages to see all of it.]\n\n"
+                + "end are shown. Redirect the output to a file (run_command's command_line) and read it in pages to see all of it.]\n\n"
                 + text[^tail..];
         }
     }

@@ -193,7 +193,8 @@ namespace Birko.AI.Tests
             var listed = await tool.ExecuteAsync(_workspace, new() { ["recursive"] = "true" });
             listed.Should().Contain("a.cs").And.NotContain("index.js").And.NotContain("HEAD").And.Contain("Not walked: .git, node_modules");
 
-            (await tool.ExecuteAsync(_workspace, new() { ["recursive"] = "true", ["include_ignored"] = "true" })).Should().Contain("index.js");
+            (await tool.ExecuteAsync(_workspace, new() { ["recursive"] = "true", ["include_ignored"] = "true" })).Should().Contain("index.js")
+                .And.Contain("HEAD", "include_ignored walks .git too, though it is hidden on Linux (TASK-1101's merge gate)");
             (await tool.ExecuteAsync(_workspace, new() { ["directory"] = "node_modules", ["recursive"] = "true" })).Should().Contain("index.js",
                 "a directory listed directly is walked");
         }

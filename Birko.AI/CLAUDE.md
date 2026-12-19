@@ -57,13 +57,14 @@ Core AI agent framework with LLM provider base class, agent run loop, factories,
 **Note:** `LlmProviderFactory` is located in the `Birko.AI.Contracts` project (namespace `Birko.AI.Contracts`) since it only depends on contracts/interfaces.
 
 ### The default tool set (TASK-1100)
-Every `Agent` that does not override `CreateTools()` holds nine tools: `list_files`, `read_file`, `write_file`,
-`edit_file`, `append_to_file`, `search_code`, `run_command`, `display_text`, `ask_user` (all 21 agent types
+Every `Agent` that does not override `CreateTools()` holds eleven tools: `list_files`, `read_file`, `write_file`,
+`edit_file`, `append_to_file`, `delete_file`, `move_file` (TASK-1101), `search_code`, `run_command`, `display_text`,
+`ask_user` (all 21 agent types
 Birko.AI.Agents registers). **Offered per model call** (`Agent.OfferedTools`, the user's decision): `ask_user` only when
 someone can answer — a prompt callback on an interactive agent (set before or after construction), or a
 `DefaultPromptResponse` on a non-interactive one — and `display_text` only when a person is attached. So a headless agent
 (DraCode's server Kobolds: `Interactive` default, no prompt callback; Symbio: `Interactive = false`) is not offered
-either, and DraCode's CLI keeps both. `Tools` always holds all nine.
+either, and DraCode's CLI keeps both. `Tools` always holds all eleven.
 
 **Result cap:** `AgentOptions.MaxToolResultCharacters` (default 30,000; 0 unlimited) — the agent cuts any longer result,
 a custom tool's included, with a note; the built-in tools cut first with a specific one (`ToolOutput`). **Skip list:**
@@ -86,7 +87,18 @@ a custom tool's included, with a note; the built-in tools cut first with a speci
   start and the end
 
 ### Tools/EditFileTool.cs
-- `EditFileTool` — Edit file with string replacement
+- `EditFileTool` — Edit file with string replacement. An `old_text` that differs only in line endings is applied in the
+  file's own ending; any other miss answers with the closest lines, numbered, within the cap (TASK-1103: it answered
+  with the file's first 8,000 characters)
+
+### Tools/DeleteFileTool.cs, Tools/MoveFileTool.cs (TASK-1101)
+- `DeleteFileTool` (`delete_file`) — a file, an empty directory, or with `recursive=true` a tree
+- `MoveFileTool` (`move_file`) — a file or a directory; an existing file at the destination only with `overwrite=true`,
+  an existing directory never
+- Both (`WorkspacePath.RefuseDestructive`): workspace or allowed paths only, never a root or a directory holding one,
+  never under `.git`, judged as written and through links; a tree holding a `.git` or (Linux) a mount point is not
+  deleted, nor a non-empty directory where mounts cannot be listed (macOS); a link is deleted or moved as itself;
+  letter case is exact off Windows
 
 ### Tools/AppendToFileTool.cs
 - `AppendToFileTool` — Append content to a file
@@ -110,6 +122,8 @@ a custom tool's included, with a note; the built-in tools cut first with a speci
 
 ### Tools/RunCommandTool.cs
 - `RunCommandTool` — Execute shell commands, on `Birko.Helpers.ProcessRunner` (TASK-534): timeout kills the tree, the caller's cancellation propagates
+- `command` + `arguments` runs one program with no shell; `command_line` (TASK-1102) runs a whole line through
+  `/bin/sh -c` or `cmd /d /s /c` (one line on Windows), still prepared by the `ICommandSandbox`; both together is an error
 - **Command sandbox (TASK-1076, for DraCode's TASK-245):** `ICommandSandbox.Prepare(ProcessRunRequest)` turns the request
   into the one that runs. `RunCommandTool(sandbox)` / `.Sandbox`; `Agent.CommandSandbox` reaches every `RunCommandTool`
   the agent holds, also after `RebuildTools()` (on the agent, not `AgentOptions`: Contracts is zero-dependency, the user's

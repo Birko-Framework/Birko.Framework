@@ -21,10 +21,21 @@ namespace Birko.AI.Orchestration.Validation
 
     /// <summary>
     /// Every file in <see cref="ImplementationStep.FilesToModify"/> exists and, once the step has started, was
-    /// written after <see cref="ImplementationStep.StartedAt"/>.
+    /// written after <see cref="ImplementationStep.StartedAt"/>, less <see cref="Slack"/>.
     /// </summary>
     public class FileModificationValidator : IStepValidator
     {
+        /// <summary>The default <see cref="Slack"/>: FAT keeps write times in 2-second steps.</summary>
+        public static readonly TimeSpan DefaultSlack = TimeSpan.FromSeconds(2);
+
+        /// <summary>
+        /// How much earlier than the step's start a file's write time may read and still count as written in the step
+        /// (TASK-1104, the user's decision: 2 s, settable). A file system with coarse timestamps (FAT, some network shares)
+        /// rounds a write made just after the start down to before it. <see cref="TimeSpan.Zero"/> compares exactly; a
+        /// negative value is read as zero.
+        /// </summary>
+        public TimeSpan Slack { get; init; } = DefaultSlack;
+
         public string Name => "FileModification";
 
         public Task<StepValidationResult> ValidateAsync(ImplementationStep step, string workingDirectory, CancellationToken cancellationToken = default)
@@ -35,10 +46,17 @@ namespace Birko.AI.Orchestration.Validation
                 var path = StepFiles.FullPath(workingDirectory, file);
                 if (!File.Exists(path))
                     issues.Add($"Expected file not found: {file}");
-                else if (step.StartedAt.HasValue && File.GetLastWriteTimeUtc(path) < step.StartedAt.Value)
+                else if (step.StartedAt.HasValue && File.GetLastWriteTimeUtc(path) < Earliest(step.StartedAt.Value))
                     issues.Add($"File not modified since step started: {file}");
             }
             return Task.FromResult(StepValidationResult.From(Name, issues));
+        }
+
+        // The earliest write time that still counts as written in the step; never below DateTime.MinValue.
+        private DateTime Earliest(DateTime startedAt)
+        {
+            var slack = Slack > TimeSpan.Zero ? Slack : TimeSpan.Zero;
+            return startedAt.Ticks > slack.Ticks ? startedAt - slack : DateTime.MinValue;
         }
     }
 

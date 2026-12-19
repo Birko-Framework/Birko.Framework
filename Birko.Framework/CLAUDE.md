@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Agents can delete and move files and run a shell line; edit_file misses stay short (2026-12-19)
+[[TASK-1101]]..[[TASK-1104]], TASK-1100's follow-ups (the user's decisions). `delete_file` / `move_file` (files and
+directories; never a root or `.git`) join the default set; `run_command`'s `command_line` runs through the shell. An
+`edit_file` miss shows the closest lines; an LF/CRLF-only difference is applied. `FileModificationValidator.Slack` (2 s).
 ### An agent is offered only the tools someone can answer; tool results are capped (2026-12-18)
 [[TASK-1100]], for DraCode (the user's decisions). `ask_user` / `display_text` are offered per call only when a person can
 answer (`Agent.OfferedTools`). Results cap at `MaxToolResultCharacters` (30,000) with a note; `read_file` pages;

@@ -3,7 +3,7 @@ id: TASK-1104
 parent: STORY-060
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: todo
+status: done
 priority: P4
 assignee: ai
 created: 2026-12-18
@@ -25,9 +25,18 @@ feature, not a defect). `FileModificationValidator` compares a file's last-write
 
 ## Acceptance criteria
 
-- [ ] A small slack (or the file system's resolution) in the comparison, measured on the coarse case
-- [ ] A test with a timestamp just before the step's start
+- [x] A small slack (or the file system's resolution) in the comparison, measured on the coarse case
+- [x] A test with a timestamp just before the step's start
 
 ## Human test plan
 
 N/A — fully covered by automated tests.
+
+## Outcome (2026-12-19)
+
+The user's decision: 2 s, settable. `FileModificationValidator.Slack` (default `DefaultSlack`, 2 s, FAT's write-time
+resolution): a file written no earlier than `StartedAt - Slack` counts as modified; zero compares exactly, a negative
+value reads as zero, and the subtraction never goes below `DateTime.MinValue`. Not measured on a real FAT volume: the
+test sets the write time FAT would round to (1.5 s before the start) and one past the slack (2.5 s).
+
+Tests: 2 facts in `StepValidatorTests`. New API, so no failing-before split.
