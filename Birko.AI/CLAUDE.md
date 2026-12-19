@@ -101,7 +101,7 @@ context-window rejection is `LlmFailureKind.ContextWindowExceeded`, never retrie
 - Both (`WorkspacePath.RefuseDestructive`): workspace or allowed paths only, never a root or a directory holding one,
   never under `.git`, judged as written and through links; a tree holding a `.git` or (Linux) a mount point is not
   deleted, nor a non-empty directory where mounts cannot be listed (macOS); a link is deleted or moved as itself;
-  letter case is exact off Windows
+  letter case decided by the disk (the shared `PathHelper` rule, TASK-1106)
 
 ### Tools/AppendToFileTool.cs
 - `AppendToFileTool` — Append content to a file

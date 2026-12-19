@@ -323,6 +323,7 @@ namespace Birko.AI.Tests
             }
             else
             {
+                // Refused by the shared check (TASK-1106): the workspace's path in other case stays absolute (its review).
                 reply.Should().Contain("Access denied");
                 File.Exists(At("a.txt")).Should().BeTrue();
             }

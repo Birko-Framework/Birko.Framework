@@ -106,7 +106,9 @@ namespace Birko.AI.Tools
             {
                 for (var link = this; link != null; link = link._parent)
                 {
-                    if (PathHelper.IsUnderDirectory(link._resolved, directory))
+                    // Letter case decided by the disk (TASK-1106): a link to a folder spelled in other case is a cycle on a
+                    // case-insensitive volume, and another folder on a case-sensitive one.
+                    if (PathHelper.IsUnderDirectory(link._resolved, directory, whenUnsure: true))
                         return true;
                 }
                 return false;

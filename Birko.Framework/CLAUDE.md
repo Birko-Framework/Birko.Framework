@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A path check asks the disk whether two spellings are the same folder (2026-12-19)
+[[TASK-1106]] (the user's decision, on measurement). `PathHelper.IsUnderDirectory` / `IsPathSafe` ignored case
+everywhere, so on Linux a sibling `/home/u/WS` passed as inside `/home/u/ws` (every AI file tool, `PathValidator`). Now
+a case-only difference counts when `IsSameEntry` finds one entry on disk: right on NTFS, case-sensitive folders, ext4.
 ### An agent's conversation can have a size budget; a too-long request has its own failure kind (2026-12-19)
 [[TASK-1105]], from DraCode (the user's decisions). `AgentOptions.MaxConversationCharacters` (default 0, off, as Symbio
 and DraCode asked): each call sends a `ConversationWindow` copy, the first message, a note carrying left-out user text,

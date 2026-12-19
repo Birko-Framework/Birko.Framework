@@ -1368,7 +1368,9 @@ The system SHALL check every file path against `PathHelper.IsPathSafe(fullPath,
 workingDirectory, Options?.AllowedExternalPaths)` before touching the filesystem in
 `read_file`, `write_file`, `edit_file`, `append_to_file`, `list_files` and `search_code` (TASK-160, SH-M167: it used the
 two-argument overload and ignored `AllowedExternalPaths`), and SHALL return an `"Error: Access denied. …"` string when
-the check fails.
+the check fails. A path differing from the workspace only in letter case SHALL be inside only when the disk says the
+spellings are the same entry (`PathHelper.IsSameEntry`; TASK-1106: on Linux a sibling `/home/u/WS` beside the workspace
+`/home/u/ws` passed as inside).
 
 #### Scenario: Traversal outside the workspace is denied
 
@@ -1622,8 +1624,7 @@ The system SHALL offer `delete_file` (`path`, `recursive` default false) and `mo
 `destination_path`, `overwrite` default false, `create_directories` default true) in the default set (TASK-1101, the
 user's decision: files and directories). Both SHALL refuse a path outside the workspace and the allowed external paths,
 the workspace root or an allowed path's root or any directory holding one, and any path under or named `.git`, judged
-on the path as written and on where links take it (with exact letter case off Windows, where `IsPathSafe` alone would
-pass a case-variant sibling), `.git` below every root the path is under, with
+on the path as written and on where links take it, `.git` below every root the path is under, with
 `"Error: Access denied. …"` and nothing changed; on Windows a segment with ':' or a trailing dot or space SHALL be refused
 first. `move_file` SHALL not move a link whose existing target is outside the allowed paths (a move across file systems
 copies what a link points at). A link SHALL be judged where it sits, and

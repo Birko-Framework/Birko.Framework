@@ -94,27 +94,27 @@ namespace Birko.AI.Tools
             }
         }
 
-        // Where the link finally leads is inside, letter case included where it matters (TASK-1101's seventh review).
+        // Where the link finally leads is inside: IsPathSafe follows it, and compares letter case as the file system does
+        // (TASK-1106).
         private static bool LinkTargetIsInside(string link, string root, IEnumerable<string>? allowed)
-        {
-            if (!Birko.Helpers.PathHelper.IsPathSafe(link, root, allowed)) return false;
-            try { return WorkspacePath.IsUnderARootExactly(Birko.Helpers.PathHelper.ResolveLinks(link), WorkspacePath.Roots(root, allowed)); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
-        }
+            => Birko.Helpers.PathHelper.IsPathSafe(link, root, allowed);
 
         private static bool MovedLinkTargetIsInside(string link, string destination, string root, IEnumerable<string>? allowed)
         {
             var target = new FileInfo(link).LinkTarget;
             if (target is null) return true;
             var destinationDirectory = Path.GetDirectoryName(destination) ?? root;
+            var combined = Path.IsPathRooted(target) ? target : Path.Combine(destinationDirectory, target);
             string leadsTo;
-            try { leadsTo = Path.GetFullPath(Path.IsPathRooted(target) ? target : Path.Combine(destinationDirectory, target)); }
+            try { leadsTo = Path.GetFullPath(combined); }
             catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException) { return false; }
-            if (!Birko.Helpers.PathHelper.IsPathSafe(leadsTo, root, allowed)) return false;
+            // Its target text must land under a root as written (TASK-1106's review: only where it resolved was checked, so
+            // a target through an outside link passed), and where it resolves must be inside too. Off Windows the resolution
+            // gets the text uncollapsed, because Linux follows a link before '..' ('inner/../../x' with inner a link leads
+            // elsewhere than its text says; TASK-1101's code collapsed it first).
             var roots = WorkspacePath.Roots(root, allowed);
-            if (!WorkspacePath.IsUnderARootExactly(leadsTo, roots)) return false;
-            try { return WorkspacePath.IsUnderARootExactly(Birko.Helpers.PathHelper.ResolveLinks(leadsTo), roots); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+            if (!roots.Any(r => Birko.Helpers.PathHelper.IsUnderDirectory(leadsTo, r))) return false;
+            return Birko.Helpers.PathHelper.IsPathSafe(OperatingSystem.IsWindows() ? leadsTo : combined, root, allowed);
         }
 
         // A link whose final target is gone has nothing to copy.

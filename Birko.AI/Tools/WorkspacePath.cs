@@ -27,13 +27,22 @@ namespace Birko.AI.Tools
 
             var relative = Path.GetFullPath(Path.Combine(root, path[1..]));
             var absolute = Path.GetFullPath(path);
-            if (PathHelper.IsUnderDirectory(absolute, root)
-                || allowedExternalPaths?.Any(a => !string.IsNullOrWhiteSpace(a) && PathHelper.IsUnderDirectory(absolute, Path.GetFullPath(a))) == true)
+            bool UnderARoot(Func<string, string, bool> isUnder)
+                => isUnder(absolute, root)
+                   || allowedExternalPaths?.Any(a => !string.IsNullOrWhiteSpace(a) && isUnder(absolute, Path.GetFullPath(a))) == true;
+            if (UnderARoot((p, d) => PathHelper.IsUnderDirectory(p, d)))
                 return (root, absolute);
 
             var first = path[1..].Split('/', '\\').FirstOrDefault(s => s.Length > 0);
             if (first is null || Path.Exists(Path.Combine(root, first)))
                 return (root, relative);
+            // Matched only ignoring letter case, and its first segment is not in the workspace: the workspace's own path
+            // spelled in other case, kept absolute so IsPathSafe refuses it off Windows. Read as workspace-relative it became
+            // a nested 'ws/Home/u/ws/...' tree that write_file created and reported as written (TASK-1106's review). It
+            // comes after the first-segment rule, so '/App/x' with an 'App' folder in a workspace '/app' stays the folder's
+            // (its third review).
+            if (UnderARoot(IsUnderIgnoringCase))
+                return (root, absolute);
             var fileSystemRoot = Path.GetPathRoot(absolute);
             if (!string.IsNullOrEmpty(fileSystemRoot) && Path.Exists(Path.Combine(fileSystemRoot, first)))
                 return (root, absolute);
@@ -96,21 +105,23 @@ namespace Birko.AI.Tools
                 return "Error: Access denied. The path could not be resolved.";
             }
 
-            // IsPathSafe compares ignoring case, which on a case-sensitive file system lets '/home/u/WS' pass as inside
-            // '/home/u/ws' (TASK-1101's sixth review; the shared helper's own fix is TASK-1106). A destructive tool also
-            // needs every candidate, the resolved one included, under a root with its case exact, wherever the file system
-            // may be case-sensitive (not Windows; seventh review: any one candidate passing let a link through).
-            if (!candidates.All(c => IsUnderARootExactly(c, roots)))
-                return "Error: Access denied. Path must be in workspace or an allowed external path (letter case included).";
+            // Letter case: IsPathSafe compares it exactly off Windows (TASK-1106), so a case-variant sibling is refused above.
+            // The path as written must also sit under a root, before any link is followed (a path through an outside link
+            // into the workspace is not addressed from inside it; TASK-1106's review, a rule the removed exact-case check
+            // carried too).
+            if (!roots.Any(r => PathHelper.IsUnderDirectory(fullPath, r)))
+                return "Error: Access denied. Path must be in workspace or an allowed external path.";
 
+            // Letter case in the guards below is decided by the disk, as everywhere (PathHelper.IsUnderDirectory, TASK-1106):
+            // '/p/WS' is the root '/p/ws' on a case-insensitive volume and a different directory on a case-sensitive one.
             foreach (var candidate in candidates)
             {
-                if (roots.Any(r => PathHelper.IsUnderDirectory(r, candidate)))
+                if (roots.Any(r => PathHelper.IsUnderDirectory(r, candidate, whenUnsure: true)))
                     return "Error: Access denied. The workspace root, an allowed path's root, or a directory holding one cannot be deleted or moved.";
                 // Read from every root the path is under, so a .git above an allowed path that sits inside it is seen too
                 // (TASK-1101's fifth review: only the longest root was read).
-                var containing = roots.Where(r => PathHelper.IsUnderDirectory(candidate, r)).ToList();
-                var relatives = containing.Count > 0 ? containing.Select(r => Path.GetRelativePath(r, candidate)) : [candidate];
+                var containing = roots.Where(r => PathHelper.IsUnderDirectory(candidate, r, whenUnsure: true)).ToList();
+                var relatives = containing.Count > 0 ? containing.Select(r => candidate[System.Math.Min(candidate.Length, Path.TrimEndingDirectorySeparator(r).Length)..]) : [candidate];
                 if (relatives.Any(rel => rel.Split('/', '\\').Any(s => SegmentName(s).Equals(".git", StringComparison.OrdinalIgnoreCase))))
                     return "Error: Access denied. Files under .git cannot be deleted or moved by a tool; use git.";
             }
@@ -152,7 +163,7 @@ namespace Birko.AI.Tools
                 var fields = line.Split(' ');
                 if (fields.Length < 5) continue;
                 var mountPoint = UnescapeOctal(fields[4]);
-                if (PathHelper.IsUnderDirectory(mountPoint, directory) || PathHelper.IsUnderDirectory(mountPoint, resolved))
+                if (PathHelper.IsUnderDirectory(mountPoint, directory, whenUnsure: true) || PathHelper.IsUnderDirectory(mountPoint, resolved, whenUnsure: true))
                     found.Add(mountPoint);
             }
             return found;
@@ -185,17 +196,6 @@ namespace Birko.AI.Tools
                 && (s.Contains(':') || s.EndsWith('.') || s.EndsWith(' ')));
         }
 
-        /// <summary>
-        /// Whether <paramref name="path"/> is under one of <paramref name="roots"/> with its letter case exact, except on
-        /// Windows, where case is ignored as every other file tool ignores it (the user's decision, TASK-1101's tenth
-        /// review: exact case there refused workspace files behind a junction spelled 'C:' against a root 'c:'). A
-        /// case-sensitive Windows folder (fsutil setCaseSensitiveInfo, WSL) is therefore a known gap, left with the shared
-        /// check's fix, TASK-1106. The case-blind <see cref="PathHelper.IsPathSafe(string, string, IEnumerable{string}?)"/>
-        /// passes first; this narrows it.
-        /// </summary>
-        internal static bool IsUnderARootExactly(string path, IEnumerable<string> roots)
-            => OperatingSystem.IsWindows() || roots.Any(r => IsUnderExactly(path, r));
-
         /// <summary>The workspace root and every allowed path, as written and resolved, as <see cref="RefuseDestructive"/> compares them.</summary>
         internal static List<string> Roots(string root, IEnumerable<string>? allowedExternalPaths)
         {
@@ -216,13 +216,20 @@ namespace Birko.AI.Tools
             return roots;
         }
 
-        private static bool IsUnderExactly(string path, string directory)
+        /// <summary>
+        /// Text containment with letter case ignored, no disk involved: only for <see cref="Resolve"/>, to keep a path that
+        /// spells the workspace (or an allowed path) in other case absolute, so <see cref="PathHelper.IsPathSafe(string, string, IEnumerable{string}?)"/>
+        /// decides it on the disk (TASK-1106). Every guard asks <see cref="PathHelper.IsUnderDirectory"/>.
+        /// </summary>
+        internal static bool IsUnderIgnoringCase(string path, string directory)
         {
             var dir = Path.TrimEndingDirectorySeparator(directory);
             var full = Path.TrimEndingDirectorySeparator(path);
-            var separator = Path.DirectorySeparatorChar;
-            return string.Equals(full, dir, StringComparison.Ordinal)
-                || full.StartsWith(dir.EndsWith(separator) ? dir : dir + separator, StringComparison.Ordinal);
+            if (string.Equals(full, dir, StringComparison.OrdinalIgnoreCase)) return true;
+            // A root ('/', 'C:\\') keeps its separator when trimmed.
+            var prefix = dir.EndsWith(Path.DirectorySeparatorChar) || dir.EndsWith(Path.AltDirectorySeparatorChar) ? dir : dir + Path.DirectorySeparatorChar;
+            return full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                || (prefix == dir + Path.DirectorySeparatorChar && full.StartsWith(dir + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
         }
 
         internal static bool IsLink(string path)
