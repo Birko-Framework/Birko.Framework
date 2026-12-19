@@ -43,9 +43,9 @@ consumer on RavenDB relies on to not lose a write. No hypothesis is adopted yet 
 ## Acceptance criteria
 
 - [ ] Reproduced, on a Linux runner or a Linux container against a Linux RavenDB, with the run count recorded. **Not met for the increments** (1 of 220 in CI, 0 locally and in 300 probe runs); met for the grant claim (deterministic offline, 2026-12-12).
-- [x ] The cause named and measured; or the hypotheses tried and falsified recorded here.
-- [x ] If a defect: fixed with a regression test that fails without the fix; if the fixture: the job made deterministic. (the grant claim was the fixture: a barrier, 1d0f1ebc)
-- [x ] The RavenDB job is green on GitHub across several runs, linked here.
+- [x] The cause named and measured; or the hypotheses tried and falsified recorded here.
+- [x] If a defect: fixed with a regression test that fails without the fix; if the fixture: the job made deterministic. (the grant claim was the fixture: a barrier, 1d0f1ebc)
+- [x] The RavenDB job is green on GitHub across several runs, linked here.
 
 ## Human test plan
 
