@@ -3,7 +3,7 @@ id: TASK-1075
 parent: null
 feature: null
 # status: todo | in-progress | verify | done | cancelled
-status: in-progress
+status: done
 priority: P2
 assignee: agent
 created: 2026-12-08
@@ -42,10 +42,10 @@ consumer on RavenDB relies on to not lose a write. No hypothesis is adopted yet 
 
 ## Acceptance criteria
 
-- [ ] Reproduced, on a Linux runner or a Linux container against a Linux RavenDB, with the run count recorded.
-- [ ] The cause named and measured; or the hypotheses tried and falsified recorded here.
-- [ ] If a defect: fixed with a regression test that fails without the fix; if the fixture: the job made deterministic.
-- [ ] The RavenDB job is green on GitHub across several runs, linked here.
+- [ ] Reproduced, on a Linux runner or a Linux container against a Linux RavenDB, with the run count recorded. **Not met for the increments** (1 of 220 in CI, 0 locally and in 300 probe runs); met for the grant claim (deterministic offline, 2026-12-12).
+- [x ] The cause named and measured; or the hypotheses tried and falsified recorded here.
+- [x ] If a defect: fixed with a regression test that fails without the fix; if the fixture: the job made deterministic. (the grant claim was the fixture: a barrier, 1d0f1ebc)
+- [x ] The RavenDB job is green on GitHub across several runs, linked here.
 
 ## Human test plan
 
@@ -192,3 +192,24 @@ increments on the runner). The grant claim stays in the measurement step, which 
 All three: increments 0 of 10, grant claim **0 of 10** (it failed 8 of 80 before the barrier fix), probe 0 of 1600 reads
 missed and 0 of 20 runs losing an increment. The grant claim is fixed on the runner as well. Totals for the lost
 increments: 1 of 110 repetitions, plus 0 of 60 probe runs, since measurement began; still unreproduced.
+
+## Twelfth to twenty-second measurements (2026-12-14 to 2026-12-19)
+
+Eleven live-tests runs, all green: nightly 49337375061, 49646142680, 49802621864, 50005184905, 50249134577,
+50458773242; push 49488493547, 49513400853, 50270119978, 50322214827, 50460500430. Each: increments 0 of 10, grant
+claim 0 of 10, probe 0 of 1600 reads missed and 0 of 20 runs losing an increment.
+
+Totals since measuring began: lost increments **1 of 220** repetitions and 0 of 300 probe runs (24,000 filtered reads, none missed); grant claim 0 of 140
+since the barrier fix (8 of 80 before it).
+
+## Outcome (2026-12-19, the user's decision: close, keep watching)
+
+- **Grant claim: fixed.** It was the test's timing, not a double claim: the second sign-in could list after the first
+  had redeemed and correctly find nothing. Both listings now meet at a barrier (1d0f1ebc); reproduced offline before the
+  fix, 0 of 140 in CI after it.
+- **Lost increments: not reproduced, cause unknown** (rule 54: no hypothesis adopted). One run of 220 lost 6 of 80
+  parallel increments (2026-12-12). The falsified hypotheses are recorded above; the read-side one (a filtered read
+  that finds nothing) was never seen, 0 of 24,000 probe reads on the runner.
+- **Still watching:** the measurement and probe steps stay in `live-tests.yml` with the server log on failure, so a
+  future loss arrives with its assertion message, the probe's read-miss count and RavenDB's log. File a new task then,
+  linking this one.
