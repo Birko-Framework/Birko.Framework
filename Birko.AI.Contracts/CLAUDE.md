@@ -22,7 +22,9 @@ Zero-dependency shared project with LLM provider interface, message models, tool
 - `MessageText.From(object? content)` — canonical text extractor backing `Message.GetText()`: returns a string directly, concatenates the `Text` of `type == "text"` blocks for a block list (or single block), and yields `string.Empty` for null/unrecognized content.
 
 ### Models/ContentBlock.cs
-- `ContentBlock` — Typed content block (text, tool use, tool result)
+- `ContentBlock` — Typed content block (text, tool use, tool result). `ContentBlock.ToolUse(id, name, arguments)` (text
+  or the JSON value) is how every provider builds a call (TASK-1107): arguments that are not a JSON object mark it
+  (`InputError`, `RawInput`, both `[JsonIgnore]`, an empty `Input`) instead of failing the reply
 
 ### Models/TokenUsage.cs
 - `TokenUsage` — Input/output token counts

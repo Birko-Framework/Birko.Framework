@@ -95,13 +95,7 @@ namespace Birko.AI.Providers
                 foreach (var toolCall in toolCalls.EnumerateArray())
                 {
                     var function = toolCall.GetProperty("function");
-                    llmResponse.Content.Add(new ContentBlock
-                    {
-                        Type = "tool_use",
-                        Id = Guid.NewGuid().ToString(),
-                        Name = function.GetProperty("name").GetString(),
-                        Input = ReadArguments(function)
-                    });
+                    llmResponse.Content.Add(ContentBlock.ToolUse(Guid.NewGuid().ToString(), function.GetProperty("name").GetString(), Arguments(function)));
                 }
             }
             else
@@ -117,23 +111,13 @@ namespace Birko.AI.Providers
         }
 
         /// <summary>
-        /// A tool call's <c>arguments</c>: <c>/api/chat</c> sends a JSON object, an OpenAI-style string is also read
-        /// (TASK-716: only a string was read, so every native tool call failed, measured).
+        /// A tool call's <c>arguments</c> as the reply carried them: <c>/api/chat</c> sends a JSON object, an OpenAI-style
+        /// string is also read (TASK-716: only a string was read, so every native tool call failed, measured). They go to
+        /// <see cref="ContentBlock.ToolUse(string?, string?, JsonElement?)"/>, so any other kind, or a string that does not
+        /// parse or is not valid text, marks the call (TASK-1107 and its review: it failed the reply or ran the tool empty).
         /// </summary>
-        private static Dictionary<string, object> ReadArguments(JsonElement function)
-        {
-            if (!function.TryGetProperty("arguments", out var arguments))
-                return new Dictionary<string, object>();
-            var json = arguments.ValueKind switch
-            {
-                JsonValueKind.Object => arguments.GetRawText(),
-                JsonValueKind.String => arguments.GetString(),
-                _ => null,
-            };
-            return string.IsNullOrEmpty(json)
-                ? new Dictionary<string, object>()
-                : JsonSerializer.Deserialize<Dictionary<string, object>>(json) ?? new Dictionary<string, object>();
-        }
+        private static JsonElement? Arguments(JsonElement function)
+            => function.TryGetProperty("arguments", out var arguments) ? arguments : null;
 
         protected override async Task<LlmStreamingResponse> SendMessageStreamingCoreAsync(List<Message> messages, List<Tool> tools, string systemPrompt, CancellationToken cancellationToken)
         {
@@ -289,13 +273,8 @@ namespace Birko.AI.Providers
                         {
                             if (toolCall.TryGetProperty("function", out var function))
                             {
-                                toolCalls.Add(new ContentBlock
-                                {
-                                    Type = "tool_use",
-                                    Id = Guid.NewGuid().ToString(),
-                                    Name = function.TryGetProperty("name", out var name) ? name.GetString() : null,
-                                    Input = ReadArguments(function)
-                                });
+                                toolCalls.Add(ContentBlock.ToolUse(Guid.NewGuid().ToString(),
+                                    function.TryGetProperty("name", out var name) ? name.GetString() : null, Arguments(function)));
                             }
                         }
                     }

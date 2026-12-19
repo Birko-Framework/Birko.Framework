@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A tool call with broken JSON arguments is answered, not run or fatal (2026-12-19)
+[[TASK-1107]], from DraCode. Every provider builds calls through `ContentBlock.ToolUse`: arguments that are not a JSON
+object mark the call (`InputError`, `RawInput`) instead of failing the reply or running the tool empty or with `_raw`.
+The agent answers it with an error asking for the call again and runs the reply's other calls; hooks see `InputError`.
 ### A path check asks the disk whether two spellings are the same folder (2026-12-19)
 [[TASK-1106]] (the user's decision, on measurement). `PathHelper.IsUnderDirectory` / `IsPathSafe` ignored case
 everywhere, so on Linux a sibling `/home/u/WS` passed as inside `/home/u/ws` (every AI file tool, `PathValidator`). Now
@@ -382,14 +386,6 @@ command in `bwrap` on Linux (binds, no network, fresh `/tmp`); `IsAvailable()` s
 `UpdateAllAsync(Action<T>, ct)` join the PropertyUpdate form, as on the portable bases. A code-block update's refusal
 now names `UpdateAll(updateAction)` (it named the PropertyUpdate door); the default and validating wrappers, which have
 no all-rows method, no longer name one.
-### LoadFrom's source is nullable, as it always behaved (2026-12-08)
-[[TASK-326]], the user's decision (EPIC-014). `AbstractModel.LoadFrom(IGuidEntity? data)` (and `AbstractLogModel`'s and
-`MongoDBLogModel`'s overloads) ignored null but declared it not allowed. No runtime change; an override still written
-`LoadFrom(IGuidEntity data)` gets CS8765 until it adds `?` (DraCode 13, told; FisData.Stock.Core 2).
-### SqlUnitOfWork moved to Birko.Data.SQL.UnitOfWork — breaking (2026-12-07)
-[[TASK-327]], the user's decision (EPIC-014). `SqlUnitOfWork` sat in the global namespace; it now lives beside its
-siblings, so code naming it needs `using Birko.Data.SQL.UnitOfWork;` (Symbio: one alias line, told). Also
-`SqlTransactionContext` refuses a null connection or transaction with `ArgumentNullException`.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

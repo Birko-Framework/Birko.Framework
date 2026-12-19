@@ -450,22 +450,12 @@ namespace Birko.AI.Providers
                         if (currentToolUseBlock != null)
                         {
                             // Parse accumulated tool input
-                            var inputJson = toolInputBuilder.ToString();
-                            if (!string.IsNullOrEmpty(inputJson))
-                            {
-                                try
-                                {
-                                    // Preserve nested structure by deserializing the whole object
-                                    // rather than per-property ToString() (CR-L011).
-                                    currentToolUseBlock.Input = JsonSerializer.Deserialize<Dictionary<string, object>>(inputJson)
-                                        ?? new Dictionary<string, object>();
-                                }
-                                catch
-                                {
-                                    // If parsing fails, store raw JSON
-                                    currentToolUseBlock.Input = new Dictionary<string, object> { ["_raw"] = inputJson };
-                                }
-                            }
+                            // The whole object deserialized, keeping nested structure (CR-L011). TASK-1107: unparsable input
+                            // marks the call; it reached the tool as one '_raw' argument.
+                            var parsed = ContentBlock.ToolUse(currentToolUseBlock.Id, currentToolUseBlock.Name, toolInputBuilder.ToString());
+                            currentToolUseBlock.Input = parsed.Input;
+                            currentToolUseBlock.InputError = parsed.InputError;
+                            currentToolUseBlock.RawInput = parsed.RawInput;
                             contentBlocks.Add(currentToolUseBlock);
                             currentToolUseBlock = null;
                             toolInputBuilder.Clear();

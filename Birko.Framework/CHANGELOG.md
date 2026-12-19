@@ -4,6 +4,22 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-08 — LoadFrom's source is nullable, as it always behaved
+
+[[TASK-326]], the user's decision (EPIC-014). `AbstractModel.LoadFrom(IGuidEntity? data)` (and `AbstractLogModel`'s and
+`MongoDBLogModel`'s overloads) ignored null but declared it not allowed. No runtime change; an override still written
+`LoadFrom(IGuidEntity data)` gets CS8765 until it adds `?` (DraCode 13, told; FisData.Stock.Core 2).
+
+---
+
+## 2026-12-07 — SqlUnitOfWork moved to Birko.Data.SQL.UnitOfWork — breaking
+
+[[TASK-327]], the user's decision (EPIC-014). `SqlUnitOfWork` sat in the global namespace; it now lives beside its
+siblings, so code naming it needs `using Birko.Data.SQL.UnitOfWork;` (Symbio: one alias line, told). Also
+`SqlTransactionContext` refuses a null connection or transaction with `ArgumentNullException`.
+
+---
+
 ## 2026-12-07 — A migration can no longer declare a column default, which nothing emitted — breaking
 
 [[TASK-298]], the user's decision (EPIC-014). `WithField(..., defaultValue: x)` was accepted by all six schema builders

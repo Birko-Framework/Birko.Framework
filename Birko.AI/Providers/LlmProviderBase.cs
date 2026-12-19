@@ -494,16 +494,12 @@ namespace Birko.AI.Providers
                     foreach (var toolCall in toolCalls.EnumerateArray())
                     {
                         var function = toolCall.GetProperty("function");
-                        var argumentsJson = ReadString(function, "arguments");
-                        var args = !string.IsNullOrEmpty(argumentsJson) ? JsonSerializer.Deserialize<Dictionary<string, object>>(argumentsJson) : [];
-                        llmResponse.Content.Add(new ContentBlock
-                        {
-                            Type = "tool_use",
-                            // Some local servers send no tool-call id; the agent's tool_result needs one to answer.
-                            Id = ReadString(toolCall, "id") ?? Guid.NewGuid().ToString(),
-                            Name = ReadString(function, "name"),
-                            Input = args
-                        });
+                        // TASK-1107: a call whose arguments do not parse is marked, not the whole reply failed.
+                        // Some local servers send no tool-call id; the agent's tool_result needs one to answer.
+                        llmResponse.Content.Add(ContentBlock.ToolUse(
+                            ReadString(toolCall, "id") ?? Guid.NewGuid().ToString(),
+                            ReadString(function, "name"),
+                            function.TryGetProperty("arguments", out var arguments) ? arguments : (JsonElement?)null));
                     }
                 }
 
@@ -947,7 +943,12 @@ namespace Birko.AI.Providers
                             if (ReadString(function, "name") is { } name)
                                 entry.Name = name;
                             if (function.TryGetProperty("arguments", out var args) && args.ValueKind == JsonValueKind.String)
-                                entry.Arguments.Append(args.GetString());
+                            {
+                                // A fragment that is not valid text (a lone surrogate) is kept raw, so the call is marked
+                                // rather than the stream failed (TASK-1107's review).
+                                try { entry.Arguments.Append(args.GetString()); }
+                                catch (InvalidOperationException) { entry.Arguments.Append(args.GetRawText()); }
+                            }
                         }
 
                         toolCalls[index] = entry;
@@ -967,22 +968,8 @@ namespace Birko.AI.Providers
 
             foreach (var (index, (id, name, arguments)) in stopReason == "tool_use" ? toolCalls.OrderBy(kv => kv.Key) : Enumerable.Empty<KeyValuePair<int, (string? Id, string? Name, System.Text.StringBuilder Arguments)>>())
             {
-                var argsJson = arguments.ToString();
-                Dictionary<string, object>? inputDict = null;
-
-                if (!string.IsNullOrEmpty(argsJson))
-                {
-                    try { inputDict = JsonSerializer.Deserialize<Dictionary<string, object>>(argsJson); }
-                    catch { inputDict = new Dictionary<string, object> { ["_raw"] = argsJson }; }
-                }
-
-                finalContent.Add(new ContentBlock
-                {
-                    Type = "tool_use",
-                    Id = id,
-                    Name = name,
-                    Input = inputDict ?? new Dictionary<string, object>()
-                });
+                // TASK-1107: unparsable arguments mark the call; they reached the tool as one '_raw' argument.
+                finalContent.Add(ContentBlock.ToolUse(id, name, arguments.ToString()));
             }
 
             streamingResponse.FinalResponse = new LlmResponse

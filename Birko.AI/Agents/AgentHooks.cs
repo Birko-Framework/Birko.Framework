@@ -126,7 +126,14 @@ namespace Birko.AI.Agents
         int Iteration,
         string ToolUseId,
         string ToolName,
-        IReadOnlyDictionary<string, object> Input);
+        IReadOnlyDictionary<string, object> Input)
+    {
+        /// <summary>
+        /// Set when the call's arguments did not parse (TASK-1107): the tool will not be run, and the call is answered
+        /// with an error asking for it again. <see cref="Input"/> is then empty.
+        /// </summary>
+        public string? InputError { get; init; }
+    }
 
     /// <summary>
     /// A tool call that has finished. <see cref="IsError"/> is set for an unknown tool, a result
@@ -142,7 +149,14 @@ namespace Birko.AI.Agents
         bool ToolFound,
         bool IsError,
         Exception? Exception,
-        TimeSpan Duration);
+        TimeSpan Duration)
+    {
+        /// <summary>
+        /// Set when the tool was not run because the call's arguments did not parse (TASK-1107): <see cref="Result"/> is the
+        /// error the call was answered with, and <see cref="ToolFound"/> says only whether such a tool exists.
+        /// </summary>
+        public string? InputError { get; init; }
+    }
 
     /// <summary>
     /// An <see cref="IAgentHooks"/> member threw. <see cref="Exception.InnerException"/> is the hook's

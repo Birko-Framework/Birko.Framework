@@ -536,7 +536,7 @@ Reasoning approach: Balanced
 
                 if (hooks != null)
                     await InvokeHookAsync(nameof(IAgentHooks.OnToolCallStartingAsync), iteration,
-                        () => hooks.OnToolCallStartingAsync(new ToolCallStarted(iteration, toolUseId, toolName, readOnlyInput), cancellationToken));
+                        () => hooks.OnToolCallStartingAsync(new ToolCallStarted(iteration, toolUseId, toolName, readOnlyInput) { InputError = block.InputError }, cancellationToken));
 
                 var tool = _tools.FirstOrDefault(t => t.Name == block.Name);
                 var startedAt = Stopwatch.GetTimestamp();
@@ -544,9 +544,14 @@ Reasoning approach: Balanced
                 Exception? toolException = null;
                 try
                 {
-                    result = tool != null
-                        ? await tool.ExecuteAsync(_options.WorkingDirectory, input, cancellationToken)
-                        : $"Error: Unknown tool '{block.Name}'";
+                    // TASK-1107: arguments that did not parse are never run, with no arguments or made-up ones; the model is told
+                    // what failed and asked for the call again, and the run goes on with the reply's other calls.
+                    // An unknown tool is said first: asking to resend arguments for a tool that does not exist misleads (review).
+                    result = tool == null
+                        ? $"Error: Unknown tool '{block.Name}'"
+                        : block.InputError != null
+                            ? UnparsedArgumentsResult(block)
+                            : await tool.ExecuteAsync(_options.WorkingDirectory, input, cancellationToken);
                 }
                 catch (Exception ex) when (hooks != null)
                 {
@@ -562,7 +567,10 @@ Reasoning approach: Balanced
 
                 if (hooks != null)
                 {
-                    var finished = new ToolCallFinished(iteration, toolUseId, toolName, readOnlyInput, result, tool != null, isError, toolException, duration);
+                    var finished = new ToolCallFinished(iteration, toolUseId, toolName, readOnlyInput, result, tool != null, isError, toolException, duration)
+                    {
+                        InputError = block.InputError,
+                    };
                     await InvokeHookAsync(nameof(IAgentHooks.OnToolCallFinishedAsync), iteration,
                         () => hooks.OnToolCallFinishedAsync(finished, cancellationToken), toolException);
                 }
@@ -606,6 +614,11 @@ Reasoning approach: Balanced
 
             return null; // continue loop
         }
+
+        private static string UnparsedArgumentsResult(ContentBlock block)
+            => $"Error: the arguments of this {block.Name} call are not valid JSON ({block.InputError}), so the tool was not run. "
+               + "Send the call again with its arguments as one valid JSON object."
+               + (string.IsNullOrEmpty(block.RawInput) ? "" : $"\nThe arguments received:\n{block.RawInput}");
 
         private static void EnsureErrorContent(LlmResponse response, List<Message> conversation, string errorText)
         {

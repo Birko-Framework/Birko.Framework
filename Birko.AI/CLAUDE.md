@@ -47,7 +47,8 @@ Core AI agent framework with LLM provider base class, agent run loop, factories,
 - `IAgentHooks` / `AgentHooks` (no-op base) — attached via `Agent.Hooks`. `OnIterationStartingAsync(AgentIterationContext)`
   fires before each model call and **before** the cancellation check (so it can `Stop()` a cancelled run cleanly),
   and can `AppendUserMessage`. `OnToolCallStartingAsync` / `OnToolCallFinishedAsync` carry `ToolCallStarted` /
-  `ToolCallFinished` (name, id, input, result, found, `IsError`, `Exception`, duration).
+  `ToolCallFinished` (name, id, input, result, found, `IsError`, `Exception`, duration; `InputError` when the call's
+  arguments did not parse and the tool was not run, TASK-1107: the agent answers it with an error asking for it again).
 - A throwing hook ends the run as `AgentHookException` (OCE passes through) and is excluded from the streaming
   sync-fallback filter. A tool's own exception still propagates after the finished hook sees it (TASK-527).
 

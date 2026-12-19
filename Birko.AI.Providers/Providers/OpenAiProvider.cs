@@ -93,15 +93,11 @@ namespace Birko.AI.Providers
                 foreach (var toolCall in toolCalls.EnumerateArray())
                 {
                     var function = toolCall.GetProperty("function");
-                    var argumentsJson = function.GetProperty("arguments").GetString();
-                    var args = argumentsJson is not null ? JsonSerializer.Deserialize<Dictionary<string, object>>(argumentsJson) : [];
-                    llmResponse.Content.Add(new ContentBlock
-                    {
-                        Type = "tool_use",
-                        Id = toolCall.GetProperty("id").GetString(),
-                        Name = function.GetProperty("name").GetString(),
-                        Input = args
-                    });
+                    // TASK-1107: unparsable arguments mark the call; they failed the whole reply.
+                    llmResponse.Content.Add(ContentBlock.ToolUse(
+                        toolCall.GetProperty("id").GetString(),
+                        function.GetProperty("name").GetString(),
+                        function.TryGetProperty("arguments", out var arguments) ? arguments : (JsonElement?)null));
                 }
             }
             else

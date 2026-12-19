@@ -559,6 +559,19 @@ read by `ReadTokenCount` (a whole-valued fraction rounds, anything else is 0). A
 parsing SHALL yield `LlmResponse.Error($"Error parsing OpenAI-style response: {ex.Message}")`.
 Both error paths SHALL also invoke the supplied message callback with type `"error"`, and both SHALL carry
 `Failure.Kind = InvalidResponse` (permanent) — including an `error` object whose `type` names a rate limit.
+Every tool call SHALL be built by `ContentBlock.ToolUse` (TASK-1107), on every provider path that reads arguments as
+text (OpenAI-style sync and streaming, OpenAI, Z.AI, Ollama, Claude streaming): a string is parsed, an object used as
+written, missing or null is no arguments; arguments that do not parse as a JSON object (broken JSON, a literal `null`,
+an array) SHALL mark the call (`InputError`, `RawInput` capped at 2,000 characters, an empty `Input`) without failing
+the reply or the other calls. The agent SHALL not run a marked call: it SHALL answer it with
+`"Error: the arguments of this {name} call are not valid JSON ({error}), so the tool was not run. Send the call again …"`,
+run the reply's other calls and go on; its hooks' `ToolCallStarted` and `ToolCallFinished` carry `InputError`.
+
+#### Scenario: A reply with one good call and one broken one
+
+- **Given** a reply whose second call's `arguments` is `{"file_path":"b.txt","content":"x"` (no closing brace)
+- **When** an agent runs it
+- **Then** the first call runs, the second is answered with the not-valid-JSON error, and the run continues
 
 #### Scenario: Tool call response
 
