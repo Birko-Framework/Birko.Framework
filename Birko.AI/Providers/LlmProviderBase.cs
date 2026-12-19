@@ -467,7 +467,9 @@ namespace Birko.AI.Providers
                     var errorType = error.ValueKind == JsonValueKind.Object ? ReadString(error, "type") ?? "unknown" : "unknown";
                     var errorMsg = $"{providerName ?? "API"} returned error: {errorType} - {errorMessage}";
                     messageCallback?.Invoke("error", errorMsg);
-                    return LlmResponse.Error(errorMsg, new LlmFailure(LlmFailureKind.InvalidResponse));
+                    // TASK-1105's review: a gateway may send the context-window error in a 200 body, too.
+                    return LlmResponse.Error(errorMsg, new LlmFailure(IsContextWindowRejection(responseJson)
+                        ? LlmFailureKind.ContextWindowExceeded : LlmFailureKind.InvalidResponse));
                 }
 
                 if (!result.TryGetProperty("choices", out var choices) || choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() == 0)
@@ -580,8 +582,74 @@ namespace Birko.AI.Providers
             var status = (int)response.StatusCode;
             if (status == 429 && IsQuotaExhausted(responseBody))
                 return new LlmFailure(LlmFailureKind.Billing, status);
+            if (status is 400 or 413 && IsContextWindowRejection(responseBody))
+                return new LlmFailure(LlmFailureKind.ContextWindowExceeded, status);
             return LlmFailure.FromStatusCode(status, GetRetryAfterDelay(response));
         }
+
+        // The structured codes that mean "longer than the context window" (TASK-1105): OpenAI, Azure OpenAI and Groq send
+        // context_length_exceeded; llama.cpp's server sends exceed_context_size_error; Anthropic's 413 is request_too_large.
+        // GitHub Copilot's model_max_prompt_tokens_exceeded and Z.AI's 1261 are taken from their published error shapes, not
+        // measured against the live services (TASK-1105's review).
+        private static readonly string[] ContextWindowCodes =
+            ["context_length_exceeded", "exceed_context_size_error", "request_too_large", "model_max_prompt_tokens_exceeded", "1261"];
+
+        // The providers that say it only in the message (the user's decision, TASK-1105: an exception to TASK-531's "never
+        // the text", taken only on a 400 or 413 and only for these documented phrases, each pinned by a test): Anthropic
+        // ("prompt is too long: N tokens > M maximum"), OpenAI-style servers without the code (vLLM, DeepSeek, Mistral,
+        // OpenRouter: "maximum context length"), Gemini ("The input token count (N) exceeds the maximum number of tokens
+        // allowed"), older llama.cpp ("the request exceeds the available context size"), and Anthropic's input plus
+        // max_tokens over the window ("input length and `max_tokens` exceed context limit").
+        private static readonly string[] ContextWindowPhrases =
+        [
+            "prompt is too long",
+            "maximum context length",
+            "exceeds the maximum number of tokens allowed",
+            "exceeds the available context size",
+            "exceed context limit",
+            "prompt token count of",      // GitHub Copilot: "prompt token count of N exceeds the limit of M"
+            "prompt exceeds max length",  // Z.AI / Zhipu
+        ];
+
+        /// <summary>
+        /// Whether an error body says the request is longer than the model's context window: a structured code first
+        /// (<c>error.code</c> / <c>error.type</c>), then a documented phrase in the error's message (TASK-1105).
+        /// </summary>
+        protected internal static bool IsContextWindowRejection(string? responseBody)
+        {
+            if (string.IsNullOrWhiteSpace(responseBody)) return false;
+            string? message = null;
+            try
+            {
+                var doc = JsonSerializer.Deserialize<JsonElement>(responseBody);
+                var error = doc.ValueKind == JsonValueKind.Object && doc.TryGetProperty("error", out var e) ? e : doc;
+                if (error.ValueKind == JsonValueKind.Array && error.GetArrayLength() > 0) error = error[0];
+                if (error.ValueKind == JsonValueKind.Object && error.TryGetProperty("error", out var inner) && inner.ValueKind == JsonValueKind.Object)
+                    error = inner;
+                if (error.ValueKind == JsonValueKind.Object)
+                {
+                    foreach (var name in new[] { "code", "type" })
+                        if (error.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+                            && ContextWindowCodes.Contains(value.GetString()))
+                            return true;
+                    if (error.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String)
+                        message = m.GetString();
+                }
+                else if (error.ValueKind == JsonValueKind.String)
+                {
+                    message = error.GetString();
+                }
+            }
+            catch (JsonException)
+            {
+                message = responseBody; // a plain-text error body
+            }
+            return IsContextWindowMessage(message);
+        }
+
+        /// <summary>Whether an error message is one of the documented context-window phrases (TASK-1105).</summary>
+        protected internal static bool IsContextWindowMessage(string? message)
+            => message != null && ContextWindowPhrases.Any(p => message.Contains(p, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>Classifies an exception a provider caught (never the caller's cancellation, see <see cref="IsCallerCancellation"/>).</summary>
         protected static LlmFailure ClassifyException(Exception ex) => ex switch

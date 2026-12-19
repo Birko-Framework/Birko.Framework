@@ -324,7 +324,12 @@ header and the exception type, never from the error text (TASK-531). 429 is `Rat
 the client's own timeout `Timeout`, a connection failure `Network` (these four are transient); 400 and other 4xx
 `BadRequest`, 401 `Unauthorized`, 402 and a 429 whose `error.code` or `error.type` is `insufficient_quota` `Billing`,
 403 `Forbidden`, 404 `NotFound`, a missing key `NotConfigured`, an unreadable success body `InvalidResponse`, anything
-else `Unknown` (all permanent). `LlmResponse.Error(message)` without a failure is `Unknown`. A Claude error object in
+else `Unknown` (all permanent). A 400 or 413 whose `error.code` or `error.type` is `context_length_exceeded`,
+`exceed_context_size_error` or `request_too_large`, or whose error message holds a documented context-window phrase
+("prompt is too long", "maximum context length", "exceeds the maximum number of tokens allowed", "exceeds the available
+context size"), SHALL be `ContextWindowExceeded` (12, permanent; TASK-1105, the user's decision: the one classification
+read from the text), and so SHALL a Claude `request_too_large` error object or an `invalid_request_error` with such a
+message. `LlmResponse.Error(message)` without a failure is `Unknown`. A Claude error object in
 a 200 body is classified by its documented `error.type`. `ErrorCategory` (`Transient = 0`, `Permanent = 1`) and
 `LlmFailureKind` have pinned values. Every HTTP provider, sync and streaming, is covered.
 
@@ -730,6 +735,23 @@ The system SHALL provide `ConversationCheckpoint.Serialize` / `Deserialize` (TAS
 provider sends it as it would a live one. A checkpoint of another version SHALL be refused with `JsonException`.
 `ConversationTrimmer.Trim(messages, max)` (max ≥ 2) SHALL keep the first user message and a tail that starts at an
 assistant turn, so no tool_result is kept without its tool_use and no two user turns become adjacent.
+With `AgentOptions.MaxConversationCharacters` above 0 (default 0, off; TASK-1105), the agent SHALL send each call a
+`ConversationWindow` copy: the conversation itself within the budget (each message measured as its checkpoint JSON);
+over it, the first user message as it is, then a plain-text user message (the note) saying how many messages were left
+out and carrying the text blocks of the left-out user turns in order (whatever their shape, never a tool result's own
+content; at most a quarter of the budget, newest first, the one that does not fit cut, older ones counted), then a tail
+starting at an assistant turn, cut to three quarters of the budget (else within it) and kept at that start until the
+budget is reached again. Sizes SHALL be each message's JSON with characters as written, the note's included, an image
+or document block's data counted as 6,000 characters (an estimate), and a message JSON cannot write SHALL be measured by
+its text; a carried text SHALL never be cut between the halves of a surrogate pair. When no cut fits the budget, the least that can be sent SHALL be
+(through the last assistant turn) and `OverBudget` SHALL say so. The run's conversation SHALL keep every message.
+
+#### Scenario: A long run stays within its budget
+
+- **Given** `MaxConversationCharacters = 40000` and a run of 30 tool turns of 5,000 characters each
+- **When** the agent runs
+- **Then** every call sends at most about 40,000 characters starting with the task, and the run completes with all
+  62 messages in its conversation
 
 #### Scenario: Resume a restored conversation
 

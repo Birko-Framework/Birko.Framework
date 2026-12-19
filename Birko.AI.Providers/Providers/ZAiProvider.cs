@@ -207,7 +207,9 @@ namespace Birko.AI.Providers
                     var errorMessage = error.TryGetProperty("message", out var msg) ? msg.GetString() : "Unknown error";
                     var errorMsg = $"Z.AI returned error: {errorMessage}";
                     SendMessage("error", errorMsg);
-                    return LlmResponse.Error(errorMsg);
+                    // TASK-1105's review: Z.AI's 1261 ("Prompt exceeds max length") in a 200 body is the context window too.
+                    // Any other body error stays as it was (Unknown).
+                    return LlmResponse.Error(errorMsg, IsContextWindowRejection(responseJson) ? new LlmFailure(LlmFailureKind.ContextWindowExceeded) : null);
                 }
 
                 // Standard OpenAI-compatible format

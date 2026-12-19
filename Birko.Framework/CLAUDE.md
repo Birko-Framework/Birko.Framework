@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### An agent's conversation can have a size budget; a too-long request has its own failure kind (2026-12-19)
+[[TASK-1105]], from DraCode (the user's decisions). `AgentOptions.MaxConversationCharacters` (default 0, off, as Symbio
+and DraCode asked): each call sends a `ConversationWindow` copy, the first message, a note carrying left-out user text,
+a tail from an assistant turn. `LlmFailureKind.ContextWindowExceeded` (12): codes, then documented phrases; never retried.
 ### Agents can delete and move files and run a shell line; edit_file misses stay short (2026-12-19)
 [[TASK-1101]]..[[TASK-1104]], TASK-1100's follow-ups (the user's decisions). `delete_file` / `move_file` (files and
 directories; never a root or `.git`) join the default set; `run_command`'s `command_line` runs through the shell. An
@@ -382,15 +386,6 @@ no all-rows method, no longer name one.
 [[TASK-327]], the user's decision (EPIC-014). `SqlUnitOfWork` sat in the global namespace; it now lives beside its
 siblings, so code naming it needs `using Birko.Data.SQL.UnitOfWork;` (Symbio: one alias line, told). Also
 `SqlTransactionContext` refuses a null connection or transaction with `ArgumentNullException`.
-### A migration can no longer declare a column default, which nothing emitted — breaking (2026-12-07)
-[[TASK-298]], the user's decision (EPIC-014). `WithField(..., defaultValue: x)` was accepted by all six schema builders
-and silently dropped, and no model declares a default either. The `defaultValue` parameter and
-`FieldDescriptor.DefaultValue` are removed, so setting one no longer compiles; set the value in a data step. No consumer
-used it.
-### An escalation names the agent type the worker suggests (2026-12-07)
-[[TASK-1073]], for DraCode's TASK-258 (asked by its session). `EscalationAlert.SuggestedAgentType` (`string?`): for a
-`WrongAgentType` escalation, the agent type the worker suggests should take the task. It is stored with the plan's
-`Escalations`, so it survives a reload; a plan written before it reads it as null.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

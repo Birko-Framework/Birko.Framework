@@ -69,7 +69,10 @@ either, and DraCode's CLI keeps both. `Tools` always holds all eleven.
 **Result cap:** `AgentOptions.MaxToolResultCharacters` (default 30,000; 0 unlimited) — the agent cuts any longer result,
 a custom tool's included, with a note; the built-in tools cut first with a specific one (`ToolOutput`). **Skip list:**
 `AgentOptions.IgnoredDirectories` (default `.git`, `node_modules`, `bin`, `obj`) is not walked by `list_files` /
-`search_code` unless `include_ignored` or the directory is targeted directly.
+`search_code` unless `include_ignored` or the directory is targeted directly. **Conversation budget (TASK-1105):**
+`AgentOptions.MaxConversationCharacters` (default 0, off: Symbio and DraCode asked for off; DraCode sets it per model)
+— each call sends a `ConversationWindow` copy within the budget; the run's conversation keeps everything. A provider's
+context-window rejection is `LlmFailureKind.ContextWindowExceeded`, never retried.
 
 ### Tools/ListFilesTool.cs
 - `ListFilesTool` — List files in a directory (skips the ignored directories and names them; capped)

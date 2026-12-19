@@ -4,6 +4,23 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-07 — A migration can no longer declare a column default, which nothing emitted — breaking
+
+[[TASK-298]], the user's decision (EPIC-014). `WithField(..., defaultValue: x)` was accepted by all six schema builders
+and silently dropped, and no model declares a default either. The `defaultValue` parameter and
+`FieldDescriptor.DefaultValue` are removed, so setting one no longer compiles; set the value in a data step. No consumer
+used it.
+
+---
+
+## 2026-12-07 — An escalation names the agent type the worker suggests
+
+[[TASK-1073]], for DraCode's TASK-258 (asked by its session). `EscalationAlert.SuggestedAgentType` (`string?`): for a
+`WrongAgentType` escalation, the agent type the worker suggests should take the task. It is stored with the plan's
+`Escalations`, so it survives a reload; a plan written before it reads it as null.
+
+---
+
 ## 2026-12-07 — An HTML-only mail's inline image is related to the HTML, so cid: resolves
 
 [[TASK-587]], found at TASK-585. With HTML and no plain body, `SmtpEmailSender` put an inline `ContentId` image beside

@@ -81,6 +81,19 @@ namespace Birko.AI
         public const int DefaultMaxToolResultCharacters = 30_000;
 
         /// <summary>
+        /// The most characters of conversation sent to the model on one call (TASK-1105, from DraCode TASK-296): a long run
+        /// sent its whole conversation every turn until the provider refused it. Over the budget, the agent sends a copy
+        /// that keeps the first user message (with a note of what was left out) and a tail starting at an assistant turn,
+        /// so a tool call is never sent without its result; the copy is cut down to three quarters of the budget at a time,
+        /// so its start stays the same for several calls and prompt caching holds. The run's conversation keeps everything.
+        /// Measured as each message's JSON. 0 = off.
+        /// </summary>
+        public int MaxConversationCharacters { get; set; } = DefaultMaxConversationCharacters;
+
+        /// <summary>The default for <see cref="MaxConversationCharacters"/>.</summary>
+        public const int DefaultMaxConversationCharacters = 0;
+
+        /// <summary>
         /// Directory names <c>list_files</c> and <c>search_code</c> do not walk into unless a call asks
         /// (<c>include_ignored</c>) or targets one directly (TASK-1100). Default: <c>.git</c>, <c>node_modules</c>,
         /// <c>bin</c>, <c>obj</c>.
@@ -107,6 +120,7 @@ namespace Birko.AI
                 StreamingFallbackToSync = StreamingFallbackToSync,
                 OnLlmResponseReceived = OnLlmResponseReceived,
                 MaxToolResultCharacters = MaxToolResultCharacters,
+                MaxConversationCharacters = MaxConversationCharacters,
                 IgnoredDirectories = new List<string>(IgnoredDirectories)
             };
         }
@@ -138,6 +152,8 @@ namespace Birko.AI
                 OnLlmResponseReceived = other.OnLlmResponseReceived;
             if (other.MaxToolResultCharacters != defaults.MaxToolResultCharacters)
                 MaxToolResultCharacters = other.MaxToolResultCharacters;
+            if (other.MaxConversationCharacters != defaults.MaxConversationCharacters)
+                MaxConversationCharacters = other.MaxConversationCharacters;
             if (!other.IgnoredDirectories.SequenceEqual(defaults.IgnoredDirectories))
                 IgnoredDirectories = new List<string>(other.IgnoredDirectories);
         }
@@ -177,6 +193,8 @@ namespace Birko.AI
                 options.StreamingFallbackToSync = streamingFallbackToSyncVal;
             if (config.TryGetValue("maxToolResultCharacters", out var maxToolResult) && int.TryParse(maxToolResult, out var maxToolResultVal))
                 options.MaxToolResultCharacters = maxToolResultVal;
+            if (config.TryGetValue("maxConversationCharacters", out var maxConversation) && int.TryParse(maxConversation, out var maxConversationVal))
+                options.MaxConversationCharacters = maxConversationVal;
             if (config.TryGetValue("ignoredDirectories", out var ignored))
                 options.IgnoredDirectories = ignored.Length == 0 ? new List<string>() : new List<string>(ignored.Split('\n'));
 
@@ -198,6 +216,7 @@ namespace Birko.AI
                 ["enableStreaming"] = EnableStreaming.ToString(),
                 ["streamingFallbackToSync"] = StreamingFallbackToSync.ToString(),
                 ["maxToolResultCharacters"] = MaxToolResultCharacters.ToString(),
+                ["maxConversationCharacters"] = MaxConversationCharacters.ToString(),
                 ["ignoredDirectories"] = string.Join('\n', IgnoredDirectories)
             };
 

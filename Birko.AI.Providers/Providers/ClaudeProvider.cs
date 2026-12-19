@@ -129,7 +129,7 @@ namespace Birko.AI.Providers
                     var errorMessage = error.TryGetProperty("message", out var msg) ? msg.GetString() : "Unknown error";
                     var errorMsg = $"Claude API returned error: {errorType} - {errorMessage}";
                     messageCallback?.Invoke("error", errorMsg);
-                    return LlmResponse.Error(errorMsg, ClassifyErrorType(errorType));
+                    return LlmResponse.Error(errorMsg, ClassifyErrorType(errorType, errorMessage));
                 }
 
                 var llmResponse = new LlmResponse
@@ -190,13 +190,17 @@ namespace Birko.AI.Providers
             }
         }
 
-        // TASK-531: an error object in the body is classified by its documented type, never by its message.
-        private static LlmFailure ClassifyErrorType(string? errorType) => new(errorType switch
+        // TASK-531: an error object in the body is classified by its documented type. TASK-1105 (the user's decision): an
+        // invalid_request_error whose message is "prompt is too long" is the context window, which Anthropic says only in
+        // the text, and a request_too_large (413, the request's size) is too.
+        private static LlmFailure ClassifyErrorType(string? errorType, string? errorMessage = null) => new(errorType switch
         {
             "rate_limit_error" => LlmFailureKind.RateLimited,
             "overloaded_error" or "api_error" => LlmFailureKind.ServerError,
             "timeout_error" => LlmFailureKind.Timeout,
-            "invalid_request_error" or "request_too_large" => LlmFailureKind.BadRequest,
+            "request_too_large" => LlmFailureKind.ContextWindowExceeded,
+            "invalid_request_error" when IsContextWindowMessage(errorMessage) => LlmFailureKind.ContextWindowExceeded,
+            "invalid_request_error" => LlmFailureKind.BadRequest,
             "authentication_error" => LlmFailureKind.Unauthorized,
             "billing_error" => LlmFailureKind.Billing,
             "permission_error" => LlmFailureKind.Forbidden,
@@ -521,7 +525,7 @@ namespace Birko.AI.Providers
             if (streamError is { } failed)
             {
                 var errorMsg = $"Claude API returned error: {failed.Type ?? "unknown"} - {failed.Message ?? "Unknown error"}";
-                streamingResponse.FinalResponse = LlmResponse.Error(errorMsg, ClassifyErrorType(failed.Type));
+                streamingResponse.FinalResponse = LlmResponse.Error(errorMsg, ClassifyErrorType(failed.Type, failed.Message));
                 streamingResponse.FinalResponse.Content = finalContent;
                 streamingResponse.FinalResponse.Usage = tokenUsage;
                 streamingResponse.Error = errorMsg;

@@ -33,6 +33,12 @@ namespace Birko.AI.Models
         NotConfigured = 10,
         /// <summary>A success status with a body the provider could not read. Permanent.</summary>
         InvalidResponse = 11,
+        /// <summary>
+        /// The request is longer than the model's context window (TASK-1105): OpenAI's <c>context_length_exceeded</c>,
+        /// Anthropic's "prompt is too long", Gemini's "input token count … exceeds", and the like. Permanent: the same
+        /// request fails the same way, so it is never retried unchanged; shorten it (<c>AgentOptions.MaxConversationCharacters</c>).
+        /// </summary>
+        ContextWindowExceeded = 12,
     }
 
     /// <summary>

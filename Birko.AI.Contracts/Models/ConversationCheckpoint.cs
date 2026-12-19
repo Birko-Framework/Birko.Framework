@@ -26,6 +26,53 @@ namespace Birko.AI.Models
     {
         public const int Version = 1;
 
+        // The relaxed encoder writes '<', '&' and non-ASCII letters as themselves: the default writes each as a six-character
+        // \uXXXX escape, which made code and Slovak text measure several times their size (TASK-1105's review).
+        private static readonly JsonSerializerOptions Measuring = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+        /// <summary>
+        /// What one image or document block counts as, in characters (TASK-1105's tenth review): its base64 data is far longer
+        /// than what the model is charged for it, so one screenshot put a run over its budget for good. About 1,600 tokens (a
+        /// full-size image on Claude) at about 3.5 characters a token; an estimate, as an image's real cost depends on the
+        /// model and the image's size.
+        /// </summary>
+        internal const int ImageOrDocumentCharacters = 6_000;
+
+        /// <summary>
+        /// A message's size as JSON, its characters as written (TASK-1105, <see cref="ConversationWindow"/>), with each image
+        /// or document block's data counted as <see cref="ImageOrDocumentCharacters"/>.
+        /// </summary>
+        internal static int MeasuredLength(Message message)
+        {
+            var content = ContentToNode(message.Content);
+            var media = StripMediaData(content);
+            return new JsonObject { ["role"] = message.Role, ["content"] = content }.ToJsonString(Measuring).Length
+                + media * ImageOrDocumentCharacters;
+        }
+
+        // Empties the data of every image or document block in the node and counts them. The node is a fresh copy.
+        private static int StripMediaData(JsonNode? node)
+        {
+            switch (node)
+            {
+                case JsonArray array:
+                    return array.Sum(StripMediaData);
+                case JsonObject o:
+                    var type = o["type"] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+                    if (type is "image" or "document" && o["source"] is JsonObject source && source["data"] is JsonValue)
+                    {
+                        source["data"] = "";
+                        return 1;
+                    }
+                    return o.Select(p => p.Value).ToList().Sum(StripMediaData);
+                default:
+                    return 0;
+            }
+        }
+
+        /// <summary>A content as JSON, whatever its in-memory shape, as a checkpoint writes it (TASK-1105, <see cref="ConversationWindow"/>).</summary>
+        internal static JsonNode? ContentNode(object? content) => ContentToNode(content);
+
         public static string Serialize(IEnumerable<Message> messages)
         {
             var array = new JsonArray();

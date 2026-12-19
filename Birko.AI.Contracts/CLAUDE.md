@@ -37,12 +37,19 @@ Zero-dependency shared project with LLM provider interface, message models, tool
   conversation and every provider sends it unchanged. `ContentFromJson(JsonElement)` converts one content.
 - `ConversationTrimmer.Trim(messages, max)`: keeps the first user message and a tail starting at an assistant turn, so
   a tool_result never loses its tool_use and two user turns never meet.
+- `ConversationWindow(maxCharacters).Prepare(conversation)` (TASK-1105): one per run; within the budget the
+  conversation itself, over it a copy cut to 3/4 at a time (the cut holds across calls, for prompt caching): the first
+  user message untouched, then a plain-text note message (how many were left out, and the text of left-out user turns:
+  a quarter of the budget, newest first), then a tail starting at an assistant turn. Sizes are each message's JSON as
+  written (`ConversationCheckpoint.MeasuredLength`; an image or document block counts 6,000, an estimate); `OverBudget`
+  when no cut fits. Never changes the conversation.
 - `MessageText.From` also reads a `JsonElement` content (what a plain `JsonSerializer` round trip leaves).
 
 ### Models/LlmFailure.cs
 - `LlmFailure(Kind, StatusCode, RetryAfter)` — why a call failed; `IsTransient` (RateLimited, ServerError, Timeout,
-  Network) and `Category`. `FromStatusCode(int, retryAfter)` maps a status. Classified by `LlmProviderBase`, never
-  from the message text.
+  Network) and `Category`. `FromStatusCode(int, retryAfter)` maps a status. Classified by `LlmProviderBase` from the
+  status and codes; the one exception is `ContextWindowExceeded` (12, TASK-1105), also read from each provider's
+  documented phrase on a 400 or 413 (the user's decision).
 - `LlmFailureKind`, `ErrorCategory` (`Transient = 0`, `Permanent = 1`, DraCode's names and order) — **pinned values**
 
 ### Models/LlmStreamingResponse.cs

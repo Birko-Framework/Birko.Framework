@@ -322,6 +322,9 @@ Reasoning approach: Balanced
             if (maxIter < 1)
                 throw new ArgumentOutOfRangeException(nameof(maxIterations), maxIter, "A run needs at least one iteration.");
 
+            // TASK-1105: one window per run, so the trimmed copy keeps its start across calls (prompt caching).
+            var window = new ConversationWindow(_options.MaxConversationCharacters);
+
             for (var iteration = 1; iteration <= maxIter; iteration++)
             {
                 var systemPrompt = SystemPrompt;
@@ -335,9 +338,15 @@ Reasoning approach: Balanced
                 if (_options.Verbose)
                     SendMessage("info", $"ITERATION {iteration}{(streamThisCall ? " (streaming)" : "")}");
 
+                // The model gets the window's copy; the run's conversation keeps every message (TASK-1105).
+                var sent = window.Prepare(conversation);
+                if (_options.Verbose && window.LeftOut > 0)
+                    SendMessage("info", $"Conversation over its budget: {window.LeftOut} earlier message(s) not sent");
+                if (window.OverBudget)
+                    SendMessage("warning", $"The conversation sent is over its budget of {_options.MaxConversationCharacters} characters even after leaving out what can be left out.");
                 var response = streamThisCall
-                    ? await GetStreamingResponseOrFallbackAsync(conversation, systemPrompt, cancellationToken)
-                    : await GetSyncResponseAsync(conversation, systemPrompt, cancellationToken);
+                    ? await GetStreamingResponseOrFallbackAsync(conversation, sent, systemPrompt, cancellationToken)
+                    : await GetSyncResponseAsync(conversation, sent, systemPrompt, cancellationToken);
 
                 if (_options.Verbose)
                     SendMessage("info", $"Stop reason: {response.StopReason}");
@@ -375,9 +384,11 @@ Reasoning approach: Balanced
             return new AgentRunResult(conversation, AgentRunOutcome.StoppedByHook, Detail: context.StopReason);
         }
 
-        private async Task<LlmResponse> GetSyncResponseAsync(List<Message> conversation, string systemPrompt, CancellationToken cancellationToken)
+        // The tools are chosen from the whole conversation (a tool it already used stays offered); the messages are what the
+        // window sends.
+        private async Task<LlmResponse> GetSyncResponseAsync(List<Message> conversation, List<Message> sent, string systemPrompt, CancellationToken cancellationToken)
         {
-            var response = await _llmProvider.SendMessageAsync(conversation, ToolsForCall(conversation), systemPrompt, cancellationToken);
+            var response = await _llmProvider.SendMessageAsync(sent, ToolsForCall(conversation), systemPrompt, cancellationToken);
             _options.OnLlmResponseReceived?.Invoke();
             return response;
         }
@@ -387,26 +398,26 @@ Reasoning approach: Balanced
         // in a later iteration or a throwing tool replayed the run from the start and every tool that had
         // already executed ran a second time (TASK-544). Nothing is appended to the conversation until a
         // response is in hand, so there is no partial turn to roll back.
-        private async Task<LlmResponse> GetStreamingResponseOrFallbackAsync(List<Message> conversation, string systemPrompt, CancellationToken cancellationToken)
+        private async Task<LlmResponse> GetStreamingResponseOrFallbackAsync(List<Message> conversation, List<Message> sent, string systemPrompt, CancellationToken cancellationToken)
         {
             try
             {
-                return await GetStreamingResponseAsync(conversation, systemPrompt, cancellationToken);
+                return await GetStreamingResponseAsync(conversation, sent, systemPrompt, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException && _options.StreamingFallbackToSync)
             {
                 SendMessage("warning", $"Streaming failed: {ex.Message}. Falling back to synchronous mode.");
             }
 
-            return await GetSyncResponseAsync(conversation, systemPrompt, cancellationToken);
+            return await GetSyncResponseAsync(conversation, sent, systemPrompt, cancellationToken);
         }
 
-        private async Task<LlmResponse> GetStreamingResponseAsync(List<Message> conversation, string systemPrompt, CancellationToken cancellationToken)
+        private async Task<LlmResponse> GetStreamingResponseAsync(List<Message> conversation, List<Message> sent, string systemPrompt, CancellationToken cancellationToken)
         {
             // await using disposes the streaming response — and its underlying HTTP
             // connection (LlmStreamingResponse.Resource) — even if enumeration is abandoned
             // early by an exception or cancellation (CR-M003).
-            await using var streamingResponse = await _llmProvider.SendMessageStreamingAsync(conversation, ToolsForCall(conversation), systemPrompt, cancellationToken);
+            await using var streamingResponse = await _llmProvider.SendMessageStreamingAsync(sent, ToolsForCall(conversation), systemPrompt, cancellationToken);
 
             if (!string.IsNullOrEmpty(streamingResponse.Error))
             {
