@@ -188,7 +188,6 @@ public class RibbonToggleTests
     public void Capture_toggle_screenshots()
     {
         var dir = System.Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "birko-xaml-shots");
-        System.IO.Directory.CreateDirectory(dir);
         foreach (var (theme, name) in new[] { (BirkoThemeVariants.Light, "light"), (BirkoThemeVariants.Dark, "dark") })
         {
             Application.Current!.RequestedThemeVariant = theme;
@@ -196,7 +195,7 @@ public class RibbonToggleTests
             var window = new Window { Content = ribbon, Width = 520, Height = 160 };
             window.Show();
             Layout(window, 520);
-            global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window)?.Save(System.IO.Path.Combine(dir, $"ribbon-toggles-{name}.png"));
+            ScreenshotBaseline.Check(global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window), $"ribbon-toggles-{name}.png");
             window.Close();
         }
         Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light;

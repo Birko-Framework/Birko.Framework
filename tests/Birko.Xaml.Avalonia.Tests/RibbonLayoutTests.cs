@@ -176,8 +176,6 @@ public class RibbonLayoutTests
     [AvaloniaFact]
     public void Capture_layout_screenshots()
     {
-        var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-        Directory.CreateDirectory(dir);
         foreach (var (theme, name) in new[] { (BirkoThemeVariants.Light, "light"), (BirkoThemeVariants.Dark, "dark") })
         {
             Application.Current!.RequestedThemeVariant = theme;
@@ -190,8 +188,7 @@ public class RibbonLayoutTests
                 window.Measure(new Size(width, 220));
                 window.Arrange(new Rect(0, 0, width, 220));
                 Dispatcher.UIThread.RunJobs();
-                global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window)?
-                    .Save(Path.Combine(dir, $"ribbon-layout-{name}-{width}.png"));
+                ScreenshotBaseline.Check(global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window), $"ribbon-layout-{name}-{width}.png");
                 window.Close();
             }
         }
@@ -203,7 +200,7 @@ public class RibbonLayoutTests
         w.Measure(new Size(140, 160));
         w.Arrange(new Rect(0, 0, 140, 160));
         Dispatcher.UIThread.RunJobs();
-        global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(w)?.Save(Path.Combine(dir, "ribbon-layout-initials.png"));
+        ScreenshotBaseline.Check(global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(w), "ribbon-layout-initials.png");
         w.Close();
     }
 }

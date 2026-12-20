@@ -239,8 +239,6 @@ public class JsonDiffViewerTests
         };
         try
         {
-            var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-            Directory.CreateDirectory(dir);
 
             var viewer = Viewer();
             viewer.Margin = new Thickness(16);
@@ -254,7 +252,7 @@ public class JsonDiffViewerTests
             Dispatcher.UIThread.RunJobs();
 
             var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
-            frame?.Save(Path.Combine(dir, $"json-diff-{theme.ToLowerInvariant()}.png"));
+            ScreenshotBaseline.Check(frame, $"json-diff-{theme.ToLowerInvariant()}.png");
             viewer.Result.Should().NotBeNull();
         }
         finally

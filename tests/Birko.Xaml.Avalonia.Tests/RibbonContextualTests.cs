@@ -241,7 +241,6 @@ public class RibbonContextualTests
     public void Capture_contextual_screenshots()
     {
         var dir = System.Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "birko-xaml-shots");
-        System.IO.Directory.CreateDirectory(dir);
         var themes = new[] { ("light", BirkoThemeVariants.Light), ("dark", BirkoThemeVariants.Dark), ("neon", BirkoThemeVariants.Neon), ("finstat", BirkoThemeVariants.Finstat) };
         try
         {
@@ -256,7 +255,7 @@ public class RibbonContextualTests
                 ribbon.ShowContextual("table", select: true);
                 ribbon.ShowContextual("picture");
                 Settle(window);
-                window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(dir, $"ribbon-ctx-{style.ToString().ToLowerInvariant()}-{theme}.png"));
+                ScreenshotBaseline.Check(window.CaptureRenderedFrame(), $"ribbon-ctx-{style.ToString().ToLowerInvariant()}-{theme}.png");
                 window.Close();
             }
         }

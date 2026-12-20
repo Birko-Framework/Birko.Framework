@@ -206,7 +206,6 @@ public class RibbonMenuTests
     public void Capture_menu_screenshots()
     {
         var dir = System.Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "birko-xaml-shots");
-        System.IO.Directory.CreateDirectory(dir);
         foreach (var (size, name) in new[] { (RibbonGroupSize.Medium, "medium"), (RibbonGroupSize.Large, "large") })
         {
             Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light;
@@ -216,7 +215,7 @@ public class RibbonMenuTests
             window.Measure(new Size(520, 180));
             window.Arrange(new Rect(0, 0, 520, 180));
             Dispatcher.UIThread.RunJobs();
-            global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window)?.Save(System.IO.Path.Combine(dir, $"ribbon-menus-{name}.png"));
+            ScreenshotBaseline.Check(global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window), $"ribbon-menus-{name}.png");
             window.Close();
         }
     }

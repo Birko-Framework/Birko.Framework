@@ -143,9 +143,6 @@ public class ShellRenderTests
     [AvaloniaFact]
     public void Capture_shell_screenshot()
     {
-        var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS")
-                  ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-        Directory.CreateDirectory(dir);
 
         var shell = BuildShell();
         var view = new ShellView { DataContext = shell };
@@ -156,7 +153,7 @@ public class ShellRenderTests
         global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
         var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
-        frame?.Save(Path.Combine(dir, "shell.png"));
+        ScreenshotBaseline.Check(frame, "shell.png");
         view.IsInitialized.Should().BeTrue();
     }
 }
@@ -251,9 +248,6 @@ public class ShellChromeTests
     [AvaloniaFact]
     public void Capture_ribbon_shell_screenshot()
     {
-        var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS")
-                  ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-        Directory.CreateDirectory(dir);
         Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light;
 
         var shell = Shell();
@@ -284,7 +278,7 @@ public class ShellChromeTests
         global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
         var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
-        frame?.Save(Path.Combine(dir, "ribbon-shell.png"));
+        ScreenshotBaseline.Check(frame, "ribbon-shell.png");
         view.GetVisualDescendants().OfType<Birko.Xaml.Avalonia.Controls.Ribbon>().Should().ContainSingle();
     }
 

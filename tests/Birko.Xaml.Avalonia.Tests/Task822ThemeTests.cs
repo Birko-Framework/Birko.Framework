@@ -9,6 +9,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Birko.Xaml.Avalonia.Theming;
 using FluentAssertions;
@@ -108,10 +109,14 @@ public class Task822ThemeTests
         panel.Children.Add(new Carousel { ItemsSource = new[] { "carousel slide 1", "slide 2" }, Height = 40 });
         var window = new Window { Content = panel, Width = 420, Height = 360 };
         window.Show();
+        // Lay out and run posted work before the frame, so the gated picture does not depend on what is still pending.
+        window.Measure(new Size(420, 360));
+        window.Arrange(new Rect(0, 0, 420, 360));
+        Dispatcher.UIThread.RunJobs();
+        global::Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
         var frame = window.CaptureRenderedFrame();
         frame.Should().NotBeNull();
-        var outDir = Environment.GetEnvironmentVariable("BIRKO_TASK822_PNG_DIR");
-        if (!string.IsNullOrEmpty(outDir)) frame!.Save(Path.Combine(outDir, "task822-light.png"));
+        ScreenshotBaseline.Check(frame, "task822-light.png");
     }
 }

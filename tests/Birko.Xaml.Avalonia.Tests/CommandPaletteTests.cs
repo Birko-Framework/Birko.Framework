@@ -64,9 +64,6 @@ public class CommandPaletteTests
     public void Capture_command_palette_screenshot()
     {
         Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light;
-        var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS")
-                  ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-        Directory.CreateDirectory(dir);
 
         var palette = new CommandPalette
         {
@@ -89,8 +86,12 @@ public class CommandPaletteTests
         window.Arrange(new Rect(0, 0, 640, 460));
         Dispatcher.UIThread.RunJobs();
 
+        // The palette focuses its search box from a posted job, and a frame taken straight after it sometimes still
+        // showed the box unfocused (no focus border, no caret) although it had focus: in about half of the full suite
+        // runs (TASK-095's gate found it). Two more render ticks let the focus state reach the frame.
+        global::Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
         var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
-        frame?.Save(Path.Combine(dir, "command-palette.png"));
+        ScreenshotBaseline.Check(frame, "command-palette.png");
         palette.FilteredCommands.Should().HaveCount(4);
     }
 }

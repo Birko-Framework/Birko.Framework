@@ -82,16 +82,13 @@ public class MobileShellRenderTests
     [AvaloniaFact]
     public void Capture_mobile_shell_screenshot()
     {
-        var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS")
-                  ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-        Directory.CreateDirectory(dir);
 
         var shell = BuildShell();
         var window = ShowMobile(shell, out var view);
         global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
         var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
-        frame?.Save(Path.Combine(dir, "mobile-shell.png"));
+        ScreenshotBaseline.Check(frame, "mobile-shell.png");
         view.IsInitialized.Should().BeTrue();
     }
 }

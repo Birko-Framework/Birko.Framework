@@ -52,9 +52,6 @@ public class MarkdownEditorTests
     public void Capture_markdown_editor_screenshot()
     {
         Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light;
-        var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS")
-                  ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-        Directory.CreateDirectory(dir);
 
         var editor = new MarkdownEditor
         {
@@ -73,7 +70,7 @@ public class MarkdownEditorTests
         Dispatcher.UIThread.RunJobs();
 
         var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
-        frame?.Save(Path.Combine(dir, "markdown-editor.png"));
+        ScreenshotBaseline.Check(frame, "markdown-editor.png");
         editor.GetVisualDescendants().OfType<TextBlock>().Should().NotBeEmpty();
     }
 }

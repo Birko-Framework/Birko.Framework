@@ -70,9 +70,6 @@ public class FormModalTests
     public void Capture_form_modal_page_screenshot()
     {
         Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light;
-        var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS")
-                  ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-        Directory.CreateDirectory(dir);
 
         var fm = new FormModal
         {
@@ -96,7 +93,7 @@ public class FormModalTests
         Dispatcher.UIThread.RunJobs();
 
         var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
-        frame?.Save(Path.Combine(dir, "form-modal-page.png"));
+        ScreenshotBaseline.Check(frame, "form-modal-page.png");
         fm.GetVisualDescendants().OfType<Modal>().Single().IsOpen.Should().BeTrue();
     }
 }

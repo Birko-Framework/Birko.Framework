@@ -1449,9 +1449,6 @@ public class RibbonTests
     public void Capture_ribbon_screenshot()
     {
         Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light;
-        var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS")
-                  ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-        Directory.CreateDirectory(dir);
 
         RibbonItem I(string label, string icon) => new() { Id = label, Label = label, Icon = icon };
         var ribbon = new Ribbon
@@ -1474,15 +1471,14 @@ public class RibbonTests
         Dispatcher.UIThread.RunJobs();
 
         var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
-        frame?.Save(Path.Combine(dir, "ribbon.png"));
+        ScreenshotBaseline.Check(frame, "ribbon.png");
 
         // Collapsed (tabs-only) variant
         ribbon.IsCollapsed = true;
         window.Measure(new Size(700, 160));
         window.Arrange(new Rect(0, 0, 700, 160));
         Dispatcher.UIThread.RunJobs();
-        global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window)?
-            .Save(Path.Combine(dir, "ribbon-collapsed.png"));
+        ScreenshotBaseline.Check(global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window), "ribbon-collapsed.png");
 
         ribbon.GetVisualDescendants().OfType<Button>().Should().NotBeEmpty();
     }

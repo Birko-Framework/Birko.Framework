@@ -47,9 +47,6 @@ public class XmlViewerTests
     public void Capture_xml_viewer_screenshot()
     {
         Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light;
-        var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS")
-                  ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-        Directory.CreateDirectory(dir);
 
         var viewer = new XmlViewer
         {
@@ -67,7 +64,7 @@ public class XmlViewerTests
         Dispatcher.UIThread.RunJobs();
 
         var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
-        frame?.Save(Path.Combine(dir, "xml-viewer.png"));
+        ScreenshotBaseline.Check(frame, "xml-viewer.png");
         viewer.GetVisualDescendants().OfType<TreeViewItem>().Should().NotBeEmpty();
     }
 }

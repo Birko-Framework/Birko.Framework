@@ -234,10 +234,9 @@ public class RibbonKeyTipTests
     public void Capture_key_tip_screenshot()
     {
         var dir = System.Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "birko-xaml-shots");
-        System.IO.Directory.CreateDirectory(dir);
         var ribbon = Show(Build(), out var window);
         TapAlt(window);
         Letter(window, 'h');
-        global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window)?.Save(System.IO.Path.Combine(dir, "ribbon-keytips.png"));
+        ScreenshotBaseline.Check(global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window), "ribbon-keytips.png");
     }
 }

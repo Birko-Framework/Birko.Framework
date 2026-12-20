@@ -145,14 +145,13 @@ public class RibbonLauncherTests
     public void Capture_launcher_screenshot()
     {
         var dir = System.Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "birko-xaml-shots");
-        System.IO.Directory.CreateDirectory(dir);
         var ribbon = new Ribbon { Tabs = new[] { Home() }, VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Top };
         var window = new Window { Content = ribbon, Width = 420, Height = 160 };
         window.Show();
         window.Measure(new Size(420, 160));
         window.Arrange(new Rect(0, 0, 420, 160));
         Dispatcher.UIThread.RunJobs();
-        global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window)?.Save(System.IO.Path.Combine(dir, "ribbon-launcher.png"));
+        ScreenshotBaseline.Check(global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window), "ribbon-launcher.png");
         window.Close();
     }
 }

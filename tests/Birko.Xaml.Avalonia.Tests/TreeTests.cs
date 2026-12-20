@@ -99,9 +99,6 @@ public class TreeTests
     public void Capture_tree_screenshot()
     {
         Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light;
-        var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS")
-                  ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-        Directory.CreateDirectory(dir);
 
         TreeViewItem Node(string h, bool expanded, params string[] kids)
         {
@@ -124,7 +121,7 @@ public class TreeTests
         global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
         var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
-        frame?.Save(Path.Combine(dir, "tree.png"));
+        ScreenshotBaseline.Check(frame, "tree.png");
         tree.GetVisualDescendants().OfType<TreeViewItem>().Should().NotBeEmpty();
     }
 }

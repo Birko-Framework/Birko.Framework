@@ -72,9 +72,6 @@ public class KanbanTests
     public void Capture_kanban_screenshot()
     {
         Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light;
-        var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS")
-                  ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-        Directory.CreateDirectory(dir);
 
         KanbanColumn Col(string id, string title, params (string, string)[] cards)
         {
@@ -101,7 +98,7 @@ public class KanbanTests
         Dispatcher.UIThread.RunJobs();
 
         var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
-        frame?.Save(Path.Combine(dir, "kanban.png"));
+        ScreenshotBaseline.Check(frame, "kanban.png");
         board.GetVisualDescendants().OfType<TextBlock>().Should().NotBeEmpty();
     }
 }

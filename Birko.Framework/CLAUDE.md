@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### The Avalonia screenshot tests compare against committed baselines (2026-12-20)
+[[TASK-095]], before the Avalonia 12 bump. All 37 captures go through `ScreenshotBaseline.Check`: 68 baselines
+(Avalonia 11.3.23), a channel tolerance of 24 and at most 0.1% of pixels; a miss writes `.actual` and `.diff` PNGs.
+`BIRKO_REBASELINE=1` re-baselines. Windows only (skipped, and refused, off Windows); the chart and palette frames now settle.
 ### A tool call with broken JSON arguments is answered, not run or fatal (2026-12-19)
 [[TASK-1107]], from DraCode. Every provider builds calls through `ContentBlock.ToolUse`: arguments that are not a JSON
 object mark the call (`InputError`, `RawInput`) instead of failing the reply or running the tool empty or with `_raw`.

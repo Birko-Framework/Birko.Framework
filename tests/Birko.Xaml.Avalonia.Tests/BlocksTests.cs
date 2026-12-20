@@ -90,6 +90,30 @@ public class DrawerTests
         window.Arrange(new Rect(0, 0, 400, 300));
         drawer.IsVisible.Should().BeTrue("open drawer is shown");
     }
+
+    // TASK-095: the drawer's look is gated by a baseline, open at the right over a page, in the light theme.
+    [AvaloniaFact]
+    public void Capture_drawer_screenshot()
+    {
+        Application.Current!.RequestedThemeVariant = Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light;
+        var panel = new StackPanel { Margin = new Thickness(16), Spacing = 8 };
+        panel.Children.Add(new TextBlock { Text = "Filters", FontWeight = global::Avalonia.Media.FontWeight.SemiBold });
+        panel.Children.Add(new TextBox { Text = "Bratislava" });
+        panel.Children.Add(new CheckBox { Content = "Active only", IsChecked = true });
+        var drawer = new Drawer { IsOpen = true, Placement = DrawerPlacement.Right, Content = panel };
+        var root = new Panel { Background = new global::Avalonia.Media.SolidColorBrush(global::Avalonia.Media.Color.Parse("#F1F5F9")) };
+        root.Children.Add(new TextBlock { Text = "Page content", Margin = new Thickness(16) });
+        root.Children.Add(drawer);
+        var window = new Window { Content = root, Width = 560, Height = 320 };
+        window.Show();
+        window.Measure(new Size(560, 320));
+        window.Arrange(new Rect(0, 0, 560, 320));
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        global::Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+
+        ScreenshotBaseline.Check(global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window), "drawer.png");
+        drawer.IsVisible.Should().BeTrue();
+    }
 }
 
 public class SplitPanelTests

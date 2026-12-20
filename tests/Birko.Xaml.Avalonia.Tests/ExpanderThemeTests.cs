@@ -122,8 +122,6 @@ public class ExpanderThemeTests
         Application.Current!.RequestedThemeVariant = theme == "Dark" ? Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Dark : Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light;
         try
         {
-            var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "birko-xaml-shots");
-            Directory.CreateDirectory(dir);
             var page = new StackPanel
             {
                 Spacing = 8,
@@ -138,7 +136,7 @@ public class ExpanderThemeTests
             var bg = new Border { Child = page };
             bg.Bind(Border.BackgroundProperty, bg.GetResourceObservable("BBgSecondaryBrush"));
             var w = Show(bg, 420, 260);
-            global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(w)?.Save(System.IO.Path.Combine(dir, $"expander-{theme.ToLowerInvariant()}.png"));
+            ScreenshotBaseline.Check(global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(w), $"expander-{theme.ToLowerInvariant()}.png");
             w.Close();
         }
         finally

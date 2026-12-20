@@ -105,8 +105,6 @@ public class JsonDiffViewerFrameTests
         Application.Current!.RequestedThemeVariant = theme == "Dark" ? Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Dark : Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light;
         try
         {
-            var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "birko-xaml-shots");
-            Directory.CreateDirectory(dir);
             var page = new StackPanel
             {
                 Spacing = 12,
@@ -124,7 +122,7 @@ public class JsonDiffViewerFrameTests
             w.Measure(new Size(720, 460));
             w.Arrange(new Rect(0, 0, 720, 460));
             Dispatcher.UIThread.RunJobs();
-            global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(w)?.Save(System.IO.Path.Combine(dir, $"json-diff-framed-{theme.ToLowerInvariant()}.png"));
+            ScreenshotBaseline.Check(global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(w), $"json-diff-framed-{theme.ToLowerInvariant()}.png");
         }
         finally
         {

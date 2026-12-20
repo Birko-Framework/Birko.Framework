@@ -198,9 +198,6 @@ public class DialogServiceTests
     public void Capture_confirm_dialog_screenshot()
     {
         Application.Current!.RequestedThemeVariant = global::Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light;
-        var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS")
-                  ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-        Directory.CreateDirectory(dir);
 
         var host = new Grid();
         var page = new Border { Background = new global::Avalonia.Media.SolidColorBrush(global::Avalonia.Media.Color.Parse("#F8FAFC")) };
@@ -215,7 +212,7 @@ public class DialogServiceTests
         Dispatcher.UIThread.RunJobs();
 
         var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
-        frame?.Save(Path.Combine(dir, "dialog-confirm-delete.png"));
+        ScreenshotBaseline.Check(frame, "dialog-confirm-delete.png");
         LastModal(host).IsOpen.Should().BeTrue();
     }
 

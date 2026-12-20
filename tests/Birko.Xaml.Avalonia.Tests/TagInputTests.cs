@@ -267,8 +267,6 @@ public class TagInputTests
         Application.Current!.RequestedThemeVariant = theme == "Dark" ? Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Dark : Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light;
         try
         {
-            var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-            Directory.CreateDirectory(dir);
             var filled = new TagInput();
             filled.SetTags(["35757442", "31411801", "00177041", "36631124", "46990119"]);
             var empty = new TagInput { Placeholder = "IČO, comma separated" };
@@ -284,7 +282,7 @@ public class TagInputTests
             window.Measure(new Size(420, 260));
             window.Arrange(new Rect(0, 0, 420, 260));
             Dispatcher.UIThread.RunJobs();
-            global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window)?.Save(Path.Combine(dir, $"tag-input-{theme.ToLowerInvariant()}.png"));
+            ScreenshotBaseline.Check(global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window), $"tag-input-{theme.ToLowerInvariant()}.png");
             filled.Tags.Should().HaveCount(5);
         }
         finally

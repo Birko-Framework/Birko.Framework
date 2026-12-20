@@ -35,9 +35,6 @@ public class ModalTests
     public void Capture_form_modal_screenshot()
     {
         Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light;
-        var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS")
-                  ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-        Directory.CreateDirectory(dir);
 
         var form = new Form
         {
@@ -68,7 +65,7 @@ public class ModalTests
         Dispatcher.UIThread.RunJobs();
 
         var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
-        frame?.Save(Path.Combine(dir, "form-modal.png"));
+        ScreenshotBaseline.Check(frame, "form-modal.png");
         modal.IsVisible.Should().BeTrue();
     }
 }

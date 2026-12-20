@@ -312,16 +312,15 @@ public class RibbonGalleryTests
     public void Capture_gallery_screenshots()
     {
         var dir = System.Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "birko-xaml-shots");
-        System.IO.Directory.CreateDirectory(dir);
         foreach (var style in new[] { RibbonGalleryStyle.Framed, RibbonGalleryStyle.Open, RibbonGalleryStyle.Dropdown })
         {
             var ribbon = Build(style: style);
             Show(ribbon, out var window);
-            window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(dir, $"ribbon-gallery-{style.ToString().ToLowerInvariant()}.png"));
+            ScreenshotBaseline.Check(window.CaptureRenderedFrame(), $"ribbon-gallery-{style.ToString().ToLowerInvariant()}.png");
             if (style == RibbonGalleryStyle.Framed)
             {
                 Press(Named(PanelOf(ribbon), "Show all: Styles"), window);
-                window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(dir, "ribbon-gallery-grid.png"));
+                ScreenshotBaseline.Check(window.CaptureRenderedFrame(), "ribbon-gallery-grid.png");
             }
             window.Close();
         }

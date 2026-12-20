@@ -219,8 +219,6 @@ public class JsonDiffViewerSplitTests(ITestOutputHelper output)
         Application.Current!.RequestedThemeVariant = theme == "Dark" ? Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Dark : Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light;
         try
         {
-            var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-            Directory.CreateDirectory(dir);
             var v = xml ? new JsonDiffViewer { View = JsonDiffView.SideBySide, Format = JsonDiffFormat.Xml, LabelA = "production", LabelB = "localhost" } : Split();
             v.Margin = new Thickness(16);
             var page = new Border { Child = v };
@@ -232,7 +230,7 @@ public class JsonDiffViewerSplitTests(ITestOutputHelper output)
             window.Measure(new Size(900, 520));
             window.Arrange(new Rect(0, 0, 900, 520));
             Dispatcher.UIThread.RunJobs();
-            global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window)?.Save(Path.Combine(dir, $"json-diff-split-{theme.ToLowerInvariant()}{(xml ? "-xml" : "")}.png"));
+            ScreenshotBaseline.Check(global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window), $"json-diff-split-{theme.ToLowerInvariant()}{(xml ? "-xml" : "")}.png");
             v.Result.Should().NotBeNull();
         }
         finally

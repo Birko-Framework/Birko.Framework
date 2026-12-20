@@ -262,10 +262,9 @@ public class RibbonQuickAccessTests
     public void Capture_quick_access_screenshot()
     {
         var dir = System.Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "birko-xaml-shots");
-        System.IO.Directory.CreateDirectory(dir);
         var ribbon = Show(Build(), out var window);
         ribbon.SetQuickAccessRefs(new[] { "qat:save", "qat:undo", "item:home/0/cut" });
         Settle(window);
-        window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(dir, "ribbon-qat.png"));
+        ScreenshotBaseline.Check(window.CaptureRenderedFrame(), "ribbon-qat.png");
     }
 }

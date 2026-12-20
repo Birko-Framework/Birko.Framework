@@ -27,6 +27,34 @@ public class ChartTests
         return chart;
     }
 
+    /// <summary>The window's frame once LiveCharts has drawn and stopped changing. LiveCharts draws its first frame on
+    /// its own schedule, ~0.1–0.25 s after layout (measured in full suite runs), so a frame taken at once was sometimes
+    /// blank (TASK-095's gate caught it). Frames are taken until two in a row match and are not blank, for at most 5 s.</summary>
+    private static global::Avalonia.Media.Imaging.WriteableBitmap? Drawn(Window window)
+    {
+        byte[]? last = null;
+        var until = System.DateTime.UtcNow.AddSeconds(5);
+        while (true)
+        {
+            Dispatcher.UIThread.RunJobs();
+            var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
+            if (frame is null) return null;
+            using var ms = new System.IO.MemoryStream();
+            frame.Save(ms);
+            var png = ms.ToArray();
+            bool blank;
+            using (var bmp = SkiaSharp.SKBitmap.Decode(png))
+            {
+                var pixels = bmp.Pixels;
+                blank = pixels.All(p => p == pixels[0]);
+            }
+            if (!blank && last is not null && png.AsSpan().SequenceEqual(last)) return frame;
+            if (System.DateTime.UtcNow > until) return frame;
+            last = blank ? null : png;
+            System.Threading.Thread.Sleep(50);
+        }
+    }
+
     private static CartesianChart Inner(BChart chart) =>
         chart.GetVisualDescendants().OfType<CartesianChart>().Single();
 
@@ -62,9 +90,6 @@ public class ChartTests
     public void Capture_chart_screenshot()
     {
         Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light;
-        var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS")
-                  ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-        Directory.CreateDirectory(dir);
 
         var chart = new BChart
         {
@@ -79,13 +104,18 @@ public class ChartTests
         };
         var page = new Border { Background = new global::Avalonia.Media.SolidColorBrush(global::Avalonia.Media.Color.Parse("#FFFFFF")), Child = chart };
         var window = new Window { Content = page, Width = 560, Height = 340 };
+        // LiveCharts animates series in on its own clock, so a frame taken at once caught the lines part-way up, at a
+        // height that depended on how busy the machine was (TASK-095's gate found it). The picture is of the data,
+        // not of the animation: switch it off before the window shows, so no animation starts.
+        var inner = (CartesianChart)chart.Content!;
+        inner.AnimationsSpeed = System.TimeSpan.Zero;
+        inner.EasingFunction = null;
         window.Show();
         window.Measure(new Size(560, 340));
         window.Arrange(new Rect(0, 0, 560, 340));
         Dispatcher.UIThread.RunJobs();
 
-        var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
-        frame?.Save(Path.Combine(dir, "chart.png"));
+        ScreenshotBaseline.Check(Drawn(window), "chart.png");
         Inner(chart).Series!.Count().Should().Be(2);
     }
 }

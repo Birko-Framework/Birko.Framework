@@ -317,12 +317,11 @@ public class RibbonFieldTests
     public void Capture_field_screenshots()
     {
         var dir = System.Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "birko-xaml-shots");
-        System.IO.Directory.CreateDirectory(dir);
         foreach (var caption in new[] { RibbonFieldCaption.None, RibbonFieldCaption.Beside, RibbonFieldCaption.Above })
         {
             var ribbon = Build(caption: caption);
             Show(ribbon, out var window);
-            window.CaptureRenderedFrame()?.Save(System.IO.Path.Combine(dir, $"ribbon-fields-{caption.ToString().ToLowerInvariant()}.png"));
+            ScreenshotBaseline.Check(window.CaptureRenderedFrame(), $"ribbon-fields-{caption.ToString().ToLowerInvariant()}.png");
             window.Close();
         }
     }

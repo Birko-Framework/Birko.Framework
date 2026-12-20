@@ -208,9 +208,6 @@ public class ObjectTreeTests
     public void Capture_object_tree_screenshot()
     {
         Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light;
-        var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS")
-                  ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");
-        Directory.CreateDirectory(dir);
 
         var viewer = new ObjectTree
         {
@@ -226,7 +223,7 @@ public class ObjectTreeTests
         Dispatcher.UIThread.RunJobs();
 
         var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
-        frame?.Save(Path.Combine(dir, "object-tree.png"));
+        ScreenshotBaseline.Check(frame, "object-tree.png");
         viewer.GetVisualDescendants().OfType<TreeViewItem>().Should().NotBeEmpty();
     }
 }

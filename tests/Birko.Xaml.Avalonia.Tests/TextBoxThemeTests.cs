@@ -158,8 +158,6 @@ public class TextBoxThemeTests
         Application.Current!.RequestedThemeVariant = theme == "Dark" ? Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Dark : Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light;
         try
         {
-            var dir = Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "birko-xaml-shots");
-            Directory.CreateDirectory(dir);
             var selected = new TextBox { Text = "selected text here" };
             var page = new StackPanel
             {
@@ -182,7 +180,7 @@ public class TextBoxThemeTests
             w.Measure(new Size(360, 240));
             w.Arrange(new Rect(0, 0, 360, 240));
             Dispatcher.UIThread.RunJobs();
-            global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(w)?.Save(System.IO.Path.Combine(dir, $"text-box-{theme.ToLowerInvariant()}.png"));
+            ScreenshotBaseline.Check(global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(w), $"text-box-{theme.ToLowerInvariant()}.png");
         }
         finally
         {

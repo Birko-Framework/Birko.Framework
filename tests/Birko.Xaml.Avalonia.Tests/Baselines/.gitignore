@@ -1,0 +1,3 @@
+# A failed screenshot comparison writes these next to the baseline; never commit them.
+*.actual.png
+*.diff.png

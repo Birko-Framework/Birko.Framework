@@ -45,8 +45,42 @@ Tier-1 controls, Tier-2 composites, the shell/ribbon/mobile views, and the schem
 - `ParityListTests` (TASK-793, FEATURE-021) — `Birko.Xaml.Avalonia/PARITY.md` against the `b-*.ts` files (`## Components`) and the non-index Birko.Web.Shell files (`## Shell`, TASK-794) of the neighbouring Birko\Web checkout (`Parity/WebCheckout.cs`, located as `Birko.Xaml.Core.Tests`' `DiffVectors`; absent → skips with a line, `BIRKO_REQUIRE_LIVE` → fails); `Parity/ParityList.cs` parses a section and returns every problem, pinned rule by rule on fixtures.
 - `ParityCounterpartTests` (TASK-795) — every backticked counterpart in `PARITY.md` exists by its status's rule (`Parity/Counterparts.cs`: Birko.Xaml types and members, `FieldType` members, Birko theme keys and type-keyed `ControlTheme`s read from `BirkoTheme.axaml` loaded on its own — so Fluent's themes do not count — and the `DataGridStyles.axaml` selectors); a `needs-theme` control the Birko theme already styles fails. No web checkout needed.
 
-Screenshot capture tests across the above render each surface via Skia and save a PNG (to `BIRKO_SHOTS`
-or the temp dir) for visual parity per theme.
+## Screenshot baselines (TASK-095)
+
+The screenshot tests compare their frames with committed baselines, so a rendering change fails the suite.
+Before this, a test saved its frame and asserted only structure, so a green suite said nothing about how anything
+looked. That mattered most for the Avalonia 12 bump (TASK-092), which changes the rendering engine.
+
+- **How a test uses it.** It passes its frame to `ScreenshotBaseline.Check(frame, "<name>.png")`.
+  - The baseline is `Baselines/<name>.png`.
+  - A mismatch fails the test and writes `<name>.actual.png` and `<name>.diff.png` beside the baseline. The diff marks
+    differing pixels red over a faded baseline. Both files are git-ignored.
+  - Every frame is also saved to `BIRKO_SHOTS` (default: the temp dir), as before.
+- **Tolerance.** A pixel differs when a channel moves by more than 24. A frame fails when more than 0.1% of its pixels
+  differ. Both constants carry their reasoning in `ScreenshotBaseline.cs`. `ScreenshotBaselineTests` proves the
+  comparison fails on a recoloured patch and on a size change, and passes small antialiasing-sized noise.
+- **Re-baselining.** Run with `BIRKO_REBASELINE=1`, which writes the frames as the new baselines, then review the
+  changed PNGs in the commit and say why they changed. Nothing re-baselines by itself.
+- **Complete by construction.** `ScreenshotBaseline.Names` lists every baseline.
+  - A frame whose name is not listed fails.
+  - A listed name with no file fails.
+  - The folder test fails on a file that is not listed.
+  - A new screenshot: run with `BIRKO_REBASELINE=1`, then add its name.
+- **Windows only.** The baselines are Windows renders, and Linux and macOS rasterize text differently.
+  - Off Windows the pixel comparison is skipped and `BIRKO_REBASELINE=1` is refused, while the capture and the name
+    checks still run.
+  - CI runs on Linux, so the gate bites where the suite runs on Windows. Run it there before and after a toolkit or
+    theme change.
+  - The test app embeds no font, so text and emoji use the machine's own fonts, and Segoe UI Emoji differs between
+    Windows 10 and 11. On another Windows version frames can fail with no Birko change. Re-baseline there, and say so
+    in the commit.
+- **A frame must not depend on timing or on other tests.** The gate's first runs found two that did:
+  - the chart: LiveCharts animates, and draws its first frame ~0.1–0.25 s after layout;
+  - the command palette: its focus state reaches the frame a render tick late.
+  Both tests now settle before capturing (see their comments). A new screenshot test with an animation or a posted
+  job needs the same treatment, or it will fail at random.
+- The baselines were captured on Avalonia 11.3.23. The project floats on `11.*`, so that is what builds today, not
+  the 11.2.3 the task named.
 
 ## Conventions
 
@@ -57,7 +91,7 @@ or the temp dir) for visual parity per theme.
 - A single `TestApp` (`[assembly: AvaloniaTestApplication]`) mirrors a real Birko app — Fluent base
   theme + the generated `Tokens.axaml` and restyled ControlThemes via `BirkoTheme.axaml` — with Skia
   drawing enabled (`UseHeadlessDrawing = false`).
-- Headless rendering; screenshot tests capture PNGs for visual parity per theme.
+- Headless rendering; screenshot tests compare their PNGs with `Baselines/` (see *Screenshot baselines* above).
 
 ## Maintenance
 
