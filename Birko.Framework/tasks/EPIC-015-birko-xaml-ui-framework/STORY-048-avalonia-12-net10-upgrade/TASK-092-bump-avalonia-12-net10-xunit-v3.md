@@ -92,13 +92,40 @@ generated theme dictionaries**, `ThemeDictionaries`, `BThemeId`, `AvaloniaThemeM
 `true`, so 12's new default changes nothing. `TopLevel.GetTopLevel(…)` (`Form.cs:336`,
 `MobileShellView.axaml.cs:23`) is already the 12-recommended form.
 
+### Re-measured 2026-12-20 (supersedes the version numbers and counts above)
+
+TASK-093 closed on the stable **LiveCharts 2.2.0**. The recipe above was re-run in a scratch copy against the
+current versions: **Avalonia 12.2.2**, `net10.0`, `xunit.v3 3.2.2` (`xunit.runner.visualstudio 3.1.5` kept), LiveCharts
+2.2.0. Result: **448/448 green** (the suite has grown since July's 144), and NuGet resolves SkiaSharp 3.119.4. Beyond
+the two fixes above, the bump needs these:
+
+- **`Avalonia.Controls.DataGrid` has no 12.2.x.** Its latest is **12.1.2**; pin that. ColorPicker, Fluent, Skia and
+  Headless.XUnit all have 12.2.2.
+- **`Ribbon.cs:770`.** `TopLevel.PlatformSettings` is no longer public. Use `this.GetPlatformSettings()`
+  (`Avalonia.VisualTree.VisualExtensions`).
+- **`RibbonIconCentring.cs:58`.** `GetVisualRoot()` is gone. Use `TopLevel.GetTopLevel(icon)?.RenderScaling`.
+- **Tests:**
+  - `using Xunit.Abstractions;` goes in `JsonDiffViewerSplitTests` and `ParityListTests`, because v3's
+    `ITestOutputHelper` is in `Xunit`;
+  - `(Window)x.GetVisualRoot()!` becomes `(Window)TopLevel.GetTopLevel(x)!` in `JsonDiffViewerSplitTests`,
+    `JsonDiffViewerTests`, `TagInputTests` and `RibbonTests`;
+  - `KeyboardNavigationHandler.GetNext` is internal now. A helper in `RibbonKeyboardTests` and `RibbonTests` calls
+    `TopLevel.FocusManager.FindNextElement(direction, new FindNextElementOptions { FocusedElement = from })` instead,
+    and the Tab-order tests pass with it.
+- **Obsolete warnings (TASK-094):**
+  - `Watermark` becomes `PlaceholderText` on `TextBox` and `AutoCompleteBox`: 9 sites in `Form`, `RibbonFields`,
+    `TagInput` and `DialogService`;
+  - `RibbonToggleCommand.IsPressed` now hides `Button.IsPressed` (CS0108).
+
+The gallery's chart demo has to be checked by eye after the bump: the TASK-093 human check now lives here.
+
 ## Acceptance criteria
 
-- [ ] All four projects target `net10.0` and reference Avalonia 12.1.x; solution + `.code-workspace` registrations still resolve.
+- [ ] All four projects target `net10.0` and reference Avalonia 12.2.x (DataGrid 12.1.2); solution + `.code-workspace` registrations still resolve.
 - [ ] `Kanban.cs` uses `DataTransfer`/`DataTransferItem`/`DoDragDropAsync`/`e.DataTransfer` with a typed `DataFormat<KanbanCard>`; drag-a-card-between-columns still works.
 - [ ] `FormFieldTypesTests` raises `FocusChangedEventArgs`; the number-clamp-on-commit test passes.
 - [ ] Test project on `xunit.v3 3.2.2` **with** `xunit.runner.visualstudio` retained — `dotnet test` discovers and runs the suite (not just the exe).
-- [ ] `Birko.Xaml.Avalonia.Tests` 144/144 green; `Birko.Xaml.Core.Tests` (41) and `Birko.DesignTokens.Tests` (42) still green.
+- [ ] `Birko.Xaml.Avalonia.Tests` all green (448 at the 2026-12-20 re-measure); `Birko.Xaml.Core.Tests` (41) and `Birko.DesignTokens.Tests` (42) still green.
 - [ ] `Birko.Xaml.Core` still has zero Avalonia references (EPIC-015 WPF-addendum constraint #1).
 - [ ] TASK-095's baseline gate passes, or every intentional pixel diff is reviewed and re-baselined with a note saying why.
 - [ ] `Recent Updates` entry in `CLAUDE.md` + each affected project's `CLAUDE.md`; `/verify-conventions` clean (the repo-local shadow, renamed from `verify-birko-conventions`).
@@ -117,6 +144,7 @@ generated theme dictionaries**, `ThemeDictionaries`, `BThemeId`, `AvaloniaThemeM
 - [ ] Swap all four themes at runtime in the gallery — light/dark/neon/finstat each re-resolve; no missing-resource fallbacks or unstyled controls.
 - [ ] Confirm text renders correctly in a real windowed app. `TestApp.BuildAvaloniaApp()` calls `.UseSkia()` **without** the `.UseHarfBuzz()` that the Avalonia 12 docs now say is required for text shaping; it rendered fine headless, but a windowed app is the honest check. If text is broken, add the `Avalonia.HarfBuzz` package + `.UseHarfBuzz()`.
 - [ ] Eyeball a form with placeholders, a DataGrid, and a modal against an 11.x screenshot — Fluent 12 restyled its own control themes, so a visual shift is expected somewhere.
+- [ ] (from TASK-093) Render the gallery's chart demo (both series) and confirm axes, legend, colours and animation look right: SkiaSharp 2.88 to 3 is a rendering-engine major, and `ChartTests` only counts the series.
 
 ## Implementation plan
 

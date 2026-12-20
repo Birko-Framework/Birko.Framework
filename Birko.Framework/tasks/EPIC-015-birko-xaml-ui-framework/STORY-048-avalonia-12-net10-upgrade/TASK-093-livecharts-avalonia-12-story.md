@@ -2,7 +2,7 @@
 id: TASK-093
 parent: STORY-048
 feature: FEATURE-015
-status: todo
+status: done
 priority: P2
 assignee: human
 created: 2026-07-29
@@ -54,12 +54,36 @@ acceptable, otherwise option 1 with a tracked follow-up.
 
 ## Acceptance criteria
 
-- [ ] Check whether a stable `LiveChartsCore.SkiaSharpView.Avalonia 2.1.0` has shipped since 2026-07-29 (re-query NuGet — this may have resolved itself).
-- [ ] One of the three options chosen, with the reasoning recorded here (not just in a commit message).
-- [ ] If option 1 — the version is pinned exactly, the prerelease is called out in `Birko.Xaml.Avalonia/CLAUDE.md`, and a follow-up task to move to stable is filed.
-- [ ] If option 3 — the split is designed (which project, what interface `BChart` sits behind, how the gallery wires it) and filed as its own task; `Birko.Xaml.Avalonia` no longer pulls SkiaSharp for non-charting consumers.
-- [ ] `ChartTests` green under whichever path is chosen.
-- [ ] TASK-092 unblocked with a concrete version to pin.
+- [x] Check whether a stable `LiveChartsCore.SkiaSharpView.Avalonia 2.1.0` has shipped since 2026-07-29 (re-query NuGet — this may have resolved itself).
+- [x] One of the three options chosen, with the reasoning recorded here (not just in a commit message). A fourth
+      option turned up and was taken: the stable **2.2.0**. See *Outcome*.
+- [x] If option 1: not taken (no prerelease).
+- [x] If option 3: not taken. See *Outcome* for what stays open.
+- [x] `ChartTests` green under whichever path is chosen (measured in the scratch copy; the real bump is TASK-092).
+- [x] TASK-092 unblocked with a concrete version to pin: `2.2.0`.
+
+## Outcome (2026-12-20)
+
+**The blocker resolved itself: use the stable `LiveChartsCore.SkiaSharpView.Avalonia 2.2.0`.** The user asked to
+check the current versions before choosing, and that check settled it. No prerelease is needed, and the decision
+the three options above framed no longer arises.
+
+- **NuGet, 2026-12-20.** There is still no stable 2.1.0. **2.2.0 shipped on 2026-11-19.** Its release notes call it
+  *"the first stable release that runs on Avalonia 12"*: one package for 11 and 12, built against Avalonia 11.0.0.
+  Its nuspec still names Avalonia 11.0.0 and SkiaSharp 2.88.9 as minimums, so the notes were measured, not taken on
+  trust (below).
+- **Measured.** I made a scratch copy of `Birko.Xaml.{Core,Avalonia,Shell}` and `Birko.Xaml.Avalonia.Tests`, bumped it
+  to Avalonia 12.2.2, `net10.0`, xunit v3 and LiveCharts 2.2.0, built it, and ran the suite:
+  - **448/448 green**, the three `ChartTests` included;
+  - NuGet resolves **SkiaSharp 3.119.4**, Avalonia 12's version, so LiveCharts' 2.88 floor does not hold the engine
+    back;
+  - the headless `chart.png` draws both series with points, gridlines and axis labels.
+  The code changes the bump needs are recorded in TASK-092.
+- **What stays open from option 3.** Every consumer of `Birko.Xaml.Avalonia` still pulls in LiveCharts, whether or not
+  it draws a chart. That is now a size and dependency question only: it no longer blocks anything. It is not filed. If
+  someone needs a chart-free XAML library, splitting the chart out is the design to use.
+- **The human check moves to TASK-092.** The test plan below needs the bumped gallery, which only exists after
+  TASK-092, so it is carried there and not ticked here.
 
 ## Out of scope
 
@@ -68,7 +92,7 @@ acceptable, otherwise option 1 with a tracked follow-up.
 
 ## Human test plan
 
-- [ ] Render the gallery's chart demo (both series) and confirm axes, legend, colors and animation still look right — SkiaSharp 2.88→3 is a rendering-engine major, and `ChartTests` only asserts `Series.Count() == 2`.
+- [ ] (moved to TASK-092, which produces the bumped gallery) Render the gallery's chart demo (both series) and confirm axes, legend, colors and animation still look right — SkiaSharp 2.88→3 is a rendering-engine major, and `ChartTests` only asserts `Series.Count() == 2`.
 
 ## Implementation plan
 
