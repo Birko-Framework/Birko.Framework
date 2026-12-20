@@ -106,3 +106,18 @@ Checks: Playground `button-disabled-reason-check.mjs` 20/20 (12/19 against the o
 
 - [ ] On a phone (iOS Safari and Android Chrome), in the Playground: tap a disabled button with a reason. The reason
       appears at the button, is readable, and nothing behind the button reacts. Repeat in dark theme.
+  - [x] **Android Chrome — passed 2026-12-20** (Xiaomi Mi A2 Lite, Android 10, Chrome 158, over USB). The Playground
+        was served from the PC (`adb reverse`), and each fixture was put on the page through DevTools: a button inside a
+        full-width panel that logs every click it hears. Each tap was a real touch (`adb shell input tap`), not a
+        script-made event:
+        - enabled (the control case): the button heard it, and so did the panel behind it;
+        - disabled with `disabled-reason`, light theme: only `disabled-press` fired, and the bubble showed
+          "Run the timer first." above the button (bubble colours #1E293B / #E2E8F0), with the reason linked through
+          `aria-describedby`; the panel behind heard nothing;
+        - disabled with `disabled-reason`, dark theme: the same, with the bubble at #0F172A / #E2E8F0, readable;
+        - inside a disabled `<fieldset>`: the same as the disabled case;
+        - `loading`: nothing heard and no bubble;
+        - disabled without a reason: nothing heard and no bubble.
+        One thing to note: in dark theme the disabled button's own label has low contrast (dark text on dimmed blue).
+        This is the existing disabled look, which the task deliberately leaves unchanged.
+  - [ ] iOS Safari — not run (no iPhone attached).
