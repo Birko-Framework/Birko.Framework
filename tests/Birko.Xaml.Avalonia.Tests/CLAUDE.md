@@ -36,6 +36,10 @@ Tier-1 controls, Tier-2 composites, the shell/ribbon/mobile views, and the schem
 - `TextBoxThemeTests` (TASK-768) — the Birko `TextBox` template passes the presenter `PasswordChar` / `RevealPassword` (plain box and the Form's password field), caret / selection, brushes, line height and letter spacing; the watermark shows only while empty; a long value scrolls the caret into view; multiline scrolls vertically; the theme supplies selection and caret brushes. All failed on the old template. Screenshots to `BIRKO_SHOTS`.
 - `KanbanTests` — the `Kanban` board renders columns/cards and reflects observable-collection card moves.
 - `MarkdownEditorTests` — the `MarkdownRenderer`/`MarkdownEditor`: headings/lists/code blocks, bold/italic inlines, and a live preview.
+- `FocusRingTests` (TASK-103) — every focusable control Birko themes shows the keyboard focus ring: Tab focus changes the
+  pixels in a band just outside the control and moves nothing, a pointer focus draws nothing, and `BFocusRing` resolves
+  per theme. Its `Settle` / `Frame` / `BandChanges` helpers are shared with the ribbon's focus tests. Mutation-checked:
+  with the ring's shadow removed all 15 controls fail.
 - `ChartTests` — the `BChart` over LiveCharts2 configures a series per model entry and maps `ChartKind` to Line/Column series.
 - `NavigationTests` / `ViewLocatorTests` — `NavigationService` navigate/back/guard and the `ViewLocator` mapping of Split/List/Detail page VMs to the generic views.
 - `ShellRenderTests` / `ShellChromeTests` — `ShellView`/`RibbonShellView` render the active page via the view locator, navigation swaps the page, palette commands come from modules + themes, tenant switcher visibility, and the Ctrl+K palette binding.

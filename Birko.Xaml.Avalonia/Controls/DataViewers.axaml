@@ -7,6 +7,8 @@
 
   <!-- ── BToolbarButton — a quiet, bordered header action (web .toolbar-btn) ── -->
   <ControlTheme x:Key="BToolbarButton" TargetType="Button">
+    <!-- TASK-103: the keyboard focus ring (Controls/FocusRing.axaml). -->
+    <Setter Property="FocusAdorner" Value="{DynamicResource BFocusAdorner}" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource BTextSecondaryBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource BBorderBrush}" />
@@ -40,6 +42,8 @@
 
   <!-- ── BToolbarToggle — the same, pressed state shown as the primary tint (web aria-pressed="true") ── -->
   <ControlTheme x:Key="BToolbarToggle" TargetType="ToggleButton">
+    <!-- TASK-103: the keyboard focus ring (Controls/FocusRing.axaml). -->
+    <Setter Property="FocusAdorner" Value="{DynamicResource BFocusAdorner}" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource BTextSecondaryBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource BBorderBrush}" />
@@ -77,6 +81,8 @@
 
   <!-- ── BTreeNodeToggle — a chevron with no chrome; open/closed is the glyph, not a pressed look ── -->
   <ControlTheme x:Key="BTreeNodeToggle" TargetType="ToggleButton">
+    <!-- TASK-103: the keyboard focus ring (Controls/FocusRing.axaml). -->
+    <Setter Property="FocusAdorner" Value="{DynamicResource BFocusAdorner}" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource BTextMutedBrush}" />
     <Setter Property="BorderThickness" Value="0" />

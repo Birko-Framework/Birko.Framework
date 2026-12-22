@@ -199,8 +199,13 @@
       <FontFamily x:Key="BFont">-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif</FontFamily>
       <FontFamily x:Key="BFontHeading">-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif</FontFamily>
       <FontFamily x:Key="BFontMono">'SF Mono', 'Fira Code', 'Cascadia Code', monospace</FontFamily>
-      <!-- 26 composite/motion token(s) deferred (shadows, focus rings,
-           transitions, easings, durations, gradients). -->
+      <!-- Focus rings (BoxShadows; Avalonia paints the last shadow on top, CSS the first, so reversed) -->
+      <BoxShadows x:Key="BFocusRing">0 0 4 1 #802563EB, 0 0 0 1 #2563EB</BoxShadows>
+      <BoxShadows x:Key="BFocusRingDanger">0 0 4 1 #80DC2626, 0 0 0 1 #DC2626</BoxShadows>
+      <BoxShadows x:Key="BFocusRingDangerInset">inset 0 0 4 1 #80DC2626, inset 0 0 0 1 #DC2626</BoxShadows>
+      <BoxShadows x:Key="BFocusRingInset">inset 0 0 4 1 #802563EB, inset 0 0 0 1 #2563EB</BoxShadows>
+      <!-- 22 composite/motion token(s) deferred (shadows, transitions,
+           easings, durations, gradients). -->
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 

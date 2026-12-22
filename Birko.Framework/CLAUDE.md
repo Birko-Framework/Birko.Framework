@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Every focusable Birko.Xaml control shows the keyboard focus ring (2026-12-22)
+[[TASK-103]] (the user's decision, FEATURE-015 D17). The web's ring (`BFocusRing`, now generated to AXAML) drawn 2px
+outside the control via `FocusAdorner`: keyboard focus only, nothing moves, readable on a filled button. The ribbon uses it
+too (its border swap removed); its own focus moves follow the last input. The web gets the gap in [[TASK-1113]].
 ### Birko.Xaml is on Avalonia 12 and .NET 10 — breaking (2026-12-22)
 [[TASK-092]]. `Birko.Xaml.Core` / `.Avalonia` / `.Shell` target `net10.0`; Avalonia 12.2.2 (DataGrid 12.1.2), LiveCharts
 2.2.0, the tests on xunit v3. A consumer must move to Avalonia 12 itself (TASK-096: Gallery, BardStudio, Latent; not
@@ -384,11 +388,6 @@ host process and never with a thread.
 [[TASK-1078]], for DraCode's TASK-027. `IUsageRepository.GetTaskSpendAsync(projectId, taskId)` (a database aggregate in
 `StoreUsageRepository`) and `CostTrackingService.GetTaskSpendAsync` give one task's spend. `Budget.TaskBudgetUsd` is
 information for the host: `CheckBudgetAsync` does not enforce it.
-### A command an agent runs can get a clean environment and a bubblewrap sandbox (2026-12-08)
-[[TASK-1076]], for DraCode's TASK-245. `ProcessRunRequest.InheritEnvironment = false` starts a child with only the
-request's variables, so the host's secrets are not readable by it. `ICommandSandbox` prepares what `RunCommandTool`
-runs; `Agent.CommandSandbox` sets it (on the agent, not `AgentOptions`: the user's decision). `BubblewrapSandbox` wraps a
-command in `bwrap` on Linux (binds, no network, fresh `/tmp`); `IsAvailable()` says whether it can run.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

@@ -1,0 +1,25 @@
+<!--
+  The keyboard focus ring (TASK-103, FEATURE-015 D17): TASK-983's web ring "G" (a 1px line in the theme's focus colour
+  plus a tight 4px glow, generated into the token dictionaries as BFocusRing) set 2px OUT from the control. A transparent
+  Border 2px larger than the control carries the shadow, so the gap shows whatever is really behind the control: the ring
+  reads on a filled button as well as on the page.
+
+  Shown through FocusAdorner, which Avalonia draws only for keyboard focus (the web's :focus-visible) and in the adorner
+  layer, so nothing moves. The adorner layer clips an adorner to its control by default, which would hide the ring: hence
+  IsClipEnabled=False, and FocusRing.ClipToViewport clips it to what is visible of the control instead (a ScrollViewer
+  around it), so a focused item scrolled out of view does not paint its ring over the UI around the list. Every focusable
+  Birko ControlTheme points its FocusAdorner here.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:theming="clr-namespace:Birko.Xaml.Avalonia.Theming">
+  <FocusAdornerTemplate x:Key="BFocusAdorner">
+    <Border Margin="-2"
+            Background="Transparent"
+            IsHitTestVisible="False"
+            AdornerLayer.IsClipEnabled="False"
+            theming:FocusRing.ClipToViewport="True"
+            BoxShadow="{DynamicResource BFocusRing}"
+            CornerRadius="{Binding $self.(AdornerLayer.AdornedElement), Converter={x:Static theming:FocusRingCornerRadius.Instance}}" />
+  </FocusAdornerTemplate>
+</ResourceDictionary>

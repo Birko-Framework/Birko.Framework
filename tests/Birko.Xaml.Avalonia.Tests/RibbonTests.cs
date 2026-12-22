@@ -1407,8 +1407,11 @@ public class RibbonTests
         Dispatcher.UIThread.RunJobs();
         flyout.IsOpen.Should().BeTrue("precondition");
 
-        // Raised on the flyout's own content, which is where the key actually arrives.
+        // Raised on the flyout's own content, which is where the key actually arrives. A keyboard user is IN the
+        // flyout when they press it, so focus is put there first.
         var content = (Control)flyout.Content!;
+        content.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyEnabled).Focus(NavigationMethod.Tab);
+        Dispatcher.UIThread.RunJobs();
         content.RaiseEvent(new KeyEventArgs
         {
             RoutedEvent = InputElement.KeyDownEvent,
@@ -1417,6 +1420,10 @@ public class RibbonTests
         Dispatcher.UIThread.RunJobs();
 
         flyout.IsOpen.Should().BeFalse("Escape from inside the flyout closes it");
+        // TASK-103 review: focus comes back to the group's button by keyboard, so with the ring (a plain Focus() is
+        // "unspecified", for which Avalonia draws no focus adorner).
+        chunk.IsFocused.Should().BeTrue("focus returns to the group's button");
+        chunk.Classes.Contains(":focus-visible").Should().BeTrue("after Escape the ring shows where focus went");
     }
 
     [AvaloniaFact]
@@ -1433,16 +1440,20 @@ public class RibbonTests
             .Where(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Cut"))
             .First(b => b.TranslatePoint(default, ribbon) is { X: > -1000 });
 
-        var restingBrush = cut.BorderBrush;
+        // TASK-103: the ring is the theme's, drawn outside the button; asserted on the pixels, not on a property.
+        var window = (Window)TopLevel.GetTopLevel(ribbon)!;
         double restingWidth = cut.Bounds.Width;
+        var rect = new Rect(cut.TranslatePoint(default, window)!.Value, cut.Bounds.Size);
+        FocusRingTests.Settle();
+        var before = FocusRingTests.Frame(window);
 
-        cut.Focus().Should().BeTrue("the shown command must be focusable at all");
-        Dispatcher.UIThread.RunJobs();
+        cut.Focus(NavigationMethod.Tab).Should().BeTrue("the shown command must be focusable at all");
+        FocusRingTests.Settle();
 
-        cut.BorderBrush.Should().NotBeSameAs(restingBrush, "focus must be visible, not just present");
-        cut.BorderBrush.Should().NotBe(Brushes.Transparent);
+        FocusRingTests.BandChanges(before, FocusRingTests.Frame(window), rect).Should().BeGreaterThan((int)(rect.Width + rect.Height),
+            "focus must be visible, not just present");
         cut.Bounds.Width.Should().BeApproximately(restingWidth, 0.5,
-            "only the brush changes — a focus ring that resized the button would reflow the scaled row");
+            "a focus ring that resized the button would reflow the scaled row");
     }
 
     [AvaloniaFact]

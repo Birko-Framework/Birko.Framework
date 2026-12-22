@@ -4,6 +4,13 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-08 — A command an agent runs can get a clean environment and a bubblewrap sandbox
+
+[[TASK-1076]], for DraCode's TASK-245. `ProcessRunRequest.InheritEnvironment = false` starts a child with only the
+request's variables, so the host's secrets are not readable by it. `ICommandSandbox` prepares what `RunCommandTool`
+runs; `Agent.CommandSandbox` sets it (on the agent, not `AgentOptions`: the user's decision). `BubblewrapSandbox` wraps a
+command in `bwrap` on Linux (binds, no network, fresh `/tmp`); `IsAvailable()` says whether it can run.
+
 ## 2026-12-08 — The SQL stores get UpdateAll(Action), and every refusal names a door its caller has
 
 [[TASK-330]], the user's decision (EPIC-014). `DataBaseBulkStore.UpdateAll(Action<T>)` and the async

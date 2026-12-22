@@ -3,6 +3,8 @@
 
   <!-- ── Button — primary, token-driven ────────────────────────────────── -->
   <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
+    <!-- TASK-103: the keyboard focus ring (Controls/FocusRing.axaml). -->
+    <Setter Property="FocusAdorner" Value="{DynamicResource BFocusAdorner}" />
     <Setter Property="Background" Value="{DynamicResource BColorPrimaryBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource BTextInverseBrush}" />
     <Setter Property="FontFamily" Value="{DynamicResource BFont}" />

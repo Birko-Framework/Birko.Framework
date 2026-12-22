@@ -129,6 +129,13 @@ public partial class Ribbon : ContentControl
 
     static Ribbon()
     {
+        // Which device acted last, app-wide: class handlers on every TopLevel, popups included (a flyout is its own
+        // TopLevel, and a key pressed in the gallery grid never reaches the window), seen before anything handles the event
+        // (key tips do). Focus the ribbon moves itself takes the same method, so the ring follows a key and not a click.
+        InputElement.KeyDownEvent.AddClassHandler<TopLevel>((_, _) => s_lastInputWasPointer = false,
+            global::Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        InputElement.PointerPressedEvent.AddClassHandler<TopLevel>((_, _) => s_lastInputWasPointer = true,
+            global::Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         LeadingContentProperty.Changed.AddClassHandler<Ribbon>((r, e) => r._leadingHost.Content = e.NewValue);
         TrailingContentProperty.Changed.AddClassHandler<Ribbon>((r, e) => r._trailingHost.Content = e.NewValue);
         // New tabs: their Pressed and gallery Selected values are the state again (TASK-754, TASK-761), as b-ribbon's setTabs.
@@ -373,7 +380,7 @@ public partial class Ribbon : ContentControl
         if (focusWasInside && selected >= 0 && selected < buttons.Count)
         {
             var restore = buttons[selected];
-            Dispatcher.UIThread.Post(() => restore.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(() => restore.Focus(MovedFocusMethod), DispatcherPriority.Loaded);
         }
 
         var chrome = SizedBy(new Border { Child = body }, Border.BorderThicknessProperty, s => new Thickness(0, 0, 0, s.D("BBorderWidth")), "BBorderWidth");
@@ -641,7 +648,7 @@ public partial class Ribbon : ContentControl
         ((ISetLogicalParent)_reveal).SetParent(this);
         // Light dismiss covers click-away only. Escape is handled at the top level (OnTopLevelKeyDown),
         // because a Popup is not a FlyoutBase and does not bring Escape with it.
-        _reveal.Closed += (_, _) => anchor.Focus();
+        _reveal.Closed += (_, _) => FocusAsLastInput(anchor);
         _reveal.Open();
     }
 
@@ -669,6 +676,25 @@ public partial class Ribbon : ContentControl
         _topLevel?.AddHandler(
             global::Avalonia.Input.InputElement.PointerPressedEvent, OnTopLevelPointerPressed,
             global::Avalonia.Interactivity.RoutingStrategies.Tunnel);
+    }
+
+    private static bool s_lastInputWasPointer = true;
+
+    /// <summary>How focus the ribbon moves on its own should arrive: as the last input did, so the keyboard focus ring shows
+    /// after a key (Escape, an arrow, a key tip) and not after a click (TASK-103).</summary>
+    private static NavigationMethod MovedFocusMethod => s_lastInputWasPointer ? NavigationMethod.Pointer : NavigationMethod.Directional;
+
+    /// <summary>
+    /// Focuses <paramref name="target"/> as the last input did. Closing a popup hands focus back to its button by itself
+    /// ("unspecified": no ring), and focusing a focused control again changes nothing, so the method would be lost: focus
+    /// is taken off first.
+    /// </summary>
+    private static void FocusAsLastInput(InputElement? target)
+    {
+        if (target is null) return;
+        if (target.IsFocused && TopLevel.GetTopLevel(target as Visual)?.FocusManager is FocusManager focus)
+            focus.Focus(null, NavigationMethod.Unspecified, KeyModifiers.None);
+        target.Focus(MovedFocusMethod);
     }
 
     /// <inheritdoc/>
@@ -716,7 +742,7 @@ public partial class Ribbon : ContentControl
         {
             var owner = _openChunkButton;
             chunkFlyout.Hide();
-            owner?.Focus();
+            FocusAsLastInput(owner);
             e.Handled = true;
             return;
         }
@@ -728,7 +754,7 @@ public partial class Ribbon : ContentControl
         {
             var anchor = _reveal.PlacementTarget;
             _reveal.Close();
-            anchor?.Focus();
+            FocusAsLastInput(anchor);
             e.Handled = true;
             return;
         }
@@ -1381,7 +1407,7 @@ public partial class Ribbon : ContentControl
             ?? (group is null ? null : stops.FirstOrDefault(b => b.Tag is string t && StopKey.GroupOf(t) == group));
         if (target is null) return;
         _rovingKey = target.Tag as string;
-        target.Focus(NavigationMethod.Directional);
+        target.Focus(MovedFocusMethod);
     }
 
     /// <summary>
@@ -1409,7 +1435,7 @@ public partial class Ribbon : ContentControl
             ? scaling.AppliedFor(chunk)
             : null;
         var landing = scope ?? _groupsPanel;
-        if (landing is not null) NavigableButtons(landing).FirstOrDefault()?.Focus(NavigationMethod.Directional);
+        if (landing is not null) NavigableButtons(landing).FirstOrDefault()?.Focus(MovedFocusMethod);
     }
 
     /// <summary>Whether keyboard focus is currently on this ribbon or inside it.</summary>
@@ -1419,28 +1445,41 @@ public partial class Ribbon : ContentControl
         return ReferenceEquals(focused, this) || focused.GetVisualAncestors().Contains(this);
     }
 
-    /// <summary>Last-resort focus colour, for when no theme is merged. Matches the light theme's primary.</summary>
-    private static readonly IBrush FocusRingFallback = new SolidColorBrush(Color.FromRgb(0x25, 0x63, 0xEB));
-
+    /// <summary>
+    /// Gives a ribbon button the theme's keyboard focus ring (TASK-103: <c>Controls/FocusRing.axaml</c>, drawn outside the
+    /// button, keyboard focus only). The ribbon built its buttons in code, so they get it here rather than from a
+    /// ControlTheme. Until TASK-103 this method swapped a 2px border to the primary colour on keyboard focus, which
+    /// vanished on a filled or pressed frame; the theme ring replaced it. The 2px transparent border it reserved is KEPT:
+    /// the ribbon's row metrics (STORY-049's scaling, the pressed frame drawn inside it) were measured with it, and
+    /// removing it would move every ribbon layout for no visible gain.
+    /// </summary>
     private static void AddFocusRing(Button button)
     {
         SizedBy(button, BorderThicknessProperty, s => new Thickness(s.D("BBorderWidthThick")), "BBorderWidthThick");
         button.BorderBrush = Brushes.Transparent;
-
-        button.GotFocus += (_, e) =>
-        {
-            // Keyboard focus only, as the web's :focus-visible: a click focuses the button too, and the ring then sat
-            // around a toggle's pressed frame as a second border (seen by the user, 2026-10-23).
-            if (e.NavigationMethod == NavigationMethod.Pointer) return;
-            // Token first, but NEVER nothing: a focus indicator that disappears because a theme did not load
-            // is an accessibility failure dressed up as a styling detail. Caught by a test running without
-            // the Birko theme merged, where the resource lookup yields null.
-            button.BorderBrush = button.TryFindResource("BColorPrimaryBrush", out var brush) && brush is IBrush b
-                ? b
-                : FocusRingFallback;
-        };
-        button.LostFocus += (_, _) => button.BorderBrush = Brushes.Transparent;
+        button.Bind(FocusAdornerProperty, button.GetResourceObservable("BFocusAdorner", FocusAdornerOrFallback));
     }
+
+    /// <summary>
+    /// The theme's ring, or a built-in copy of the light theme's when the Birko controls are not merged: a focus indicator
+    /// that disappears because a theme did not load is an accessibility failure, not a styling detail (the rule the old
+    /// border swap's fallback brush kept).
+    /// </summary>
+    internal static object FocusAdornerOrFallback(object? resource) => resource as ITemplate<Control> ?? FallbackFocusAdorner;
+
+    private static readonly ITemplate<Control> FallbackFocusAdorner = new global::Avalonia.Controls.Templates.FuncTemplate<Control>(() =>
+    {
+        var ring = new Border
+        {
+            Margin = new Thickness(-Theming.FocusRingCornerRadius.Gap),
+            Background = Brushes.Transparent,
+            IsHitTestVisible = false,
+            BoxShadow = BoxShadows.Parse("0 0 4 1 #802563EB, 0 0 0 1 #2563EB"),
+        };
+        AdornerLayer.SetIsClipEnabled(ring, false);
+        Theming.FocusRing.SetClipToViewport(ring, true);
+        return ring;
+    });
 
     /// <summary>
     /// A reserved-but-inactive chevron keeps its box so the row never reflows; only its opacity and
@@ -1709,7 +1748,7 @@ public partial class Ribbon : ContentControl
         button.Tag = groupKey is null ? null : StopKey.Item(groupKey, item.Id);
         button.Background = Brushes.Transparent;
         // b-ribbon's .ribbon-item box is padding var(--b-space-xs) var(--b-space-sm) = 4/8, and its focus ring is an
-        // outline, which takes no space. Here the ring is a permanent 2px border (AddFocusRing), so the padding is the
+        // outline, which takes no space. Here a permanent 2px border is reserved (AddFocusRing; the ring itself is the theme's adorner since TASK-103), so the padding is the
         // web pair MINUS that border: border + padding = 8/4, the same content inset. At 8/4 on top of the border every
         // row was 4px taller than the web's, 12px per three-row group. A toggle gives one more pixel to its pressed
         // outline (below), so it is the same size as its neighbours.
@@ -2182,7 +2221,7 @@ public partial class Ribbon : ContentControl
             if (args.Key != global::Avalonia.Input.Key.Escape) return;
             if (HideOpenTip(args.Source)) { args.Handled = true; return; } // a showing tooltip takes the first Escape
             flyout.Hide();
-            button.Focus();
+            FocusAsLastInput(button);
             args.Handled = true;
         };
         WireFlyoutNavigation(flyoutContent);

@@ -85,6 +85,8 @@
 
   <!-- ── ComboBox (select) — box + chevron + token-styled popup ─────────── -->
   <ControlTheme x:Key="{x:Type ComboBox}" TargetType="ComboBox">
+    <!-- TASK-103: the keyboard focus ring (Controls/FocusRing.axaml). -->
+    <Setter Property="FocusAdorner" Value="{DynamicResource BFocusAdorner}" />
     <Setter Property="Background" Value="{DynamicResource BBgBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource BTextBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource BBorderBrush}" />
@@ -182,6 +184,8 @@
   </ControlTheme>
 
   <ControlTheme x:Key="{x:Type Slider}" TargetType="Slider">
+    <!-- TASK-103: the keyboard focus ring (Controls/FocusRing.axaml). -->
+    <Setter Property="FocusAdorner" Value="{DynamicResource BFocusAdorner}" />
     <Setter Property="Background" Value="{DynamicResource BBorderBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource BColorPrimaryBrush}" />
     <Setter Property="Cursor" Value="Hand" />
@@ -280,6 +284,10 @@
          (always true: nothing sets that class) is what lets the token apply. -->
     <Style Selector="^ /template/ Rectangle#PART_FirstColumnDivider:not(.BKeep), ^ /template/ Rectangle#PART_SecondColumnDivider:not(.BKeep), ^ /template/ Rectangle#PART_ThirdColumnDivider:not(.BKeep)">
       <Setter Property="Fill" Value="{DynamicResource BBorderBrush}" />
+    </Style>
+    <!-- TASK-103: the picker never takes focus itself; its flyout button does, so the ring goes there. -->
+    <Style Selector="^ /template/ Button#PART_FlyoutButton">
+      <Setter Property="FocusAdorner" Value="{DynamicResource BFocusAdorner}" />
     </Style>
   </ControlTheme>
 

@@ -25,8 +25,8 @@ namespace Birko.DesignTokens;
 /// dictionaries, and an omitted custom variant degrades to its <c>InheritVariant</c> base rather
 /// than failing (both verified in <c>Birko.Xaml.Avalonia.Tests</c> ThemeCompositionTests).
 ///
-/// STORY-029 covers the unambiguous, high-value tokens; composite/motion tokens (shadows, focus
-/// rings, transitions, cubic-bezier easings, durations, gradients) remain deferred.
+/// STORY-029 covers the unambiguous, high-value tokens. The focus rings are emitted as <c>BoxShadows</c> (TASK-103);
+/// the other composite/motion tokens (shadows, transitions, cubic-bezier easings, durations, gradients) remain deferred.
 /// </summary>
 public static class AxamlEmitter
 {
@@ -169,6 +169,7 @@ public static class AxamlEmitter
         var lengths = new StringBuilder();
         var numbers = new StringBuilder();
         var fonts = new StringBuilder();
+        var shadows = new StringBuilder();
         int skipped = 0;
 
         foreach (var name in resolved.Keys.OrderBy(k => k, StringComparer.Ordinal))
@@ -188,6 +189,8 @@ public static class AxamlEmitter
                 lengths.Append($"      <x:Double x:Key=\"{key}\">{Num(px)}</x:Double>\r\n");
             else if (IsSimpleNumeric(name, value, out double n))
                 numbers.Append($"      <x:Double x:Key=\"{key}\">{Num(n)}</x:Double>\r\n");
+            else if (IsFocusRing(name) && TryBoxShadows(value, out string boxShadows))
+                shadows.Append($"      <BoxShadows x:Key=\"{key}\">{boxShadows}</BoxShadows>\r\n");
             else
                 skipped++;
         }
@@ -201,8 +204,9 @@ public static class AxamlEmitter
         AppendSection(sb, "Lengths (px — baked from rem x 16)", lengths);
         AppendSection(sb, "Numerics (font-weight / line-height / opacity / z-index)", numbers);
         AppendSection(sb, "Fonts", fonts);
-        sb.Append($"      <!-- {skipped} composite/motion token(s) deferred (shadows, focus rings,\r\n");
-        sb.Append("           transitions, easings, durations, gradients). -->\r\n");
+        AppendSection(sb, "Focus rings (BoxShadows; Avalonia paints the last shadow on top, CSS the first, so reversed)", shadows);
+        sb.Append($"      <!-- {skipped} composite/motion token(s) deferred (shadows, transitions,\r\n");
+        sb.Append("           easings, durations, gradients). -->\r\n");
         sb.Append("    </ResourceDictionary>\r\n");
     }
 
@@ -325,6 +329,48 @@ public static class AxamlEmitter
 
     /// <summary>Radius tokens map to Avalonia <c>CornerRadius</c> (their XAML consumption type).</summary>
     private static bool IsRadius(string name) => name.StartsWith("--b-radius", StringComparison.Ordinal);
+
+    /// <summary>The focus rings are the one shadow family the desktop needs (TASK-103); the rest stay deferred.</summary>
+    private static bool IsFocusRing(string name) => name.StartsWith("--b-focus-ring", StringComparison.Ordinal);
+
+    private static readonly Regex ShadowPart = new(
+        @"^(?<inset>inset\s+)?(?<lengths>(?:-?[\d.]+(?:px)?\s+){1,3}-?[\d.]+(?:px)?)\s+(?<color>#[0-9a-fA-F]{3,8}|rgba?\([^)]*\))$",
+        RegexOptions.Compiled);
+
+    /// <summary>
+    /// A CSS <c>box-shadow</c> list as an Avalonia <c>BoxShadows</c> string: lengths in px without the unit, colours as
+    /// <c>#AARRGGBB</c>, and the order REVERSED, because CSS paints the first shadow on top and Avalonia the last. False
+    /// for anything else (a <c>var()</c>, an <c>em</c> length), which then stays deferred rather than emitted wrong.
+    /// </summary>
+    internal static bool TryBoxShadows(string value, out string boxShadows)
+    {
+        boxShadows = "";
+        var parts = new List<string>();
+        foreach (var raw in SplitTopLevel(value))
+        {
+            var m = ShadowPart.Match(raw.Trim());
+            if (!m.Success || !TryColor(m.Groups["color"].Value, out string hex)) return false;
+            var lengths = Regex.Split(m.Groups["lengths"].Value.Trim(), @"\s+").Select(l => l.EndsWith("px", StringComparison.Ordinal) ? l[..^2] : l);
+            parts.Add($"{(m.Groups["inset"].Success ? "inset " : "")}{string.Join(' ', lengths)} {hex}");
+        }
+        if (parts.Count == 0) return false;
+        parts.Reverse();
+        boxShadows = string.Join(", ", parts);
+        return true;
+    }
+
+    /// <summary>Splits on commas outside parentheses (an <c>rgba(…)</c> has its own).</summary>
+    private static IEnumerable<string> SplitTopLevel(string value)
+    {
+        int depth = 0, start = 0;
+        for (int i = 0; i < value.Length; i++)
+        {
+            if (value[i] == '(') depth++;
+            else if (value[i] == ')') depth--;
+            else if (value[i] == ',' && depth == 0) { yield return value[start..i]; start = i + 1; }
+        }
+        yield return value[start..];
+    }
 
     // ── Simple numerics ──────────────────────────────────────────────────────
     private static bool IsSimpleNumeric(string name, string value, out double n)

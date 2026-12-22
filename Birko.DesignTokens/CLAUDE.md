@@ -128,8 +128,11 @@ data-viewer card sits on bg-secondary.
   `AvaloniaThemeManager` detect which themes were actually merged. Do not "clean it up": presence
   probing cannot substitute for it, because an omitted variant resolves through its `InheritVariant`
   and would answer anyway.
-- Composite/motion tokens (shadows, focus rings, transitions, easings, durations, gradients) and
-  the `ThemeVariant`/`DynamicResource` wiring are **STORY-030**. The `inverse` CSS theme (a scoped
+- The four `--b-focus-ring*` tokens are emitted as Avalonia `BoxShadows` (`BFocusRing`, `-Danger`, `-Inset`,
+  `-DangerInset`; TASK-103): `px` dropped, colours `#AARRGGBB`, and the shadow order **reversed**, because CSS paints the
+  first shadow on top and Avalonia the last. A shadow it cannot translate (a `var()`, an `em`) is refused and stays
+  deferred. The other composite/motion tokens (shadows, transitions, easings, durations, gradients) are still deferred;
+  the `ThemeVariant`/`DynamicResource` wiring is **STORY-030**. The `inverse` CSS theme (a scoped
   partial) is intentionally **not** emitted to AXAML yet.
 - XML comments must not contain `--`; keep CLI flags out of generated comment text.
 

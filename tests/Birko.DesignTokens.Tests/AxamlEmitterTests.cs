@@ -215,4 +215,39 @@ public class AxamlEmitterTests
     private static HashSet<string> KeysOfElements(XElement dict, string localName) =>
         dict.Elements().Where(e => e.Name.LocalName == localName)
             .Select(e => e.Attribute(X + "Key")!.Value).ToHashSet();
+
+    // ── Focus rings (TASK-103): CSS box-shadow → Avalonia BoxShadows ──
+
+    [Fact]
+    public void A_focus_ring_becomes_box_shadows_in_reversed_order()
+    {
+        // CSS paints the FIRST shadow on top, Avalonia the LAST: the line must stay over the glow.
+        AxamlEmitter.TryBoxShadows("0 0 0 1px #2563eb, 0 0 4px 1px rgba(37, 99, 235, 0.5)", out var s).Should().BeTrue();
+        s.Should().Be("0 0 4 1 #802563EB, 0 0 0 1 #2563EB");
+    }
+
+    [Fact]
+    public void An_inset_ring_keeps_inset_on_every_shadow()
+    {
+        AxamlEmitter.TryBoxShadows("inset 0 0 0 1px #2563eb, inset 0 0 4px 1px rgba(37, 99, 235, 0.5)", out var s).Should().BeTrue();
+        s.Should().Be("inset 0 0 4 1 #802563EB, inset 0 0 0 1 #2563EB");
+    }
+
+    [Theory]
+    [InlineData("0 0 0 1px var(--b-color-primary)")]
+    [InlineData("0 0 0 0.1em #2563eb")]
+    [InlineData("none")]
+    public void A_shadow_it_cannot_translate_is_refused_not_emitted_wrong(string css) =>
+        AxamlEmitter.TryBoxShadows(css, out _).Should().BeFalse();
+
+    [Fact]
+    public void Every_theme_carries_the_four_focus_rings()
+    {
+        foreach (var v in Variants)
+        {
+            var doc = XDocument.Parse(Files[$"Tokens.{v}.axaml"]);
+            var keys = doc.Descendants().Where(e => e.Name.LocalName == "BoxShadows").Select(e => (string?)e.Attribute(X + "Key")).ToList();
+            keys.Should().BeEquivalentTo(new[] { "BFocusRing", "BFocusRingDanger", "BFocusRingInset", "BFocusRingDangerInset" }, v);
+        }
+    }
 }

@@ -199,8 +199,13 @@
       <FontFamily x:Key="BFont">"Roboto", Arial, Helvetica, sans-serif</FontFamily>
       <FontFamily x:Key="BFontHeading">"Roboto Condensed", "Roboto", Tahoma, Arial, sans-serif</FontFamily>
       <FontFamily x:Key="BFontMono">'SF Mono', 'Fira Code', 'Cascadia Code', monospace</FontFamily>
-      <!-- 26 composite/motion token(s) deferred (shadows, focus rings,
-           transitions, easings, durations, gradients). -->
+      <!-- Focus rings (BoxShadows; Avalonia paints the last shadow on top, CSS the first, so reversed) -->
+      <BoxShadows x:Key="BFocusRing">0 0 4 1 #8054B9E8, 0 0 0 1 #1C86B8</BoxShadows>
+      <BoxShadows x:Key="BFocusRingDanger">0 0 4 1 #80F26D4F, 0 0 0 1 #D9482A</BoxShadows>
+      <BoxShadows x:Key="BFocusRingDangerInset">inset 0 0 4 1 #80F26D4F, inset 0 0 0 1 #D9482A</BoxShadows>
+      <BoxShadows x:Key="BFocusRingInset">inset 0 0 4 1 #8054B9E8, inset 0 0 0 1 #1C86B8</BoxShadows>
+      <!-- 22 composite/motion token(s) deferred (shadows, transitions,
+           easings, durations, gradients). -->
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 

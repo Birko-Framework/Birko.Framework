@@ -45,6 +45,8 @@
   </ControlTheme>
 
   <ControlTheme x:Key="{x:Type TabItem}" TargetType="TabItem">
+    <!-- TASK-103: the keyboard focus ring (Controls/FocusRing.axaml). -->
+    <Setter Property="FocusAdorner" Value="{DynamicResource BFocusAdorner}" />
     <Setter Property="FontFamily" Value="{DynamicResource BFont}" />
     <Setter Property="Foreground" Value="{DynamicResource BTextSecondaryBrush}" />
     <Setter Property="Background" Value="Transparent" />
@@ -78,6 +80,8 @@
        A bordered surface; the header is a full-width row with a chevron that turns when open, the panel sits under a
        divider. The behaviour is Avalonia's own: IsExpanded, all four ExpandDirections, keyboard on the header. -->
   <ControlTheme x:Key="BExpanderHeader" TargetType="ToggleButton">
+    <!-- TASK-103: the keyboard focus ring (Controls/FocusRing.axaml). -->
+    <Setter Property="FocusAdorner" Value="{DynamicResource BFocusAdorner}" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource BTextBrush}" />
     <Setter Property="BorderBrush" Value="Transparent" />

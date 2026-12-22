@@ -3,6 +3,8 @@
 
   <!-- ── CheckBox ───────────────────────────────────────────────────────── -->
   <ControlTheme x:Key="{x:Type CheckBox}" TargetType="CheckBox">
+    <!-- TASK-103: the keyboard focus ring (Controls/FocusRing.axaml). -->
+    <Setter Property="FocusAdorner" Value="{DynamicResource BFocusAdorner}" />
     <Setter Property="Foreground" Value="{DynamicResource BTextBrush}" />
     <Setter Property="FontFamily" Value="{DynamicResource BFont}" />
     <Setter Property="Cursor" Value="Hand" />
@@ -38,6 +40,8 @@
 
   <!-- ── RadioButton ────────────────────────────────────────────────────── -->
   <ControlTheme x:Key="{x:Type RadioButton}" TargetType="RadioButton">
+    <!-- TASK-103: the keyboard focus ring (Controls/FocusRing.axaml). -->
+    <Setter Property="FocusAdorner" Value="{DynamicResource BFocusAdorner}" />
     <Setter Property="Foreground" Value="{DynamicResource BTextBrush}" />
     <Setter Property="FontFamily" Value="{DynamicResource BFont}" />
     <Setter Property="Cursor" Value="Hand" />
@@ -71,6 +75,8 @@
 
   <!-- ── ToggleSwitch — token-driven; declares the required PART_MovingKnobs/PART_SwitchKnob ── -->
   <ControlTheme x:Key="{x:Type ToggleSwitch}" TargetType="ToggleSwitch">
+    <!-- TASK-103: the keyboard focus ring (Controls/FocusRing.axaml). -->
+    <Setter Property="FocusAdorner" Value="{DynamicResource BFocusAdorner}" />
     <Setter Property="Foreground" Value="{DynamicResource BTextBrush}" />
     <Setter Property="FontFamily" Value="{DynamicResource BFont}" />
     <Setter Property="Cursor" Value="Hand" />

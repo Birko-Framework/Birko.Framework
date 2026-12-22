@@ -308,6 +308,37 @@ public class RibbonGalleryTests
         Ran.Should().Equal("Quote");
     }
 
+    /// <summary>
+    /// TASK-103: opening the grid moves focus to its current tile, as the last input did. After a click the tile is
+    /// focused without the keyboard focus ring (the web's :focus-visible); after a key it shows the ring. Before, the
+    /// grid always focused "by keyboard", which the ring made visible on every mouse opening.
+    /// </summary>
+    [AvaloniaFact]
+    public void Opening_the_grid_focuses_its_tile_as_the_last_input_did()
+    {
+        var ribbon = Show(Build(), out var window);
+        var expand = Named(PanelOf(ribbon), "Show all: Styles");
+        var at = expand.TranslatePoint(new Point(expand.Bounds.Width / 2, expand.Bounds.Height / 2), window)!.Value;
+
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Settle(window);
+        var tile = (Control)TopLevel.GetTopLevel(ribbon)!.FocusManager!.GetFocusedElement()!;
+        GridTiles(ribbon).Should().Contain((Button)tile, "precondition: the grid opened and its tile has focus");
+        tile.Classes.Contains(":focus-visible").Should().BeFalse("opened by a click: focus, but no ring");
+
+        window.Close();
+
+        // A fresh ribbon, so the tile is not already focused from the click above (focusing it again changes nothing).
+        ribbon = Show(Build(), out window);
+        expand = Named(PanelOf(ribbon), "Show all: Styles");
+        window.KeyPress(global::Avalonia.Input.Key.LeftShift, RawInputModifiers.None, PhysicalKey.ShiftLeft, null);
+        Press(expand, window);
+        tile = (Control)TopLevel.GetTopLevel(ribbon)!.FocusManager!.GetFocusedElement()!;
+        GridTiles(ribbon).Should().Contain((Button)tile);
+        tile.Classes.Contains(":focus-visible").Should().BeTrue("after a key the ring shows where focus went");
+    }
+
     [AvaloniaFact]
     public void Capture_gallery_screenshots()
     {
@@ -319,6 +350,10 @@ public class RibbonGalleryTests
             ScreenshotBaseline.Check(window.CaptureRenderedFrame(), $"ribbon-gallery-{style.ToString().ToLowerInvariant()}.png");
             if (style == RibbonGalleryStyle.Framed)
             {
+                // The last input decides whether the opened grid shows the focus ring (TASK-103), and it is app-wide: start
+                // from a click on empty space, so the picture does not depend on what the previous test pressed.
+                window.MouseDown(new Point(window.Width - 4, window.Height - 4), MouseButton.Left);
+                window.MouseUp(new Point(window.Width - 4, window.Height - 4), MouseButton.Left);
                 Press(Named(PanelOf(ribbon), "Show all: Styles"), window);
                 ScreenshotBaseline.Check(window.CaptureRenderedFrame(), "ribbon-gallery-grid.png");
             }

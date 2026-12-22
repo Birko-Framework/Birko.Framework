@@ -239,18 +239,24 @@ public class RibbonToggleTests
     public void A_click_shows_no_focus_ring_and_the_keyboard_does()
     {
         var ribbon = Show(new Ribbon { Tabs = new[] { Home() } }, out var window);
+        // TASK-103: the ring is the theme's adorner, so it is judged on the pixels around the button. Clicking a toggle
+        // also changes its pressed frame inside the button, which the band outside it does not see.
         var cols = Shown(ribbon, "Columns");
+        var colsRect = new Rect(cols.TranslatePoint(default, window)!.Value, cols.Bounds.Size);
         var at = cols.TranslatePoint(new Point(cols.Bounds.Width / 2, cols.Bounds.Height / 2), window)!.Value;
+        FocusRingTests.Settle();
+        var beforeClick = FocusRingTests.Frame(window);
         global::Avalonia.Headless.HeadlessWindowExtensions.MouseDown(window, at, global::Avalonia.Input.MouseButton.Left);
         global::Avalonia.Headless.HeadlessWindowExtensions.MouseUp(window, at, global::Avalonia.Input.MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
-        var clicked = Shown(ribbon, "Columns");
-        ReferenceEquals(clicked.BorderBrush, Brushes.Transparent).Should().BeTrue("a click focuses without the ring, as the web's :focus-visible");
+        FocusRingTests.Settle();
+        FocusRingTests.BandChanges(beforeClick, FocusRingTests.Frame(window), colsRect).Should().Be(0, "a click focuses without the ring, as the web's :focus-visible");
 
         var bold = Shown(ribbon, "Bold");
+        var boldRect = new Rect(bold.TranslatePoint(default, window)!.Value, bold.Bounds.Size);
+        var beforeTab = FocusRingTests.Frame(window);
         bold.Focus(global::Avalonia.Input.NavigationMethod.Tab);
-        Dispatcher.UIThread.RunJobs();
-        ReferenceEquals(bold.BorderBrush, Brushes.Transparent).Should().BeFalse("keyboard focus shows the ring");
+        FocusRingTests.Settle();
+        FocusRingTests.BandChanges(beforeTab, FocusRingTests.Frame(window), boldRect).Should().BeGreaterThan((int)(boldRect.Width + boldRect.Height), "keyboard focus shows the ring");
     }
 
     [AvaloniaFact]

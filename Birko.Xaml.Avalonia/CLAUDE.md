@@ -117,8 +117,20 @@ status is the whole fix, a port is separate work.
 - **Tier-1 is complete** — nothing deferred. (DataGrid is Styles-based and needs the separate
   `StyleInclude`; see the DataGrid entry above.) Spinner animations are scoped inside `Arc.Styles`
   (a top-level ControlTheme animation `Style` silently breaks theme application — see the gotcha below).
-- Composite/motion **tokens** (shadows, focus rings, transitions, easings, gradients) are still not
-  mapped — add them when a control needs them.
+- **Keyboard focus ring** (TASK-103, FEATURE-015 D17): `Controls/FocusRing.axaml`'s `BFocusAdorner`, TASK-983's web
+  ring (`BFocusRing`, generated) drawn on a transparent `Border` 2px outside the control, through `FocusAdorner`: keyboard
+  focus only (`:focus-visible`), in the adorner layer (nothing moves), `AdornerLayer.IsClipEnabled=False` (the layer clips
+  to the control otherwise) with `FocusRing.ClipToViewport` clipping it to the ScrollViewers around the control instead.
+  Every focusable ControlTheme sets `FocusAdorner = {DynamicResource BFocusAdorner}`; the TimePicker puts it on its flyout
+  button; a TreeViewItem draws the inset form inside its header row (`PART_FocusRing`: its bounds hold its children, and
+  the tree's panel clips each row). Text inputs keep their own focus border; ColorPicker and a plain ToggleButton
+  show Fluent's. The ribbon's code-built buttons get it in `AddFocusRing` (which keeps its reserved 2px border for
+  layout; a built-in copy of the light ring if the theme is missing), and focus the ribbon moves itself goes through
+  `FocusAsLastInput`: the method of the app's last input (class handlers on every TopLevel, popups included), with focus
+  taken off first when the control already has it (a closing popup hands focus back with no method). No ring after a click.
+  `FocusRingTests` asserts the outcome on pixels.
+- The other composite/motion **tokens** (shadows, transitions, easings, gradients) are still not mapped — add them when
+  a control needs them.
 - The CSS-only scoped `inverse` theme is not emitted to AXAML.
 
 ## Control-theme gotchas (learned)

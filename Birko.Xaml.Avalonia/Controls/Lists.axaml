@@ -3,6 +3,8 @@
 
   <!-- ── ListBoxItem — token hover/selected (used by lists, command palette, split page) ── -->
   <ControlTheme x:Key="{x:Type ListBoxItem}" TargetType="ListBoxItem">
+    <!-- TASK-103: the keyboard focus ring (Controls/FocusRing.axaml). -->
+    <Setter Property="FocusAdorner" Value="{DynamicResource BFocusAdorner}" />
     <Setter Property="Foreground" Value="{DynamicResource BTextBrush}" />
     <Setter Property="FontFamily" Value="{DynamicResource BFont}" />
     <Setter Property="Padding" Value="10,6" />

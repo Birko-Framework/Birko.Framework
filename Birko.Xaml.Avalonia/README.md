@@ -164,8 +164,8 @@ a web component has no row, so a new one on the web cannot go unnoticed (FEATURE
 
 ## Scope
 
-STORY-030 = tokens + theme swap. Composite/motion tokens (shadows, focus rings, transitions,
-easings, gradients) are not yet mapped. Restyled controls are STORY-034; the gallery app is
+STORY-030 = tokens + theme swap. The keyboard focus ring is the web's (TASK-103); other composite/motion tokens
+(shadows, transitions, easings, gradients) are not yet mapped. Restyled controls are STORY-034; the gallery app is
 STORY-031.
 
 ## Convention note

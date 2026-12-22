@@ -104,7 +104,7 @@ public partial class Ribbon
                 var back = buttons.FirstOrDefault(b => b.Tag as string == focusKey)
                     ?? (fromStep ? buttons.FirstOrDefault(b => b.Tag is string t && t.StartsWith("step:", System.StringComparison.Ordinal)) : null)
                     ?? buttons.FirstOrDefault(b => b.Tag as string == MoreKey(group, item.Id));
-                back?.Focus(NavigationMethod.Directional);
+                FocusAsLastInput(back);
                 if (host.FindAncestorOfType<RibbonGroupsPanel>() is { } panel) ApplyRoving(panel);
             }, DispatcherPriority.Loaded);
         }
@@ -357,8 +357,10 @@ public partial class Ribbon
         _galleryGrid = flyout;
         flyout.ShowAt(host);
         Dispatcher.UIThread.Post(() =>
-            (tiles.FirstOrDefault(t => t is RibbonToggleCommand { IsOn: true }) ?? tiles.FirstOrDefault())?.Focus(NavigationMethod.Directional),
-            DispatcherPriority.Loaded);
+        {
+            // The flyout has usually focused its first tile already, with no method (TASK-103).
+            FocusAsLastInput(tiles.FirstOrDefault(t => t is RibbonToggleCommand { IsOn: true }) ?? tiles.FirstOrDefault());
+        }, DispatcherPriority.Loaded);
     }
 
     /// <summary>The open grid, for key tips (its letters) and tests.</summary>

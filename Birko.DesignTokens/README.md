@@ -51,7 +51,7 @@ generation is byte-stable regardless of a machine's checkout settings.
   other function is refused, so the key would be dropped rather than guessed.
 - `--b-font*` → `<FontFamily>`.
 - `var(--x)` references resolve to the active theme's value, so each theme dictionary is full and self-contained (a theme swap is a whole-dictionary replace).
-- Composite/motion tokens (shadows, focus rings, transitions, cubic-bezier easings, durations, gradients) are **deferred to STORY-030** (Avalonia theme system / `ThemeVariant` / `DynamicResource` wiring).
+- The focus rings (`--b-focus-ring*`) are emitted to AXAML as `BoxShadows` (TASK-103). The other composite/motion tokens (shadows, transitions, cubic-bezier easings, durations, gradients) are still deferred.
 
 ## Convention note
 
