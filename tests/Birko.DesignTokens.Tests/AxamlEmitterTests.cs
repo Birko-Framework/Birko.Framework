@@ -241,13 +241,15 @@ public class AxamlEmitterTests
         AxamlEmitter.TryBoxShadows(css, out _).Should().BeFalse();
 
     [Fact]
-    public void Every_theme_carries_the_four_focus_rings()
+    public void Every_theme_carries_the_focus_rings_the_desktop_can_draw()
     {
         foreach (var v in Variants)
         {
             var doc = XDocument.Parse(Files[$"Tokens.{v}.axaml"]);
             var keys = doc.Descendants().Where(e => e.Name.LocalName == "BoxShadows").Select(e => (string?)e.Attribute(X + "Key")).ToList();
-            keys.Should().BeEquivalentTo(new[] { "BFocusRing", "BFocusRingDanger", "BFocusRingInset", "BFocusRingDangerInset" }, v);
+            // --b-focus-ring / -danger paint their gap in var(--b-bg) (TASK-1113): CSS-only, refused here; the desktop draws
+            // the bare -line form 2px out with real space for the gap.
+            keys.Should().BeEquivalentTo(new[] { "BFocusRingLine", "BFocusRingDangerLine", "BFocusRingInset", "BFocusRingDangerInset" }, v);
         }
     }
 }

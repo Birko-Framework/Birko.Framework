@@ -1,8 +1,9 @@
 <!--
   The keyboard focus ring (TASK-103, FEATURE-015 D17): TASK-983's web ring "G" (a 1px line in the theme's focus colour
-  plus a tight 4px glow, generated into the token dictionaries as BFocusRing) set 2px OUT from the control. A transparent
-  Border 2px larger than the control carries the shadow, so the gap shows whatever is really behind the control: the ring
-  reads on a filled button as well as on the page.
+  plus a tight 4px glow, generated into the token dictionaries as BFocusRingLine) set 2px OUT from the control. A
+  transparent Border 2px larger than the control carries the shadow, so the gap shows whatever is really behind the
+  control: the ring reads on a filled button as well as on the page. (The web's focus-ring token paints its gap in the
+  page background, TASK-1113; here the gap is real space, so the desktop takes the bare line form.)
 
   Shown through FocusAdorner, which Avalonia draws only for keyboard focus (the web's :focus-visible) and in the adorner
   layer, so nothing moves. The adorner layer clips an adorner to its control by default, which would hide the ring: hence
@@ -19,7 +20,7 @@
             IsHitTestVisible="False"
             AdornerLayer.IsClipEnabled="False"
             theming:FocusRing.ClipToViewport="True"
-            BoxShadow="{DynamicResource BFocusRing}"
+            BoxShadow="{DynamicResource BFocusRingLine}"
             CornerRadius="{Binding $self.(AdornerLayer.AdornedElement), Converter={x:Static theming:FocusRingCornerRadius.Instance}}" />
   </FocusAdornerTemplate>
 </ResourceDictionary>

@@ -174,7 +174,7 @@ public class FocusRingTests
     public void The_ring_is_the_theme_token(string theme)
     {
         var variant = theme switch { "Dark" => BirkoThemeVariants.Dark, "Neon" => BirkoThemeVariants.Neon, "Finstat" => BirkoThemeVariants.Finstat, _ => BirkoThemeVariants.Light };
-        var ring = (BoxShadows)Application.Current!.FindResource(variant, "BFocusRing")!;
+        var ring = (BoxShadows)Application.Current!.FindResource(variant, "BFocusRingLine")!;
         ring.Count.Should().Be(2, "TASK-983's ring: a line and a glow");
         var line = ring[1];
         line.Spread.Should().Be(1);

@@ -25,7 +25,8 @@ namespace Birko.DesignTokens;
 /// dictionaries, and an omitted custom variant degrades to its <c>InheritVariant</c> base rather
 /// than failing (both verified in <c>Birko.Xaml.Avalonia.Tests</c> ThemeCompositionTests).
 ///
-/// STORY-029 covers the unambiguous, high-value tokens. The focus rings are emitted as <c>BoxShadows</c> (TASK-103);
+/// STORY-029 covers the unambiguous, high-value tokens. The focus rings without a <c>var()</c> are emitted as
+/// <c>BoxShadows</c> (TASK-103; the gap forms of TASK-1113 paint in <c>var(--b-bg)</c> and stay CSS-only);
 /// the other composite/motion tokens (shadows, transitions, cubic-bezier easings, durations, gradients) remain deferred.
 /// </summary>
 public static class AxamlEmitter
