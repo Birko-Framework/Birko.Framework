@@ -2,7 +2,7 @@
 id: TASK-096
 parent: STORY-048
 feature: FEATURE-015
-status: todo
+status: verify
 priority: P2
 assignee: ai
 created: 2026-07-29
@@ -55,12 +55,12 @@ parity-screenshot test can render the real `GalleryView`.
 
 ## Acceptance criteria
 
-- [ ] Every repo referencing `Birko.Xaml.Avalonia` / `Birko.Xaml.Shell` enumerated (search `Birko/Consumers/`; don't rely on memory of which ones exist).
-- [ ] Each one on `net10.0` + Avalonia 12.1.x, building clean.
-- [ ] `Avalonia.Diagnostics` → `AvaloniaUI.DiagnosticsSupport` with `AttachDeveloperTools()` wherever DevTools was attached.
-- [ ] Each consumer's own suite green; any consumer headless-xunit project migrated to v3 with `dotnet test` still discovering tests.
-- [ ] The gallery app launches and its demos render (it is the de-facto visual smoke test for the whole catalogue).
-- [ ] No repo left referencing Birko.Xaml at Avalonia 11 — including any that only reference it transitively through an aggregator project.
+- [x] Every repo referencing `Birko.Xaml.Avalonia` / `Birko.Xaml.Shell` enumerated (search `Birko/Consumers/`; don't rely on memory of which ones exist).
+- [x] Each one on `net10.0` + Avalonia 12 (`12.*`, resolving 12.2.2), building clean.
+- [x] (none to do: no consumer attaches DevTools) `Avalonia.Diagnostics` → `AvaloniaUI.DiagnosticsSupport` with `AttachDeveloperTools()` wherever DevTools was attached.
+- [x] Each consumer's own suite green; any consumer headless-xunit project migrated to v3 with `dotnet test` still discovering tests.
+- [x] The gallery app launches and its demos render (it is the de-facto visual smoke test for the whole catalogue).
+- [x] No repo left referencing Birko.Xaml at Avalonia 11 — including any that only reference it transitively through an aggregator project.
 
 ## Out of scope
 
@@ -76,4 +76,33 @@ parity-screenshot test can render the real `GalleryView`.
 
 ## Implementation plan
 
-_Populated by `/tasks plan TASK-096` — leave empty until then._
+Not drafted: the Context's per-consumer list was the plan.
+
+## Outcome (2026-12-22)
+
+`Birko/Consumers` searched for `Birko.Xaml` and `Avalonia`: three consumers, no others (Symbio does not reference
+Birko.Xaml). Each was moved the day TASK-092 landed (36b260e5):
+
+| Consumer | Commit | Change | Checked |
+|---|---|---|---|
+| Birko.Xaml.Gallery | 905aa31 | `net8.0` to `net10.0`; Avalonia packages `11.*` to `12.*` | builds; `--screenshots` renders all 13 section/theme PNGs (looked at: Kanban, ribbon, dark controls); window starts |
+| BardStudio | b452dea | central versions `11.*` to `12.*` (DataGrid resolves 12.1.2) | solution builds; suite 2/2; BardStudio.UI window starts |
+| Latent | ec212c9 | central versions `11.*` to `12.*`; Tmds.DBus.Protocol pin removed | solution builds; suites 11/11 and 21/21; Latent.Ui window starts |
+
+**Consumers float on `12.*`, not an exact pin**, as Latent's last commit argued for: a framework bump within 12.x then
+cannot become a downgrade error. The framework itself pins exactly (12.2.2), because the screenshot baselines need a
+fixed renderer.
+
+**Latent's `Tmds.DBus.Protocol` pin** (0.21.3, for GHSA-xrw6-gwf8-vvr9) was removed under the condition its own comment
+set: Avalonia.FreeDesktop 12.2.2 requires >= 0.94.1, so the pin had become a downgrade (NU1109); the resolved version is
+0.94.1. A note in `Directory.Packages.props` records it.
+
+Not needed: no consumer used `Avalonia.Diagnostics` / `AttachDevTools`, the removed drag-drop or focus APIs, `Gestures.*`,
+the file dialogs or `IStyleable`, and none has an `Avalonia.Headless.XUnit` test project (their xunit v2 suites have no
+Avalonia). `Watermark` in consumer views (Gallery 2, BardStudio 6, Latent 2) is an obsolete warning only.
+
+**Seen, not caused here:** BardStudio logs `SQLite Error 1: 'no such column: __BackgroundJobs.Guid'` at startup: its
+local database predates a background-jobs column. Unrelated to Avalonia; reported to the user.
+
+Parked at verify: the human test plan (click through each app, text rendering in a real window) needs a person. The
+DevTools item does not apply.
