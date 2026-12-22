@@ -2,7 +2,7 @@
 id: TASK-094
 parent: STORY-048
 feature: FEATURE-015
-status: verify
+status: done
 priority: P3
 assignee: ai
 created: 2026-07-29
@@ -57,7 +57,7 @@ state before starting.
 - [x] All 18 `Bitmap.Save` calls on the `BitmapEncoderOptions` overload — or routed through TASK-095's helper if that landed first.
 - [x] `Birko.Xaml.Avalonia`, `Birko.Xaml.Shell` and `Birko.Xaml.Avalonia.Tests` build with **0 warnings**.
 - [x] Suites still green: Avalonia 456 (Core and DesignTokens untouched by this change).
-- [~] Placeholders still visibly render in forms, dialogs, list/split page search boxes and the command palette.
+- [x] Placeholders still visibly render in forms, dialogs, list/split page search boxes and the command palette.
 
 ## Out of scope
 
@@ -66,7 +66,7 @@ state before starting.
 
 ## Human test plan
 
-- [ ] Open a form, the prompt dialog, a list page and a split page — form and prompt dialog passed 2026-12-22 (the user, in the gallery); split page shown by `shell.png`, unchanged after the rename; list page (the gallery's Mobile shell) still to look at. — every placeholder that showed text on 11.x still shows it (a missed ControlTheme selector fails silently, showing an empty box rather than throwing).
+- [x] Open a form, the prompt dialog, a list page and a split page — form and prompt dialog passed 2026-12-22 (the user, in the gallery); split page shown by `shell.png`, unchanged after the rename; list page passed 2026-12-22 (the user saw its "Search…"; the box was cut off at the right, there since 11.x, and became TASK-1111). — every placeholder that showed text on 11.x still shows it (a missed ControlTheme selector fails silently, showing an empty box rather than throwing).
 
 ## Implementation plan
 

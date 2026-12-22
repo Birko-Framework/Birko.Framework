@@ -300,3 +300,38 @@ public class ShellChromeTests
             .Single().IsOpen.Should().BeTrue("the palette IsOpen is bound to the shell");
     }
 }
+
+/// <summary>
+/// TASK-1111: the list page's toolbar was a row with a fixed 220px search box, so a narrow host (the mobile shell) cut the
+/// box off at its right edge. The box now takes the width left after the buttons, up to 220.
+/// </summary>
+public class ListPageToolbarTests
+{
+    private static TextBox SearchBoxAt(double width, out Control toolbar)
+    {
+        Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light;
+        var view = new ListPageView { DataContext = new ListPageViewModel<Contact>(new Contacts()) };
+        var window = new Window { Content = view, Width = width, Height = 300 };
+        window.Show();
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        toolbar = view.FindControl<Control>("Toolbar")!;
+        return view.FindControl<TextBox>("SearchBox")!;
+    }
+
+    [AvaloniaFact]
+    public void On_a_narrow_host_the_search_box_fits_inside_the_toolbar()
+    {
+        var box = SearchBoxAt(330, out var toolbar);
+        var right = box.TranslatePoint(new Point(box.Bounds.Width, 0), toolbar)!.Value.X;
+        right.Should().BeLessThanOrEqualTo(toolbar.Bounds.Width + 0.5, "the box ends inside the toolbar, not past its edge");
+        box.Bounds.Width.Should().BeLessThan(220, "precondition: too narrow for the full box, so it shrank");
+        box.Bounds.Width.Should().BeGreaterThan(40, "still wide enough to type in");
+    }
+
+    [AvaloniaFact]
+    public void On_a_wide_host_the_search_box_keeps_its_width()
+    {
+        var box = SearchBoxAt(900, out _);
+        box.Bounds.Width.Should().Be(220, "a wide page looks as it did before");
+    }
+}
