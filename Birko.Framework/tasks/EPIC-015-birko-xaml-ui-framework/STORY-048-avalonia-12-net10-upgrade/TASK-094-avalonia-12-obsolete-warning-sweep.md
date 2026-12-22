@@ -66,7 +66,7 @@ state before starting.
 
 ## Human test plan
 
-- [ ] Open a form, the prompt dialog, a list page and a split page — every placeholder that showed text on 11.x still shows it (a missed ControlTheme selector fails silently, showing an empty box rather than throwing).
+- [ ] Open a form, the prompt dialog, a list page and a split page — form and prompt dialog passed 2026-12-22 (the user, in the gallery); split page shown by `shell.png`, unchanged after the rename; list page (the gallery's Mobile shell) still to look at. — every placeholder that showed text on 11.x still shows it (a missed ControlTheme selector fails silently, showing an empty box rather than throwing).
 
 ## Implementation plan
 

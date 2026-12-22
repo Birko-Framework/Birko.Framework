@@ -2,7 +2,7 @@
 id: TASK-092
 parent: STORY-048
 feature: FEATURE-015
-status: verify
+status: done
 priority: P2
 assignee: ai
 created: 2026-07-29
@@ -143,7 +143,7 @@ The gallery's chart demo has to be checked by eye after the bump: the TASK-093 h
 - [x] (passed 2026-12-22, by the user) Launch the gallery app and drag a Kanban card between two columns — it moves, and the drop lands in the target column (the rewritten drag-drop path is the one thing headless tests exercise least).
 - [x] (passed 2026-12-22, by the user) Swap all four themes at runtime in the gallery — light/dark/neon/finstat each re-resolve; no missing-resource fallbacks or unstyled controls.
 - [x] (passed 2026-12-22, by the user, in BardStudio's window: Avalonia 12 without `.UseHarfBuzz()` renders text correctly, so no HarfBuzz package is needed) Confirm text renders correctly in a real windowed app. `TestApp.BuildAvaloniaApp()` calls `.UseSkia()` **without** the `.UseHarfBuzz()` that the Avalonia 12 docs now say is required for text shaping; it rendered fine headless, but a windowed app is the honest check. If text is broken, add the `Avalonia.HarfBuzz` package + `.UseHarfBuzz()`.
-- [ ] Eyeball a form with placeholders, a DataGrid, and a modal against an 11.x screenshot — Fluent 12 restyled its own control themes, so a visual shift is expected somewhere.
+- [x] (passed 2026-12-22, by the user: Forms & data and Overlays in the gallery; the time pickers' top-aligned digits, there since 11.x, became TASK-1110) Eyeball a form with placeholders, a DataGrid, and a modal against an 11.x screenshot — Fluent 12 restyled its own control themes, so a visual shift is expected somewhere.
 - [x] (passed 2026-12-22, by the user) (from TASK-093) Render the gallery's chart demo (both series) and confirm axes, legend, colours and animation look right: SkiaSharp 2.88 to 3 is a rendering-engine major, and `ChartTests` only counts the series.
 
 ## Implementation plan

@@ -2,7 +2,7 @@
 id: TASK-1110
 parent: STORY-048
 feature: FEATURE-015
-status: verify
+status: done
 priority: P3
 assignee: ai
 created: 2026-12-22
@@ -34,7 +34,7 @@ to the button's full height (36 px inside a 38 px box) and a stretched TextBlock
 
 ## Human test plan
 
-- [ ] In the gallery (Forms & data), the Time and Date + time pickers show their digits in the middle of the box.
+- [x] (passed 2026-12-22, by the user) In the gallery (Forms & data), the Time and Date + time pickers show their digits in the middle of the box.
 
 ## Outcome (2026-12-22)
 
