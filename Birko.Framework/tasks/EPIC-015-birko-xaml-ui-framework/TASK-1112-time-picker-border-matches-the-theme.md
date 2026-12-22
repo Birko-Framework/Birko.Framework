@@ -2,7 +2,7 @@
 id: TASK-1112
 parent: EPIC-015
 feature: FEATURE-015
-status: verify
+status: done
 priority: P3
 assignee: ai
 created: 2026-12-22
@@ -30,7 +30,7 @@ theme.
 
 ## Human test plan
 
-- [ ] In the gallery (Forms & data), the Time and Date + time pickers have the same light border and rounded corners as the date pickers beside them, in light and dark.
+- [x] (passed 2026-12-22, by the user) In the gallery (Forms & data), the Time and Date + time pickers have the same light border and rounded corners as the date pickers beside them, in light and dark.
 
 ## Outcome (2026-12-22)
 
