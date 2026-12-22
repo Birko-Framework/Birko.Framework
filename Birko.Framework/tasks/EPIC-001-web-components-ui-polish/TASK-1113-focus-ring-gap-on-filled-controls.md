@@ -2,7 +2,7 @@
 id: TASK-1113
 parent: EPIC-001
 feature: FEATURE-015
-status: verify
+status: done
 priority: P2
 assignee: ai
 created: 2026-12-22
@@ -35,11 +35,11 @@ of `--b-focus-ring` (and the inset and danger forms), generated into Birko.Web's
 - [x] Measured: the line reaches 3:1 against the page **and** against a filled primary control, in every theme and the
       inverse areas; `focus-ring-check` extended with a filled `b-button`, red before.
 - [x] Generated; token-parity CI and DesignTokens tests pass. Birko.Web work in a worktree; one tag.
-- [ ] CHANGELOG names the visual change (written with v0.5.27 at the push, per Birko.Web's rule).
+- [x] CHANGELOG names the visual change: written into Birko.Web's v0.5.27 entry at the push, per its rule (one entry per tag).
 
 ## Human test plan
 
-- [ ] In the Playground, Tab through buttons (filled and ghost), a checkbox, an input and a table: every stop shows the
+- [x] (passed 2026-12-22, by the user) In the Playground, Tab through buttons (filled and ghost), a checkbox, an input and a table: every stop shows the
       ring, in each theme, and nothing shifts.
 
 ## Implementation plan
