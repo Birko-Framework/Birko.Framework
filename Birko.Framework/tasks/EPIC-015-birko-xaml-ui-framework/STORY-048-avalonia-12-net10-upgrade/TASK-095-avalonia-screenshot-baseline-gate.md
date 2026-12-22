@@ -2,7 +2,7 @@
 id: TASK-095
 parent: STORY-048
 feature: FEATURE-015
-status: verify
+status: done
 priority: P2
 assignee: ai
 created: 2026-07-29
@@ -124,8 +124,8 @@ replace a person judging whether the message and diff are clear.
 
 ## Human test plan
 
-- [ ] Deliberately restyle one token (e.g. a primary brush), run the suite, and confirm the failure message + diff image make the change obvious to someone who didn't write the test.
-- [ ] Confirm the baselines are legible as reviewable artifacts in a PR diff (image-sized, sensibly named), not an opaque blob dump.
+- [x] (passed 2026-12-22, by the user: the diff and the message make the change clear) Deliberately restyle one token (e.g. a primary brush), run the suite, and confirm the failure message + diff image make the change obvious to someone who didn't write the test.
+- [x] (passed 2026-12-22, by the user) Confirm the baselines are legible as reviewable artifacts in a PR diff (image-sized, sensibly named), not an opaque blob dump.
 
 ## Implementation plan
 
