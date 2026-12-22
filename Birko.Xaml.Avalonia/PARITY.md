@@ -66,6 +66,7 @@ Words outside backticks are not. By status:
 | `b-tag` | themed | `BTag` | a `ContentControl` theme |
 | `b-xml-viewer` | built | `XmlViewer` | |
 | `b-empty` | skipped | | an app composes its own empty state from text and an icon |
+| `b-level-meter` | built | `BLevelMeter` | TASK-672 / TASK-1114: same zones model on both |
 | `b-progress` | themed | `ProgressBar` | |
 | `b-skeleton` | skipped | | desktop screens load local or cached data; `BusySpinner` covers the wait |
 | `b-spinner` | built | `BusySpinner` | |

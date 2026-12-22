@@ -299,7 +299,7 @@ immediately).
 ### BLevelMeter: a segmented level meter with adjustable zones (2026-12-22)
 [[TASK-672]] (the user's decision, FEATURE-015 D18: of BardStudio's DJ controls only the meter moves in). `Level` /
 `PeakLevel` 0–1, `SegmentCount`, `Orientation`; `Zones` of `LevelZone { Start, Brush }`, any number (default green /
-yellow / red from the theme). Read as a read-only level. The web's `b-level-meter` is [[TASK-1114]].
+yellow / red from the theme). Read as a read-only level. The web has it too: `b-level-meter` ([[TASK-1114]]).
 ### Every focusable Birko.Xaml control shows the keyboard focus ring (2026-12-22)
 [[TASK-103]] (the user's decision, FEATURE-015 D17). The web's ring (`BFocusRing`, now generated to AXAML) drawn 2px
 outside the control via `FocusAdorner`: keyboard focus only, nothing moves, readable on a filled button. The ribbon uses it
