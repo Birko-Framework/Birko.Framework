@@ -2,7 +2,7 @@
 id: TASK-096
 parent: STORY-048
 feature: FEATURE-015
-status: verify
+status: done
 priority: P2
 assignee: ai
 created: 2026-07-29
@@ -70,9 +70,12 @@ parity-screenshot test can render the real `GalleryView`.
 
 ## Human test plan
 
-- [ ] Launch each consumer app and click through its main flows — a binary-compatibility mismatch shows up as a runtime load failure, which no build step catches.
-- [ ] Open DevTools in a consumer app after the `AttachDeveloperTools()` swap and confirm the inspector still attaches.
-- [ ] Check text rendering and font fallback in a real window (the `.UseHarfBuzz()` question).
+- [x] Launch each consumer app and click through its main flows — a binary-compatibility mismatch shows up as a runtime load failure, which no build step catches.
+  - [x] Birko.Xaml.Gallery — passed 2026-12-22, by the user: Kanban drag, all four themes, the chart (TASK-092's checks).
+  - [x] BardStudio — passed 2026-12-22, by the user: every screen opened, no crash; text and placeholders render.
+  - [x] Latent — passed 2026-12-22, by the user: the window, both folder placeholders and both folder pickers work.
+- [x] N/A: no consumer attaches DevTools (see Outcome). Open DevTools in a consumer app after the `AttachDeveloperTools()` swap and confirm the inspector still attaches.
+- [x] Check text rendering and font fallback in a real window (the `.UseHarfBuzz()` question). Passed 2026-12-22, by the user: text renders correctly in BardStudio's window on Avalonia 12 without `.UseHarfBuzz()`, so the package is not needed.
 
 ## Implementation plan
 
