@@ -2,7 +2,7 @@
 id: TASK-1111
 parent: STORY-048
 feature: FEATURE-015
-status: verify
+status: done
 priority: P3
 assignee: ai
 created: 2026-12-22
@@ -33,7 +33,7 @@ The user's decision (FEATURE-015 D15): **shrink to fit**. The box takes the widt
 
 ## Human test plan
 
-- [ ] In the gallery's Mobile shell, the list page's search box ends inside the phone frame, and typing in it works.
+- [x] (passed 2026-12-22, by the user) In the gallery's Mobile shell, the list page's search box ends inside the phone frame, and typing in it works.
 
 ## Outcome (2026-12-22)
 
