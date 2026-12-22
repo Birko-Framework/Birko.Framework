@@ -141,6 +141,25 @@ tree.Source = response;        // the nodes stay the real objects, so SelectedVa
 counts (`{n}`) count only what is shown. Array and enumerable items are always shown, null ones
 included: their `[i]` index is their identity. A null root still shows as one `null` leaf.
 
+## Level meter
+
+`BLevelMeter` shows a 0–1 value as lit segments, coloured by zones, with an optional peak line (TASK-672). With no zones
+it is green / yellow / red at 0 / 0.6 / 0.85 from the theme. Zones take any number of starts and colours, in any order,
+so the same control covers a quota or a "bad when low" gauge:
+
+```xml
+<c:BLevelMeter Level="{Binding FreeSpace}" Orientation="Horizontal" SegmentCount="20">
+  <c:BLevelMeter.Zones>
+    <c:LevelZone Start="0"    Brush="{DynamicResource BColorDangerBrush}" />
+    <c:LevelZone Start="0.15" Brush="{DynamicResource BColorWarningBrush}" />
+    <c:LevelZone Start="0.3"  Brush="{DynamicResource BColorSuccessBrush}" />
+  </c:BLevelMeter.Zones>
+</c:BLevelMeter>
+```
+
+`PeakLevel`, `PeakBrush`, `TrackBrush`, `UnlitOpacity` and `SegmentCount` adjust the rest. Screen readers get a
+read-only level (0–100).
+
 ## How it works
 
 - **`Themes/` is generated** by `Birko.DesignTokens` — never hand-edited. One dictionary per theme

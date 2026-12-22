@@ -40,6 +40,8 @@ Tier-1 controls, Tier-2 composites, the shell/ribbon/mobile views, and the schem
   pixels in a band just outside the control and moves nothing, a pointer focus draws nothing, and `BFocusRing` resolves
   per theme. Its `Settle` / `Frame` / `BandChanges` helpers are shared with the ribbon's focus tests. Mutation-checked:
   with the ring's shadow removed all 15 controls fail.
+- `BLevelMeterTests` (TASK-672) — lit count, peak segment and clamping; default zones per theme; custom, unordered and
+  reversed zones; a zone change redraws (pixels); the read-only automation range; `level-meter.png`.
 - `ChartTests` — the `BChart` over LiveCharts2 configures a series per model entry and maps `ChartKind` to Line/Column series.
 - `NavigationTests` / `ViewLocatorTests` — `NavigationService` navigate/back/guard and the `ViewLocator` mapping of Split/List/Detail page VMs to the generic views.
 - `ShellRenderTests` / `ShellChromeTests` — `ShellView`/`RibbonShellView` render the active page via the view locator, navigation swaps the page, palette commands come from modules + themes, tenant switcher visibility, and the Ctrl+K palette binding.

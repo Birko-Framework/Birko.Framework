@@ -4,6 +4,12 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-08 — What a task has spent, and a task budget the host reads
+
+[[TASK-1078]], for DraCode's TASK-027. `IUsageRepository.GetTaskSpendAsync(projectId, taskId)` (a database aggregate in
+`StoreUsageRepository`) and `CostTrackingService.GetTaskSpendAsync` give one task's spend. `Budget.TaskBudgetUsd` is
+information for the host: `CheckBudgetAsync` does not enforce it.
+
 ## 2026-12-08 — A command an agent runs can get a clean environment and a bubblewrap sandbox
 
 [[TASK-1076]], for DraCode's TASK-245. `ProcessRunRequest.InheritEnvironment = false` starts a child with only the

@@ -117,6 +117,8 @@ colors/sizes), split by category under `Controls/` and merged by `Controls.axaml
   `b-json-viewer`), `XmlViewer`, `Kanban`, `MarkdownEditor` (+ dependency-free `MarkdownRenderer`),
   and `BChart` over **LiveCharts2** (`LiveChartsCore.SkiaSharpView.Avalonia` — the only external
   UI dependency beyond Avalonia; series are colored from the token palette).
+- **`BLevelMeter`** — a segmented level meter with a peak line (TASK-672): audio, telemetry, a quota or a "bad when low"
+  gauge. Zones are adjustable: any number, each a start (0–1) and a brush; default green / yellow / red from the theme.
 
 ### Schema-driven Form
 

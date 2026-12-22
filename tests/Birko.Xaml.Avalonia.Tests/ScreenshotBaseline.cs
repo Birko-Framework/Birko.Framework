@@ -66,6 +66,7 @@ public static class ScreenshotBaseline
         "json-diff-split-light-xml.png",
         "json-diff-split-light.png",
         "kanban.png",
+        "level-meter.png",
         "markdown-editor.png",
         "mobile-shell.png",
         "multiselect-tags-file.png",

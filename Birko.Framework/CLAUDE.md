@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### BLevelMeter: a segmented level meter with adjustable zones (2026-12-22)
+[[TASK-672]] (the user's decision, FEATURE-015 D18: of BardStudio's DJ controls only the meter moves in). `Level` /
+`PeakLevel` 0–1, `SegmentCount`, `Orientation`; `Zones` of `LevelZone { Start, Brush }`, any number (default green /
+yellow / red from the theme). Read as a read-only level. The web's `b-level-meter` is [[TASK-1114]].
 ### Every focusable Birko.Xaml control shows the keyboard focus ring (2026-12-22)
 [[TASK-103]] (the user's decision, FEATURE-015 D17). The web's ring (`BFocusRing`, now generated to AXAML) drawn 2px
 outside the control via `FocusAdorner`: keyboard focus only, nothing moves, readable on a filled button. The ribbon uses it
@@ -384,10 +388,6 @@ a server user with no git config no longer fails with "Committer identity unknow
 `ProcessRunner` started processes on the caller's thread, so a sandboxed command could exit 137 at once (50 of 50 when
 that thread ended mid-run). Every child is now started from one long-lived thread, so the sandbox still dies with its
 host process and never with a thread.
-### What a task has spent, and a task budget the host reads (2026-12-08)
-[[TASK-1078]], for DraCode's TASK-027. `IUsageRepository.GetTaskSpendAsync(projectId, taskId)` (a database aggregate in
-`StoreUsageRepository`) and `CostTrackingService.GetTaskSpendAsync` give one task's spend. `Budget.TaskBudgetUsd` is
-information for the host: `CheckBudgetAsync` does not enforce it.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh
