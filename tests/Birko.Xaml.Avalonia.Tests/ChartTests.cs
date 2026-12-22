@@ -40,7 +40,7 @@ public class ChartTests
             var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
             if (frame is null) return null;
             using var ms = new System.IO.MemoryStream();
-            frame.Save(ms);
+            frame.Save(ms, global::Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
             var png = ms.ToArray();
             bool blank;
             using (var bmp = SkiaSharp.SKBitmap.Decode(png))

@@ -45,7 +45,7 @@
                   CornerRadius="{DynamicResource BRadiusLg}">
             <DockPanel>
               <TextBox x:Name="PART_SearchBox" DockPanel.Dock="Top" Margin="8"
-                       Watermark="Type a command…"
+                       PlaceholderText="Type a command…"
                        Text="{TemplateBinding SearchText, Mode=TwoWay}" />
               <ListBox x:Name="PART_List" Margin="8,0,8,8" MaxHeight="320"
                        ItemsSource="{TemplateBinding FilteredCommands}">

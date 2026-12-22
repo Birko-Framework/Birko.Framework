@@ -312,7 +312,7 @@ public class TagInput : ContentControl
         if (!_wrap.Children.Contains(_input)) _wrap.Children.Add(_input);
         while (_wrap.Children.Count > 1) _wrap.Children.RemoveAt(0);
         for (var i = 0; i < _tags.Count; i++) _wrap.Children.Insert(i, Chip(_tags[i], i));
-        _input.Watermark = _tags.Count == 0 ? Placeholder : null;
+        _input.PlaceholderText = _tags.Count == 0 ? Placeholder : null;
         _input.IsVisible = !IsReadOnly;
         _input.IsEnabled = IsEnabled;
 

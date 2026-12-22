@@ -260,7 +260,7 @@ public partial class Ribbon
         var tile = new RibbonToggleCommand
         {
             IsRadio = true,
-            IsPressed = on,
+            IsOn = on,
             Content = frame,
             Tag = TileKey(group, item.Id, choice.Id),
             Background = Brushes.Transparent,
@@ -357,7 +357,7 @@ public partial class Ribbon
         _galleryGrid = flyout;
         flyout.ShowAt(host);
         Dispatcher.UIThread.Post(() =>
-            (tiles.FirstOrDefault(t => t is RibbonToggleCommand { IsPressed: true }) ?? tiles.FirstOrDefault())?.Focus(NavigationMethod.Directional),
+            (tiles.FirstOrDefault(t => t is RibbonToggleCommand { IsOn: true }) ?? tiles.FirstOrDefault())?.Focus(NavigationMethod.Directional),
             DispatcherPriority.Loaded);
     }
 
@@ -378,7 +378,7 @@ public partial class Ribbon
             var entry = new RibbonToggleCommand
             {
                 IsRadio = true,
-                IsPressed = c.Id == selected,
+                IsOn = c.Id == selected,
                 Content = new TextBlock { Text = (c.Id == selected ? "✓  " : "    ") + c.Label },
                 Background = Brushes.Transparent,
                 HorizontalAlignment = HorizontalAlignment.Stretch,

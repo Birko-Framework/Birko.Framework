@@ -161,7 +161,7 @@ public class Form : ContentControl
                 {
                     AcceptsReturn = true,
                     TextWrapping = TextWrapping.Wrap,
-                    Watermark = field.Placeholder,
+                    PlaceholderText = field.Placeholder,
                     IsReadOnly = field.ReadOnly,
                 };
                 area.Bind(TextBox.TextProperty, Bound());
@@ -191,7 +191,7 @@ public class Form : ContentControl
             case FieldType.Password:
                 var pwd = new TextBox
                 {
-                    Watermark = field.Placeholder,
+                    PlaceholderText = field.Placeholder,
                     IsReadOnly = field.ReadOnly,
                     PasswordChar = '●', // ●
                 };
@@ -216,14 +216,14 @@ public class Form : ContentControl
 
             case FieldType.Number:
             case FieldType.Percent:
-                var num = new TextBox { Watermark = field.Placeholder, IsReadOnly = field.ReadOnly };
+                var num = new TextBox { PlaceholderText = field.Placeholder, IsReadOnly = field.ReadOnly };
                 num.Bind(TextBox.TextProperty, Bound());
                 if (!field.ReadOnly && (field.Min is not null || field.Max is not null))
                     num.LostFocus += (_, _) => ClampNumeric(num, field);
                 return num;
 
             default: // Text, Email, Search — plain text box (semantic type; desktop has no input-type widget)
-                var box = new TextBox { Watermark = field.Placeholder, IsReadOnly = field.ReadOnly };
+                var box = new TextBox { PlaceholderText = field.Placeholder, IsReadOnly = field.ReadOnly };
                 box.Bind(TextBox.TextProperty, Bound());
                 return box;
         }
@@ -285,7 +285,7 @@ public class Form : ContentControl
     // File pick: a read-only path box (bound to a string prop) + a Browse button using the platform StorageProvider.
     private Control BuildFile(FormField field)
     {
-        var box = new TextBox { IsReadOnly = true, Watermark = field.Placeholder ?? "No file selected", MinWidth = 200 };
+        var box = new TextBox { IsReadOnly = true, PlaceholderText = field.Placeholder ?? "No file selected", MinWidth = 200 };
         box.Bind(TextBox.TextProperty, new Binding(field.Name) { Source = Model, Mode = BindingMode.TwoWay });
 
         var browse = new Button { Content = "Browse…", IsEnabled = !field.ReadOnly, Margin = new Thickness(8, 0, 0, 0) };

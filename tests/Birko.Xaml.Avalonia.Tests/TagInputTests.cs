@@ -253,10 +253,10 @@ public class TagInputTests
     public void The_placeholder_shows_only_while_there_are_no_tags()
     {
         var t = Show(new TagInput { Placeholder = "IČO" });
-        Box(t).Watermark.Should().Be("IČO");
+        Box(t).PlaceholderText.Should().Be("IČO");
 
         Type(t, "1,");
-        Box(t).Watermark.Should().BeNull();
+        Box(t).PlaceholderText.Should().BeNull();
     }
 
     [AvaloniaTheory]

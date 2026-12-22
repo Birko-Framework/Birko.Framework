@@ -164,7 +164,7 @@ public partial class Ribbon
                 ItemsSource = f.Options.Select(o => o.Label).ToList(),
                 FilterMode = AutoCompleteFilterMode.StartsWith,
                 MinimumPrefixLength = 0,
-                Watermark = f.Placeholder,
+                PlaceholderText = f.Placeholder,
             };
             show = v => { seeding = true; auto.Text = Display(v); seeding = false; };
             // Birko themes TextBox and ComboBox, not AutoCompleteBox: its frame takes the same tokens here, and its
@@ -198,7 +198,7 @@ public partial class Ribbon
         }
         else
         {
-            var text = new TextBox { Watermark = f.Placeholder };
+            var text = new TextBox { PlaceholderText = f.Placeholder };
             show = v => { seeding = true; text.Text = v; seeding = false; };
             text.TextChanged += (_, _) => { if (!seeding) _fieldDraft[key] = text.Text ?? ""; };
             box = text;

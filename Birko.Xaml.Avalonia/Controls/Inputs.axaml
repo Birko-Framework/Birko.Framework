@@ -29,7 +29,7 @@
           <!-- Foreground inherits from the TextBox (TextElement.Foreground).
                TASK-768: the presenter is what masks, draws the caret and the selection, so every such TextBox property
                is passed on, as Avalonia's own template does. Before, only Text / wrapping / alignment were: a password
-               field showed its value, no selection or caret position reached the screen, and Watermark had nowhere to
+               field showed its value, no selection or caret position reached the screen, and the placeholder had nowhere to
                show. TextBoxThemeTests pins each one.
                The ScrollViewer is Avalonia's own template's too: without it a value longer than the box (a private key)
                ran past it and the caret left the box, and a multiline box could not scroll. -->
@@ -41,7 +41,7 @@
                         VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
           <Panel>
             <TextBlock x:Name="PART_Watermark"
-                       Text="{TemplateBinding Watermark}"
+                       Text="{TemplateBinding PlaceholderText}"
                        Foreground="{DynamicResource BTextMutedBrush}"
                        TextWrapping="{TemplateBinding TextWrapping}"
                        TextAlignment="{TemplateBinding TextAlignment}"

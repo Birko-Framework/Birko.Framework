@@ -2,7 +2,7 @@
 id: TASK-094
 parent: STORY-048
 feature: FEATURE-015
-status: todo
+status: verify
 priority: P3
 assignee: ai
 created: 2026-07-29
@@ -53,11 +53,11 @@ state before starting.
 
 ## Acceptance criteria
 
-- [ ] All `Watermark` usages moved to `PlaceholderText` (7 C# + 3 AXAML); the restyled `TextBox` ControlTheme checked for selectors/bindings referencing the old name.
-- [ ] All 18 `Bitmap.Save` calls on the `BitmapEncoderOptions` overload — or routed through TASK-095's helper if that landed first.
-- [ ] `Birko.Xaml.Avalonia`, `Birko.Xaml.Shell` and `Birko.Xaml.Avalonia.Tests` build with **0 warnings**.
-- [ ] Suites still green: Avalonia 144, Core 41, DesignTokens 42.
-- [ ] Placeholders still visibly render in forms, dialogs, list/split page search boxes and the command palette.
+- [x] All `Watermark` usages moved to `PlaceholderText` (9 C# + 3 AXAML + the template binding, and 5 in tests); the restyled `TextBox` ControlTheme checked for selectors/bindings referencing the old name.
+- [x] All 18 `Bitmap.Save` calls on the `BitmapEncoderOptions` overload — or routed through TASK-095's helper if that landed first.
+- [x] `Birko.Xaml.Avalonia`, `Birko.Xaml.Shell` and `Birko.Xaml.Avalonia.Tests` build with **0 warnings**.
+- [x] Suites still green: Avalonia 456 (Core and DesignTokens untouched by this change).
+- [~] Placeholders still visibly render in forms, dialogs, list/split page search boxes and the command palette.
 
 ## Out of scope
 
@@ -70,4 +70,36 @@ state before starting.
 
 ## Implementation plan
 
-_Populated by `/tasks plan TASK-094` — leave empty until then._
+Not drafted: the Context lists the sites.
+
+## Outcome (2026-12-22)
+
+The counts above are from July; on Avalonia 12.2.2 today the three projects had **20 warnings**, all cleared, and they
+now build with 0:
+
+- **`Watermark` to `PlaceholderText`:** `Form.cs` (5), `RibbonFields.cs` (a `TextBox` and an `AutoCompleteBox`),
+  `TagInput.cs`, `DialogService.cs`; AXAML `Blocks.axaml` (the command palette), `ListPageView`, `SplitPageView`; tests
+  `RibbonFieldTests`, `TagInputTests` (2), `TextBoxThemeTests` (2). **Checked first, by a probe:** in 12 `WatermarkProperty`
+  and `PlaceholderTextProperty` are the same object, on `TextBox` and `AutoCompleteBox`, so the rename cannot blank a
+  placeholder. The restyled `TextBox` template in `Inputs.axaml` bound its placeholder TextBlock to
+  `{TemplateBinding Watermark}`, which the AXAML compiler does not warn about; it now binds `PlaceholderText`. The part
+  keeps its name `PART_Watermark`, since consumer styles may target it. `UseFloatingWatermark` is not used.
+- **`Bitmap.Save`:** TASK-095 had already routed the 18 captures through `ScreenshotBaseline`, leaving two calls
+  (`ScreenshotBaseline.Check`, `ChartTests.Drawn`), now `Save(ms, PngBitmapEncoderOptions.Default)`. The gate compares
+  decoded pixels, so a different PNG compression cannot change a result.
+- **CS0108, `RibbonToggleCommand.IsPressed` hiding `Button.IsPressed`:** renamed to `IsOn` rather than marked `new`.
+  The class is `internal sealed`, so no public API moves (`Ribbon.IsPressed(id)` is unchanged). The clash was real:
+  Avalonia 12 made `Button.IsPressed` (pointer held down) public, and after the rename the compiler showed two
+  initializers binding to it. A third use, a property pattern `RibbonToggleCommand { IsPressed: true }` in
+  `RibbonGalleries.cs` (which tile gets focus), would have kept compiling against the wrong property with no error. All
+  three use `IsOn` now.
+
+Verified: clean build 0 warnings, 0 errors; 456/456 twice; **no screenshot baseline changed**, and several show
+placeholders (the date fields, the command palette's "Type a command…", the form modal), so they render as before.
+
+Not done: making these warnings errors so the 0 stays 0 (`WarningsAsErrors` for CS0618 / CS0108 / AVLN5001) is a policy
+choice for the user, not part of a rename. The consumers' own `Watermark` uses (Gallery 2, BardStudio 6, Latent 2) and the
+Gallery's `Bitmap.Save` are consumer-side and out of scope here.
+
+Parked at verify: the human plan (a person looking at a form, the prompt dialog, a list and a split page) is quick, and
+the property being one object makes a blank placeholder very unlikely.

@@ -7,7 +7,7 @@
   <c:SplitPanel MasterWidth="260" CollapseWidth="620">
     <c:SplitPanel.Master>
       <DockPanel>
-        <TextBox DockPanel.Dock="Top" Watermark="Search…" Text="{Binding SearchText}" Margin="0,0,0,8" />
+        <TextBox DockPanel.Dock="Top" PlaceholderText="Search…" Text="{Binding SearchText}" Margin="0,0,0,8" />
         <ListBox ItemsSource="{Binding Filtered}" SelectedItem="{Binding SelectedItem}" />
       </DockPanel>
     </c:SplitPanel.Master>

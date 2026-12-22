@@ -39,7 +39,7 @@ internal sealed class RibbonToggleCommand : Button
     public bool IsRadio { get; init; }
 
     /// <summary>Whether the command is on. Set by the ribbon, which owns the state.</summary>
-    public bool IsPressed
+    public bool IsOn
     {
         get => _pressed;
         set
@@ -65,7 +65,7 @@ internal sealed class RibbonToggleCommand : Button
     {
         public TogglePeer(RibbonToggleCommand owner) : base(owner) { }
 
-        public ToggleState ToggleState => Owner.IsPressed ? ToggleState.On : ToggleState.Off;
+        public ToggleState ToggleState => Owner.IsOn ? ToggleState.On : ToggleState.Off;
 
         public void Toggle() => Press();
 
@@ -80,11 +80,11 @@ internal sealed class RibbonToggleCommand : Button
 
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.RadioButton;
 
-        public bool IsSelected => Owner.IsPressed;
+        public bool IsSelected => Owner.IsOn;
 
         public ISelectionProvider? SelectionContainer => null;
 
-        public void Select() { if (!Owner.IsPressed) Press(); }
+        public void Select() { if (!Owner.IsOn) Press(); }
 
         public void AddToSelection() => Select();
 

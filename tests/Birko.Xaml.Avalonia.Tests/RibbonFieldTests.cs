@@ -107,7 +107,7 @@ public class RibbonFieldTests
         Box<AutoCompleteBox>(ribbon, "Font").Text.Should().Be("Calibri", "a free-text dropdown shows the option's label");
         Box<ComboBox>(ribbon, "Size").SelectedItem.Should().Be("11", "a closed list dropdown");
         Box<TextBox>(ribbon, "Height").Text.Should().Be("10");
-        Box<TextBox>(ribbon, "Name").Watermark.Should().Be("Sheet name");
+        Box<TextBox>(ribbon, "Name").PlaceholderText.Should().Be("Sheet name");
         RibbonTests.TipText(Box<TextBox>(ribbon, "Height")).Should().Contain("Height", "the tooltip names an uncaptioned box");
         ribbon.GetFieldValue("size").Should().Be("11");
         ribbon.GetFieldValue("nope").Should().BeNull();

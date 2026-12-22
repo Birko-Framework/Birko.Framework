@@ -2083,7 +2083,7 @@ public partial class Ribbon : ContentControl
         if (!_toggleViews.TryGetValue(key, out var views)) _toggleViews[key] = views = new List<Button>();
         views.Add(button);
         ApplyPressedLook(button, PressedOf(key, item));
-        button.ActualThemeVariantChanged += (_, _) => ApplyPressedLook(button, ((RibbonToggleCommand)button).IsPressed);
+        button.ActualThemeVariantChanged += (_, _) => ApplyPressedLook(button, ((RibbonToggleCommand)button).IsOn);
         return button;
     }
 
@@ -2093,7 +2093,7 @@ public partial class Ribbon : ContentControl
     /// </summary>
     private static void ApplyPressedLook(Button button, bool on)
     {
-        if (button is RibbonToggleCommand toggle) toggle.IsPressed = on;
+        if (button is RibbonToggleCommand toggle) toggle.IsOn = on;
         IBrush? Find(string key) => button.TryFindResource(key, button.ActualThemeVariant, out var v) ? v as IBrush : null;
         // The tint is the frame's, not the button's: the button's own background is the larger rounded shape around
         // the focus ring, which showed as a second, bigger outline behind the frame.

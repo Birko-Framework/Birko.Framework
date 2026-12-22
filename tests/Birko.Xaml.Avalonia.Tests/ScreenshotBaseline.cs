@@ -132,7 +132,7 @@ public static class ScreenshotBaseline
         byte[] png;
         using (var ms = new MemoryStream())
         {
-            frame.Save(ms);
+            frame.Save(ms, global::Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
             png = ms.ToArray();
         }
         var shots = Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? Path.Combine(Path.GetTempPath(), "birko-xaml-shots");

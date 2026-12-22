@@ -63,7 +63,7 @@ public class TextBoxThemeTests
     [AvaloniaFact]
     public void The_placeholder_shows_while_the_box_is_empty_and_hides_once_it_has_text()
     {
-        var box = new TextBox { Watermark = "IČO" };
+        var box = new TextBox { PlaceholderText = "IČO" };
         var w = Show(box);
 
         Watermark(box).Should().NotBeNull("the template must have a place for the placeholder");
@@ -166,7 +166,7 @@ public class TextBoxThemeTests
                 Children =
                 {
                     new TextBox { PasswordChar = '●', Text = "secret-key" },
-                    new TextBox { Watermark = "IČO, comma separated" },
+                    new TextBox { PlaceholderText = "IČO, comma separated" },
                     selected,
                     new TagInput { Placeholder = "Tag input placeholder" },
                 },

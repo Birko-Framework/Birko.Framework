@@ -10,7 +10,7 @@
       <Button Content="New" Command="{Binding CreateCommand}" />
       <Button Content="Edit" Command="{Binding EditCommand}" />
       <Button Content="Delete" Command="{Binding DeleteCommand}" />
-      <TextBox Width="220" Watermark="Search…" Text="{Binding SearchText}" />
+      <TextBox Width="220" PlaceholderText="Search…" Text="{Binding SearchText}" />
     </StackPanel>
 
     <!-- Inline create/edit form, shown while editing -->

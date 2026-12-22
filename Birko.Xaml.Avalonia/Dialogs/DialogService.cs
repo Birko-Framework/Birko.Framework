@@ -123,7 +123,7 @@ public sealed class DialogService : IDialogService
 
         var body = new StackPanel { Spacing = 12 };
         if (!string.IsNullOrEmpty(message)) body.Children.Add(MessageText(message));
-        var input = new TextBox { Text = opts.DefaultValue ?? string.Empty, Watermark = opts.Placeholder };
+        var input = new TextBox { Text = opts.DefaultValue ?? string.Empty, PlaceholderText = opts.Placeholder };
         body.Children.Add(input);
         var error = new TextBlock { IsVisible = false, FontSize = 12 };
         error[!TextBlock.ForegroundProperty] = Dyn("BColorDangerBrush");
