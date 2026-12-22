@@ -117,7 +117,7 @@ documented as "zero deps" is a promise consumer aggregators rely on.
 
 When using Birko.Framework projects in your solution, create **one or more aggregator library projects** that bundle the `Birko.*` shared projects you need (e.g. `FisData.Birko`, `Symbio.Birko`, or split by layer like `{Solution}.Birko.Core` + `{Solution}.Birko.Edge` + `{Solution}.Birko.Ai`). Your other projects reference the aggregator(s) instead of importing `.projitems` directly. Default to a single aggregator; split only when concrete pain shows up — bloated binaries, leaky transitive deps, or unused-heavy-dependency pull-ins (camera, AI, hardware). This avoids compilation and transitive reference issues that arise when multiple projects import overlapping sets of shared projects independently.
 
-Use `$(BirkoSrc)` (resolved from a root `Directory.Build.props`) for all `Import Project="…\Birko.X\Birko.X.projitems"` paths instead of hard-coded absolutes. The property reads `/p:BirkoSrc=…` first, then the `BIRKO_SRC` environment variable, then defaults to the `Birko\Framework` checkout relative to the consumer repo (the recommended layout nests the framework under a `Birko\Framework` bucket with consumers under a sibling `Birko\Consumers`, so the default resolves `..\..\Framework`; flat-sibling checkouts would use `..`). TypeScript bundlers consuming `Birko.Web.*` sources resolve a **separate `Birko\Web` bucket** — the frontend libs (`Birko.Web.Core` / `.Components` / `.Shell`) live there, apart from the .NET `Birko\Framework`. Their `build.js` walks up to find `Birko\Web` (or honors `BIRKO_SRC`). So the two builds resolve sibling buckets: `Birko\Framework` for MSBuild, `Birko\Web` for esbuild. See [README — Usage in Consumer Solutions](README.md#usage-in-consumer-solutions) for the full pattern.
+Use `$(BirkoSrc)` (resolved from a root `Directory.Build.props`) for all `Import Project="…\Birko.X\Birko.X.projitems"` paths instead of hard-coded absolutes. The property reads `/p:BirkoSrc=…` first, then the `BIRKO_SRC` environment variable, then defaults to the `Birko\Framework` checkout relative to the consumer repo (the recommended layout nests the framework under a `Birko\Framework` bucket with consumers under a sibling `Birko\Consumers`, so the default resolves `..\..\Framework`; flat-sibling checkouts would use `..`). TypeScript bundlers consuming `Birko.Web.*` sources resolve a **separate `Birko\Web` bucket** — the frontend libs (`Birko.Web.Core` / `.Components` / `.Shell`) live there, apart from the .NET `Birko\Framework`. **The two builds read two variables naming two different checkouts** (TASK-468): `BIRKO_SRC` is MSBuild's and names `Birko\Framework`; `BIRKO_WEB_SRC` names `Birko\Web` for `build.js`. A `build.js` reads `BIRKO_WEB_SRC`, else the `Web` bucket beside `BIRKO_SRC`, else walks up to `Birko\Web`, so one exported `BIRKO_SRC=…/Framework` serves both builds and a Framework value is never taken as the Web checkout. Every consumer carries its own copy of that resolver: it is what finds Birko.Web, so it cannot be imported from there. See [README — Usage in Consumer Solutions](README.md#usage-in-consumer-solutions) for the full pattern.
 
 ## Conventions
 
@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### BIRKO_WEB_SRC names the Web checkout; BIRKO_SRC stays the Framework one (2026-12-22)
+[[TASK-468]] (the user's call: every repo now). A frontend `build.js` reads `BIRKO_WEB_SRC`, else the `Web` bucket beside
+`BIRKO_SRC`, else walks up; a Framework path is never taken as Web, so one exported `BIRKO_SRC=…/Framework` serves both
+builds. Six identical resolver copies (Playground, DraCode, gameshow-app, Presenter, Symbio, WorkoutTracker).
 ### BLevelMeter: a segmented level meter with adjustable zones (2026-12-22)
 [[TASK-672]] (the user's decision, FEATURE-015 D18: of BardStudio's DJ controls only the meter moves in). `Level` /
 `PeakLevel` 0–1, `SegmentCount`, `Orientation`; `Zones` of `LevelZone { Start, Brush }`, any number (default green /
@@ -383,11 +387,6 @@ refusal comes first; a null create is `ArgumentNullException`. `TenantSyncQueue.
 [[TASK-1091]], for DraCode's TASK-270 (the user's decisions). `GitServiceOptions.CommitterName` / `CommitterEmail`, else
 `AuthorName` / `AuthorEmail`: every commit and `--no-ff` merge runs with `-c user.name / user.email`, always when set, so
 a server user with no git config no longer fails with "Committer identity unknown". Neither set: git decides, as before.
-### A sandboxed command no longer dies when the thread that started it ends (2026-12-12)
-[[TASK-1080]], found in CI. `bwrap --die-with-parent` kills the command when the *thread* that started it exits, and
-`ProcessRunner` started processes on the caller's thread, so a sandboxed command could exit 137 at once (50 of 50 when
-that thread ended mid-run). Every child is now started from one long-lived thread, so the sandbox still dies with its
-host process and never with a thread.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

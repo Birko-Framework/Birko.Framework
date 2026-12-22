@@ -2,7 +2,7 @@
 id: TASK-468
 parent: null
 feature: null
-# status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
+# status: done | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
 status: todo
 priority: P2
 assignee: ai
@@ -100,3 +100,37 @@ variable somebody set in order to be helpful.
 - Rolling the fix out to the consumer repos' own commits. They are separate repositories, so the
   framework-side change and each consumer's adoption land separately; list them here when the shape is
   settled rather than assuming one commit covers it.
+
+## Outcome (2026-12-22)
+
+The user's call on scope: everything now. Re-measured first: **10** MSBuild readers (FinStat and GrantsSmoke joined), all
+CI (Framework and Birko.Web) and the C# tooling (DesignTokens, two test helpers) use the Framework meaning; the Web meaning
+lived only in the JS resolvers and in their error message.
+
+**One name per meaning:** `BIRKO_SRC` stays MSBuild's (the Framework checkout); **`BIRKO_WEB_SRC`** names the Web checkout.
+The JS resolver reads `BIRKO_WEB_SRC` (set but not a Web checkout is an error naming it); else `BIRKO_SRC` if it really is
+a Web checkout (the transition, with a warning to use `BIRKO_WEB_SRC`); else **the `Web` bucket beside `BIRKO_SRC`**, so one
+exported `BIRKO_SRC=<...>/Framework` serves both of a repo's builds; else the walk-up. A Framework path is never used as
+Web. Every message names `BIRKO_WEB_SRC` and says what `BIRKO_SRC` is.
+
+**Where it lives (acceptance 6):** a copy per consumer, recorded as the smaller change and the only one that works: the
+resolver is what FINDS Birko.Web, so it cannot be imported from Birko.Web. The six copies are identical text: the
+Playground's `birko-src.mjs` (shared by its build and checks) and `resolveBirkoSrc` in DraCode, gameshow-app, Presenter,
+Symbio (`token-parity.mjs`) and WorkoutTracker.
+
+**Proof:** Playground `birko-src-check.mjs` runs every combination in its own process: 7/7, and **3/7 on the old resolver**
+(`BIRKO_SRC` = the Framework checkout returned the Framework as Web; a wrong `BIRKO_WEB_SRC` and a `BIRKO_SRC` naming
+neither were not caught). Each consumer copy, extracted and run in isolation: unset and `BIRKO_SRC=…/Framework` both
+resolve `Birko/Web`. The Playground builds with `BIRKO_SRC=…/Framework` (before: `ERR_MODULE_NOT_FOUND` under
+`Framework/Birko.Web.Core`, met earlier this session) and `theme-roundtrip-check` passes 11/11.
+
+**Comments corrected (acceptance 4):** Symbio's `token-parity.mjs` and WorkoutTracker's `build.js` no longer claim the env
+branch mirrors `$(BirkoSrc)` (only the walk-up does); Presenter's header no longer calls `BIRKO_SRC` "the same env var as
+the MSBuild aggregator" for the Web bucket. **Docs (acceptance 5):** this `CLAUDE.md` § Usage in Consumer Solutions and
+`README.md`; Birko.Web's README, Components README and Testing `ENV.md` / README (ENV.md said `BIRKO_SRC` located the Web
+bucket "same convention as build.js / Directory.Build.props"); the Playground's CLAUDE.md / README; gameshow-app's
+installation guide; Presenter's CLAUDE.md.
+
+**Commits per repo:** Framework (this file, the docs); Playground; gameshow-app (`dev`); Presenter; Symbio (explicit
+paths, its other work untouched); WorkoutTracker; DraCode on its own branch `task/birko-468-birko-web-src` off `main` (its
+working tree was on another session's `task/TASK-331`); Birko.Web `task/TASK-468` (docs only, no tag).

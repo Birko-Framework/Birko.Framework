@@ -4,6 +4,13 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-12 — A sandboxed command no longer dies when the thread that started it ends
+
+[[TASK-1080]], found in CI. `bwrap --die-with-parent` kills the command when the *thread* that started it exits, and
+`ProcessRunner` started processes on the caller's thread, so a sandboxed command could exit 137 at once (50 of 50 when
+that thread ended mid-run). Every child is now started from one long-lived thread, so the sandbox still dies with its
+host process and never with a thread.
+
 ## 2026-12-08 — What a task has spent, and a task budget the host reads
 
 [[TASK-1078]], for DraCode's TASK-027. `IUsageRepository.GetTaskSpendAsync(projectId, taskId)` (a database aggregate in

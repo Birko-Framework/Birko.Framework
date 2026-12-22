@@ -435,7 +435,9 @@ AbstractAsyncRepository -> AbstractAsyncBulkRepository (async)
 The short version:
 
 1. **`Directory.Build.props`** at your repo root sets `$(BirkoSrc)` — CLI parameter, then `BIRKO_SRC`,
-   then a relative default — so CI and Docker can point elsewhere without editing files.
+   then a relative default — so CI and Docker can point elsewhere without editing files. `BIRKO_SRC` names the
+   **Framework** checkout. A frontend `build.js` finds the separate `Birko\Web` checkout through `BIRKO_WEB_SRC`, else
+   the `Web` bucket beside `BIRKO_SRC`, else a walk-up, so one `BIRKO_SRC` serves both builds.
 2. **One aggregator project** imports the `Birko.*` `.projitems`; your other projects reference *it*.
    Importing overlapping `.projitems` into several projects compiles the same types twice and produces
    `CS0433` / `CS0436`.
