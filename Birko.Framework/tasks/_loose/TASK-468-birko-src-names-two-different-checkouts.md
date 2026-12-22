@@ -134,3 +134,9 @@ installation guide; Presenter's CLAUDE.md.
 **Commits per repo:** Framework (this file, the docs); Playground; gameshow-app (`dev`); Presenter; Symbio (explicit
 paths, its other work untouched); WorkoutTracker; DraCode on its own branch `task/birko-468-birko-web-src` off `main` (its
 working tree was on another session's `task/TASK-331`); Birko.Web `task/TASK-468` (docs only, no tag).
+
+## Later
+
+- 2026-12-22 — **DraCode merged it** (its session, told by message): PR #251, merge 597ef50, branch deleted locally and on
+  the remote. It checked first that `npm run build` in DraCode.KoboldLair.Client gives the same build unset and with
+  `BIRKO_SRC=C:/Source/Birko/Framework`, and that nothing in DraCode's Dockerfiles or workflows sets `BIRKO_SRC`.
