@@ -80,3 +80,7 @@ verify 0 failing. Stays at verify until the Symbio step above is run (it needs S
     dark the same in rgb(59,130,246). Plainly visible in the screenshots in both. PASS.
 
 **Closed 2026-11-25.** Symbio's own tokens follow via its TASK-1131.
+
+## Later
+
+- 2026-12-22 — **Refined, by the user's decision (FEATURE-015 D17):** G stays the ring, set 2 px out from the control with the gap in the page colour, because on a filled button G's line is the button's own colour (never measured here: the 3:1 above is against the page and the secondary surface). The web change is [[TASK-1113]]; the desktop's is [[TASK-103]].
