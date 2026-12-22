@@ -269,4 +269,36 @@ public class FocusRingTests
         var themed = Application.Current!.FindResource("BFocusAdorner");
         Pick(themed).Should().BeSameAs(themed, "the theme's ring when there is one");
     }
+
+    /// <summary>
+    /// TASK-672's review asked whether the ribbon's focus helper (clear, then focus again with the last input's method) can
+    /// leave nothing focused when its control can no longer take focus. It clears only a control that has focus, and this
+    /// pins why that is safe: Avalonia drops focus from a control the moment it is disabled, hidden or removed. If that
+    /// ever changes, this fails before keyboard users lose focus.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("disabled")]
+    [InlineData("hidden")]
+    [InlineData("removed")]
+    public void A_control_that_cannot_take_focus_no_longer_has_it(string how)
+    {
+        var a = new Button { Content = "a" };
+        var panel = new StackPanel { Children = { a, new Button { Content = "b" } } };
+        var w = new Window { Content = panel };
+        w.Show();
+        Settle();
+        a.Focus(NavigationMethod.Tab).Should().BeTrue();
+        Settle();
+
+        switch (how)
+        {
+            case "disabled": a.IsEnabled = false; break;
+            case "hidden": a.IsVisible = false; break;
+            default: panel.Children.Remove(a); break;
+        }
+        Settle();
+
+        a.IsFocused.Should().BeFalse($"a {how} control has lost focus, so the helper never clears focus to give it back");
+        w.Close();
+    }
 }

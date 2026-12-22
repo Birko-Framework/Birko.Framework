@@ -173,3 +173,13 @@ nothing (Button, CheckBox, TabItem); `BFocusRing` resolves per theme. With the r
 The gallery screenshot test starts from a click, since the last input is app-wide. 486/486 twice.
 
 Not done here: the web's ring ([[TASK-1113]]).
+
+## Later
+
+- 2026-12-22 — **A review finding, falsified by measurement (from TASK-672's review).** It said `FocusAsLastInput` could
+  leave nothing focused when its control can no longer take focus (detached, or not focusable while still `IsFocused`).
+  Measured in the headless app: Avalonia drops focus from a control the moment it is disabled, hidden or removed
+  (`IsFocused` false, nothing focused), and the helper clears only a control that has focus, so it never clears focus
+  away from a control that could not take it back. Recorded rather than "fixed"; the assumption is pinned by
+  `FocusRingTests.A_control_that_cannot_take_focus_no_longer_has_it` (3 cases), and the helper's comment says so. Its
+  other point stands as documented behaviour: that round trip fires the control's LostFocus / GotFocus.

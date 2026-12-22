@@ -687,7 +687,9 @@ public partial class Ribbon : ContentControl
     /// <summary>
     /// Focuses <paramref name="target"/> as the last input did. Closing a popup hands focus back to its button by itself
     /// ("unspecified": no ring), and focusing a focused control again changes nothing, so the method would be lost: focus
-    /// is taken off first.
+    /// is taken off first. Only a control that HAS focus is cleared, and Avalonia drops focus from a control the moment it is
+    /// disabled, hidden or removed (measured; pinned by FocusRingTests), so this never clears focus away from a control that
+    /// could not take it back. Its LostFocus / GotFocus do fire for that round trip.
     /// </summary>
     private static void FocusAsLastInput(InputElement? target)
     {
