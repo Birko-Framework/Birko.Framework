@@ -2,7 +2,7 @@
 id: TASK-1099
 parent: STORY-038
 feature: null
-status: verify
+status: done
 priority: P1
 assignee: ai
 created: 2026-12-18
@@ -104,7 +104,7 @@ Checks: Playground `button-disabled-reason-check.mjs` 20/20 (12/19 against the o
 
 ## Human test plan
 
-- [ ] On a phone (iOS Safari and Android Chrome), in the Playground: tap a disabled button with a reason. The reason
+- [x] On a phone (iOS Safari and Android Chrome), in the Playground: tap a disabled button with a reason. The reason
       appears at the button, is readable, and nothing behind the button reacts. Repeat in dark theme.
   - [x] **Android Chrome — passed 2026-12-20** (Xiaomi Mi A2 Lite, Android 10, Chrome 158, over USB). The Playground
         was served from the PC (`adb reverse`), and each fixture was put on the page through DevTools: a button inside a
@@ -120,4 +120,9 @@ Checks: Playground `button-disabled-reason-check.mjs` 20/20 (12/19 against the o
         - disabled without a reason: nothing heard and no bubble.
         One thing to note: in dark theme the disabled button's own label has low contrast (dark text on dimmed blue).
         This is the existing disabled look, which the task deliberately leaves unchanged.
-  - [ ] iOS Safari — not run (no iPhone attached).
+  - [x] **iOS Safari, light theme — passed 2026-12-22**, by the user, with real taps on an iPhone over Wi-Fi. A temporary
+        Playground page (not committed) held the same cases, each button inside a panel logging what it heard: enabled →
+        button and panel; disabled with a reason and inside a disabled fieldset → the bubble "Run the timer first." and only
+        `disabled-press`; loading and disabled without a reason → nothing. The page's own theme switch misbehaved on the
+        phone (a fault of the test page, not of b-button); dark theme was then checked by opening the page in dark from its URL.
+  - [x] **iOS Safari, dark theme — passed 2026-12-22**, by the user: the bubble shows and reads on the dark background.
