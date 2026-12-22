@@ -263,6 +263,10 @@
 
   <ControlTheme x:Key="{x:Type TimePicker}" TargetType="TimePicker"
                 BasedOn="{StaticResource {x:Type TimePicker}}">
+    <!-- TASK-1112: the resting surface in the Birko tokens, as the CalendarDatePicker above; Fluent's was a dark border. -->
+    <Setter Property="Background" Value="{DynamicResource BBgBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BBorderBrush}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource BRadius}" />
     <Setter Property="Foreground" Value="{DynamicResource BTextBrush}" />
     <Setter Property="FontFamily" Value="{DynamicResource BFont}" />
     <Setter Property="MinHeight" Value="{DynamicResource BControlMinHeight}" />
@@ -270,6 +274,12 @@
          its own 32px height hid; at BControlMinHeight the digits sat at the top of the box. Centre them. -->
     <Style Selector="^ /template/ Grid#PART_FlyoutButtonContentGrid TextBlock">
       <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- The dividers between hours / minutes / period. Fluent's template sets their Fill itself, and a template value
+         outranks a plain style; a selector with a condition runs at trigger priority, which outranks it, so `:not(.BKeep)`
+         (always true: nothing sets that class) is what lets the token apply. -->
+    <Style Selector="^ /template/ Rectangle#PART_FirstColumnDivider:not(.BKeep), ^ /template/ Rectangle#PART_SecondColumnDivider:not(.BKeep), ^ /template/ Rectangle#PART_ThirdColumnDivider:not(.BKeep)">
+      <Setter Property="Fill" Value="{DynamicResource BBorderBrush}" />
     </Style>
   </ControlTheme>
 

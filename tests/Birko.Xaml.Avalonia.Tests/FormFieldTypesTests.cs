@@ -387,4 +387,35 @@ public class FormFieldTypesTests
         }
         window.Close();
     }
+
+    /// <summary>
+    /// TASK-1112 (the user's decision): the TimePicker's border, background, corners and the divider between hours and
+    /// minutes use the Birko tokens, as the date picker does. Fluent's were a dark border (#99000000) and grey dividers.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public void A_time_picker_uses_the_theme_border_and_surface(string theme)
+    {
+        var app = global::Avalonia.Application.Current!;
+        var variant = theme == "Dark" ? global::Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Dark : global::Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light;
+        app.RequestedThemeVariant = variant;
+        try
+        {
+            var picker = new TimePicker { SelectedTime = new TimeSpan(9, 30, 0) };
+            var window = new Window { Content = new StackPanel { Children = { picker } }, Width = 400, Height = 200 };
+            window.Show();
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            global::Avalonia.Media.Color Token(string key) => ((global::Avalonia.Media.ISolidColorBrush)app.FindResource(variant, key)!).Color;
+            global::Avalonia.Media.Color Of(global::Avalonia.Media.IBrush? b) => ((global::Avalonia.Media.ISolidColorBrush)b!).Color;
+
+            Of(picker.BorderBrush).Should().Be(Token("BBorderBrush"));
+            Of(picker.Background).Should().Be(Token("BBgBrush"));
+            picker.CornerRadius.Should().Be(new global::Avalonia.CornerRadius(6));
+            var divider = picker.GetVisualDescendants().OfType<global::Avalonia.Controls.Shapes.Rectangle>().Single(r => r.Name == "PART_FirstColumnDivider");
+            Of(divider.Fill).Should().Be(Token("BBorderBrush"), "the line between hours and minutes is a border too");
+            window.Close();
+        }
+        finally { app.RequestedThemeVariant = global::Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light; }
+    }
 }
