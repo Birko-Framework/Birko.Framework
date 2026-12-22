@@ -1,11 +1,11 @@
 ---
 id: TASK-672
 parent: EPIC-015
-feature: null
+feature: FEATURE-015
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: in-progress
 priority: P2
-assignee: unassigned
+assignee: ai
 created: 2026-10-19
 depends-on: []
 blocks: []
@@ -15,7 +15,12 @@ github-issue: null
 jira-key: null
 ---
 
-# Promote BardStudio's knob, level meter and fader themes into Birko.Xaml.Avalonia
+# BLevelMeter: BardStudio's level meter in Birko.Xaml.Avalonia, with adjustable zones
+
+> **Narrowed 2026-12-22 by the user's decision (FEATURE-015 D18):** only the level meter moves into the framework, with
+> adjustable zones (any number, each a start position and a colour). The knob and both fader styles stay in BardStudio.
+> The web counterpart is [[TASK-1114]]. The original request follows for the record; the acceptance criteria below are
+> the narrowed ones.
 
 > **Filed 2026-10-19 from BardStudio.** BardStudio asked for this on 2026-07-14 in
 > `C:\Source\Birko\Consumers\BardStudio\docs\framework-backports-prompt.md` Part 2. Its Part 1 bug fixes landed
@@ -64,24 +69,29 @@ web `b-*` naming parity where it makes sense.
 
 ## Acceptance criteria
 
-- [ ] `BKnob`, `BLevelMeter`, `BSliderFader` and `BSliderCrossfader` exist in `Birko.Xaml.Avalonia`, token-driven,
-      with no hard-coded colours.
-- [ ] Tests for the knob's value logic: clamping to the range, wheel step, double-click reset and the drag state
-      cleared on capture loss. Also tests for the meter's zone and peak mapping.
-- [ ] The Gallery shows all four in every theme variant.
-- [ ] The accent override on `BKnob` keeps BardStudio's per-deck colours possible.
-- [ ] Project `CLAUDE.md` / README and `docs/` list the new controls.
-- [ ] BardStudio TASK-005 is told the controls landed (unblock it there).
+- [ ] `BLevelMeter` in `Birko.Xaml.Avalonia`: `Level` and `PeakLevel` in [0..1] (clamped; peak 0 = none), `SegmentCount`,
+      `Orientation`, token-driven, no hard-coded colours.
+- [ ] **Zones** (D18): `Zones`, any number of `LevelZone { Start, Brush }`; a segment takes the zone whose start it has
+      reached; with none set, green / yellow / red at 0 / 0.6 / 0.85 from `BColorSuccess` / `BColorWarning` / `BColorDanger`
+      (following the theme). A zone's brush may be a `DynamicResource`.
+- [ ] Adjustable: `PeakBrush` (BardStudio's per-deck colours), `UnlitOpacity`.
+- [ ] Assistive tech reads it as a read-only level (a range value), not as nothing.
+- [ ] Tests: zone mapping (default, custom, reversed), lit count, peak position, clamping, re-render when a zone changes;
+      a screenshot baseline.
+- [ ] The Gallery shows it animated, plus a quota and a reversed ("bad when low") example, in every theme.
+- [ ] Project `CLAUDE.md` / README, `docs/xaml.md`, `PARITY.md` list it.
+- [ ] BardStudio TASK-005 is told: the meter landed; the knob and faders stay local (D18).
 
 ## Out of scope
 
 - `TurntableControl` and `WaveformControl`. They stay app-specific.
+- `BKnob`, `BSliderFader`, `BSliderCrossfader`: not promoted (D18).
 - Changing BardStudio. The adoption is its TASK-005, and it may keep its hard-coded fader colours on purpose.
 
 ## Human test plan
 
-- [ ] In the Gallery, drag, wheel and double-click-reset a knob. Animate a meter. Move both faders in every theme
-      variant.
+- [ ] In the Gallery, watch the animated meter and the quota / reversed examples in every theme: the zones read, the peak
+      line holds, the unlit segments are visible but quiet.
 
 ## Implementation plan
 
