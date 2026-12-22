@@ -2,7 +2,7 @@
 id: TASK-1114
 parent: EPIC-001
 feature: FEATURE-015
-status: verify
+status: done
 priority: P2
 assignee: ai
 created: 2026-12-22
@@ -35,7 +35,7 @@ in `Birko.Web.Components`, with the same model so the two read alike.
 
 ## Human test plan
 
-- [ ] In the Playground, the animated meter and the examples read in every theme; a screen reader announces the level.
+- [x] (passed 2026-12-22, by the user) In the Playground, the animated meter and the examples read in every theme; a screen reader announces the level.
 
 ## Implementation plan
 
