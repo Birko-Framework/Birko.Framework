@@ -9,12 +9,13 @@ non-obvious theme-system decisions.
 
 ## Convention deviations (deliberate)
 
-- Real Avalonia `net8.0` `.csproj` (Avalonia 11.2.3), not `.shproj`/`.projitems` — the EPIC-015
+- Real Avalonia `net10.0` `.csproj` (Avalonia 12.2.2; DataGrid 12.1.2, which has no 12.2.x), not `.shproj`/`.projitems` — the EPIC-015
   break (compiled AXAML through `.projitems` is fragile). Referenced via `ProjectReference`; not in
   the `Birko.Framework.csproj` aggregator. Registered in `Birko.Framework.slnx` (`/Xaml/`) +
   `.code-workspace`.
-- **TFM `net8.0`**, not the framework's `net10.0` — Avalonia 11.2.3 targets net6.0/net8.0. Core is
-  also net8.0. A net10.0 consumer can still reference these.
+- **Avalonia 12** since TASK-092 (2026-12-22); it was 11.x on `net8.0` before. Avalonia majors are not binary
+  compatible: a consumer must be on Avalonia 12 itself (TASK-096). Avalonia 12 adds its own `DrawerPlacement`, so a
+  file importing both `Avalonia.Controls` and `Birko.Xaml.Avalonia.Controls` must qualify ours.
 
 ## Theme system — how and why
 
@@ -185,7 +186,7 @@ tabs and items). When porting a web component, **port its ARIA discipline too** 
 
 ## Testing
 
-`Birko.Xaml.Avalonia.Tests` (Avalonia.Headless.XUnit, net8.0): loads the real `Tokens.axaml`,
+`Birko.Xaml.Avalonia.Tests` (Avalonia.Headless.XUnit on xunit v3, net10.0): loads the real `Tokens.axaml`,
 asserts per-variant resolution, a live `RequestedThemeVariant` swap re-resolving a `DynamicResource`
 brush, and the `AvaloniaThemeManager`. Headless needs an `[assembly: AvaloniaTestApplication]` +
 `[AvaloniaFact]`/`[AvaloniaTheory]`.

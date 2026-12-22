@@ -15,7 +15,7 @@ mechanism, markup extensions, control templates) lives in `Birko.Xaml.Avalonia` 
 
 ## Convention deviations
 
-Real `net8.0` class-library `.csproj` (not `.shproj`/`.projitems`) — the EPIC-015 break, so the
+Real `net10.0` class-library `.csproj` (not `.shproj`/`.projitems`) — the EPIC-015 break, so the
 skins reference one shared assembly. Not in the `Birko.Framework.csproj` aggregator (that's for
 `.projitems` shared projects). Registered in `Birko.Framework.slnx` (`/Xaml/`) + `.code-workspace`.
 

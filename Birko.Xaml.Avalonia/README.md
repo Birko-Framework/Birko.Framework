@@ -170,5 +170,5 @@ STORY-031.
 
 ## Convention note
 
-Real Avalonia `net8.0` assembly (Avalonia 11.2.3) — the EPIC-015 deviation (compiled AXAML through
+Real Avalonia `net10.0` assembly (Avalonia 12.2.2) — the EPIC-015 deviation (compiled AXAML through
 `.projitems` is fragile). Referenced via `ProjectReference`, not the `.projitems` aggregator.

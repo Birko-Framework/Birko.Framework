@@ -107,6 +107,6 @@ Everything else (HTTP, data, sync, config) is delegated to existing `Birko.*` pr
 
 ## Convention note
 
-Real `net8.0` class-library assembly (not `.shproj`/`.projitems`) — the EPIC-015 deviation. **Must
+Real `net10.0` class-library assembly (not `.shproj`/`.projitems`) — the EPIC-015 deviation. **Must
 stay Avalonia-free** (WPF-addendum constraint #1): no `using Avalonia.*`. Anything Avalonia-specific
 lives in `Birko.Xaml.Avalonia`.

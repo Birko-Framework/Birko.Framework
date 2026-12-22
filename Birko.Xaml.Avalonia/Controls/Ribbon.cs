@@ -767,7 +767,7 @@ public partial class Ribbon : ContentControl
     {
         if (e.Source is not Visual v || !_tabList.Any(t => ReferenceEquals(t, v) || v.GetVisualAncestors().Contains(t))) return;
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        var settings = TopLevel.GetTopLevel(this)?.PlatformSettings;
+        var settings = this.GetPlatformSettings();
         var time = settings?.GetDoubleTapTime(e.Pointer.Type) ?? System.TimeSpan.FromMilliseconds(500);
         var size = settings?.GetDoubleTapSize(e.Pointer.Type) ?? new Size(4, 4); // size-ok: the platform's double-tap slop when it reports none, not drawn
         var at = e.GetPosition(this);

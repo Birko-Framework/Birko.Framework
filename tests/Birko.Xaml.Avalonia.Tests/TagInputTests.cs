@@ -24,7 +24,7 @@ public class TagInputTests
 
     private static void Pump(Control c)
     {
-        var root = (Window)c.GetVisualRoot()!;
+        var root = (Window)TopLevel.GetTopLevel(c)!;
         root.Measure(new Size(480, 200));
         root.Arrange(new Rect(0, 0, 480, 200));
         Dispatcher.UIThread.RunJobs();

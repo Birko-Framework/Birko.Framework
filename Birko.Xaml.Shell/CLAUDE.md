@@ -31,7 +31,7 @@ navigation VMs live in `Birko.Xaml.Core` (constraint #3); only views/chrome are 
 
 ## Conventions / gotchas
 
-- Real Avalonia `net8.0` `.csproj` (Avalonia 11.2.3). References `Birko.Xaml.Core` + `Birko.Xaml.Avalonia`.
+- Real Avalonia `net10.0` `.csproj` (Avalonia 12.2.2, since TASK-092). References `Birko.Xaml.Core` + `Birko.Xaml.Avalonia`.
   Registered in `.slnx` (`/Xaml/`) + `.code-workspace`; not in the aggregator.
 - **Page views use `x:CompileBindings="False"`** — their DataContext is a *generic* base VM
   (`ListPageViewModel<T>` etc.) with no fixed `x:DataType`, so bindings are reflection-based. `ShellView`

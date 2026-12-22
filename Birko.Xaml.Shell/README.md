@@ -43,5 +43,5 @@ and content transition animations.
 
 ## Convention note
 
-Real Avalonia `net8.0` assembly (EPIC-015 break). Registered in `Birko.Framework.slnx` (`/Xaml/`) +
+Real Avalonia `net10.0` assembly (Avalonia 12, EPIC-015 break). Registered in `Birko.Framework.slnx` (`/Xaml/`) +
 `.code-workspace`; referenced via `ProjectReference`, not the aggregator.

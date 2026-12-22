@@ -20,7 +20,8 @@ public class Kanban : ContentControl
     public static readonly StyledProperty<IEnumerable<KanbanColumn>?> ColumnsProperty =
         AvaloniaProperty.Register<Kanban, IEnumerable<KanbanColumn>?>(nameof(Columns));
 
-    private const string CardFormat = "birko-kanban-card";
+    private static readonly DataFormat<KanbanCard> CardFormat =
+        DataFormat.CreateInProcessFormat<KanbanCard>("birko-kanban-card");
 
     static Kanban() => ColumnsProperty.Changed.AddClassHandler<Kanban>((k, _) => k.Rebuild());
 
@@ -107,16 +108,16 @@ public class Kanban : ContentControl
         border.PointerPressed += async (_, e) =>
         {
             if (!e.GetCurrentPoint(border).Properties.IsLeftButtonPressed) return;
-            var data = new DataObject();
-            data.Set(CardFormat, card);
-            await DragDrop.DoDragDrop(e, data, DragDropEffects.Move);
+            var data = new DataTransfer();
+            data.Add(DataTransferItem.Create(CardFormat, card));
+            await DragDrop.DoDragDropAsync(e, data, DragDropEffects.Move);
         };
         return border;
     });
 
     private void OnDrop(KanbanColumn target, DragEventArgs e)
     {
-        if (e.Data.Get(CardFormat) is not KanbanCard card || Columns is null) return;
+        if (e.DataTransfer?.TryGetValue(CardFormat) is not KanbanCard card || Columns is null) return;
         var source = Columns.FirstOrDefault(c => c.Cards.Contains(card));
         if (source is null || source == target) return;
         source.Cards.Remove(card);

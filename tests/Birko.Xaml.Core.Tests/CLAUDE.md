@@ -41,7 +41,7 @@ view-models, and `MirrorDataSource`).
 
 ## Conventions
 
-- Regular `Microsoft.NET.Sdk` csproj, `net8.0`, `ImplicitUsings` + `Nullable` enabled. References the
+- Regular `Microsoft.NET.Sdk` csproj, `net10.0`, `ImplicitUsings` + `Nullable` enabled. References the
   `Birko.Xaml.Core.csproj` assembly (a real project reference, not `.projitems`). Pulls in only
   CommunityToolkit.Mvvm transitively through the core — no Avalonia.
 - One test class per source type; test both success and failure paths.

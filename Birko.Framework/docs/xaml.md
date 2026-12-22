@@ -11,15 +11,15 @@ from one `tokens.json`.
 | Project | TFM | Purpose |
 |---|---|---|
 | `Birko.DesignTokens` | net10.0 | Build-time token generator. `tokens.json` → **byte-identical** web CSS + Avalonia AXAML. CLI: `generate` / `verify` / `extract`. |
-| `Birko.Xaml.Core` | net8.0 | **Avalonia-free** platform core — theming abstractions, i18n, base MVVM ViewModels, form/nav/command/kanban/ribbon/chart models, and the `ICrudDataSource<T>` port. Only dependency: CommunityToolkit.Mvvm. |
-| `Birko.Xaml.Avalonia` | net8.0 | The Avalonia skin — theme system (4 runtime-swappable variants), ~20 restyled Tier-1 controls, building blocks (Form/Drawer/SplitPanel/Modal), and 7 Tier-2 composites. |
-| `Birko.Xaml.Shell` | net8.0 | Application shell — sidebar **and** ribbon chrome, navigation, generic list/detail/split page views, command palette (Ctrl+K), user/tenant areas, page transitions. |
+| `Birko.Xaml.Core` | net10.0 | **Avalonia-free** platform core — theming abstractions, i18n, base MVVM ViewModels, form/nav/command/kanban/ribbon/chart models, and the `ICrudDataSource<T>` port. Only dependency: CommunityToolkit.Mvvm. |
+| `Birko.Xaml.Avalonia` | net10.0 | The Avalonia skin — theme system (4 runtime-swappable variants), ~20 restyled Tier-1 controls, building blocks (Form/Drawer/SplitPanel/Modal), and 7 Tier-2 composites. |
+| `Birko.Xaml.Shell` | net10.0 | Application shell — sidebar **and** ribbon chrome, navigation, generic list/detail/split page views, command palette (Ctrl+K), user/tenant areas, page transitions. |
 
 > These are the first real, buildable `.csproj` **assemblies** in the `Birko\Framework` bucket
 > (every other sibling is a `.shproj`/`.projitems` shared project). They ship as assemblies
 > because compiled AXAML through `.projitems` is fragile. Reference them via `ProjectReference`,
-> **not** the `Birko.Framework.csproj` aggregator. The TFM is `net8.0` because that's what
-> Avalonia 11.2.3 targets; a net10.0 consumer can still reference them.
+> **not** the `Birko.Framework.csproj` aggregator. They target `net10.0` on Avalonia 12.2.2; a consumer must be
+> on Avalonia 12 too, since Avalonia majors are not binary compatible.
 
 The runnable **gallery** (`Birko.Xaml.Gallery`) lives in the `Birko\Consumers` bucket — a
 demo/validation app, not a framework project — mirroring `Birko.Web.Playground`.

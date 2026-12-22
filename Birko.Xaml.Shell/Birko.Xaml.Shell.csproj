@@ -4,7 +4,7 @@
        the platform-neutral shell/nav VMs live in Birko.Xaml.Core (WPF-addendum constraint #3). -->
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>Birko.Xaml.Shell</RootNamespace>
@@ -13,7 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="11.*" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
   </ItemGroup>
 
   <ItemGroup>

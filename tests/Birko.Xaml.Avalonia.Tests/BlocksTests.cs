@@ -100,7 +100,7 @@ public class DrawerTests
         panel.Children.Add(new TextBlock { Text = "Filters", FontWeight = global::Avalonia.Media.FontWeight.SemiBold });
         panel.Children.Add(new TextBox { Text = "Bratislava" });
         panel.Children.Add(new CheckBox { Content = "Active only", IsChecked = true });
-        var drawer = new Drawer { IsOpen = true, Placement = DrawerPlacement.Right, Content = panel };
+        var drawer = new Drawer { IsOpen = true, Placement = Birko.Xaml.Avalonia.Controls.DrawerPlacement.Right, Content = panel };
         var root = new Panel { Background = new global::Avalonia.Media.SolidColorBrush(global::Avalonia.Media.Color.Parse("#F1F5F9")) };
         root.Children.Add(new TextBlock { Text = "Page content", Margin = new Thickness(16) });
         root.Children.Add(drawer);

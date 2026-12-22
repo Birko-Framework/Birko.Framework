@@ -120,7 +120,7 @@ public class FormFieldTypesTests
         var box = form.GetVisualDescendants().OfType<TextBox>().Single();
 
         box.Text = "150";
-        box.RaiseEvent(new RoutedEventArgs(InputElement.LostFocusEvent));
+        box.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent));
         global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
         box.Text.Should().Be("100", "over-max input clamps to Max on commit");

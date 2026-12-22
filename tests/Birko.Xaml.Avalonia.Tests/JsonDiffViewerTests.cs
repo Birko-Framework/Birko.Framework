@@ -28,7 +28,7 @@ public class JsonDiffViewerTests
 
     private static void Pump(Control c)
     {
-        var root = (Window)c.GetVisualRoot()!;
+        var root = (Window)TopLevel.GetTopLevel(c)!;
         root.Measure(new Size(900, 600));
         root.Arrange(new Rect(0, 0, 900, 600));
         Dispatcher.UIThread.RunJobs();

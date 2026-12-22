@@ -93,7 +93,7 @@ public class RibbonKeyboardTests
         KeyboardNavigation.GetIsTabStop(Command(panel, "New")).Should().BeTrue("the stop moves with focus");
         Stops(panel).Count(KeyboardNavigation.GetIsTabStop).Should().Be(1);
 
-        var next = KeyboardNavigationHandler.GetNext(Command(panel, "New"), NavigationDirection.Next) as Control;
+        var next = NextTab.From(Command(panel, "New")) as Control;
         next.Should().NotBeNull();
         next!.GetVisualAncestors().Should().NotContain(panel, "Tab from the panel leaves it");
     }

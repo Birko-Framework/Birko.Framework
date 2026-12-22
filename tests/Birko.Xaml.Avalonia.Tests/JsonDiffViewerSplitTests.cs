@@ -11,7 +11,6 @@ using Birko.Xaml.Avalonia.Controls;
 using Birko.Xaml.Core.Diff;
 using FluentAssertions;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace Birko.Xaml.Avalonia.Tests;
 
@@ -35,7 +34,7 @@ public class JsonDiffViewerSplitTests(ITestOutputHelper output)
 
     private static void Pump(Control c, int height = 600)
     {
-        var root = (Window)c.GetVisualRoot()!;
+        var root = (Window)TopLevel.GetTopLevel(c)!;
         root.Measure(new Size(900, height));
         root.Arrange(new Rect(0, 0, 900, height));
         Dispatcher.UIThread.RunJobs();

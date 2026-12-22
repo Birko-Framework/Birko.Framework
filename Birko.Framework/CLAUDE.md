@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Birko.Xaml is on Avalonia 12 and .NET 10 — breaking (2026-12-22)
+[[TASK-092]]. `Birko.Xaml.Core` / `.Avalonia` / `.Shell` target `net10.0`; Avalonia 12.2.2 (DataGrid 12.1.2), LiveCharts
+2.2.0, the tests on xunit v3. A consumer must move to Avalonia 12 itself (TASK-096: Gallery, BardStudio, Latent; not
+Symbio). 66 of 68 screenshot baselines matched; two Fluent 12 template changes re-baselined. Kanban drag-drop uses `DataTransfer`.
 ### The Avalonia screenshot tests compare against committed baselines (2026-12-20)
 [[TASK-095]], before the Avalonia 12 bump. All 37 captures go through `ScreenshotBaseline.Check`: 68 baselines
 (Avalonia 11.3.23), a channel tolerance of 24 and at most 0.1% of pixels; a miss writes `.actual` and `.diff` PNGs.
@@ -385,11 +389,6 @@ information for the host: `CheckBudgetAsync` does not enforce it.
 request's variables, so the host's secrets are not readable by it. `ICommandSandbox` prepares what `RunCommandTool`
 runs; `Agent.CommandSandbox` sets it (on the agent, not `AgentOptions`: the user's decision). `BubblewrapSandbox` wraps a
 command in `bwrap` on Linux (binds, no network, fresh `/tmp`); `IsAvailable()` says whether it can run.
-### The SQL stores get UpdateAll(Action), and every refusal names a door its caller has (2026-12-08)
-[[TASK-330]], the user's decision (EPIC-014). `DataBaseBulkStore.UpdateAll(Action<T>)` and the async
-`UpdateAllAsync(Action<T>, ct)` join the PropertyUpdate form, as on the portable bases. A code-block update's refusal
-now names `UpdateAll(updateAction)` (it named the PropertyUpdate door); the default and validating wrappers, which have
-no all-rows method, no longer name one.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

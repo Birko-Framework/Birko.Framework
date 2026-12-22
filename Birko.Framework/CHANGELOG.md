@@ -4,6 +4,13 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-08 — The SQL stores get UpdateAll(Action), and every refusal names a door its caller has
+
+[[TASK-330]], the user's decision (EPIC-014). `DataBaseBulkStore.UpdateAll(Action<T>)` and the async
+`UpdateAllAsync(Action<T>, ct)` join the PropertyUpdate form, as on the portable bases. A code-block update's refusal
+now names `UpdateAll(updateAction)` (it named the PropertyUpdate door); the default and validating wrappers, which have
+no all-rows method, no longer name one.
+
 ## 2026-12-08 — LoadFrom's source is nullable, as it always behaved
 
 [[TASK-326]], the user's decision (EPIC-014). `AbstractModel.LoadFrom(IGuidEntity? data)` (and `AbstractLogModel`'s and

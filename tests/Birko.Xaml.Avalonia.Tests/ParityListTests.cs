@@ -1,7 +1,6 @@
 using Birko.Xaml.Avalonia.Tests.Parity;
 using FluentAssertions;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace Birko.Xaml.Avalonia.Tests;
 

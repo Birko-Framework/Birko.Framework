@@ -55,7 +55,7 @@ public partial class Ribbon
         }
         else if (InkMiddle(icon) is { } middle) shift = icon.Bounds.Height / 2 - middle;
         else return 0;
-        double scale = (icon.GetVisualRoot() as TopLevel)?.RenderScaling ?? 1;
+        double scale = TopLevel.GetTopLevel(icon)?.RenderScaling ?? 1;
         return System.Math.Round(shift * scale) / scale;
     }
 

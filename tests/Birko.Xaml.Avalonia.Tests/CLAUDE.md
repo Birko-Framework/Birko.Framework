@@ -79,13 +79,15 @@ looked. That mattered most for the Avalonia 12 bump (TASK-092), which changes th
   - the command palette: its focus state reaches the frame a render tick late.
   Both tests now settle before capturing (see their comments). A new screenshot test with an animation or a posted
   job needs the same treatment, or it will fail at random.
-- The baselines were captured on Avalonia 11.3.23. The project floats on `11.*`, so that is what builds today, not
-  the 11.2.3 the task named.
+- The baselines were captured on Avalonia 11.3.23 (TASK-095). On the Avalonia 12.2.2 bump (TASK-092) 66 of 68 still
+  matched; two were re-baselined, both Fluent 12 template changes: `datetime-fields.png` (the date picker's calendar
+  glyph) and `task822-light.png` (ColorPicker insets its swatch by 1 px, showing the button's grey around it).
 
 ## Conventions
 
-- Regular `Microsoft.NET.Sdk` csproj, `net8.0`, nullable + implicit usings enabled. Test framework is
-  `Avalonia.Headless.XUnit` (with `[AvaloniaFact]` / `[AvaloniaTheory]`); `Avalonia.Skia` +
+- Regular `Microsoft.NET.Sdk` csproj, `net10.0`, nullable + implicit usings enabled. Test framework is
+  `Avalonia.Headless.XUnit` on **xunit v3** (`xunit.v3`; keep `xunit.runner.visualstudio`, or `dotnet test` finds
+  no tests) (with `[AvaloniaFact]` / `[AvaloniaTheory]`); `Avalonia.Skia` +
   `Avalonia.Themes.Fluent` are added so the parity tests capture real screenshots. References the
   `Birko.Xaml.Avalonia`, `Birko.Xaml.Core`, and `Birko.Xaml.Shell` `.csproj` assemblies (NOT `.projitems`).
 - A single `TestApp` (`[assembly: AvaloniaTestApplication]`) mirrors a real Birko app — Fluent base

@@ -4,7 +4,7 @@
        .shproj/.projitems is fragile, so Birko.Xaml.* ship as actual assemblies. See CLAUDE.md. -->
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>Birko.Xaml.Avalonia</RootNamespace>
@@ -13,12 +13,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="11.*" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.*" />
-    <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.*" />
-    <PackageReference Include="Avalonia.Controls.ColorPicker" Version="11.*" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.2.2" />
     <!-- Charts: LiveCharts2 (SkiaSharp) — modern/animated, MVVM-first, targets Avalonia + WPF. -->
-    <PackageReference Include="LiveChartsCore.SkiaSharpView.Avalonia" Version="2.0.5" />
+    <PackageReference Include="LiveChartsCore.SkiaSharpView.Avalonia" Version="2.2.0" />
   </ItemGroup>
 
   <ItemGroup>

@@ -2,7 +2,7 @@
 id: TASK-092
 parent: STORY-048
 feature: FEATURE-015
-status: todo
+status: verify
 priority: P2
 assignee: ai
 created: 2026-07-29
@@ -13,7 +13,7 @@ github-issue: null
 jira-key: null
 ---
 
-# Bump Birko.Xaml to Avalonia 12.1.0 / `net10.0` + xunit v3 (Kanban DataTransfer, focus event)
+# Bump Birko.Xaml to Avalonia 12 / `net10.0` + xunit v3 (Kanban DataTransfer, focus event)
 
 ## Context
 
@@ -121,14 +121,14 @@ The gallery's chart demo has to be checked by eye after the bump: the TASK-093 h
 
 ## Acceptance criteria
 
-- [ ] All four projects target `net10.0` and reference Avalonia 12.2.x (DataGrid 12.1.2); solution + `.code-workspace` registrations still resolve.
-- [ ] `Kanban.cs` uses `DataTransfer`/`DataTransferItem`/`DoDragDropAsync`/`e.DataTransfer` with a typed `DataFormat<KanbanCard>`; drag-a-card-between-columns still works.
-- [ ] `FormFieldTypesTests` raises `FocusChangedEventArgs`; the number-clamp-on-commit test passes.
-- [ ] Test project on `xunit.v3 3.2.2` **with** `xunit.runner.visualstudio` retained — `dotnet test` discovers and runs the suite (not just the exe).
-- [ ] `Birko.Xaml.Avalonia.Tests` all green (448 at the 2026-12-20 re-measure); `Birko.Xaml.Core.Tests` (41) and `Birko.DesignTokens.Tests` (42) still green.
-- [ ] `Birko.Xaml.Core` still has zero Avalonia references (EPIC-015 WPF-addendum constraint #1).
-- [ ] TASK-095's baseline gate passes, or every intentional pixel diff is reviewed and re-baselined with a note saying why.
-- [ ] `Recent Updates` entry in `CLAUDE.md` + each affected project's `CLAUDE.md`; `/verify-conventions` clean (the repo-local shadow, renamed from `verify-birko-conventions`).
+- [x] All four projects target `net10.0` and reference Avalonia 12.2.x (DataGrid 12.1.2); solution + `.code-workspace` registrations still resolve.
+- [x] `Kanban.cs` uses `DataTransfer`/`DataTransferItem`/`DoDragDropAsync`/`e.DataTransfer` with a typed `DataFormat<KanbanCard>`; drag-a-card-between-columns still works (by hand: human test plan).
+- [x] `FormFieldTypesTests` raises `FocusChangedEventArgs`; the number-clamp-on-commit test passes.
+- [x] Test project on `xunit.v3 3.2.2` **with** `xunit.runner.visualstudio` retained — `dotnet test` discovers and runs the suite (not just the exe).
+- [x] `Birko.Xaml.Avalonia.Tests` all green (454 now, TASK-095 added 6); `Birko.Xaml.Core.Tests` (121) and `Birko.DesignTokens.Tests` (67) still green.
+- [x] `Birko.Xaml.Core` still has zero Avalonia references (EPIC-015 WPF-addendum constraint #1).
+- [x] TASK-095's baseline gate passes, or every intentional pixel diff is reviewed and re-baselined with a note saying why.
+- [x] `Recent Updates` entry in `CLAUDE.md` + each affected project's `CLAUDE.md`; `/verify-conventions` clean (the repo-local shadow, renamed from `verify-birko-conventions`).
 
 ## Out of scope
 
@@ -148,4 +148,34 @@ The gallery's chart demo has to be checked by eye after the bump: the TASK-093 h
 
 ## Implementation plan
 
-_Populated by `/tasks plan TASK-092` — leave empty until then._
+Not drafted: the re-measured recipe above was the plan, applied as written.
+
+## Outcome (2026-12-22)
+
+`Birko.Xaml.Core`, `.Avalonia`, `.Shell` and both test projects are on `net10.0`. `.Avalonia` / `.Shell` use Avalonia
+12.2.2 (ColorPicker and Fluent 12.2.2, DataGrid 12.1.2) and LiveCharts 2.2.0, all pinned exactly (they floated on
+`11.*`). `Birko.Xaml.Avalonia.Tests` is on `xunit.v3 3.2.2` with `xunit.runner.visualstudio` kept; `dotnet test` runs
+all 454. `Birko.Xaml.Core.Tests` keeps xunit v2: it has no Avalonia, so nothing forces v3 there.
+
+Code changes, all from the recipe: `Kanban.cs` (typed `DataFormat<KanbanCard>`, `DataTransfer`, `DoDragDropAsync`,
+`e.DataTransfer`), `Ribbon.cs` (`this.GetPlatformSettings()`), `RibbonIconCentring.cs` (`TopLevel.GetTopLevel`). Tests:
+`FocusChangedEventArgs`, `TopLevel.GetTopLevel` in four files, `Xunit.Abstractions` removed, and a `NextTab.From`
+helper over `FocusManager.FindNextElement` for the three Tab-order lookups. One break the recipe did not have: Avalonia
+12 adds `Avalonia.Controls.DrawerPlacement`, so the drawer test (added by TASK-095 after the re-measure) qualifies ours.
+Consumers importing both namespaces will hit the same (noted for TASK-096 in the Avalonia CLAUDE.md).
+
+**Screenshot gate:** 66 of 68 baselines matched Avalonia 11.3.23 unchanged, the chart included (SkiaSharp 2.88 to
+3.119). Two failed at about 0.37% of pixels; both were inspected and re-baselined as Fluent 12 template changes:
+- `datetime-fields.png`: the CalendarDatePicker's calendar glyph is redrawn. Nothing else in the frame moved.
+- `task822-light.png`: ColorPicker 12 insets its swatch by 1 px (`Margin=1,1,0,1`, probed in the visual tree), which
+  shows the dropdown button's Fluent background (`#33000000`) as a ring around it. That background was already there
+  in 11 (the chevron area); our `BBorderBrush` on the picker never reached the inner button, then or now. So no token
+  was lost; the look is upstream's. If we want the old flush swatch, that is a restyle, not part of this bump.
+
+Verified: three consecutive full runs 454/454, Core 121/121, DesignTokens 67/67, `Birko.Framework.slnx` builds with 0
+errors. The build has the 9 `Watermark` obsolete warnings and the `RibbonToggleCommand.IsPressed` CS0108 (TASK-094).
+
+**Not done here, and why:** the human test plan needs the gallery, which is a consumer on `net8.0` / Avalonia 11 and
+cannot build against this until TASK-096 moves it. So the task parks at verify. Landing this breaks the build of the
+three consumers that reference `Birko.Xaml.*` from the working tree (Birko.Xaml.Gallery, BardStudio, Latent) until
+TASK-096; Symbio does not reference them.

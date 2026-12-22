@@ -1274,7 +1274,7 @@ public class RibbonTests
     {
         // The criterion TASK-100 could not tick: it relied on Flyout's own behaviour, unverified.
         var (ribbon, chunk) = CollapsedGroup(out _, width: 900);
-        var window = (Window)ribbon.GetVisualRoot()!;
+        var window = (Window)TopLevel.GetTopLevel(ribbon)!;
 
         chunk.Flyout!.ShowAt(chunk);
         Dispatcher.UIThread.RunJobs();
@@ -1319,7 +1319,7 @@ public class RibbonTests
         IInputElement? cur = before;
         for (int i = 0; i < 8; i++)
         {
-            cur = KeyboardNavigationHandler.GetNext(cur!, NavigationDirection.Next);
+            cur = NextTab.From(cur!);
             if (cur is not Button b) break;
             order.Add(string.Concat(b.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)));
             if (ReferenceEquals(cur, after)) break;
@@ -1386,7 +1386,7 @@ public class RibbonTests
         for (int i = 0; i < 40 && cur is not null; i++)
         {
             reachable.Add(cur);
-            cur = KeyboardNavigationHandler.GetNext(cur, NavigationDirection.Next);
+            cur = NextTab.From(cur);
             if (reachable.Contains(cur!)) break;
         }
 
