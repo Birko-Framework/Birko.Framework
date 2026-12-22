@@ -240,7 +240,6 @@ public class RibbonContextualTests
     [AvaloniaFact]
     public void Capture_contextual_screenshots()
     {
-        var dir = System.Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "birko-xaml-shots");
         var themes = new[] { ("light", BirkoThemeVariants.Light), ("dark", BirkoThemeVariants.Dark), ("neon", BirkoThemeVariants.Neon), ("finstat", BirkoThemeVariants.Finstat) };
         try
         {

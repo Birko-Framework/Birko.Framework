@@ -233,7 +233,7 @@ public class RibbonKeyTipTests
     [AvaloniaFact]
     public void Capture_key_tip_screenshot()
     {
-        var dir = System.Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "birko-xaml-shots");
+        global::Avalonia.Application.Current!.RequestedThemeVariant = global::Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light;
         var ribbon = Show(Build(), out var window);
         TapAlt(window);
         Letter(window, 'h');

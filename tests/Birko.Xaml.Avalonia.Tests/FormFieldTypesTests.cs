@@ -285,7 +285,7 @@ public class FormFieldTypesTests
     [AvaloniaFact]
     public void Capture_equalizer_screenshot()
     {
-
+        global::Avalonia.Application.Current!.RequestedThemeVariant = global::Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light;
         var bank = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Margin = new global::Avalonia.Thickness(20) };
         foreach (var v in new double[] { 30, 55, 80, 45, 65, 20 })
             bank.Children.Add(new Slider { Orientation = Orientation.Vertical, Minimum = 0, Maximum = 100, Value = v });
@@ -303,7 +303,7 @@ public class FormFieldTypesTests
     [AvaloniaFact]
     public void Capture_datetime_fields_screenshot()
     {
-
+        global::Avalonia.Application.Current!.RequestedThemeVariant = global::Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light;
         var model = new Model { Date1 = new DateTime(2026, 1, 5), Time1 = new TimeSpan(9, 30, 0), When1 = new DateTime(2026, 1, 5, 14, 0, 0) };
         var form = new Form
         {
@@ -330,7 +330,7 @@ public class FormFieldTypesTests
     [AvaloniaFact]
     public void Capture_multiselect_tags_file_screenshot()
     {
-
+        global::Avalonia.Application.Current!.RequestedThemeVariant = global::Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light;
         var model = new Model { Skills = new List<string> { "Music", "Tech" }, Labels = new List<string> { "birko", "xaml", "forms" } };
         var form = new Form
         {

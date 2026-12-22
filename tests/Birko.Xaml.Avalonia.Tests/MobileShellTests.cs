@@ -82,7 +82,7 @@ public class MobileShellRenderTests
     [AvaloniaFact]
     public void Capture_mobile_shell_screenshot()
     {
-
+        global::Avalonia.Application.Current!.RequestedThemeVariant = global::Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light;
         var shell = BuildShell();
         var window = ShowMobile(shell, out var view);
         global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();

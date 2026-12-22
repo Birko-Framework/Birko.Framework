@@ -176,23 +176,27 @@ public class RibbonLayoutTests
     [AvaloniaFact]
     public void Capture_layout_screenshots()
     {
-        foreach (var (theme, name) in new[] { (BirkoThemeVariants.Light, "light"), (BirkoThemeVariants.Dark, "dark") })
+        try
         {
-            Application.Current!.RequestedThemeVariant = theme;
-            foreach (double width in new[] { 1100.0, 520, 260 })
+            foreach (var (theme, name) in new[] { (BirkoThemeVariants.Light, "light"), (BirkoThemeVariants.Dark, "dark") })
             {
-                // Top-aligned, as an app docks it: the ribbon takes its own height, not the window's.
-                var ribbon = new Ribbon { Tabs = new[] { Home(), new RibbonTab { Id = "view", Label = "View" } }, VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Top };
-                var window = new Window { Content = ribbon, Width = width, Height = 220 };
-                window.Show();
-                window.Measure(new Size(width, 220));
-                window.Arrange(new Rect(0, 0, width, 220));
-                Dispatcher.UIThread.RunJobs();
-                ScreenshotBaseline.Check(global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window), $"ribbon-layout-{name}-{width}.png");
-                window.Close();
+                Application.Current!.RequestedThemeVariant = theme;
+                foreach (double width in new[] { 1100.0, 520, 260 })
+                {
+                    // Top-aligned, as an app docks it: the ribbon takes its own height, not the window's.
+                    var ribbon = new Ribbon { Tabs = new[] { Home(), new RibbonTab { Id = "view", Label = "View" } }, VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Top };
+                    var window = new Window { Content = ribbon, Width = width, Height = 220 };
+                    window.Show();
+                    window.Measure(new Size(width, 220));
+                    window.Arrange(new Rect(0, 0, width, 220));
+                    Dispatcher.UIThread.RunJobs();
+                    ScreenshotBaseline.Check(global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window), $"ribbon-layout-{name}-{width}.png");
+                    window.Close();
+                }
             }
         }
-        Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light;
+        // A failed Check above must not leave Dark set for the next test (TASK-1108).
+        finally { Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light; }
         // Compact folded groups without icons: their initials.
         var compact = new Ribbon { Tabs = new[] { Home(icons: false) }, NarrowThreshold = 0, VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Top };
         var w = new Window { Content = compact, Width = 140, Height = 160 };

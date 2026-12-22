@@ -316,7 +316,7 @@ public class RibbonFieldTests
     [AvaloniaFact]
     public void Capture_field_screenshots()
     {
-        var dir = System.Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "birko-xaml-shots");
+        global::Avalonia.Application.Current!.RequestedThemeVariant = global::Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light;
         foreach (var caption in new[] { RibbonFieldCaption.None, RibbonFieldCaption.Beside, RibbonFieldCaption.Above })
         {
             var ribbon = Build(caption: caption);

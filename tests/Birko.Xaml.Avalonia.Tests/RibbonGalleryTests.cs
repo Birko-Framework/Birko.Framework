@@ -311,7 +311,7 @@ public class RibbonGalleryTests
     [AvaloniaFact]
     public void Capture_gallery_screenshots()
     {
-        var dir = System.Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "birko-xaml-shots");
+        global::Avalonia.Application.Current!.RequestedThemeVariant = global::Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light;
         foreach (var style in new[] { RibbonGalleryStyle.Framed, RibbonGalleryStyle.Open, RibbonGalleryStyle.Dropdown })
         {
             var ribbon = Build(style: style);

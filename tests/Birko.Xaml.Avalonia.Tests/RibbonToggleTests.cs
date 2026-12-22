@@ -187,18 +187,21 @@ public class RibbonToggleTests
     [AvaloniaFact]
     public void Capture_toggle_screenshots()
     {
-        var dir = System.Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "birko-xaml-shots");
-        foreach (var (theme, name) in new[] { (BirkoThemeVariants.Light, "light"), (BirkoThemeVariants.Dark, "dark") })
+        try
         {
-            Application.Current!.RequestedThemeVariant = theme;
-            var ribbon = new Ribbon { Tabs = new[] { Home() }, VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Top };
-            var window = new Window { Content = ribbon, Width = 520, Height = 160 };
-            window.Show();
-            Layout(window, 520);
-            ScreenshotBaseline.Check(global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window), $"ribbon-toggles-{name}.png");
-            window.Close();
+            foreach (var (theme, name) in new[] { (BirkoThemeVariants.Light, "light"), (BirkoThemeVariants.Dark, "dark") })
+            {
+                Application.Current!.RequestedThemeVariant = theme;
+                var ribbon = new Ribbon { Tabs = new[] { Home() }, VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Top };
+                var window = new Window { Content = ribbon, Width = 520, Height = 160 };
+                window.Show();
+                Layout(window, 520);
+                ScreenshotBaseline.Check(global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window), $"ribbon-toggles-{name}.png");
+                window.Close();
+            }
         }
-        Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light;
+        // A failed Check above must not leave Dark set for the next test (TASK-1108).
+        finally { Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light; }
     }
 
     [AvaloniaFact]

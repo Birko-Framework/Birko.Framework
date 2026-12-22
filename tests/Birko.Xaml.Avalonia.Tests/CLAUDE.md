@@ -79,6 +79,11 @@ looked. That mattered most for the Avalonia 12 bump (TASK-092), which changes th
   - the command palette: its focus state reaches the frame a render tick late.
   Both tests now settle before capturing (see their comments). A new screenshot test with an animation or a posted
   job needs the same treatment, or it will fail at random.
+- **Every capture sets its own theme** (TASK-1108). The headless `Application` is shared, and many tests switch it to
+  Neon, Dark or Finstat without switching back, so a capture that relies on the theme it finds passes or fails by test
+  order. Set `RequestedThemeVariant` before the first `ScreenshotBaseline.Check`; a capture that switches away from
+  Light restores it in a `finally`. `ScreenshotThemeTests` reads these sources and fails on a capture method that does
+  not, and renders the equalizer after leaving Neon set to prove the rule holds.
 - The baselines were captured on Avalonia 11.3.23 (TASK-095). On the Avalonia 12.2.2 bump (TASK-092) 66 of 68 still
   matched; two were re-baselined, both Fluent 12 template changes: `datetime-fields.png` (the date picker's calendar
   glyph) and `task822-light.png` (ColorPicker insets its swatch by 1 px, showing the button's grey around it).

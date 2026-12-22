@@ -143,7 +143,7 @@ public class ShellRenderTests
     [AvaloniaFact]
     public void Capture_shell_screenshot()
     {
-
+        global::Avalonia.Application.Current!.RequestedThemeVariant = global::Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light;
         var shell = BuildShell();
         var view = new ShellView { DataContext = shell };
         var window = new Window { Content = view, Width = 900, Height = 600 };

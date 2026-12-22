@@ -205,7 +205,6 @@ public class RibbonMenuTests
     [AvaloniaFact]
     public void Capture_menu_screenshots()
     {
-        var dir = System.Environment.GetEnvironmentVariable("BIRKO_SHOTS") ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "birko-xaml-shots");
         foreach (var (size, name) in new[] { (RibbonGroupSize.Medium, "medium"), (RibbonGroupSize.Large, "large") })
         {
             Application.Current!.RequestedThemeVariant = BirkoThemeVariants.Light;
