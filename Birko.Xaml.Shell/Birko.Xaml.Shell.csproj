@@ -7,6 +7,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- TASK-1109: the Avalonia 12 sweep (TASK-094) left these at 0; an obsolete API or a member hiding a base one fails the build. -->
+    <WarningsAsErrors>$(WarningsAsErrors);CS0618;CS0108;AVLN5001</WarningsAsErrors>
     <RootNamespace>Birko.Xaml.Shell</RootNamespace>
     <AssemblyName>Birko.Xaml.Shell</AssemblyName>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>

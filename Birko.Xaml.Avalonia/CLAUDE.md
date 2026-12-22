@@ -16,6 +16,8 @@ non-obvious theme-system decisions.
 - **Avalonia 12** since TASK-092 (2026-12-22); it was 11.x on `net8.0` before. Avalonia majors are not binary
   compatible: a consumer must be on Avalonia 12 itself (TASK-096). Avalonia 12 adds its own `DrawerPlacement`, so a
   file importing both `Avalonia.Controls` and `Birko.Xaml.Avalonia.Controls` must qualify ours.
+- **Obsolete APIs and hidden members fail the build** (TASK-1109): CS0618, AVLN5001 and CS0108 are errors here, in
+  `Birko.Xaml.Core`, `.Shell` and the Avalonia tests. Use the replacement the message names; never `#pragma` it away.
 
 ## Theme system — how and why
 
