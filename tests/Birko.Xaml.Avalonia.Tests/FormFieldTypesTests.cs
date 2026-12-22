@@ -359,4 +359,32 @@ public class FormFieldTypesTests
         var form = Show(new Model(), new FormField { Name = nameof(Model.Text), Type = FieldType.Text, Hint = "we never share it" });
         form.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "we never share it").Should().BeTrue();
     }
+
+    /// <summary>
+    /// TASK-1110: Fluent stretches the TimePicker's hour / minute text to the button's height and draws it from the top.
+    /// Its own 32px height hid that; at the Birko control height (38px) the digits sat at the top of the box. Each shown
+    /// part's text must be vertically centred in its host.
+    /// </summary>
+    [AvaloniaFact]
+    public void A_time_pickers_digits_are_vertically_centred()
+    {
+        global::Avalonia.Application.Current!.RequestedThemeVariant = global::Birko.Xaml.Avalonia.Theming.BirkoThemeVariants.Light;
+        var picker = new TimePicker { SelectedTime = new TimeSpan(9, 30, 0) };
+        var window = new Window { Content = new StackPanel { Children = { picker } }, Width = 400, Height = 200 };
+        window.Show();
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        picker.Bounds.Height.Should().BeGreaterThan(32, "precondition: taller than Fluent's own height, where the defect shows");
+        var digits = picker.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => t.Name is "PART_HourTextBlock" or "PART_MinuteTextBlock").ToList();
+        digits.Should().HaveCount(2);
+        foreach (var text in digits)
+        {
+            var host = (Control)text.GetVisualParent()!;
+            var middle = text.Bounds.Y + text.Bounds.Height / 2;
+            middle.Should().BeApproximately(host.Bounds.Height / 2, 1, $"{text.Name} '{text.Text}' is centred in its box");
+            text.Bounds.Height.Should().BeLessThan(host.Bounds.Height, $"{text.Name} is sized to its text, not stretched to the box");
+        }
+        window.Close();
+    }
 }

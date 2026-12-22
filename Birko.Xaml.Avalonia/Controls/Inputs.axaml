@@ -266,6 +266,11 @@
     <Setter Property="Foreground" Value="{DynamicResource BTextBrush}" />
     <Setter Property="FontFamily" Value="{DynamicResource BFont}" />
     <Setter Property="MinHeight" Value="{DynamicResource BControlMinHeight}" />
+    <!-- TASK-1110: Fluent stretches the hour / minute / period text to the button's height and draws it from the top, which
+         its own 32px height hid; at BControlMinHeight the digits sat at the top of the box. Centre them. -->
+    <Style Selector="^ /template/ Grid#PART_FlyoutButtonContentGrid TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
   </ControlTheme>
 
   <!-- ── NumericUpDown — b-qty-stepper's desktop counterpart (TASK-822): Fluent's template (BasedOn), Birko tokens on the
