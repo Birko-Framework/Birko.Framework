@@ -11,7 +11,7 @@ created: 2026-08-17
 
 | ID | Decision | State | Rationale | Date | By | → Tasks |
 |----|----------|-------|-----------|------|----|---------|
-| D1 | Track the browser-side runtime as its own area of concern | approved | Four fixed defects had no feature and were invisible to every stakeholder view; two had shipped with no tracking commit at all. Being listed in four epics' `affects:` is not ownership. | 2026-08-17 | user | [[TASK-198]], [[TASK-199]], [[TASK-202]], [[TASK-203]], [[TASK-581]] |
+| D1 | Track the browser-side runtime as its own area of concern | approved | Four fixed defects had no feature and were invisible to every stakeholder view; two had shipped with no tracking commit at all. Being listed in four epics' `affects:` is not ownership. | 2026-08-17 | user | [[TASK-198]], [[TASK-199]], [[TASK-202]], [[TASK-203]], [[TASK-581]], [[TASK-493]], [[TASK-508]], [[TASK-547]], [[TASK-598]], [[TASK-750]], [[TASK-973]], [[TASK-977]], [[TASK-1010]], [[TASK-1120]] |
 
 **States:** `proposed` (fresh from grill, awaiting decision) · `approved` (build it) · `deferred` (not now — note unblock condition) · `changed` (approved but altered — record the delta) · `removed` (rejected / out of scope).
 
@@ -42,3 +42,12 @@ Only `approved` and `changed` rows generate tasks at `/feature decompose`. No ro
   `Birko.Web.Components` **and** `Birko.Xaml.Avalonia`, so it belongs to FEATURE-001 or FEATURE-015.
   Left in `tasks/_loose/` rather than filed here, because a wrong home is less visible than no home.
 - 2026-10-12 — D1: TASK-581 added (Symbio TASK-151 filed upstream: SyncManager backoff, retry cap and dead letter). No state change.
+- 2026-12-23 — **Closed out (the user's sign-off, after the device checks they asked for).** `/roadmap` flagged DV2
+  (9/9 tasks done, phase still `building`). The close-out found the ledger knew only five of the area's tasks: four more
+  linked ones (TASK-493, 508, 973, 977) and four under EPIC-018 with no `feature:` at all (TASK-547, 598, 750, 1010) are
+  all browser-runtime work under D1's own scope, so they were written into D1, with no decision invented for them.
+  TASK-198's and TASK-199's suggested hardware re-checks had never been run; the user chose to run them first, on an
+  iPhone over plain HTTP. **The first run found a new defect**, TASK-1120: without a secure context `crypto.randomUUID`
+  does not exist, so the outbox could queue nothing and the save threw. Fixed, then both checks passed on the device:
+  a held write timed out on waking, was queued and synced once; a delete for a row already gone was sent once, read as
+  applied on 404, and never retried.

@@ -113,3 +113,7 @@ The original report came from a real device (a sleeping phone on a flaky link). 
 stub `fetch`, so they prove the *handling*, not the platform behaviour that triggers it. If it needs
 re-confirming on hardware: perform a write, sleep the screen mid-request, and check the action lands in
 the outbox and syncs on wake.
+
+- [x] (passed 2026-12-23, by the user, iPhone Safari over plain HTTP, after TASK-1120) A write whose request the server held
+      forever, with the screen locked straight after: on waking the save timed out and was queued, synced 4 s later, and the
+      server received it once (held, then 201).

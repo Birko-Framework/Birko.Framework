@@ -3,7 +3,7 @@ id: FEATURE-018
 created: 2026-08-17
 owner: ai
 # status: idea | review (built, sign-off pending) | done | dropped | superseded
-status: review
+status: done
 ---
 
 # Birko.Web.Core — the browser-side runtime

@@ -126,3 +126,7 @@ Four things worth carrying past this class:
 The checks stub `fetch`, so they prove the classification, not the platform behaviour that triggers it. To
 re-confirm on hardware: queue a delete offline, let it sync, then replay the same outbox entry (or delete
 the row server-side first) and confirm the pending badge reaches zero instead of retrying.
+
+- [x] (passed 2026-12-23, by the user, iPhone Safari over plain HTTP, after TASK-1120) A delete queued in airplane mode for a
+      row the server had meanwhile removed: back online it was sent once, answered 404, read as applied, and the outbox
+      emptied; no retry in the following 90 s.
