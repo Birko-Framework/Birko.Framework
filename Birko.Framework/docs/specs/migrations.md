@@ -1,6 +1,6 @@
 ---
 area: migrations
-generated-at: 6f182aad57b58b1f18010075b97516d872b8474e
+generated-at: 10f83f197335a023cc040bdb98b5a63386caeb40
 generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Migrations.CosmosDB/Context/CosmosDBDataMigrator.cs
@@ -1873,7 +1873,8 @@ never consulted for quoting, so bracket quoting is not expressible.
 - **Given** a view type whose fields or joins read a table declared with `[Table(Schema = "reporting")]`
 - **When** `CreateView` runs
 - **Then** `NotSupportedException` is thrown naming the table and pointing at the connector's `CreateView`, because
-  this generator has no connector to render a schema (TASK-272); nothing is executed
+  the generator writes a view's tables under their bare names and does not render a schema, with or without a connector
+  (TASK-272; TASK-1129: the message said it had no connector); nothing is executed
 
 #### Scenario: A view column named like a reserved word is refused (TASK-891)
 
