@@ -2,7 +2,8 @@
 id: TASK-728
 parent: null
 feature: null
-status: todo  # needs a decision before any work — see "Decision needed"
+status: todo
+blocked: "deferred until a named consumer needs a text diff (the user's decision, 2026-12-23)"
 priority: P3
 assignee: null
 created: 2026-10-22
@@ -39,6 +40,16 @@ JSON / XML cover the real responses.
       marked lines for JSON and, via `xmlToLines`, for XML)
 - [ ] A library or Birko's own implementation? Birko.Web.Core has **no dependencies by design**, so a diff library is a
       dependency-rule decision, not a convenience
+
+## Decision (2026-12-23, the user): deferred
+
+**Not built until a real consumer appears.** The ClientApi tester's compare page needs JSON and XML, which exist
+(TASK-725, TASK-727); no other Birko app compares plain text today. **Unblock condition:** a named consumer and the
+bodies it compares. When that happens the two open questions above are already answered: **Birko's own implementation**
+(Birko.Web.Core stays dependency-free, as decided again for the test runner, FEATURE-011 D5), and the line rendering
+**shared with `b-json-diff`'s split view**, which already renders marked lines for JSON and XML. Building now lost: a
+component with no user would be maintained and themed for nobody. Dropping it lost: the need is plausible (HTML error
+pages, CSV, curl output) and cheap to record.
 
 ## Acceptance criteria
 

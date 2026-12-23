@@ -5,7 +5,7 @@ id: TASK-106
 # see the body. Same convention as TASK-059 and TASK-127.
 parent: null
 feature: null
-status: todo
+status: done
 priority: P3
 assignee: human
 created: 2026-07-30
@@ -150,6 +150,31 @@ forwarding chain through every composition layer", and it should be weighed as t
    layers forward (does `BasePage` re-export its children's parts automatically, or per page?), what a
    forwarded part is named, and how a consumer discovers which parts survive the chain. Without this,
    "we support `::part`" is true of the component and false of every real page.
+
+## Decision (2026-12-23, the user): a narrow convention
+
+**`::part` is documented API, allowed narrowly; tokens and attributes stay the default.** A part goes on an interior
+node a consumer has a real need to style (a container, a form control's native input), is named by one rule, and is
+listed in the README beside the component's CSS custom properties, so renaming it is visibly a breaking change. It is
+styled from the page's own styles. The existing parts are kept and documented. No `exportparts` convention.
+
+**What changed the cost since filing, measured 2026-12-23 (Chrome and Firefox):** a `::part` rule in a page's **own**
+styles (its shadow root, where a Birko page writes its CSS) reaches a part of a component that page renders (outline
+applied); the same rule in the **document** stylesheet does not (two boundaries), as measured in July. So the forwarding
+chain above is needed only to style from the document, which Birko pages do not do. And the catalogue is no longer
+undecided by default: parts appeared one component at a time without a rule (`b-sortable-list` scroll / items / empty /
+handle / remove, `b-carousel` arrow prev / next, `b-level-meter` meter, `b-sidebar` brand), and Reps names a need
+(`::part(control)` for its composite weight inputs, its TASK-090). No consumer uses any part yet (measured).
+
+**Why the others lost:** *no* would remove working parts and leave Reps' need to be answered by more variables or
+attributes, each also permanent API; *full, with `exportparts`* buys reach from the document stylesheet, which no Birko
+page needs, at the price of one forwarded name per part per layer.
+
+**Answers to "what a decision needs to settle":** (1) narrow; (2) eligible nodes are containers and a control's native
+input, never decorative leaves; names are the node's role in kebab-case (`body`, `control`, `handle`); recorded in the
+README per component; (3) `b-sidebar`'s `brand` is kept, as are the other existing parts; (4) a stack/layout primitive
+is a separate question, not decided here; (5) no forwarding: style from the page's own styles. The documentation and
+the naming check are [[TASK-1117]].
 
 ## Not in scope
 
