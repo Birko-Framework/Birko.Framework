@@ -1,6 +1,6 @@
 ---
 area: validation-and-rules
-generated-at: 45f292e74efd5ef27e1a80dbe296308d063a12cf
+generated-at: 6bb639c6f43760a8a018646e74a82b3003e9a8fa
 generated-on: 2026-12-23
 sources:
   - ../Birko.Rules/Context/DictionaryRuleContext.cs
@@ -755,7 +755,9 @@ cannot be converted or the type has no ordering; `Contains` / `StartsWith` / `En
 `string` method call with `OrdinalIgnoreCase`, unevaluable on a non-`string` member or for a `null`
 needle (SH-M296); `NotContains` / `NotIn` as the `Not` of their positive form unless that form is
 unevaluable; `Like` by parsing the pattern with `RuleLikePattern` first — so a pattern with an interior `%`
-throws `NotSupportedException` naming the field, whatever the member type (TASK-882) — and rewriting a `%` at the
+throws `NotSupportedException` naming the field, whatever the member type (TASK-882), and before the field is
+resolved, so on a field the model does not have too (TASK-1132: an unknown field matched nothing first, while the
+in-memory engine refused) — and rewriting a `%` at the
 start and/or end onto those string methods (no wildcard → `string.Equals(member, core,
 StringComparison.OrdinalIgnoreCase)`), unevaluable on a non-`string` member or for a `null` or empty pattern; and `In` as an `OrElse` chain of the same equality comparison over the candidates (a
 non-collection value is one candidate; a fractional candidate against an integral member compared in `double`), unevaluable for a `null` set or any candidate that cannot be converted. An unevaluable
