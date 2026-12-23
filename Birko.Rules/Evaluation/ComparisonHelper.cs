@@ -152,8 +152,13 @@ internal static class ComparisonHelper
     private static bool TryAlign(object? actual, object? expected, out object? aligned)
     {
         aligned = expected;
-        if (actual is null || expected is null || actual is string)
+        if (actual is null || expected is null)
             return true;
+        // TASK-1133 (the user's decision, 2026-12-23: strict, by the field's type): a text field compares the rule value's
+        // invariant text, exactly, as the store filter does through the same converter. The value used to stay a number
+        // and TryNumeric read the field's text as one, so `Code Equal 5` matched "5.0" and "1e3" here and not at the store.
+        if (actual is string)
+            return expected is string || RuleValueConverter.TryConvert(expected, typeof(string), out aligned);
         var type = actual.GetType();
         if (type.IsInstanceOfType(expected))
             return true;
@@ -323,23 +328,18 @@ internal static class ComparisonHelper
     }
 
     /// <summary>
-    /// Both sides as doubles, for a numeric comparison. A string is read as a number only when the OTHER side is a number
-    /// (a rule value typed as text against a numeric field), and only as a plain finite number.
+    /// Both sides as doubles, for a numeric comparison: only when both ARE numbers. Text is never read as a number
+    /// (TASK-1133, strict by the field's type): a rule value is converted to the field's type before it gets here
+    /// (<see cref="TryAlign"/>), so a text operand means a text field, and that compares as text, as at the store.
     /// </summary>
     /// <remarks>
-    /// SH-M361 (TASK-156): every string was tried as a number with <c>NumberStyles.Any</c>, so two string codes compared
-    /// numerically ("007" == "7", "(5)" == "-5", "1,000" == "1000"), where the store compares them as text.
+    /// SH-M361 (TASK-156) had narrowed the reading of text as a number to one side being a number; TASK-1133 removes it,
+    /// since a numeric value against a text field already arrives as text.
     /// </remarks>
     private static bool TryNumeric(object a, object b, out double da, out double db)
     {
         var aNumber = TryToDouble(a, out da);
         var bNumber = TryToDouble(b, out db);
-        if (aNumber && bNumber) return true;
-        if (aNumber && b is string bs) return TryParseNumber(bs, out db);
-        if (bNumber && a is string @as) return TryParseNumber(@as, out da);
-        return false;
+        return aNumber && bNumber;
     }
-
-    private static bool TryParseNumber(string text, out double result)
-        => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out result) && double.IsFinite(result);
 }

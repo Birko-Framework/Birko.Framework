@@ -1,6 +1,6 @@
 ---
 area: validation-and-rules
-generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-at: 8f5bf5dd0267cb800af5c3f9c8d504be0f199637
 generated-on: 2026-12-23
 sources:
   - ../Birko.Rules/Context/DictionaryRuleContext.cs
@@ -361,14 +361,15 @@ The system SHALL first align the rule's value(s) to the actual value's runtime t
 operators, `Between` (both bounds) and `In` / `NotIn` (each candidate), through `RuleValueConverter.TryConvert`,
 whenever the actual value is non-null, not a `string`, not already of the value's type, and is either an enum, a
 `Guid`, a `DateTime` or a `DateTimeOffset`, or is compared with a `string` value; a value with no such form makes the
-comparison answer `false` and reports no answer to `CanEvaluate`, so it is not negated (TASK-882). It SHALL compare
+comparison answer `false` and reports no answer to `CanEvaluate`, so it is not negated (TASK-882). Against a `string`
+actual it SHALL convert a non-string value to its invariant text through the same converter, so a text field compares
+text, as the store filter does (TASK-1133, the user's decision: strict, by the field's type). It SHALL compare
 two `string`s for equality **ordinally** (case-sensitive), as the compiled rule and the SQL providers do (TASK-895).
 It SHALL compare two **exact** numbers (any integer type or `decimal`) exactly, as `decimal`
 (SH-M360, TASK-156). Otherwise it SHALL compare values numerically, as `double`, whenever both operands
-are numbers (`double`, `float`, `decimal` or any integer type), or the actual value is a `string` and the other
-a number, the string parsing with `NumberStyles.Float` in the invariant culture to a finite value — a string is
-read as a number **only against a numeric side**, never against another string (SH-M361, TASK-156); a `string`
-value against a numeric actual is converted by the alignment above (`Convert.ChangeType`, invariant), not parsed.
+are numbers (`double`, `float`, `decimal` or any integer type); text is never read as a number (TASK-1133): a
+numeric value against a `string` actual arrives as its text, and a `string` value against a numeric actual is
+converted by the alignment above (`Convert.ChangeType`, invariant), not parsed.
 In the `double` comparison it SHALL treat a zero difference as equal, SHALL require exact equality when
 both promoted values are integral, and SHALL otherwise accept a relative tolerance of
 `1e-6 * max(|a|,|b|)`.
@@ -397,11 +398,13 @@ both promoted values are integral, and SHALL otherwise accept a relative toleran
 - **When** `Equal` is evaluated
 - **Then** the values are fractional and the difference is within `1e-6 * 0.1`, so the result is `true`
 
-#### Scenario: Numeric-looking string is promoted
+#### Scenario: A text field compares a number's text exactly
 
-- **Given** an actual value of the string `"5"` and an expected value of `int 5`
+- **Given** an actual value of the string `"5"`, and separately `"5.0"`, `"1e3"` or `"007"`, and an expected value of `int 5` (`1000`, `7`)
 - **When** `Equal` is evaluated
-- **Then** the other side is a number, so the string is parsed and the result is `true`
+- **Then** the number becomes its text (`"5"`, `"1000"`, `"7"`): `"5"` matches and the others do not, in this engine and in
+  the store filter alike. The text used to be parsed as a number here, so `"5.0"` and `"1e3"` matched here and not at the
+  store (TASK-1133)
 
 #### Scenario: Two numeric-looking strings compare as text
 
