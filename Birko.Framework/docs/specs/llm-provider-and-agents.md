@@ -1,6 +1,6 @@
 ---
 area: llm-provider-and-agents
-generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-at: 9f0c422a7cbd9091366795308b651cc87c143e73
 generated-on: 2026-12-23
 sources:
   - ../Birko.AI.Agents/Agents/AgentRegistration.cs
@@ -1814,17 +1814,32 @@ stdout is empty, or stdout alone otherwise, and SHALL let the caller's cancellat
 ### Requirement: run_command runs the request its command sandbox prepared
 
 The system SHALL pass every request `run_command` built — working directory and timeout set, `command` or the shell's
-`command_line` — through its `Sandbox` (`ICommandSandbox.Prepare`, TASK-1076) when one is set, and run what that returns
+`command_line` — through its `EffectiveSandbox` (`ICommandSandbox.Prepare`, TASK-1076) when one is set, and run what that returns
 in its place; a sandbox that returns null SHALL fail the call with `"Error: running command failed: The command sandbox
-returned no request."` and run nothing. `Agent.CommandSandbox` SHALL hold the agent's sandbox (null: commands run as
-built) and, whenever it is set and whenever `RebuildTools` runs, assign it to every `RunCommandTool` in the agent's tools,
-replacing the sandbox a tool was constructed with. A tool added later through `AddTool` keeps its own.
+returned no request."` and run nothing. `EffectiveSandbox` SHALL be the agent's sandbox while one is set, else the tool's
+own `Sandbox` (null: commands run as built). `Agent.CommandSandbox` SHALL hold the agent's sandbox and hand it to every
+`RunCommandTool` the agent has, whenever it is set, whenever `RebuildTools` runs, and for a tool `AddTool` adds later
+(TASK-1124); it SHALL never replace the sandbox a tool was constructed with, so with the agent's sandbox null each tool
+runs under its own (TASK-1125).
 
 #### Scenario: A sandbox set on the agent reaches its command tool
 
 - **Given** an agent with the default tools and `CommandSandbox` set to a sandbox that adds an environment variable
 - **When** the model calls `run_command`
 - **Then** the process runs with that variable, as the sandbox prepared it
+
+#### Scenario: A command tool added later runs in the agent's sandbox
+
+- **Given** an agent with `CommandSandbox` set, and a `RunCommandTool` added afterwards with `AddTool`
+- **When** that tool runs a command
+- **Then** the agent's sandbox prepares it (it used to run unconfined, TASK-1124)
+
+#### Scenario: A tool's own sandbox survives a rebuild and an agent with none
+
+- **Given** an agent whose `CreateTools` builds `new RunCommandTool(own)`, and no `CommandSandbox`
+- **When** `RebuildTools` runs, or `CommandSandbox` is set to null, and the tool runs a command
+- **Then** `own` prepares it; while the agent's sandbox is set that one prepares it instead, and `own` again once it is
+  cleared (a rebuild used to erase `own`, TASK-1125)
 
 #### Scenario: A sandbox that returns nothing
 
