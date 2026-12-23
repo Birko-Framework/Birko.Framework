@@ -1,6 +1,6 @@
 ---
 area: validation-and-rules
-generated-at: 8f5bf5dd0267cb800af5c3f9c8d504be0f199637
+generated-at: 45f292e74efd5ef27e1a80dbe296308d063a12cf
 generated-on: 2026-12-23
 sources:
   - ../Birko.Rules/Context/DictionaryRuleContext.cs
@@ -293,12 +293,22 @@ list is empty or whose every child is disabled. It SHALL honour `RuleGroup.IsNeg
 to the leaves (De Morgan) — a negated AND evaluates as an OR of its children's negations, a negated OR as an
 AND — so a leaf whose answer could not be given is still never inverted, and a negated empty or all-disabled
 group is still `NoMatch` (SH-H045, [[TASK-320]]). It agrees with `RuleSpecification.ToExpression()` on group negation.
+Before evaluating any rule, `Evaluate` SHALL refuse every enabled `Like` leaf anywhere in the tree whose pattern has an
+interior `%` (`RuleLikePattern.Parse`, naming the field), so the short-circuit never decides whether the refusal happens
+(TASK-1131); disabled rules are skipped, as the compiled rule skips them.
 
 #### Scenario: AND group with one failing child
 
 - **Given** `RuleGroup.And(new Rule("A", Equal, 1), new Rule("B", Equal, 2))` and a context where `A == 1` and `B == 99`
 - **When** `Evaluate` is called
 - **Then** the result is `NoMatch` for the group
+
+#### Scenario: An interior LIKE wildcard in a group is refused whatever the data
+
+- **Given** `RuleGroup.And(new Rule("Stock", GreaterThan, 0), new Rule("Name", Like, "a%b"))` (or an OR, or the Like in a nested group)
+- **When** `Evaluate` is called on a row where `Stock` decides the group before the Like is reached
+- **Then** a `NotSupportedException` naming `'Name'` is thrown, as on every other row and as the compiled rule throws. It used
+  to throw only on rows where the group reached the Like (TASK-1131)
 
 #### Scenario: Disabled child does not fail an AND group
 

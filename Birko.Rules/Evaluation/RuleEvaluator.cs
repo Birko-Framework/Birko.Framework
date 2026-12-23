@@ -8,7 +8,34 @@ namespace Birko.Rules;
 /// </summary>
 public class RuleEvaluator : IRuleEvaluator
 {
-    public RuleResult Evaluate(IRule rule, IRuleContext context) => Evaluate(rule, context, negate: false);
+    public RuleResult Evaluate(IRule rule, IRuleContext context)
+    {
+        RefuseUnsupportedPatterns(rule);
+        return Evaluate(rule, context, negate: false);
+    }
+
+    /// <summary>
+    /// TASK-1131: refuses, before anything is evaluated, every enabled Like leaf whose pattern no runner can express
+    /// (an interior <c>%</c>, <see cref="RuleLikePattern"/>), whatever the data. The leaf refused it only when reached, and a
+    /// group stops at its first deciding child, so <c>A AND Name Like "a%b"</c> threw only on rows where A held, while the
+    /// compiled rule (RuleExpressionConverter, which builds every child) always threw. Disabled rules are skipped, as both
+    /// runners skip them.
+    /// </summary>
+    private static void RefuseUnsupportedPatterns(IRule rule)
+    {
+        if (!rule.IsEnabled)
+            return;
+        switch (rule)
+        {
+            case Rule { Operator: ComparisonOperator.Like } leaf:
+                RuleLikePattern.Parse(leaf.Value, leaf.Field);
+                break;
+            case RuleGroup group:
+                foreach (var child in RuleExpressionConverter.Snapshot(group.Rules))
+                    RefuseUnsupportedPatterns(child);
+                break;
+        }
+    }
 
     /// <param name="negate">
     /// Whether an enclosing negated group inverts this rule. Negation is pushed down to the leaves (De Morgan),
