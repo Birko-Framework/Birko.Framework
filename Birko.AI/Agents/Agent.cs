@@ -37,9 +37,10 @@ namespace Birko.AI.Agents
 
         /// <summary>
         /// Prepares every command this agent's <see cref="RunCommandTool"/> runs (TASK-1076, for DraCode's TASK-245): a clean
-        /// environment, a wrapper such as <see cref="BubblewrapSandbox"/>. Null runs commands as built. May be set at any
-        /// time; it reaches every <see cref="RunCommandTool"/> in the agent's tools, including after
-        /// <see cref="RebuildTools"/>. On the agent rather than <see cref="AgentOptions"/>, which lives in the
+        /// environment, a wrapper such as <see cref="BubblewrapSandbox"/>. May be set at any time; it reaches every
+        /// <see cref="RunCommandTool"/> the agent has, including one added later with <see cref="AddTool"/> (TASK-1124) and
+        /// after <see cref="RebuildTools"/>. Null leaves each tool with its own <see cref="RunCommandTool.Sandbox"/>, which
+        /// this never replaces (TASK-1125). On the agent rather than <see cref="AgentOptions"/>, which lives in the
         /// zero-dependency Birko.AI.Contracts.
         /// </summary>
         public ICommandSandbox? CommandSandbox
@@ -55,7 +56,7 @@ namespace Birko.AI.Agents
         private void ApplyCommandSandbox()
         {
             foreach (var tool in _tools.OfType<RunCommandTool>())
-                tool.Sandbox = _commandSandbox;
+                tool.AgentSandbox = _commandSandbox;
         }
 
         public void SetMessageCallback(Action<string, string>? callback)
@@ -184,6 +185,8 @@ namespace Birko.AI.Agents
             ArgumentNullException.ThrowIfNull(tool);
             tool.MessageCallback = _messageCallback;
             tool.Options = _options;
+            // TASK-1124: a run tool added after CommandSandbox was set ran its commands unconfined.
+            if (tool is RunCommandTool run) run.AgentSandbox = _commandSandbox;
             _tools = [.. _tools, tool];
         }
 

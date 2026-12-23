@@ -71,16 +71,16 @@ namespace Birko.AI.Tests
             var agent = new TestAgent();
             var sandbox = new MarkerSandbox();
 
-            agent.Tools.OfType<RunCommandTool>().Should().ContainSingle().Which.Sandbox.Should().BeNull("null is today's behaviour");
+            agent.Tools.OfType<RunCommandTool>().Should().ContainSingle().Which.EffectiveSandbox.Should().BeNull("null is today's behaviour");
 
             agent.CommandSandbox = sandbox;
-            agent.Tools.OfType<RunCommandTool>().Single().Sandbox.Should().BeSameAs(sandbox);
+            agent.Tools.OfType<RunCommandTool>().Single().EffectiveSandbox.Should().BeSameAs(sandbox);
 
             agent.Rebuild();
-            agent.Tools.OfType<RunCommandTool>().Single().Sandbox.Should().BeSameAs(sandbox, "a rebuilt tool list keeps it");
+            agent.Tools.OfType<RunCommandTool>().Single().EffectiveSandbox.Should().BeSameAs(sandbox, "a rebuilt tool list keeps it");
 
             agent.CommandSandbox = null;
-            agent.Tools.OfType<RunCommandTool>().Single().Sandbox.Should().BeNull();
+            agent.Tools.OfType<RunCommandTool>().Single().EffectiveSandbox.Should().BeNull();
         }
 
         [Fact]

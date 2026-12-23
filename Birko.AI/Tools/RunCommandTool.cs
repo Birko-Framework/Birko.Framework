@@ -11,10 +11,22 @@ namespace Birko.AI.Tools
         }
 
         /// <summary>
-        /// Prepares every request before it runs: a clean environment, a wrapper such as <see cref="BubblewrapSandbox"/>
-        /// (TASK-1076). Null runs the request as built, inheriting this process's environment.
+        /// The tool's own sandbox: prepares every request before it runs, a clean environment, a wrapper such as
+        /// <see cref="BubblewrapSandbox"/> (TASK-1076). Null runs the request as built, inheriting this process's environment.
+        /// The agent's <see cref="Agents.Agent.CommandSandbox"/> takes precedence while it is set, and never replaces this one:
+        /// see <see cref="EffectiveSandbox"/>.
         /// </summary>
         public ICommandSandbox? Sandbox { get; set; }
+
+        /// <summary>
+        /// The sandbox the owning agent hands down (<see cref="Agents.Agent.CommandSandbox"/>), kept apart from
+        /// <see cref="Sandbox"/> (TASK-1125): the agent used to write its own into <see cref="Sandbox"/>, so an agent with none
+        /// (the default) erased the sandbox a tool was built with, the first time its tools were rebuilt.
+        /// </summary>
+        internal ICommandSandbox? AgentSandbox { get; set; }
+
+        /// <summary>What actually prepares a request: the agent's sandbox while one is set, else the tool's own.</summary>
+        public ICommandSandbox? EffectiveSandbox => AgentSandbox ?? Sandbox;
 
         public override string Name => "run_command";
         public override string Description => "Run a command in the workspace directory and capture output. Pass command (and arguments) to run one program, or command_line to run a whole line through the shell (pipes, redirection, builtins).";
@@ -65,7 +77,7 @@ namespace Birko.AI.Tools
                     Timeout = TimeSpan.FromSeconds(timeoutSeconds),
                 };
                 // TASK-1076: the sandbox decides what actually runs (environment, wrapper); never the request unprepared.
-                if (Sandbox is { } sandbox)
+                if (EffectiveSandbox is { } sandbox)
                     request = sandbox.Prepare(request) ?? throw new InvalidOperationException("The command sandbox returned no request.");
                 var result = await ProcessRunner.RunAsync(request, cancellationToken);
 
