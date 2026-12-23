@@ -1,7 +1,7 @@
 ---
 area: store-lazy-initialization
-generated-at: 4b5bf7e6a33b66aa46da5e6adc40ff88e547da43
-generated-on: 2026-10-16
+generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Stores/AbstractAsyncBulkStore.cs
   - ../Birko.Data.Stores/AbstractAsyncStore.cs
@@ -10,11 +10,10 @@ sources:
 # source-commits: omitted — since the monorepo migration (TASK-457) every source above is inside this
 # repo, so `generated-at` covers them (regen step 5c). The old per-sibling shas no longer resolve here.
 shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-10-12 over 325 feature-linked tasks: 59 resolved, 266 did not —
-# polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
-# task id; 9 of those are refused by the state gate (todo/cancelled). Earlier entries kept append-only.
+# Evidence pass 2026-12-23 over 706 feature-linked tasks: 565 resolved, 141 did not (no reachable commit whose subject
+# leads with the id, the state gate, or a collided id: TASK-554, 597 and 812 each named two tasks). A consumer's own id ("Symbio TASK-819") is not evidence. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 266
+shaped-by-unresolved: 141
 ---
 # Lazy store initialization (EnsureInitialized double-checked locking)
 
@@ -417,7 +416,9 @@ override that calls back into the public `Destroy` / `DestroyAsync` on the same 
 ### Requirement: Non-data members never initialize the store
 
 The system SHALL not initialize the store from `CreateInstance()`, nor from `Save` / `SaveAsync` when
-the supplied entity is `null`.
+the supplied entity is `null`, and SHALL refuse a `null` entity passed to the single-entity `Create` /
+`CreateAsync` / `Update` / `UpdateAsync` with `ArgumentNullException` before `EnsureInitialized()` /
+`EnsureInitializedAsync(ct)` runs (TASK-714).
 
 #### Scenario: CreateInstance on a never-initialized store
 
@@ -430,6 +431,12 @@ the supplied entity is `null`.
 - **Given** a never-initialized store
 - **When** `Save(null)` (or `await SaveAsync(null)`) is called
 - **Then** it returns `Guid.Empty` at the null guard, so neither `Create`/`CreateAsync` nor `Update`/`UpdateAsync` runs and initialization does not occur
+
+#### Scenario: Creating or updating null is refused before initialization
+
+- **Given** a never-initialized store
+- **When** `Create(null)` or `Update(null)` is called (or `CreateAsync(null)` / `UpdateAsync(null)` awaited)
+- **Then** `ArgumentNullException.ThrowIfNull(data)` throws before `EnsureInitialized()` / `EnsureInitializedAsync(ct)`, so `InitCore` / `InitCoreAsync` has **not** run and no `*Core` method is reached; the async methods are `async`, so the exception faults the returned task rather than escaping the call
 
 #### Scenario: Save routes initialization through Create or Update
 

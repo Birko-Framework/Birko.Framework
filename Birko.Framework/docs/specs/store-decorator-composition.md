@@ -1,7 +1,7 @@
 ---
 area: store-decorator-composition
-generated-at: e8ef5e2136d86f50cdf5972a640674743ed5002e
-generated-on: 2026-12-04
+generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Composition/StoreWrapperBuilder.cs
   - ../Birko.Data.EventSourcing/Events/DomainEvent.cs
@@ -48,6 +48,7 @@ sources:
   - ../Birko.Data.Patterns/Models/IDefaultMarker.cs
   - ../Birko.Data.Patterns/Models/ISluggable.cs
   - ../Birko.Data.Patterns/Models/ISoftDeletable.cs
+  - ../Birko.Data.Stores/AuditSuppression.cs
   - ../Birko.Data.Stores/ISoftDeleteStoreWrapper.cs
   - ../Birko.Telemetry/AsyncInstrumentedBulkStoreWrapper.cs
   - ../Birko.Telemetry/AsyncInstrumentedStoreWrapper.cs
@@ -60,14 +61,11 @@ sources:
   - ../Birko.Time.Abstractions/Providers/SystemDateTimeProvider.cs
   - ../Birko.Time.Abstractions/Providers/TestDateTimeProvider.cs
 # source-commits: omitted — every source is inside this repo, so `generated-at` covers them (regen step 5c).
-shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-11-27 over 439 feature-linked tasks: 187 resolved, 252 did not -
-# polyrepo-era `pr:` values that are not commits of this repo, or no reachable commit whose subject leads with the
-# task id; 2 tasks the state gate refuses have commits leading with their id. Earlier entries kept append-only.
-# 2026-12-04 (TASK-1064): a scoped regen of the telemetry wrappers' names only; the evidence pass was NOT re-run, so
-# the two keys below are carried from before. TASK-1064 has no feature, so it adds no shaped-by entry.
+shaped-by: [FEATURE-014, FEATURE-026, FEATURE-028]
+# Evidence pass 2026-12-23 over 706 feature-linked tasks: 565 resolved, 141 did not (no reachable commit whose subject
+# leads with the id, the state gate, or a collided id: TASK-554, 597 and 812 each named two tasks). A consumer's own id ("Symbio TASK-819") is not evidence. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 252
+shaped-by-unresolved: 141
 ---
 # Store decorator wrappers and runtime composition
 
@@ -442,6 +440,41 @@ instance unmodified.
 - **Given** `AuditBulkStoreWrapper.Create(items)` or `AsyncAuditBulkStoreWrapper.UpdateAsync(items)` with a lazily enumerable source
 - **When** the decorator forwards the batch
 - **Then** the stamping projection is materialized with `ToList()` first, so the inner store receives a list whose entities were each stamped once
+
+### Requirement: Writes that are not edits are left unstamped
+
+The system SHALL let the Audit and Timestamp decorators (sync and async, single and bulk) forward an update
+without writing `UpdatedBy`, `UpdatedAt` or `PrevUpdatedAt` when it is not an edit: every update — single-entity,
+collection, filtered `Action<T>` and filtered `PropertyUpdate<T>` — while an `AuditSuppression.Begin()` scope is
+active in the calling async flow, and a filtered `PropertyUpdate<T>` marked `NotAnEdit()` or whose assignments
+(at least one) all target properties carrying `[NotAuditedField]`. A `PropertyUpdate<T>` that also assigns an
+ordinary property, an entity update outside a scope, and every create SHALL be stamped as usual; the update
+itself and the other decorators in the chain SHALL run unchanged. Suppression scopes SHALL follow the async flow
+(`AsyncLocal`), nest, and end once however often their handle is disposed (TASK-677).
+
+#### Scenario: A counter column is not an edit
+
+- **Given** an auditable, timestamped entity whose `Hits` property carries `[NotAuditedField]`
+- **When** a filtered `PropertyUpdate<T>` that only increments `Hits` passes through the Audit and Timestamp decorators
+- **Then** it is forwarded as given, with no `UpdatedBy` or `UpdatedAt` assignment appended
+
+#### Scenario: A mixed update is still stamped
+
+- **Given** a `PropertyUpdate<T>` that increments a `[NotAuditedField]` property and sets an ordinary one
+- **When** it passes through the Audit decorator
+- **Then** a clone with the `UpdatedBy` assignment appended is forwarded, as for any edit
+
+#### Scenario: A suppression scope leaves entity updates unstamped but stamps creates
+
+- **Given** code running inside `using (AuditSuppression.Begin())`
+- **When** it updates one entity and creates another through the Audit and Timestamp decorators
+- **Then** the updated entity's `UpdatedBy`, `UpdatedAt` and `PrevUpdatedAt` are left as they were, and the created entity is stamped
+
+#### Scenario: Disposing a scope twice ends it once
+
+- **Given** two nested suppression scopes
+- **When** the inner scope's handle is disposed twice
+- **Then** `AuditSuppression.IsActive` is still true until the outer scope is disposed
 
 ### Requirement: Soft-delete read filtering
 
@@ -957,8 +990,10 @@ back through the decorator's own batch update (one collection write, with batch 
 the marker and the retry), issuing no write when nothing matched. The `PropertyUpdate<T>` overload SHALL take
 the same path (applying the update to each read row) when one of its assignments targets `IsDefault`, and
 SHALL otherwise be forwarded to the inner store natively. The `Action<T>` path SHALL refuse a null filter with
-`ArgumentNullException` and a filter that reduces to every row with `WholeTableWriteException`, naming
-`UpdateAll(updateAction)` (async: `UpdateAllAsync(updateAction)`) as the all-rows door.
+`ArgumentNullException` and a filter that reduces to every row with `WholeTableWriteException`, whose message
+directs the caller to a filter that names the rows or an explicit `x => true`, and states that the decorator has
+no all-rows method (TASK-330: it named `UpdateAll(updateAction)` / `UpdateAllAsync(updateAction)`, which the
+Default decorators do not offer).
 
 #### Scenario: PropertyUpdate setting IsDefault on many rows leaves one default
 

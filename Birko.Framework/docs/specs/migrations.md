@@ -1,7 +1,7 @@
 ---
 area: migrations
-generated-at: 50828c68d6f35ca2096600381c2d0c4481132330
-generated-on: 2026-10-21
+generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Migrations.CosmosDB/Context/CosmosDBDataMigrator.cs
   - ../Birko.Data.Migrations.CosmosDB/Context/CosmosDBMigrationContext.cs
@@ -62,11 +62,10 @@ sources:
   - ../Birko.Data.SQL.View.Migrations/Migrations/ViewSqlGenerator.cs
 # source-commits: omitted — every source is inside this repo, so `generated-at` covers them (regen step 5c).
 shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-10-21 (TASK-696) over 376 feature-linked tasks: 117 resolved, 259 did not —
-# polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
-# task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
+# Evidence pass 2026-12-23 over 706 feature-linked tasks: 565 resolved, 141 did not (no reachable commit whose subject
+# leads with the id, the state gate, or a collided id: TASK-554, 597 and 812 each named two tasks). A consumer's own id ("Symbio TASK-819") is not evidence. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 259
+shaped-by-unresolved: 141
 ---
 # Schema/data migration runner and backend contexts
 
@@ -449,6 +448,34 @@ each migration and version write on the shared open connection with no transacti
 - **When** `Migrate()` is called
 - **Then** the first migration and its version row remain committed, and the thrown
   `MigrationException` message is `"Migration failed. Database may be in an inconsistent state."`
+
+### Requirement: SQL migration statements reach the connector's OnExecute
+
+The system SHALL announce every statement the SQL, TimescaleDB and view migration components execute on the
+migration's own connection to the connector's `OnExecute`, through `AbstractConnector.AnnounceCommand(command)` called
+just before the command executes (TASK-894): the `SqlMigrationStore` existence probe, `CREATE TABLE`, version read,
+record and remove, sync and async; `SqlSchemaBuilder.CollectionExists` and `RenameField`; every `SqlDataMigrator`
+statement; `SqlScriptMigration`'s script; the `TimescaleDBMigration` DDL helpers, `IsHypertable` and
+`GetChunkInterval`; and the view migrations' `DROP VIEW` and `CREATE VIEW`. The announced text SHALL be the command
+with its parameter values written in place (`DataBase.GetGeneratedQuery`), rendered only when a subscriber exists, and
+a subscriber's exception SHALL NOT reach the migration: it is recorded on the connector's `SubscriberFailures` under
+channel `OnExecute`. Statements a migration sends through `Raw(action)`, and the batch transaction's begin, commit and
+rollback, are not announced.
+
+#### Scenario: A subscriber sees a migration's statements
+
+- **Given** a connector with an `OnExecute` subscriber, and a batch holding a `SqlScriptMigration` and a migration that
+  calls `context.Data.UpdateDocuments`
+- **When** `Migrate()` runs
+- **Then** the subscriber receives the script, the `UPDATE` with its values written in place, and the tracking table's
+  `INSERT`; before TASK-894 it received none of them
+
+#### Scenario: A throwing subscriber does not fail the migration
+
+- **Given** an `OnExecute` subscriber that throws
+- **When** a migration runs
+- **Then** every statement still executes and the version is recorded; the subscriber's failure is on
+  `SubscriberFailures`
 
 ### Requirement: The SQL migration store provisions and reads its own tracking table
 
@@ -1124,7 +1151,11 @@ resolved by `DataBase.MigrationColumn` (the stored column of a loaded entity's p
 else a validated plain identifier), the new name validated by `DataBase.ValidateColumnIdentifier`.
 `CollectionExists` SHALL run the connector's `TableExistsSql` with `@tableName` bound to
 `connector.TableExistsArgument(name)`, and SHALL throw `NotSupportedException` when the connector has no
-such query (SH-M181, TASK-152).
+such query (SH-M181, TASK-152). A column name the connector's provider rejects (its `RejectedColumnNames`: the reserved
+words that break or change a bare column, compared case-insensitively) SHALL be refused with `NotSupportedException`
+before any statement is sent (TASK-862): `CreateCollection(...).Build()` checks every non-ignored column through
+`RequireUsableColumnNames`, `RenameField` checks the new name through `RequireUsableColumnName`, and `AddField` is
+refused by the connector's own `AlterTableAdd`.
 
 #### Scenario: A null connector is refused, and the message names the alternative
 
@@ -1186,6 +1217,16 @@ such query (SH-M181, TASK-152).
 - **Then** the statement names the columns bare, so PostgreSQL folds them as it folded the `CREATE TABLE`;
   a quoted `"Name"` would have failed with 42703. A `[NamedField]` property resolves to its stored column,
   and a new name that is not a plain identifier throws `ArgumentException`
+
+#### Scenario: A reserved word as a column name is refused by name (TASK-862)
+
+- **Given** `CreateCollection("Docs").WithField("Order", FieldType.String).Build()`, or
+  `RenameField("Docs", "Title", "Order")`, on any of the four providers (likewise `User` on PostgreSQL or SQL Server,
+  `Rank` on MySQL)
+- **When** the call runs
+- **Then** `NotSupportedException` is thrown naming the column, the table and the provider, and stating that Birko emits
+  column names unquoted; no `CREATE TABLE` or rename is sent, so the migration fails rather than leaving a column that
+  breaks the DDL or reads back as a function's value
 
 #### Scenario: Column types come from the provider, not a portable table
 
@@ -1804,15 +1845,21 @@ for a null or whitespace view name, SHALL throw `InvalidOperationException` (`"E
 {type}."`) on a non-SQL context, and SHALL execute the generated statements as non-queries on the context's
 `Connection` with its `Transaction`: a drop is one, a create is `DROP VIEW IF EXISTS` then `CREATE VIEW` — two
 commands, as SQL Server takes `CREATE VIEW` only as a batch of its own — so it replaces a view on every provider.
-`ViewSqlGenerator.GenerateCreateViewSql` SHALL load the view through `DataBase.LoadView`, throw
-`InvalidOperationException` when the type has no tables, and return `CREATE VIEW {quoted name} AS {select}`, the
-SELECT rendered by the shared `ViewSelectSqlBuilder` (TASK-717: it was `CREATE OR REPLACE VIEW`, which SQLite and SQL
-Server refuse; measured on SQLite, `near "OR": syntax error`). A bool join constant renders `TRUE`/`FALSE`, as the
-generator has no dialect.
+`ViewSqlGenerator.GenerateCreateViewSql(viewType, viewName?, quoteChar, connector?)` SHALL load the view through
+`DataBase.LoadView`, throw `InvalidOperationException` when the type has no tables, and return
+`CREATE VIEW {quoted name} AS {select}`, the SELECT rendered by the shared `ViewSelectSqlBuilder` (TASK-717: it was
+`CREATE OR REPLACE VIEW`, which SQLite and SQL Server refuse; measured on SQLite, `near "OR": syntax error`). The
+extension methods SHALL always pass the migration's connector, reading the context before generating the create
+statement. With a connector, the generator SHALL refuse with `NotSupportedException` a view whose own column is a name
+that provider rejects (`RequireUsableViewColumnNames`, TASK-891), and SHALL render aggregates, string join keys and
+string group keys in the connector's dialect, so a string `MIN` / `MAX` is ordinal (TASK-907) and a string `GROUP BY`
+makes the groups C# makes (TASK-911). Without a connector, a string `MIN` / `MAX`, and an aggregating view grouped by a
+string column, SHALL be refused with `NotSupportedException`. A bool join constant renders `TRUE`/`FALSE` either way, as
+the generator passes no bool-literal renderer.
 `GenerateDropViewSql` SHALL return `DROP VIEW IF EXISTS {quoted name}`. The view name SHALL be `viewName` when given,
 else the first `ViewAttribute.Name`, else the distinct table names concatenated, else the type name. Identifiers SHALL
-be quoted with the single `quoteChar` (default `"`) on both sides, an embedded `quoteChar` doubled; no connector is
-consulted, so bracket quoting is not expressible.
+be quoted with the single `quoteChar` (default `"`) on both sides, an embedded `quoteChar` doubled; the connector is
+never consulted for quoting, so bracket quoting is not expressible.
 
 #### Scenario: A view is dropped by name with a provider's quote
 
@@ -1827,11 +1874,28 @@ consulted, so bracket quoting is not expressible.
 - **Then** `NotSupportedException` is thrown naming the table and pointing at the connector's `CreateView`, because
   this generator has no connector to render a schema (TASK-272); nothing is executed
 
+#### Scenario: A view column named like a reserved word is refused (TASK-891)
+
+- **Given** a view type with a property `User` (PostgreSQL) or `CURRENT_DATE` (SQLite), created in a SQL migration
+- **When** `CreateView` runs
+- **Then** `NotSupportedException` is thrown naming the column, the view and the provider before any statement is
+  executed; before, PostgreSQL and SQLite created the view and every read of that column returned the function's value
+  (measured)
+
+#### Scenario: A string extreme or a string group key needs a connector (TASK-907, TASK-911)
+
+- **Given** `ViewSqlGenerator.GenerateCreateViewSql(viewType)` called with no connector, for a view taking `MIN` or
+  `MAX` of a string column, or aggregating while grouped by a string column
+- **When** it runs
+- **Then** `NotSupportedException` is thrown naming the view and the property; the same view through
+  `context.CreateView` is rendered in the migration connector's dialect, ordinal and grouped exactly
+
 #### Scenario: A view migration under a non-SQL runner fails
 
 - **Given** a migration calling `context.CreateView(typeof(OrderTotals))` through a `MongoMigrationContext`
 - **When** it runs
-- **Then** `InvalidOperationException` is thrown after the SQL is generated and before anything is executed
+- **Then** `InvalidOperationException` is thrown before the create statement is generated, since the context is read
+  first for its connector (TASK-891), and nothing is executed
 
 #### Scenario: A view migration runs on SQLite and replaces when run again (TASK-717)
 

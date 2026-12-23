@@ -1,7 +1,7 @@
 ---
 area: repository-contract
-generated-at: 4b5bf7e6a33b66aa46da5e6adc40ff88e547da43
-generated-on: 2026-10-16
+generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-on: 2026-12-23
 amended-on: 2026-11-06
 amended-by: "TASK-453/454 by hand, to match the code: the ViewModel change tracker and ReadMode removed, the unchanged-save skip, the hidden-row refusal. Not a regen."
 sources:
@@ -27,6 +27,7 @@ sources:
   - ../Birko.Data.Repositories/AbstractAsyncRepository.cs
   - ../Birko.Data.Repositories/AbstractBulkRepository.cs
   - ../Birko.Data.Repositories/AbstractRepository.cs
+  - ../Birko.Data.Repositories/AsyncStoreRepository.cs
   - ../Birko.Data.Repositories/IAsyncBulkRepository.cs
   - ../Birko.Data.Repositories/IAsyncRepository.cs
   - ../Birko.Data.Repositories/IBaseRepository.cs
@@ -39,6 +40,7 @@ sources:
   - ../Birko.Data.SQL.ViewModel/Repositories/DataBaseRepository.cs
   - ../Birko.Data.SQL.ViewModel/Repositories/IDataBaseRepository.cs
   - ../Birko.Data.SQL/Repositories/AsyncDataBaseModelRepository.cs
+  - ../Birko.Data.SQL/Repositories/AsyncSqlModelRepository.cs
   - ../Birko.Data.SQL/Repositories/DataBaseModelRepository.cs
   - ../Birko.Data.SQL/Repositories/IDataBaseRepository.cs
   - ../Birko.Data.ViewModel/Repositories/AbstractAsyncBulkViewModelRepository.cs
@@ -51,12 +53,11 @@ sources:
   - ../Birko.Data.ViewModel/Repositories/IViewModelRepository.cs
 # source-commits: omitted — since the monorepo migration (TASK-457) every source above is inside this
 # repo, so `generated-at` covers them (regen step 5c). The old per-sibling shas no longer resolve here.
-shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-10-12 over 325 feature-linked tasks: 59 resolved, 266 did not —
-# polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
-# task id; 9 of those are refused by the state gate (todo/cancelled). Earlier entries kept append-only.
+shaped-by: [FEATURE-014, FEATURE-026]
+# Evidence pass 2026-12-23 over 706 feature-linked tasks: 565 resolved, 141 did not (no reachable commit whose subject
+# leads with the id, the state gate, or a collided id: TASK-554, 597 and 812 each named two tasks). A consumer's own id ("Symbio TASK-819") is not evidence. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 266
+shaped-by-unresolved: 141
 ---
 # Repository and ViewModel-repository abstractions
 
@@ -226,7 +227,9 @@ The system SHALL declare, on `IBulkReadRepository<T>` / `IAsyncBulkReadRepositor
 `Read(filter, orderBy, limit, offset)` collection overload that hides the inherited single-result
 `Read(filter)` from member lookup, and SHALL provide `ReadFirst(filter)` / `ReadFirstAsync(filter, ct)`
 as the single-result accessor, forwarding to `IBulkStore<T>.ReadFirst` /
-`IAsyncBulkStore<T>.ReadFirstAsync`.
+`IAsyncBulkStore<T>.ReadFirstAsync`. On `IAsyncBulkRepository<T>` / `AbstractAsyncBulkRepository<T>` the filtered
+`ReadAsync(filter, orderBy, limit, offset, ct)` SHALL take its filter without a default, so `ReadAsync()` and
+`ReadAsync(ct)` bind to the read-all `ReadAsync(CancellationToken)` rather than being ambiguous (TASK-138).
 
 #### Scenario: Filtered read on a bulk repository yields a collection
 
@@ -245,6 +248,12 @@ as the single-result accessor, forwarding to `IBulkStore<T>.ReadFirst` /
 - **Given** an `AbstractAsyncBulkRepository<T>` with a bulk store
 - **When** `await ReadAsync(filter, orderBy, limit: 10, offset: 20, ct)` is awaited
 - **Then** all five arguments are forwarded verbatim to `BulkStore.ReadAsync(filter, orderBy, limit, offset, ct)`
+
+#### Scenario: An argument-less async read reads everything
+
+- **Given** a variable typed as `IAsyncBulkRepository<T>` or `AbstractAsyncBulkRepository<T>`
+- **When** `await ReadAsync()` is written
+- **Then** it compiles and calls the read-all `ReadAsync(CancellationToken)`, which forwards to `BulkStore.ReadAsync(ct)`
 
 ### Requirement: Bulk repositories must not destroy their store twice
 
@@ -999,11 +1008,37 @@ repositories SHALL replace a `null` store (and the parameterless constructor) wi
   generic invariance refused every provider's store. There is no parameterless constructor, and a `null` store leaves
   `Store` `null`.
 
+### Requirement: An async repository can be had without naming the SQL provider or the backend
+
+The system SHALL provide `AsyncSqlModelRepository<T>` (TASK-988), an `AbstractAsyncBulkRepository<T>` over an
+`IAsyncSqlBulkStore<T>` — any SQL provider's async store, seen without its connector type — throwing
+`ArgumentNullException` for a null store and exposing `Connector` as the store's own `ISqlConnectedStore.Connector`
+(null until its settings are set); `ISqlStoreFactory.GetAsyncRepository<T>()` SHALL return one over a fresh store from
+`GetAsyncStore<T>()`. The system SHALL also provide `AsyncStoreRepository<T>` (TASK-990), an
+`AbstractAsyncBulkRepository<T>` over any `IAsyncBulkStore<T>`, throwing `ArgumentNullException` for a null store, and
+the extension `IStoreFactory.GetAsyncRepository<T>()`, which throws `ArgumentNullException` for a null factory and
+returns an `AsyncStoreRepository<T>` over `factory.GetAsyncStore<T>()`. Where the static type is `ISqlStoreFactory` its
+own `GetAsyncRepository<T>()` is chosen, returning the `AsyncSqlModelRepository<T>`. Neither repository validates the
+store's concrete type.
+
+#### Scenario: A SQL repository without the connector type
+
+- **Given** an `ISqlStoreFactory` for SQLite
+- **When** `GetAsyncRepository<T>()` is called
+- **Then** it is an `AsyncSqlModelRepository<T>`, and it sees the rows the factory's store wrote
+
+#### Scenario: A repository from any store factory
+
+- **Given** a store factory typed as `IStoreFactory`
+- **When** `GetAsyncRepository<T>()` is called
+- **Then** an `AsyncStoreRepository<T>` over the factory's async store for `T` is returned
+
 ### Requirement: An ordered single read goes through the decorated store, never through the connector
 
 The system SHALL expose the ordered single read as
-`AbstractViewModelRepository.ReadOne(IFilter<TModel>?, OrderBy<TModel>?)`, reading through `Store` — the
-**decorated** chain — and SHALL NOT provide any repository-level read that reaches
+`AbstractViewModelRepository.ReadOne(IFilter<TModel>?, OrderBy<TModel>?)` and, asynchronously, as
+`AbstractAsyncViewModelRepository.ReadOneAsync(IFilter<TModel>?, OrderBy<TModel>?, CancellationToken)` (TASK-146),
+reading through `Store` — the **decorated** chain — and SHALL NOT provide any repository-level read that reaches
 `repository.Connector`.
 
 `Connector` resolves as `Store?.GetUnwrappedStore<…>()?.Connector`, and `GetUnwrappedStore` walks
@@ -1018,7 +1053,9 @@ only handle available to it — the capability is not implementable safely from 
 
 Where the configured store does not implement `IBulkReadStore<T>` (as `TenantStoreWrapper`, which
 implements only `IStore<T>`/`IStoreWrapper<T>`, does not), the ordering SHALL be dropped and the read
-SHALL degrade to the unordered `Read(filter)`. Correct-but-unordered is the required trade; the
+SHALL degrade to the unordered `Read(filter)`. The async read SHALL degrade the same way to the unordered
+`ReadOneAsync(filter, ct)` when the order is null or the store is not an `IAsyncBulkReadStore<T>` (an
+`AsyncTenantStoreWrapper` is not), and otherwise read one row (`limit 1`, `offset 0`) in that order. Correct-but-unordered is the required trade; the
 alternative that preserved ordering is precisely the connector bypass.
 
 #### Scenario: An ordered read under a tenant does not return another tenant's row
@@ -1056,6 +1093,12 @@ alternative that preserved ordering is precisely the connector bypass.
 - **Given** a repository whose `Store` is `null`
 - **When** `ReadOne` is called in either form
 - **Then** the no-store `InvalidOperationException` is thrown without querying anything
+
+#### Scenario: The async ordered read honours the ordering and the tenant
+
+- **Given** an async ViewModel repository over an `AsyncTenantBulkStoreWrapper` scoped to tenant *t*, over rows of *t* and of another tenant
+- **When** `ReadOneAsync(null, orderBy)` is awaited
+- **Then** the first of *t*'s rows in that ordering is returned, never another tenant's
 
 #### Scenario: Unwrapping a decorated store is the escape hatch, and it strips tenant scoping
 

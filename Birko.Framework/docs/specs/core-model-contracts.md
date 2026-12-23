@@ -1,7 +1,7 @@
 ---
 area: core-model-contracts
-generated-at: f7a9bc0676fd32b774d0651d5038488101359086
-generated-on: 2026-12-08
+generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-on: 2026-12-23
 sources:
   - ../Birko.Contracts/Models/ICopyable.cs
   - ../Birko.Contracts/Models/IDefault.cs
@@ -14,7 +14,11 @@ sources:
   - ../Birko.Data.Core/Models/ICopyable.cs
   - ../Birko.Data.Core/Models/IDefault.cs
   - ../Birko.Data.Core/Models/ILoadable.cs
+  - ../Birko.Data.Core/Models/ITenant.cs
   - ../Birko.Data.Core/Models/ITimestamped.cs
+  - ../Birko.Data.Core/Models/StorageName.cs
+  - ../Birko.Data.Core/Models/UtcFieldAttribute.cs
+  - ../Birko.Data.Core/Models/UtcTimestampsAttribute.cs
   - ../Birko.Data.CosmosDB/Serialization/CosmosGuidIdSerializer.cs
   - ../Birko.Data.MongoDB/Models/MongoDBLogModel.cs
   - ../Birko.Data.MongoDB/Models/MongoDBModel.cs
@@ -26,16 +30,11 @@ sources:
   - ../Birko.Data.SQL/Models/AbstractModel.cs
   - ../Birko.Data.SQL/Models/DatabaseValueData.cs
 # source-commits: omitted — every source is inside this repo, so `generated-at` covers them (regen step 5c).
-shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-10-21 (TASK-696) over 376 feature-linked tasks: 117 resolved, 259 did not —
-# polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
-# task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
-# 2026-12-02 (TASK-1045): a scoped regen adding the MongoDB DateTime requirement; the evidence pass was NOT re-run, so
-# the two keys below are carried from before. TASK-1045 has no feature, so it adds no shaped-by entry.
-# 2026-12-08 (TASK-326): a scoped regen (LoadFrom's source parameters are nullable); the evidence pass was NOT
-# re-run, so the keys below are carried from before.
+shaped-by: [FEATURE-014, FEATURE-026]
+# Evidence pass 2026-12-23 over 706 feature-linked tasks: 565 resolved, 141 did not (no reachable commit whose subject
+# leads with the id, the state gate, or a collided id: TASK-554, 597 and 812 each named two tasks). A consumer's own id ("Symbio TASK-819") is not evidence. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 259
+shaped-by-unresolved: 141
 ---
 # Zero-dependency model contracts (loadable, copyable, default, timestamped)
 
@@ -138,6 +137,31 @@ maintain them in the contract itself.
 - **When** `PrevUpdatedAt` is inspected
 - **Then** it can hold `null` to mean "there was no prior update", a state `CreatedAt`/`UpdatedAt` cannot express
 
+### Requirement: Instant declarations are backend-neutral attributes
+
+The system SHALL provide, in `Birko.Data.Core` under the namespace `Birko.Data.Models` (the one `AbstractModel` lives
+in), two marker attributes with no members: `UtcFieldAttribute` (`[UtcField]`, `AttributeTargets.Property`,
+`Inherited = true`, `AllowMultiple = false`), declaring that a `DateTime` property holds an instant rather than a wall
+clock, and `UtcTimestampsAttribute` (`[UtcTimestamps]`, `AttributeTargets.Class`, `Inherited = true`,
+`AllowMultiple = false`), declaring that a model's `ITimestamped` audit times (`CreatedAt`, `UpdatedAt`,
+`PrevUpdatedAt`) are instants. A model SHALL be able to declare either without referencing any SQL package. The SQL
+loader SHALL recognise both by full type name (`Birko.Data.Models.UtcFieldAttribute` / `…UtcTimestampsAttribute`), so a
+copy compiled into another assembly of a split-aggregator layout counts, and SHALL map a marked property, or an audit
+time of a marked model, as an instant column read back as `DateTimeKind.Utc`. `AbstractLogModel` SHALL NOT carry
+`[UtcTimestamps]`, so an unmarked model's audit times stay wall clocks.
+
+#### Scenario: A model with no SQL attributes declares an instant
+
+- **Given** a model in a project that references only `Birko.Data.Core`, with `[UtcField] public DateTime RecordedAt { get; set; }`
+- **When** the SQL loader builds its table
+- **Then** `RecordedAt` is an instant column, exactly as before the attribute moved out of `Birko.Data.SQL.Attributes` (TASK-1047)
+
+#### Scenario: A marked model's audit times are instants, and so are a subclass's
+
+- **Given** `[UtcTimestamps] class UsageRecord : AbstractLogModel` and `class DerivedRecord : UsageRecord`
+- **When** the SQL loader reads `CreatedAt`, `UpdatedAt` and `PrevUpdatedAt` of either type
+- **Then** each is an instant column; a plain `AbstractLogModel` subclass without the mark keeps wall-clock columns
+
 ### Requirement: ILogEntity is a pure composition
 
 The system SHALL define `ILogEntity` as the composition of `IGuidEntity` and `ITimestamped` that declares no
@@ -171,6 +195,19 @@ many instances in a collection may carry it.
 - **Given** two model instances both implementing `IDefault`
 - **When** both have `IsDefault` set to `true`
 - **Then** neither the interface nor any base class rejects it — the contract carries no invariant, so single-default enforcement must come from a consumer of this interface
+
+### Requirement: Tenant-aware entity contract
+
+The system SHALL provide `ITenant` — `Guid TenantGuid { get; set; }` and `string? TenantName { get; set; }` — in
+`Birko.Data.Core`, under the namespace `Birko.Data.Tenant.Models` (TASK-166), so a backend-neutral model project can
+implement it without depending on `Birko.Data.Tenant` and the ASP.NET Core middleware that project carries. The contract
+SHALL carry no behaviour of its own.
+
+#### Scenario: A model project implements ITenant with only Data.Core
+
+- **Given** a model project (e.g. `Birko.Data.Tagging`) that imports `Birko.Data.Core` and not `Birko.Data.Tenant`
+- **When** its `Tag` declares `: ITenant` with `TenantGuid` and `TenantName`
+- **Then** it compiles, and code using `Birko.Data.Tenant.Models.ITenant` binds to the same type without a change of `using`
 
 ### Requirement: Copy of identity state
 
@@ -323,7 +360,8 @@ the timestamps unchanged.
 ### Requirement: Contract types share one namespace across two projects
 
 The system SHALL declare every contract interface and both abstract bases of this capability (and the SQL
-bases `AbstractDatabaseModel` / `AbstractDatabaseLogModel`) in the namespace `Birko.Data.Models`, and the compiled
+bases `AbstractDatabaseModel` / `AbstractDatabaseLogModel`) in the namespace `Birko.Data.Models` — except `ITenant`,
+which `Birko.Data.Core` compiles under `Birko.Data.Tenant.Models` (TASK-166) — and the compiled
 definitions of `ICopyable<T>`, `ILoadable<T>`, `IDefault`, `ITimestamped`, `IGuidEntity` and `ILogEntity` SHALL
 come from `Birko.Contracts`, which `Birko.Data.Core` imports.
 
@@ -337,7 +375,7 @@ come from `Birko.Contracts`, which `Birko.Data.Core` imports.
 
 - **Given** the files `Birko.Data.Core/Models/ICopyable.cs`, `IDefault.cs`, `ILoadable.cs` and `ITimestamped.cs` present on disk
 - **When** `Birko.Data.Core.projitems` is inspected
-- **Then** its `<Compile>` items under `Models\` list only `AbstractLogModel.cs` and `AbstractModel.cs`; the four interface files are unreferenced and contribute nothing to any compilation — were they included, they would collide with the `Birko.Contracts` declarations of the same names in the same namespace
+- **Then** its `<Compile>` items under `Models\` list only `AbstractLogModel.cs`, `AbstractModel.cs`, `ITenant.cs`, `StorageName.cs`, `UtcFieldAttribute.cs` and `UtcTimestampsAttribute.cs`; the four interface files are unreferenced and contribute nothing to any compilation — were they included, they would collide with the `Birko.Contracts` declarations of the same names in the same namespace
 
 #### Scenario: Only the uncompiled copy of ICopyable carries the nullability documentation
 
@@ -368,6 +406,36 @@ declarations in additional parts and replace property behaviour.
 - **Given** `ICopyable<AbstractModel>` declaring `AbstractModel CopyTo(AbstractModel clone)` with a non-nullable parameter, and `AbstractModel` implementing it as `CopyTo(AbstractModel? clone = null)`
 - **When** the code is compiled with `<Nullable>enable</Nullable>`
 - **Then** no nullability diagnostic is produced, because accepting a nullable argument where the interface promises non-null widens the accepted input and is permitted
+
+### Requirement: One storage name per type for the document stores
+
+The system SHALL provide `StorageName.Of(Type)` in `Birko.Data.Models` as the one producer of the name a type's
+documents are stored under on MongoDB, Cosmos DB and Elasticsearch (TASK-1024): the BCL
+`System.ComponentModel.DataAnnotations.Schema.TableAttribute`'s `Name` when the type itself carries one with a non-empty
+name (`Schema + "." + Name` when it names a schema), else the type's class `Name`. The attribute SHALL be read on the
+type only (`inherit: false`), as SQL reads it; Birko.Data.SQL's own `Table` attribute and fluent registrations SHALL NOT
+be read. A null type SHALL throw `ArgumentNullException`. The answer SHALL be cached per type with weak keys
+(`ConditionalWeakTable`), so a type from a collectible load context can still unload. A name the backend cannot store
+SHALL be passed through for the backend to refuse; an explicit name configured on a store wins over it. RavenDB SHALL
+NOT use it.
+
+#### Scenario: A [Table] name with a schema
+
+- **Given** `[Table("customers", Schema = "crm")] class Customer`
+- **When** `StorageName.Of(typeof(Customer))` is called
+- **Then** `"crm.customers"` is returned
+
+#### Scenario: No attribute, or an inherited one
+
+- **Given** `class Order` with no `[Table]`, and `class SpecialOrder : TaggedOrder` where only `TaggedOrder` carries `[Table("orders")]`
+- **When** `StorageName.Of` is called for each
+- **Then** `"Order"` and `"SpecialOrder"` are returned — the attribute is not inherited
+
+#### Scenario: A null type
+
+- **Given** `null`
+- **When** `StorageName.Of(null!)` is called
+- **Then** `ArgumentNullException` is thrown
 
 ### Requirement: The MongoDB wire contract for the canonical identity is registered once, centrally
 

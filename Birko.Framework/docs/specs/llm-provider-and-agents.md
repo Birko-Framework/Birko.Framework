@@ -1,7 +1,7 @@
 ---
 area: llm-provider-and-agents
-generated-at: a766336ee34757202a8c9a8ddcd50906e52d1f03
-generated-on: 2026-12-18
+generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-on: 2026-12-23
 sources:
   - ../Birko.AI.Agents/Agents/AgentRegistration.cs
   - ../Birko.AI.Agents/Agents/Coding/DebugAgent.cs
@@ -28,8 +28,8 @@ sources:
   - ../Birko.AI.Contracts/AgentOptions.cs
   - ../Birko.AI.Contracts/LlmProviderFactory.cs
   - ../Birko.AI.Contracts/Models/ContentBlock.cs
-  - ../Birko.AI.Contracts/Telemetry/LlmTelemetryConventions.cs
   - ../Birko.AI.Contracts/Models/ConversationCheckpoint.cs
+  - ../Birko.AI.Contracts/Models/ConversationWindow.cs
   - ../Birko.AI.Contracts/Models/LlmFailure.cs
   - ../Birko.AI.Contracts/Models/LlmResponse.cs
   - ../Birko.AI.Contracts/Models/LlmStreamingResponse.cs
@@ -37,6 +37,7 @@ sources:
   - ../Birko.AI.Contracts/Models/MessageText.cs
   - ../Birko.AI.Contracts/Models/TokenUsage.cs
   - ../Birko.AI.Contracts/Providers/ILlmProvider.cs
+  - ../Birko.AI.Contracts/Telemetry/LlmTelemetryConventions.cs
   - ../Birko.AI.Contracts/Tools/Tool.cs
   - ../Birko.AI.Orchestration/Dispatch/DirectTaskDispatcher.cs
   - ../Birko.AI.Orchestration/Dispatch/ITaskDispatcher.cs
@@ -87,27 +88,26 @@ sources:
   - ../Birko.AI/Telemetry/LlmInstrumentation.cs
   - ../Birko.AI/Tools/AppendToFileTool.cs
   - ../Birko.AI/Tools/AskUserTool.cs
+  - ../Birko.AI/Tools/BubblewrapSandbox.cs
+  - ../Birko.AI/Tools/DeleteFileTool.cs
   - ../Birko.AI/Tools/DisplayTextTool.cs
   - ../Birko.AI/Tools/EditFileTool.cs
+  - ../Birko.AI/Tools/ICommandSandbox.cs
   - ../Birko.AI/Tools/ListFilesTool.cs
+  - ../Birko.AI/Tools/MoveFileTool.cs
   - ../Birko.AI/Tools/ReadFileTool.cs
   - ../Birko.AI/Tools/RunCommandTool.cs
+  - ../Birko.AI/Tools/SandboxedFiles.cs
   - ../Birko.AI/Tools/SearchCodeTool.cs
+  - ../Birko.AI/Tools/ToolOutput.cs
   - ../Birko.AI/Tools/WorkspacePath.cs
   - ../Birko.AI/Tools/WriteFileTool.cs
 # source-commits: omitted — every source is inside this repo, so `generated-at` covers them (regen step 5c).
-shaped-by: [FEATURE-006, FEATURE-014]
-# Evidence pass ran 2026-10-21 (TASK-696) over 376 feature-linked tasks: 117 resolved, 259 did not —
-# polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
-# task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
-# 2026-12-02 (TASK-1047): a scoped regen; the evidence pass was NOT re-run, so the two keys below are carried
-# from before. TASK-1047 has no feature, so it adds no shaped-by entry.
-# 2026-12-04 (TASK-1063): a scoped regen (provider telemetry, the *CoreAsync seam); the evidence pass was NOT re-run,
-# so the two keys below are carried from before. TASK-1063 has no feature, so it adds no shaped-by entry.
-# 2026-12-05 (TASK-1067): a scoped regen (file-tool path resolution, WorkspacePath); the evidence pass was NOT re-run,
-# so the two keys below are carried from before. TASK-1067 has no feature, so it adds no shaped-by entry.
+shaped-by: [FEATURE-006, FEATURE-014, FEATURE-026]
+# Evidence pass 2026-12-23 over 706 feature-linked tasks: 565 resolved, 141 did not (no reachable commit whose subject
+# leads with the id, the state gate, or a collided id: TASK-554, 597 and 812 each named two tasks). A consumer's own id ("Symbio TASK-819") is not evidence. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 259
+shaped-by-unresolved: 141
 ---
 # LLM provider contract, agent run loop and tool execution
 
@@ -779,6 +779,33 @@ its text; a carried text SHALL never be cut between the halves of a surrogate pa
 - **When** it is trimmed to each limit from 2 to 23
 - **Then** the first user message and the last message are kept and every kept tool_result follows an assistant turn
 
+### Requirement: The conversation window keeps the leading turns and reports its cut
+
+The system SHALL send, from `ConversationWindow.Prepare`, the conversation itself (the same list) when the budget is 0 or
+less, when the conversation holds no user turn, or when it fits; every message before the first user turn SHALL be sent
+and counted in every copy. The note SHALL read `"[{n} earlier message(s) of this conversation were left out to stay
+within its size budget.]"`, followed, when user text is carried, by `"\n[Messages from the user among them, in order:]\n"`
+and the texts joined by `"\n---\n"`; a carried text that was cut SHALL end with `" …[cut]"`, and the older texts that did
+not fit SHALL be counted in a last line `"[{k} older message(s) from the user among them did not fit and were left out
+too.]"`. `LeftOut` SHALL give how many messages the last `Prepare` left out. A message is measured once per run and
+measured again, with every message after it, when the message or its `Content` object was replaced; a change made
+inside the same `Content` object is not seen. When `Verbose`, the agent SHALL emit an `"info"` message
+`"Conversation over its budget: {n} earlier message(s) not sent"` on a call that left messages out, and on a call whose
+copy is `OverBudget` it SHALL emit a `"warning"` naming the budget, `Verbose` or not.
+
+#### Scenario: A conversation that starts with an assistant turn
+
+- **Given** a budget and a resumed conversation `assistant, user, assistant, user, …` over it
+- **When** `Prepare` cuts it
+- **Then** the copy starts with the leading assistant turn and the first user turn, both counted against the budget,
+  then the note and a tail from an assistant turn
+
+#### Scenario: A hook replaces a turn's content
+
+- **Given** a window that has measured a conversation, and a hook that assigns new `Content` to one of its messages
+- **When** `Prepare` runs again
+- **Then** that message and every message after it are measured again
+
 ### Requirement: Agent options carry defaults, clone deeply and merge only what the other set
 
 The system SHALL default `AgentOptions` to `Interactive = true`, `MaxIterations = 10`,
@@ -1375,6 +1402,32 @@ batch in which every tool threw counted as success).
 - **Then** the outcome is expressed entirely as the returned string; failures are conveyed as
   strings beginning with `"Error"` rather than as thrown exceptions
 
+### Requirement: Every tool result is capped with a note saying how to get the rest
+
+The system SHALL cut every tool result, a custom tool's included, to `AgentOptions.MaxToolResultCharacters` in the
+agent before it is reported to hooks and to the model, through `ToolOutput.Cap(text, max, howToGetMore)` (TASK-1100): a
+text within `max`, or any text when `max` is 0 or less, SHALL be returned unchanged; a longer one SHALL keep only its
+start, followed by `"\n\n[Result cut: showing {kept} of {total} characters. {howToGetMore}]"` (numbers grouped, invariant
+culture; default hint `"Narrow the request to see the rest."`), keeping `max` less a reserve of `min(max / 2, 120 +
+hint length)` characters. `ToolOutput.Budget(max, noteReserve = 240)` SHALL give a tool the characters left for its body
+once its own note is reserved (unlimited when `max` is 0 or less, never below 1), so a built-in tool that cuts itself
+first is not cut again by the agent. `ToolOutput.CapHeadAndTail(text, max)` SHALL keep the first third and the last two
+thirds of `Budget(max)` with a note in between of how many characters were omitted from the middle and that the output
+can be redirected to a file (`run_command`'s `command_line`) and read in pages.
+
+#### Scenario: A custom tool's long result
+
+- **Given** `MaxToolResultCharacters = 1000` and a custom tool returning 5,000 characters
+- **When** the agent runs it
+- **Then** the result the model and `OnToolCallFinishedAsync` see starts with the tool's first characters and ends with
+  `"[Result cut: showing … of 5,000 characters. Narrow the request to see the rest.]"`
+
+#### Scenario: The cap is off
+
+- **Given** `MaxToolResultCharacters = 0`
+- **When** any tool returns a result of any length
+- **Then** the result is passed on unchanged
+
 ### Requirement: File tools confine paths to the workspace and allow-list
 
 The system SHALL check every file path against `PathHelper.IsPathSafe(fullPath,
@@ -1410,6 +1463,30 @@ spellings are the same entry (`PathHelper.IsSameEntry`; TASK-1106: on Linux a si
 - **When** any of the six file tools runs
 - **Then** the path is read as absolute and the access-denied error string is returned (TASK-1067: on Linux it was
   re-rooted into the workspace and failed as a missing file)
+
+### Requirement: A directory walk judges every link it meets
+
+The system SHALL enumerate the files `list_files` and `search_code` read through one walker, `SandboxedFiles.Enumerate`
+(TASK-1039, CR-H148), one directory at a time and inaccessible entries skipped: a file or directory that is a link
+(symlink or junction, or an entry whose link state cannot be read) SHALL be yielded or walked only when
+`PathHelper.IsPathSafe` accepts it against the workspace and the allowed external paths; any other entry, being inside a
+directory already judged, needs no check. A directory link pointing inside SHALL be walked under the path it was
+reached by, except when its target is a directory on the way to it or holds one (a cycle), which is skipped; a target
+reached both through a link and under its own name SHALL be listed under both. The caller's cancellation SHALL be
+observed before each directory. A directory whose link resolution fails SHALL be skipped, and a starting directory that
+cannot be resolved yields nothing. Hard links, and a link created between the check and the read, are out of scope.
+
+#### Scenario: A link to a file outside the workspace
+
+- **Given** a workspace holding `out.txt`, a symlink to a file outside it and outside every allowed path
+- **When** `list_files` lists the workspace or `search_code` searches it
+- **Then** `out.txt` is neither listed nor read, and the other files are
+
+#### Scenario: A link back to an ancestor
+
+- **Given** a workspace directory `a` holding a directory link `loop` that points at `a`
+- **When** a recursive `list_files` runs
+- **Then** `a`'s files are listed once through `a` and the walk does not enter `loop`
 
 ### Requirement: read_file returns raw content or an error string
 
@@ -1657,6 +1734,29 @@ entry has the destination's exact name. Each SHALL return `"OK"` on success.
 - **When** `delete_file` runs on it with `recursive = true`
 - **Then** an error naming the `.git` repository is returned and nothing is deleted
 
+### Requirement: move_file never writes through a link or moves one to lead outside
+
+The system SHALL refuse, in `move_file` and with nothing moved, a destination that is itself a link (`"Error:
+'{destination}' is a link and was not replaced; delete it first."`, since a move across file systems would write through
+it), a link whose target text, read from its new directory, would land outside the workspace and the allowed paths or
+resolve outside them (`"Error: Access denied. Moved there, the link '{source}' would lead outside the workspace; it was
+not moved."`, a dangling link included), and a source and destination that are the same path (`"Error: source_path and
+destination_path are the same; nothing was moved."`). A missing destination directory with `create_directories` false
+SHALL return `"Error: Directory does not exist: {dir}"`. A move that throws SHALL return `"Error: moving failed: {message}"`
+and a delete `"Error: deleting failed: {message}"`, except that a delete lets the caller's cancellation propagate.
+
+#### Scenario: A relative link moved up
+
+- **Given** a workspace link `a/l` whose target text is `../x`, which leads inside from `a`
+- **When** `move_file` moves it to `l` at the workspace root, from where `../x` leads outside
+- **Then** the access-denied error is returned and the link stays where it was
+
+#### Scenario: A link at the destination
+
+- **Given** an existing link at `destination_path`
+- **When** `move_file` runs with `overwrite = true`
+- **Then** the link error is returned and nothing it points at is written
+
 ### Requirement: run_command executes a process and returns its combined output
 
 The system SHALL require either `command` (with optional `arguments`) or `command_line`, not both, an existing
@@ -1710,6 +1810,55 @@ stdout is empty, or stdout alone otherwise, and SHALL let the caller's cancellat
 - **Given** a `workingDirectory` that does not exist
 - **When** `run_command` executes
 - **Then** the `ArgumentException` guard produces `"Error: running command failed: Invalid working directory"`
+
+### Requirement: run_command runs the request its command sandbox prepared
+
+The system SHALL pass every request `run_command` built — working directory and timeout set, `command` or the shell's
+`command_line` — through its `Sandbox` (`ICommandSandbox.Prepare`, TASK-1076) when one is set, and run what that returns
+in its place; a sandbox that returns null SHALL fail the call with `"Error: running command failed: The command sandbox
+returned no request."` and run nothing. `Agent.CommandSandbox` SHALL hold the agent's sandbox (null: commands run as
+built) and, whenever it is set and whenever `RebuildTools` runs, assign it to every `RunCommandTool` in the agent's tools,
+replacing the sandbox a tool was constructed with. A tool added later through `AddTool` keeps its own.
+
+#### Scenario: A sandbox set on the agent reaches its command tool
+
+- **Given** an agent with the default tools and `CommandSandbox` set to a sandbox that adds an environment variable
+- **When** the model calls `run_command`
+- **Then** the process runs with that variable, as the sandbox prepared it
+
+#### Scenario: A sandbox that returns nothing
+
+- **Given** a `RunCommandTool` whose `Sandbox.Prepare` returns null
+- **When** it executes
+- **Then** `"Error: running command failed: The command sandbox returned no request."` is returned and no process starts
+
+### Requirement: BubblewrapSandbox confines a command to its bound paths on Linux
+
+The system SHALL offer `BubblewrapSandbox(BubblewrapOptions)` (null options refused with `ArgumentNullException`), whose
+`Prepare` runs the request's program under `bwrap` (resolved through `PATH`) with the request's working directory,
+timeout and environment kept. Its options, in order, SHALL be `--die-with-parent --new-session`, a fresh
+`--tmpfs /tmp --dev /dev --proc /proc` (before every bind, so a workspace under `/tmp` is not hidden), `--ro-bind` of each
+`SystemPaths` entry that exists (default `/usr /bin /sbin /lib /lib64 /etc /opt`), `--ro-bind` of each `ReadOnlyPaths`
+and `--bind` of each `WritablePaths` entry at the same place, `--unshare-net` unless `AllowNetwork`, and `--chdir {dir}`
+for a non-empty working directory, then `--` and the program. A request with `RawArguments` SHALL keep them one raw
+string after the quoted wrapper options and program name (quoted by the runtime's command-line splitting rules); any
+other request SHALL carry its arguments as a list. That the working directory is among the bound paths is the caller's
+to ensure: it is not checked. `BubblewrapSandbox.IsAvailable()` SHALL be false off Linux and otherwise the result of
+running `bwrap --ro-bind / / true` once (10 s timeout; a failure to start is false), cached for the process.
+
+#### Scenario: A command with no network and one writable workspace
+
+- **Given** `new BubblewrapSandbox(new BubblewrapOptions { WritablePaths = ["/work"] })` and a request `make test` in
+  `/work`
+- **When** `Prepare` runs
+- **Then** the request's program is `bwrap` and its arguments end `--bind /work /work --unshare-net --chdir /work --
+  make test`
+
+#### Scenario: Off Linux
+
+- **Given** a Windows process
+- **When** `IsAvailable()` is called
+- **Then** it returns `false` without starting a process
 
 ### Requirement: display_text surfaces text through the message callback
 

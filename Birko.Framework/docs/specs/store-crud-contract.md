@@ -1,7 +1,7 @@
 ---
 area: store-crud-contract
-generated-at: ace506d2f2b48ceb6d76fa4959a24e32ff82e343
-generated-on: 2026-12-18
+generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Core/Exceptions/EntityNotFoundException.cs
   - ../Birko.Data.Core/Exceptions/StoreConcurrencyException.cs
@@ -10,6 +10,7 @@ sources:
   - ../Birko.Data.InMemory/Stores/AbstractInMemoryStore.cs
   - ../Birko.Data.InMemory/Stores/AsyncInMemoryStore.cs
   - ../Birko.Data.InMemory/Stores/InMemoryStore.cs
+  - ../Birko.Data.InMemory/Stores/InMemoryStoreFactory.cs
   - ../Birko.Data.SQL/SQL/Connectors/AbstractAsyncConnector.cs
   - ../Birko.Data.SQL/SQL/Connectors/AbstractAsyncConnector_Insert.cs
   - ../Birko.Data.SQL/SQL/Connectors/AbstractAsyncConnector_SelectCount.cs
@@ -21,6 +22,8 @@ sources:
   - ../Birko.Data.SQL/Stores/DuplicateCreate.cs
   - ../Birko.Data.Stores/AbstractAsyncStore.cs
   - ../Birko.Data.Stores/AbstractStore.cs
+  - ../Birko.Data.Stores/IAsyncConditionalUpdateStore.cs
+  - ../Birko.Data.Stores/IAsyncRefreshableStore.cs
   - ../Birko.Data.Stores/IAsyncStore.cs
   - ../Birko.Data.Stores/IRealtimeReadStore.cs
   - ../Birko.Data.Stores/IStore.cs
@@ -31,12 +34,11 @@ sources:
   - ../Birko.Data.Stores/StoreLocator.cs
   - ../Birko.Data.Stores/StoreSave.cs
 # source-commits: omitted — every source is inside this repo, so `generated-at` covers them (regen step 5c).
-shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-10-21 (TASK-696) over 376 feature-linked tasks: 117 resolved, 259 did not —
-# polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
-# task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
+shaped-by: [FEATURE-014, FEATURE-026, FEATURE-028]
+# Evidence pass 2026-12-23 over 706 feature-linked tasks: 565 resolved, 141 did not (no reachable commit whose subject
+# leads with the id, the state gate, or a collided id: TASK-554, 597 and 812 each named two tasks). A consumer's own id ("Symbio TASK-819") is not evidence. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 259
+shaped-by-unresolved: 141
 ---
 # Store CRUD contract and template-method hierarchy
 
@@ -306,6 +308,28 @@ pre-known Guid, because a search inside the refresh window missed it).
 - **When** a caller tests for the capability
 - **Then** the test fails and the caller uses the ordinary `ReadAsync(Guid)`, whose reads are already current on those
   backends
+
+### Requirement: A store whose filtered reads lag its writes may offer a refresh
+
+The system SHALL declare the optional capability interface `IAsyncRefreshableStore`
+(`Task RefreshAsync(CancellationToken ct = default)`), part of neither `IStore<T>` nor `IAsyncStore<T>`, whose
+implementation SHALL make every write made so far visible to the store's filtered reads and counts, and SHALL throw
+`InvalidOperationException` when the backend could not. It is implemented only where filtered reads see a write after an
+index refresh: `AsyncElasticSearchStore<T>` refreshes its own index (after the lazy-initialization gate), throwing
+`InvalidOperationException` naming the index, with the client's exception as inner, when the refresh response is not
+valid. A store that reads its own writes at once does not implement it (TASK-1013).
+
+#### Scenario: Finding a record by value straight after writing it
+
+- **Given** an Elasticsearch-backed store into which a record has just been created
+- **When** the caller calls `RefreshAsync()` and then a filtered `ReadAsync` on one of the record's values
+- **Then** the record is found, where without the refresh the search could miss it until the next automatic refresh
+
+#### Scenario: A store without the capability
+
+- **Given** an in-memory or SQL store
+- **When** a caller tests for `IAsyncRefreshableStore`
+- **Then** the test fails, and the store's filtered reads already see its writes
 
 ### Requirement: Save routes between create and update by identifier presence and never throws on null
 
@@ -862,6 +886,27 @@ storage. `SetSettings(ISettings)` SHALL apply the value only when the argument i
 - **When** it is passed through `SetSettings(ISettings)`
 - **Then** the pattern match succeeds and `_settings` is assigned, even though the store never reads it
 
+### Requirement: The in-memory backend has a store factory holding one store per type
+
+The system SHALL provide `InMemoryStoreFactory`, registered with `StoreFactory.Create` under the backend name
+`InMemory` by `AddInMemory()`, whose connection string SHALL be empty: a null, empty or whitespace string yields
+`Settings("InMemory", "InMemory")`, and any other string SHALL be refused with `ArgumentException` naming the backend.
+Its `GetAsyncStore<T>()` SHALL return the same `AsyncInMemoryStore<T>` for a type every time (created on first request,
+with the factory's settings applied), so every caller of a type shares that type's data, and nothing outlives the factory
+(TASK-990).
+
+#### Scenario: One shared in-memory store per type
+
+- **Given** a factory from `StoreFactory.Create("InMemory", null, p => p.AddInMemory())`
+- **When** `GetAsyncStore<Customer>()` is called twice and an entity is created through the first result
+- **Then** both calls return the same store, and the entity is readable through the second
+
+#### Scenario: A connection string is refused
+
+- **Given** the connection string `"Path=data"`
+- **When** `StoreFactory.Create("InMemory", "Path=data", p => p.AddInMemory())` runs
+- **Then** `ArgumentException` says the `InMemory` backend takes no connection string
+
 ### Requirement: StoreLocator caches one store instance per settings identity and store type
 
 The system SHALL maintain a process-wide cache keyed first by `settings?.GetId() ?? string.Empty` and then by
@@ -1104,6 +1149,45 @@ exception that already is a `StoreUniqueViolationException` SHALL pass through u
 - **Given** a store whose `IsDuplicateKeyException` is the base's `false`
 - **When** its `CreateCore` or `UpdateCore` throws anything
 - **Then** the exception propagates untranslated
+
+### Requirement: A store may offer a compare-and-set on one entity, decided at the moment of writing
+
+The system SHALL declare the optional capability `IAsyncConditionalUpdateStore<T>`
+(`Task<T?> UpdateIfAsync(Guid guid, Expression<Func<T, bool>> condition, Action<T> update, CancellationToken ct = default)`),
+whose implementation SHALL read the entity stored under `guid` and, when `condition` holds, apply `update` and write it only
+if the stored entity still matches `condition` when the write happens, returning the entity as written, or `null` when it is
+missing or does not (or no longer) match — so of concurrent claims exactly one wins. A null `condition` or `update` SHALL be
+`ArgumentNullException`, `Guid.Empty` SHALL answer `null`, and an `update` that changes the entity's id SHALL be
+`InvalidOperationException` with nothing written. It is implemented by the async SQL store, MongoDB, RavenDB, Cosmos DB,
+Elasticsearch and the async in-memory store, and not by the JSON and XML stores (TASK-1013). `DeferredDecision.Allow()` SHALL
+mark the calling async flow (`AsyncLocal`) as allowing a conditional update to be decided now and enforced at a later commit,
+until the returned scope is disposed, which restores the previous value once however often it is disposed (TASK-1096).
+
+The async SQL store SHALL translate `Guid == guid AND condition` to SQL before reading anything (a condition the translator
+cannot express is refused, never evaluated in memory), read the row, return `null` when it is missing or fails the
+condition (or when the store has no connector), apply `update`, and issue one `UPDATE … WHERE` with that clause, inside the
+caller's transaction when there is one, returning the entity only when exactly one row matched. The async in-memory store
+SHALL serialise its conditional updates on a per-store lock and write with a compare against the exact stored instance the
+condition was asked of, asking again when an ordinary update landed in between and answering `null` when the entity was
+deleted; the condition and update run on a copy, and a copy is returned.
+
+#### Scenario: Concurrent claims on the in-memory store
+
+- **Given** a stored entity whose `State` is `"open"` and several concurrent `UpdateIfAsync(id, c => c.State == "open", c => c.State = "taken")` calls
+- **When** they complete
+- **Then** exactly one returns the entity and every other returns `null`
+
+#### Scenario: An update that changes the id
+
+- **Given** a stored entity
+- **When** `UpdateIfAsync(id, _ => true, c => c.Guid = Guid.NewGuid())` is called on the SQL or in-memory store
+- **Then** `InvalidOperationException` is thrown and the stored entity is unchanged
+
+#### Scenario: The SQL claim loses to a row that changed
+
+- **Given** a SQL row that matched the condition when read, but whose state another writer changed before the `UPDATE`
+- **When** the `UPDATE … WHERE Guid = @g AND <condition>` runs
+- **Then** it matches no row and `UpdateIfAsync` returns `null`
 
 ### Requirement: Cosmos DB, RavenDB and Elasticsearch offer a compare-and-set on one item
 

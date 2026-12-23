@@ -1,7 +1,7 @@
 ---
 area: event-bus-and-messaging
-generated-at: 2a3fb35194a5230fbac11873d1e7cc54a93f014a
-generated-on: 2026-12-02
+generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-on: 2026-12-23
 sources:
   - ../Birko.EventBus.EventSourcing/DomainEventPublished.cs
   - ../Birko.EventBus.EventSourcing/EventReplayService.cs
@@ -93,14 +93,11 @@ sources:
   - ../Birko.MessageQueue/Serialization/JsonMessageSerializer.cs
   - ../Birko.MessageQueue/Transactions/ITransactionalProducer.cs
 # source-commits: omitted — every source is inside this repo, so `generated-at` covers them (regen step 5c).
-shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-10-21 (TASK-696) over 376 feature-linked tasks: 117 resolved, 259 did not —
-# polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
-# task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
-# 2026-12-02 (TASK-1043): a scoped regen of the outbox store requirements; the evidence pass was NOT re-run, so the
-# two keys below are carried from before. TASK-1043 has no feature, so it adds no shaped-by entry.
+shaped-by: [FEATURE-014, FEATURE-026]
+# Evidence pass 2026-12-23 over 706 feature-linked tasks: 565 resolved, 141 did not (no reachable commit whose subject
+# leads with the id, the state gate, or a collided id: TASK-554, 597 and 812 each named two tasks). A consumer's own id ("Symbio TASK-819") is not evidence. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 259
+shaped-by-unresolved: 141
 ---
 # Event publication, handlers, outbox and message-queue transport
 
@@ -2199,7 +2196,10 @@ failures by `Dispose`.
 The system SHALL default every transport, the distributed bus and the outbox to
 `JsonMessageSerializer` (System.Text.Json via `SystemJsonSerializer`, camelCase, non-indented) unless
 an `IMessageSerializer` is supplied, and SHALL allow wrapping any serializer with
-`EncryptingMessageSerializer`.
+`EncryptingMessageSerializer`. A `JsonMessageSerializer` SHALL report as its `ContentType` the wrapped
+`ISerializer`'s `StringContentType` — the content type of the string form it writes, which for a binary format is
+its base64 type (`application/x-msgpack+base64`, `application/x-protobuf+base64`) and otherwise the serializer's
+`ContentType` (TASK-167).
 
 #### Scenario: Default serializer
 
@@ -2207,6 +2207,12 @@ an `IMessageSerializer` is supplied, and SHALL allow wrapping any serializer wit
 - **When** an `InMemoryMessageQueue`, `RedisStreamQueue`, `MqttMessageQueue`, `DistributedEventBus`,
   `OutboxEventBus` or `OutboxProcessor` is constructed
 - **Then** a `JsonMessageSerializer` with camelCase naming is used
+
+#### Scenario: A binary serializer's message content type is its base64 form (TASK-167)
+
+- **Given** a `JsonMessageSerializer` constructed over a MessagePack `ISerializer`
+- **When** its `ContentType` is read (as the distributed bus does for `Headers.ContentType`)
+- **Then** it is `application/x-msgpack+base64`, never the raw binary `ContentType`
 
 #### Scenario: Encrypted payloads
 

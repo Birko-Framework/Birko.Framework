@@ -1,7 +1,7 @@
 ---
 area: background-jobs
-generated-at: 4b5bf7e6a33b66aa46da5e6adc40ff88e547da43
-generated-on: 2026-10-16
+generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-on: 2026-12-23
 sources:
   - ../Birko.BackgroundJobs.CosmosDB/CosmosDBJobQueue.cs
   - ../Birko.BackgroundJobs.CosmosDB/CosmosDBJobQueueSchema.cs
@@ -36,7 +36,9 @@ sources:
   - ../Birko.BackgroundJobs/Core/IJobQueueCounts.cs
   - ../Birko.BackgroundJobs/Core/JobContext.cs
   - ../Birko.BackgroundJobs/Core/JobDescriptor.cs
+  - ../Birko.BackgroundJobs/Core/JobEnqueue.cs
   - ../Birko.BackgroundJobs/Core/JobQueueOptions.cs
+  - ../Birko.BackgroundJobs/Core/JobReclaim.cs
   - ../Birko.BackgroundJobs/Core/JobResult.cs
   - ../Birko.BackgroundJobs/Core/JobStatus.cs
   - ../Birko.BackgroundJobs/Core/RetryPolicy.cs
@@ -52,12 +54,11 @@ sources:
   - ../Birko.Contracts/Retry/RetryPolicy.cs
 # source-commits: omitted — since the monorepo migration (TASK-457) every source above is inside this
 # repo, so `generated-at` covers them (regen step 5c). The old per-sibling shas no longer resolve here.
-shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-10-12 over 325 feature-linked tasks: 59 resolved, 266 did not —
-# polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
-# task id; 9 of those are refused by the state gate (todo/cancelled). Earlier entries kept append-only.
+shaped-by: [FEATURE-014, FEATURE-026]
+# Evidence pass 2026-12-23 over 706 feature-linked tasks: 565 resolved, 141 did not (no reachable commit whose subject
+# leads with the id, the state gate, or a collided id: TASK-554, 597 and 812 each named two tasks). A consumer's own id ("Symbio TASK-819") is not evidence. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 266
+shaped-by-unresolved: 141
 ---
 # Job queue, retry policy, processing and scheduling
 
@@ -367,7 +368,7 @@ conditioned on `_seq_no` / `_primary_term`, `AsyncElasticSearchStore.UpdateIfAsy
 #### Scenario: SQL claims via ClaimToken and verifies by re-read
 
 - **Given** two `SqlJobQueue<DB>` workers racing for the same eligible row
-- **When** each issues `UpdateAsync(filter: j => j.Guid == id && j.Status == originalStatus, updates: Set(Status, Processing).Set(ClaimToken, myToken).Set(AttemptCount, n+1).Set(LastAttemptAt, now))` and then re-reads the row
+- **When** each issues `UpdateAsync(filter: j => j.Guid == id && j.Status == originalStatus, updates: Set(Status, Processing).Set(ClaimToken, myToken).Set(AttemptCount, n+1).Set(LastAttemptAt, DateTime.UtcNow))` and then re-reads the row
 - **Then** only the worker whose `ClaimToken` matches the stored value returns the descriptor; the loser skips to the next candidate, retrying up to `MaxClaimAttempts = 32` times before returning `null`
 
 #### Scenario: The claim guard is status-only, so a rescheduled job is re-claimed ahead of its ScheduledAt
@@ -435,7 +436,11 @@ in-memory queue the processor's `JobTimeout`. Only one worker SHALL win a reclai
 require the document to be still stale in the claim's filter, Cosmos DB and RavenDB re-check staleness in their
 compare-and-set, Redis decides inside its dequeue script, and InMemory, JSON and XML hold their in-process lock. A
 budget-spent job is buried with `JobReclaim.AbandonedError`, under the same guard. On Redis a reclaimed job returns to
-the ready set as `Scheduled` and is claimed like any other.
+the ready set as `Scheduled` and is claimed like any other. A claim's `LastAttemptAt` SHALL be the clock reading taken
+when the claim is written, not the one taken before the candidate read, on SQL and MongoDB (TASK-900), Elasticsearch
+(TASK-884) and RavenDB (TASK-879), as on Cosmos DB; `staleBefore` keeps the dequeue's start, which only delays a
+reclaim. A candidate read slower than the claim timeout used to write a claim that was already stale, so the next
+dequeue handed the job out again.
 
 On SQL the system SHALL claim it through the same `ClaimToken` conditional update as any other candidate, except that a
 reclaim's filter requires the row to be still stale — `j.Guid == claimId && j.Status == Processing &&
@@ -457,6 +462,12 @@ conditional `PropertyUpdate` under the same still-stale filter, not a write of t
 - **Given** a job with `MaxRetries = 1`, claimed and abandoned
 - **When** `DequeueAsync()` is called after the claim timeout
 - **Then** it returns `null`, and the job is `Dead` with `CompletedAt` stamped and a `LastError` starting `"Abandoned: held in Processing"`
+
+#### Scenario: A slow candidate read does not write a stale claim
+
+- **Given** a SQL, MongoDB, Elasticsearch or RavenDB queue with a 300 ms claim timeout whose candidate read takes longer than that
+- **When** a worker claims a job and another worker calls `DequeueAsync()` at once
+- **Then** the second worker does not get the job, because the claim's `LastAttemptAt` is the moment it was written; before TASK-879 / TASK-884 / TASK-900 it carried the dequeue's start, already past the timeout, and the job was claimed twice (reproduced with a slow store double, and live)
 
 #### Scenario: A job held in Processing past the claim timeout is re-offered
 
@@ -486,7 +497,7 @@ conditional `PropertyUpdate` under the same still-stale filter, not a write of t
 
 - **Given** two `SqlJobQueue<DB>` workers that both read the same stale `Processing` candidate before either writes
 - **When** worker A's conditional update and re-read complete, and then worker B issues its own update filtered on the still-stale condition
-- **Then** B's filter no longer matches — A's write set `LastAttemptAt` to its `now`, which is not earlier than `staleBefore` — so B's `ClaimToken` does not verify on its re-read, B moves on to the next candidate, and only A returns the job (TASK-575; the filter used to be `j.Status == Processing` alone, which a reclaim does not change, so both workers returned the job)
+- **Then** B's filter no longer matches — A's write set `LastAttemptAt` to the clock reading at that write, which is not earlier than `staleBefore` — so B's `ClaimToken` does not verify on its re-read, B moves on to the next candidate, and only A returns the job (TASK-575; the filter used to be `j.Status == Processing` alone, which a reclaim does not change, so both workers returned the job)
 
 #### Scenario: A job completed by its slow worker is not buried Dead
 
@@ -1138,7 +1149,8 @@ The system SHALL provide `SqlJobLockProvider<DB>` which acquires a named advisor
 dedicated connection, choosing the statement from the name of the connector type or a type it derives from
 (SH-L022) — `pg_advisory_lock` under `lock_timeout` for PostgreSQL (`pg_try_advisory_lock` for a zero timeout),
 `sp_getapplock` (session-owned, exclusive) for MSSql, `GET_LOCK` for MySQL — and SHALL return `false` without opening a
-connection for any other connector.
+connection for any other connector. Each acquire and release statement SHALL be announced to the connector's `OnExecute`
+(`AbstractConnector.AnnounceCommand`) just before it executes (TASK-894; none was).
 
 #### Scenario: SQLite cannot take a cross-connection lock
 
@@ -1175,6 +1187,12 @@ connection for any other connector.
 - **Given** a MySQL provider
 - **When** `SELECT GET_LOCK(@res, @to)` returns `0` (timeout) or `NULL` (error)
 - **Then** `IsLocked` stays `false` and the dedicated connection is closed and disposed
+
+#### Scenario: Lock statements reach OnExecute
+
+- **Given** a PostgreSQL, SQL Server or MySQL provider whose connector has an `OnExecute` subscriber
+- **When** a lock is acquired and then released
+- **Then** the subscriber receives the acquire statement (`pg_advisory_lock` / `pg_try_advisory_lock`, `sp_getapplock` or `GET_LOCK`) and the release statement, with parameter values written in place; a subscriber that throws does not fail the lock call
 
 #### Scenario: A failure never leaks the connection
 
@@ -1342,4 +1360,3 @@ The system SHALL (TASK-158):
 - **Given** a provider holding `GET_LOCK` that is disposed
 - **When** a provider on another connection pool asks for the same lock
 - **Then** it gets it (an idle pooled session used to keep the lock)
-

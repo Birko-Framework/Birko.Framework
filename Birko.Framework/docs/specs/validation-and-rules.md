@@ -1,7 +1,7 @@
 ---
 area: validation-and-rules
-generated-at: 4b5bf7e6a33b66aa46da5e6adc40ff88e547da43
-generated-on: 2026-10-16
+generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-on: 2026-12-23
 sources:
   - ../Birko.Rules/Context/DictionaryRuleContext.cs
   - ../Birko.Rules/Context/IRuleContext.cs
@@ -19,6 +19,8 @@ sources:
   - ../Birko.Rules/Evaluation/IRuleEvaluator.cs
   - ../Birko.Rules/Evaluation/RuleEvaluator.cs
   - ../Birko.Rules/Expressions/RuleExpressionConverter.cs
+  - ../Birko.Rules/Expressions/RuleLikePattern.cs
+  - ../Birko.Rules/Expressions/RuleValueConverter.cs
   - ../Birko.Validation/Core/IValidationRule.cs
   - ../Birko.Validation/Core/IValidator.cs
   - ../Birko.Validation/Core/ValidationContext.cs
@@ -40,11 +42,10 @@ sources:
 # source-commits: omitted — since the monorepo migration (TASK-457) every source above is inside this
 # repo, so `generated-at` covers them (regen step 5c). The old per-sibling shas no longer resolve here.
 shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-10-12 over 325 feature-linked tasks: 59 resolved, 266 did not —
-# polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
-# task id; 9 of those are refused by the state gate (todo/cancelled). Earlier entries kept append-only.
+# Evidence pass 2026-12-23 over 706 feature-linked tasks: 565 resolved, 141 did not (no reachable commit whose subject
+# leads with the id, the state gate, or a collided id: TASK-554, 597 and 812 each named two tasks). A consumer's own id ("Symbio TASK-819") is not evidence. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 266
+shaped-by-unresolved: 141
 ---
 # Fluent validation, rule engine and validating store wrappers
 
@@ -216,7 +217,9 @@ SH-M297).
 
 The system SHALL evaluate a leaf `Rule` by resolving `Field` from the context and applying
 `Operator` through `ComparisonHelper.Compare`, SHALL return `NoMatch` immediately for a disabled rule
-or for an unrecognised `IRule` implementation, SHALL return `NoMatch` — for every operator, negated or
+or for an unrecognised `IRule` implementation, SHALL refuse an enabled `Like` leaf whose pattern has an interior `%`
+with `NotSupportedException` (through `RuleLikePattern.Parse`, naming the field) before the context is consulted
+(TASK-882), SHALL return `NoMatch` — for every operator, negated or
 not — when the context has fixed fields (`IRuleContext.HasFixedFields`, default `false`) and cannot
 reach the field, SHALL otherwise evaluate `IsNull` / `IsNotNull` **without requiring the field to
 exist**, SHALL return `NoMatch` for every other operator when the field is absent, and SHALL carry the
@@ -265,9 +268,21 @@ resolved field value on the result as `ActualValue`.
 
 #### Scenario: Negation is skipped for what the translator degrades
 
-- **Given** a negated `Contains null`, a negated `In null`, or a negated `Like "a%b"` (interior `%`) on a string field
+- **Given** a negated `Contains null` or a negated `In null` on a string field
 - **When** the rule is evaluated
-- **Then** `IsMatch` is `false`: `CanEvaluate` reports a null needle, a null set and an interior-`%` pattern as unanswerable, so the negation is not applied — the store filter matches nothing for the same rules (TASK-156)
+- **Then** `IsMatch` is `false`: `CanEvaluate` reports a null needle and a null set as unanswerable, so the negation is not applied — the store filter matches nothing for the same rules (TASK-156)
+
+#### Scenario: Negation is skipped for a value with no form for the member's type
+
+- **Given** a negated `Amount Equal "abc"` on a `decimal` field, or a negated `State Equal "NoSuchMember"` on an enum field
+- **When** the rule is evaluated
+- **Then** `IsMatch` is `false`: the value has no form for the member's type (`RuleValueConverter.TryConvert` fails), so `CanEvaluate` reports no answer and the negation is not applied — as the compiled rule degrades the same leaf (TASK-882). `Amount NotEqual "abc"` used to match every row
+
+#### Scenario: An interior LIKE wildcard is refused before the context is read
+
+- **Given** `new Rule("Name", ComparisonOperator.Like, "a%b")`, negated or not, and any context — including one with no `Name` field
+- **When** `Evaluate` is called
+- **Then** a `NotSupportedException` naming `'Name'` and the interior `%` is thrown; the pattern itself is not in the message (TASK-882). It used to evaluate to `NoMatch`
 
 ### Requirement: Group rule evaluation
 
@@ -342,12 +357,19 @@ The system SHALL expose `EvaluateAll` (a result per input rule, matches and non-
 
 ### Requirement: Comparison semantics — numeric promotion with fractional tolerance
 
-The system SHALL compare two **exact** numbers (any integer type or `decimal`) exactly, as `decimal`
+The system SHALL first align the rule's value(s) to the actual value's runtime type for the comparison
+operators, `Between` (both bounds) and `In` / `NotIn` (each candidate), through `RuleValueConverter.TryConvert`,
+whenever the actual value is non-null, not a `string`, not already of the value's type, and is either an enum, a
+`Guid`, a `DateTime` or a `DateTimeOffset`, or is compared with a `string` value; a value with no such form makes the
+comparison answer `false` and reports no answer to `CanEvaluate`, so it is not negated (TASK-882). It SHALL compare
+two `string`s for equality **ordinally** (case-sensitive), as the compiled rule and the SQL providers do (TASK-895).
+It SHALL compare two **exact** numbers (any integer type or `decimal`) exactly, as `decimal`
 (SH-M360, TASK-156). Otherwise it SHALL compare values numerically, as `double`, whenever both operands
-are numbers (`double`, `float`, `decimal` or any integer type), or one is a number and the other a
-`string` that parses with `NumberStyles.Float` in the invariant culture to a finite value — a string is
-read as a number **only against a numeric side**, never against another string (SH-M361, TASK-156). In
-the `double` comparison it SHALL treat a zero difference as equal, SHALL require exact equality when
+are numbers (`double`, `float`, `decimal` or any integer type), or the actual value is a `string` and the other
+a number, the string parsing with `NumberStyles.Float` in the invariant culture to a finite value — a string is
+read as a number **only against a numeric side**, never against another string (SH-M361, TASK-156); a `string`
+value against a numeric actual is converted by the alignment above (`Convert.ChangeType`, invariant), not parsed.
+In the `double` comparison it SHALL treat a zero difference as equal, SHALL require exact equality when
 both promoted values are integral, and SHALL otherwise accept a relative tolerance of
 `1e-6 * max(|a|,|b|)`.
 
@@ -387,19 +409,41 @@ both promoted values are integral, and SHALL otherwise accept a relative toleran
 - **When** `Equal` is evaluated
 - **Then** neither side is a number, so no parse is attempted, and the result is `false` — as the store compares them
 
-#### Scenario: Non-numeric fallback compares ToString case-insensitively
+#### Scenario: Text against a non-string value is converted to that value's type
 
 - **Given** an actual value of `bool true` and an expected value of the string `"true"`
 - **When** `Equal` is evaluated
-- **Then** numeric promotion fails, `a.Equals(b)` is `false`, and the `ToString()` ordinal-ignore-case comparison (`"True"` vs `"true"`) makes the result `true`
+- **Then** the text is converted to `bool true` by `RuleValueConverter` and the result is `true`
+- **When** the actual value is `int 5` and the expected value is the string `"abc"` (or `"5.0"`, which `Convert.ChangeType` does not read as an `int`)
+- **Then** there is no such value: `Equal` and `NotEqual` are both `false`, and neither is negated
+
+#### Scenario: An enum compares with its number and its name
+
+- **Given** an actual value of an enum member `State.Active` whose underlying value is `1`
+- **When** `Equal 1` is evaluated, and separately `Equal "active"`
+- **Then** both match: `1` becomes `State.Active` through `Enum.ToObject` and `"active"` through `Enum.Parse` ignoring case. `State Equal 1` used to match nothing (TASK-882)
+
+#### Scenario: Two strings compare exactly
+
+- **Given** an actual value of the string `"Open"` and an expected value of `"open"`
+- **When** `Equal` is evaluated
+- **Then** the result is `false` — two strings compare ordinally (TASK-895); it was `true`, the divergence SH-M295 recorded
+
+#### Scenario: Non-numeric fallback compares ToString case-insensitively
+
+- **Given** an actual value of the string `"true"` and an expected value of `bool true` (a string actual is never aligned)
+- **When** `Equal` is evaluated
+- **Then** numeric promotion fails, `a.Equals(b)` is `false`, and the `ToString()` ordinal-ignore-case comparison (`"true"` vs `"True"`) makes the result `true`
 
 ### Requirement: Comparison semantics — ordering, null and Between
 
 The system SHALL order values exactly (as `decimal`) when both are exact numbers, then by numeric
 promotion (under the same string-against-a-number rule as equality), then `DateTime`, then `IComparable`
 (swallowing a thrown comparison exception and falling through), then an ordinal-ignore-case
-`ToString()` comparison; SHALL rank a `null` actual value **below** any non-`null` expected value and
-a `null` expected value **below** any non-`null` actual value; and SHALL treat `Between` as the
+`ToString()` comparison, after aligning the value(s) to the actual value's type as equality does; SHALL give
+**no order** when either side is `null`, so every ordering operator and either `Between` bound is `false` on a
+`null` actual or a `null` value, as C#'s lifted comparison answers, and a negated ordering over `null` is `true`
+(TASK-881); and SHALL treat `Between` as the
 inclusive conjunction `actual >= Value && actual <= UpperValue`.
 
 #### Scenario: Inclusive Between bounds
@@ -410,23 +454,35 @@ inclusive conjunction `actual >= Value && actual <= UpperValue`.
 - **When** the actual value is `9` or `31`
 - **Then** the rule does not match
 
-#### Scenario: A null field satisfies LessThan but not GreaterThan
+#### Scenario: A null field satisfies no ordering
 
 - **Given** a context where `Temp` resolves to `null`
-- **When** `LessThan 5` is evaluated
-- **Then** `CompareValues(null, 5)` returns `-1` and the rule matches
-- **When** `GreaterThan 5` is evaluated
-- **Then** the same `-1` makes the rule not match
+- **When** `LessThan 5` or `GreaterThan 5` is evaluated
+- **Then** `CompareValues(null, 5)` is `null` and neither rule matches — `LessThan 5` used to match the null field, ranking `null` below every value (TASK-881)
+- **When** `LessThan 5` is evaluated with `IsNegated = true`
+- **Then** the rule matches, as `!(null < 5)` is `true` in C#
+
+#### Scenario: An ordering against a null value matches nothing
+
+- **Given** a context where `Temp` resolves to `20`
+- **When** `GreaterThan null` is evaluated
+- **Then** the rule does not match; it used to match every non-null value
 
 #### Scenario: Between with a missing upper bound never matches
 
 - **Given** `new Rule("Temp", ComparisonOperator.Between, 10)` with `UpperValue` left `null`
 - **When** the actual value is `20`
-- **Then** `CompareValues(20, null)` returns `1`, the `<= 0` half fails and the rule does not match
+- **Then** `CompareValues(20, null)` is `null`, the `<= 0` half is `false` and the rule does not match
+
+#### Scenario: A date against text is read invariantly
+
+- **Given** an actual value of `DateTime 2026-03-01` and an expected value of the string `"2026-02-01"`
+- **When** `GreaterThan` is evaluated
+- **Then** the text is parsed with the invariant culture by `RuleValueConverter`, the two `DateTime`s are compared and the rule matches; text that is no date gives no answer (`false`, not negated). It used to compare the host culture's rendering of the date as text (TASK-882)
 
 #### Scenario: IComparable type mismatch degrades to string comparison instead of throwing
 
-- **Given** an actual value of `DateTime` and an expected value of an unrelated non-numeric type
+- **Given** an actual value of `TimeSpan` (not aligned: not an enum, Guid or date) and an expected value of an unrelated non-numeric, non-string type
 - **When** an ordering operator is evaluated
 - **Then** the `CompareTo` `ArgumentException` is caught and the comparison falls through to the ordinal-ignore-case `ToString()` comparison
 
@@ -448,9 +504,10 @@ For a string actual the system SHALL call the corresponding `string` method on `
 `StringComparison.OrdinalIgnoreCase` (returning `false` whenever either side is `null`; `NotContains`
 returns `true` for a `null` actual and `false` for a `null` needle, which is no predicate — SH-M296,
 TASK-171), and SHALL implement `Like` as SQL-style `%` wildcard matching honoured **only at the ends**,
-as the translator reads it (TASK-156): `%text%` → contains, `%text` → ends-with, `text%` → starts-with,
-no wildcard → case-insensitive equality, a lone `%` → any non-null value; a `null` or empty pattern, or
-one with an interior `%`, matches nothing (SH-M362), and `_` is a literal character.
+through `RuleLikePattern`, the parser the translator reads it with (TASK-156, TASK-882): `%text%` → contains,
+`%text` → ends-with, `text%` → starts-with, no wildcard → case-insensitive equality, a lone `%` → any non-null
+value; a `null` or empty pattern matches nothing, a pattern with an interior `%` is refused with
+`NotSupportedException` by `RuleEvaluator` (see the leaf rule requirement), and `_` is a literal character.
 
 This engine previously stringified any actual value, so `Code Contains "234"` matched an `int 12345`. That
 answer could not be reconciled with the expression path, which runs against a database where no portable
@@ -487,11 +544,11 @@ existing test depended on the stringified behaviour.
 - **When** the rule is evaluated against any non-null string value
 - **Then** it matches: the trimmed core is empty and every string contains it. It used to slice `pattern[1..^1]` on a one-character string and throw `ArgumentOutOfRangeException` (SH-M359)
 
-#### Scenario: Interior wildcard matches nothing
+#### Scenario: Interior wildcard is refused
 
 - **Given** `new Rule("Name", ComparisonOperator.Like, "Ware%house")` and an actual value of `"Warehouse"` or of the literal `"Ware%house"`
 - **When** the rule is evaluated, negated or not
-- **Then** it does not match — neither engine guesses at an interior `%` (SH-M362)
+- **Then** a `NotSupportedException` naming `'Name'` is thrown — no engine guesses at an interior `%` (SH-M362), and no runner answers it alone; it used to evaluate to a non-match (TASK-882)
 
 #### Scenario: Null operand short-circuits
 
@@ -505,12 +562,43 @@ existing test depended on the stringified behaviour.
 - **When** the rule is evaluated
 - **Then** the result is `false`, as `Contains null` is and as the store filter answers — not the inversion of "contains nothing"
 
+### Requirement: One Like pattern parser for every runner
+
+The system SHALL parse a `Like` rule's value in one place, the public `RuleLikePattern.Parse(value, field)`, which
+`RuleEvaluator`, `RuleExpressionConverter` and the SQL rule converter all call (TASK-882). It SHALL read the value's
+`ToString()`; return `null` (no pattern: the rule matches nothing, negated or not) for a `null` or empty value; throw
+`NotSupportedException` when the text left after trimming `%` from both ends still holds a `%`, with a message naming
+the field and never the pattern; and otherwise return a pattern whose `AnyPrefix` / `AnySuffix` say whether it starts /
+ends with `%` and whose `Core` is the trimmed literal text (`_` included). `IsMatch(value)` SHALL be `false` for a `null`
+value and otherwise compare with `StringComparison.OrdinalIgnoreCase`: contains `Core` (both wildcards), ends with it
+(leading only), starts with it (trailing only), or equals it (none).
+
+#### Scenario: Anchors and literal core
+
+- **Given** `RuleLikePattern.Parse("%ab_c", "Name")`
+- **When** the pattern is inspected
+- **Then** `AnyPrefix` is `true`, `AnySuffix` is `false`, `Core` is `"ab_c"`, and `IsMatch("XAB_C")` is `true`
+
+#### Scenario: A repeated end wildcard is still an anchor
+
+- **Given** `RuleLikePattern.Parse("a%%", "Name")`
+- **When** the pattern is inspected
+- **Then** it is a prefix search for `"a"` (`AnySuffix`, `Core == "a"`) — the SQL rule used to read it as a prefix search for the literal `a%`
+
+#### Scenario: No pattern and a refused pattern
+
+- **Given** a `null` or `""` value, and separately the value `"a%b"`
+- **When** `Parse` is called with field `"Name"`
+- **Then** the first returns `null`; the second throws `NotSupportedException` whose message names `'Name'` and an interior `'%'`, and does not contain `"a%b"`
+
 ### Requirement: Comparison semantics — collection membership
 
 The system SHALL treat `In` as membership in `Value` when `Value` is a non-`string` `IEnumerable`
-(comparing each element with the same equality semantics as `Equal`), SHALL treat a `string` `Value`
-as a single candidate rather than a character sequence, SHALL return `false` when either the actual
-value or `Value` is `null`, and SHALL define `NotIn` as the exact negation of that result except when
+(comparing each element with the same equality semantics as `Equal`, after aligning each candidate to the actual
+value's type; a candidate with no such form makes `In` and `NotIn` both `false`, never negated — TASK-882), SHALL
+treat a `string` `Value` as a single candidate rather than a character sequence, SHALL return `false` when `Value` is
+`null`, SHALL find a `null` actual value in a list that holds `null` and in no other (`x == null || x == 5`,
+TASK-881), and SHALL define `NotIn` as the exact negation of that result except when
 `Value` is `null`, where `NotIn` is `false` too — a null set is no predicate (TASK-156).
 
 #### Scenario: Membership in a typed array
@@ -533,6 +621,12 @@ value or `Value` is `null`, and SHALL define `NotIn` as the exact negation of th
 - **When** the actual value is `null` and `Value` is a populated array
 - **Then** `In` does not match and `NotIn` matches
 
+#### Scenario: A null value is in a list holding null
+
+- **Given** a context where `Score` resolves to `null`
+- **When** `In [null, 5]` is evaluated
+- **Then** it matches, and `NotIn [null, 5]` does not — `In` used to return `false` for any `null` value, and `NotIn` to match it (TASK-881)
+
 #### Scenario: A null set matches nothing in both polarities
 
 - **Given** `new Rule("Status", ComparisonOperator.NotIn, null)` and an actual value of `2`
@@ -544,8 +638,8 @@ value or `Value` is `null`, and SHALL define `NotIn` as the exact negation of th
 The system SHALL convert a rule tree into `Expression<Func<T,bool>>` via
 `RuleExpressionConverter.ToExpression<T>` — the one rule-to-LINQ translator, which
 `RuleSpecification.ToExpression()` calls (TASK-144) — and SHALL select the same rows as `RuleSpecification`
-and `RuleEvaluator`, with one recorded divergence: string `Equal` / `NotEqual` (and a `Like` with no
-wildcard) is case-sensitive here and case-insensitive in the evaluator. It SHALL never return `null`. It
+and `RuleEvaluator`, with no recorded divergence on case: string `Equal` / `NotEqual` / `In` / `NotIn` are ordinal
+(case-sensitive) and a `Like` with no wildcard ignores case, in both engines (TASK-895, TASK-882). It SHALL never return `null`. It
 SHALL answer **match-nothing** (`x => false`) for a disabled rule, an empty or all-disabled group, a
 disabled `RuleSet`, an empty rule list, a field that resolves to no property, and a leaf whose value or
 member type it cannot express. That answer is never inverted by an enclosing negation: `A AND <match-nothing>`
@@ -637,16 +731,20 @@ or the constant `false` for a non-nullable value type (and `IsNotNull` as the ma
 the constant `true`); the comparison operators (`Equal`, `NotEqual` and the ordering operators) as the
 corresponding `Expression` binary node — on a `string` property plain `==` / `!=`, the
 store-translatable form, so string equality is **case-sensitive** at the store (SH-M295, TASK-144) — with
-the member converted to `double` when the value is fractional and the member integral (SH-M294); a
+the member converted to `double` when the value is fractional and the member integral (SH-M294), and a
+non-nullable value-type member lifted to its `Nullable<>` form when the value is `null` (C#'s lifted comparison:
+`!=` is `true`, `==` and every ordering `false`, TASK-882); an enum (or nullable enum) ordering as the comparison of
+both sides converted to the enum's underlying type (TASK-882); a
 comparison for which the type defines no operator (`string > string`, `bool >= bool`) as an unevaluable
 leaf (SH-M291); `Between` as `member >= lower && member <= upper`, each bound built by that same comparison
 (so a fractional bound against an integral member is compared in `double`, TASK-645), unevaluable when a bound
 cannot be converted or the type has no ordering; `Contains` / `StartsWith` / `EndsWith` as a null-guarded
 `string` method call with `OrdinalIgnoreCase`, unevaluable on a non-`string` member or for a `null`
 needle (SH-M296); `NotContains` / `NotIn` as the `Not` of their positive form unless that form is
-unevaluable; `Like` by rewriting a `%` at the start and/or end onto those string methods (no wildcard →
-case-sensitive `==`), unevaluable on a non-`string` member, for a `null` or empty pattern, or for an
-interior `%`; and `In` as an `OrElse` chain of the same equality comparison over the candidates (a
+unevaluable; `Like` by parsing the pattern with `RuleLikePattern` first — so a pattern with an interior `%`
+throws `NotSupportedException` naming the field, whatever the member type (TASK-882) — and rewriting a `%` at the
+start and/or end onto those string methods (no wildcard → `string.Equals(member, core,
+StringComparison.OrdinalIgnoreCase)`), unevaluable on a non-`string` member or for a `null` or empty pattern; and `In` as an `OrElse` chain of the same equality comparison over the candidates (a
 non-collection value is one candidate; a fractional candidate against an integral member compared in `double`), unevaluable for a `null` set or any candidate that cannot be converted. An unevaluable
 leaf is the constant `false` and is **never negated**. An operator with no arm SHALL throw
 `NotSupportedException` naming the operator and the field, rather than becoming a constant (SH-H041).
@@ -657,7 +755,7 @@ Leaf `IsNegated` (combined with an enclosing negated group) SHALL wrap a non-deg
 
 - **Given** `new Rule("Name", ComparisonOperator.Equal, "abc")` on a `string Name`
 - **When** the compiled predicate is applied to an entity with `Name == "ABC"`
-- **Then** it returns `false` — the body is plain `x.Name == "abc"`, which every store translates; `RuleEvaluator` answers `Match` for the same rule, the one recorded divergence between the engines
+- **Then** it returns `false` — the body is plain `x.Name == "abc"`, which every store translates; `RuleEvaluator` answers `NoMatch` for the same rule, since TASK-895 compares two strings ordinally too — this used to be the one recorded divergence between the engines
 
 #### Scenario: IsNull on a non-nullable value type is constant-folded
 
@@ -670,6 +768,18 @@ Leaf `IsNegated` (combined with an enclosing negated group) SHALL wrap a non-deg
 - **Given** `new Rule("Age", ComparisonOperator.Contains, "1")` where `Age` is `int`, negated or not, or the same field under `NotContains "1"`
 - **When** `ToExpression<T>` is called
 - **Then** no exception is thrown and the predicate selects no rows, as `ComparisonHelper` answers for a non-string actual
+
+#### Scenario: A null value against a non-nullable member is C#'s lifted comparison
+
+- **Given** `new Rule("Amount", ComparisonOperator.NotEqual, null)` where `Amount` is `int`, and separately `Equal null` and `GreaterThan null`
+- **When** the predicates are applied to any entity
+- **Then** `NotEqual null` selects every row and the other two select none — the body is `(int?)x.Amount != null`, as the C# compiler emits; with `IsNegated` each answer inverts. All three used to select no rows in both polarities (TASK-882)
+
+#### Scenario: An enum orders by its underlying value
+
+- **Given** `new Rule("State", ComparisonOperator.GreaterThan, "Pending")` on an enum property whose `Pending` is `0`
+- **When** the predicate is built and applied
+- **Then** the body compares `(int)x.State > (int)State.Pending` and selects the members above `Pending`; it used to degrade to match-nothing (TASK-882)
 
 #### Scenario: A fractional value against an integral member is not rounded
 
@@ -717,21 +827,33 @@ Leaf `IsNegated` (combined with an enclosing negated group) SHALL wrap a non-deg
 - **When** the predicate is built and applied
 - **Then** the trimmed core is empty and it reduces to `Name != null && Name.Contains("", OrdinalIgnoreCase)`, i.e. every non-null value matches — as the in-memory path now answers for the same rule
 
-#### Scenario: Interior LIKE wildcard matches nothing
+#### Scenario: A LIKE pattern without a wildcard ignores case
 
-- **Given** `new Rule("Name", ComparisonOperator.Like, "a%b")`, negated or not
-- **When** the predicate is applied
-- **Then** it selects no rows; the pattern is not matched as a literal
+- **Given** `new Rule("Name", ComparisonOperator.Like, "ABC")`
+- **When** the predicate is applied to an entity with `Name == "abc"`
+- **Then** it returns `true`, as `RuleEvaluator` answers; it used to be ordinal `==` and return `false` (TASK-882)
+
+#### Scenario: Interior LIKE wildcard is refused
+
+- **Given** `new Rule("Name", ComparisonOperator.Like, "a%b")` on a resolvable property, negated or not
+- **When** `ToExpression<T>` is called
+- **Then** a `NotSupportedException` naming `'Name'` is thrown; the pattern is neither matched as a literal nor degraded to match-nothing (TASK-882)
 
 ### Requirement: Expression conversion — rule value coercion
 
-The system SHALL coerce a rule's `Value` to the target property's underlying type before embedding it
-as a constant: pass through an already-assignable value, parse a `string` into `Guid`, `DateTime` or
+The system SHALL coerce a rule's `Value` to the target property's type before embedding it
+as a constant, through the public `RuleValueConverter.TryConvert(value, targetType, out converted)` — the one
+producer that `RuleEvaluator` and the SQL rule converter read rule values through too (TASK-882): pass through an already-assignable value, parse a `string` into `Guid`, `DateTime` or
 `DateTimeOffset` using the invariant culture, parse or convert an enum (`Enum.Parse` ignoring case
 for a string, `Enum.ToObject` otherwise), and otherwise call `Convert.ChangeType` with the invariant
-culture; a `null` value against a non-nullable value type, or a coercion that the framework rejects
-(`InvalidCastException`, `FormatException`, `OverflowException`, `ArgumentException`), SHALL make the
-leaf unevaluable — match-nothing, never negated — rather than throwing (TASK-171, TASK-144).
+culture. A coercion that the framework rejects (`InvalidCastException`, `FormatException`, `OverflowException`,
+`ArgumentException`) SHALL make `TryConvert` return `false` and the leaf unevaluable — match-nothing, never negated —
+rather than throwing (TASK-171, TASK-144); `TryConvert` SHALL also return `false` for a `null` value against a
+non-nullable value type, and SHALL throw `ArgumentNullException` for a `null` target type. A `null` comparison value
+against a non-nullable member does not reach it: the member is lifted to `Nullable<>` (TASK-882, previous requirement).
+`RuleValueConverter.ComparesAsFraction(value, memberType)` SHALL report a fractional `double` / `float` / `decimal`
+value against an integral (or nullable integral) member type, which is compared as a number rather than converted
+(SH-M294).
 
 #### Scenario: String value coerced to Guid
 
@@ -745,11 +867,17 @@ leaf unevaluable — match-nothing, never negated — rather than throwing (TASK
 - **When** the predicate is built
 - **Then** `Enum.Parse(underlying, "active", ignoreCase: true)` supplies the constant
 
-#### Scenario: Null value against a non-nullable property matches nothing
+#### Scenario: Null value against a non-nullable property is lifted
 
-- **Given** `new Rule("Age", ComparisonOperator.Equal, null)` where `Age` is `int`, negated or not
+- **Given** `new Rule("Age", ComparisonOperator.Equal, null)` where `Age` is `int`
 - **When** `ToExpression<T>` is called
-- **Then** no exception is thrown and the predicate selects no rows — the in-memory path evaluates the same rule to a plain non-match
+- **Then** no exception is thrown and the predicate selects no rows; negated, it selects every row — the in-memory path answers the same (`Equal null` on a non-null value is `false`, and negating it is applied). It used to select no rows negated too (TASK-882)
+
+#### Scenario: The converter refuses what has no value
+
+- **Given** `RuleValueConverter.TryConvert(null, typeof(int), out _)`, `TryConvert("x", typeof(Guid), out _)` and `TryConvert("5", typeof(int?), out var v)`
+- **When** each is called
+- **Then** the first two return `false`; the third returns `true` with `v == 5`
 
 #### Scenario: Uncoercible value matches nothing
 
@@ -1160,7 +1288,8 @@ validates **every** item, merges all failures into one aggregated `ValidationRes
 `ValidationException` only after the whole batch has been checked, passing the materialised list to the
 inner store (SH-M374, TASK-156). It SHALL validate both filtered updates (SH-M373, TASK-156): each first
 rejects a `null` filter with `ArgumentNullException` and an all-rows filter through
-`BoundedFilterGuard` (naming `UpdateAllAsync(updateAction)` as the door); `UpdateAsync(filter, Action<T>)`
+`BoundedFilterGuard` (whose refusal names "a filter that names the rows", since this wrapper has no all-rows
+method — TASK-330); `UpdateAsync(filter, Action<T>)`
 reads the matches, applies the action, validates them and writes them as one collection
 `UpdateAsync` (writing nothing when nothing matched); `UpdateAsync(filter, PropertyUpdate<T>)` reads the
 matches, applies the update to those copies only to validate them, and then runs the inner store's

@@ -1,7 +1,7 @@
 ---
 area: security-and-authorization
-generated-at: aebc0ba6b81337d2ad8242d7dddd32ec5e23f7a6
-generated-on: 2026-12-02
+generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-on: 2026-12-23
 sources:
   - ../Birko.Communication.AspNetCore/OwnedCrud/OwnedCrudResults.cs
   - ../Birko.Communication.AspNetCore/OwnedCrud/OwnerAccess.cs
@@ -36,6 +36,7 @@ sources:
   - ../Birko.Security.AspNetCore/User/ClaimMappingOptions.cs
   - ../Birko.Security.AspNetCore/User/ClaimsCurrentUser.cs
   - ../Birko.Security.AspNetCore/User/CurrentUserOwnerAccessExtensions.cs
+  - ../Birko.Security.AspNetCore/User/CurrentUserSubject.cs
   - ../Birko.Security.AspNetCore/User/ICurrentUser.cs
   - ../Birko.Security.AspNetCore/User/ResolvedPermissionsCurrentUser.cs
   - ../Birko.Security.AzureKeyVault/AzureKeyVaultSecretProvider.cs
@@ -50,6 +51,7 @@ sources:
   - ../Birko.Security.Grants.Stores/FactoryGrantStores.cs
   - ../Birko.Security.Grants.Stores/ForwardingAsyncBulkStore.cs
   - ../Birko.Security.Grants.Stores/GrantStoreIndexes.cs
+  - ../Birko.Security.Grants.Stores/GrantStoresServiceCollectionExtensions.cs
   - ../Birko.Security.Grants/GrantConfigurationException.cs
   - ../Birko.Security.Grants/GrantErrorCodes.cs
   - ../Birko.Security.Grants/GrantOptions.cs
@@ -108,16 +110,11 @@ sources:
   - ../Birko.Security/Encryption/FieldCipher.cs
   - ../Birko.Security/Hashing/Pbkdf2PasswordHasher.cs
 # source-commits: omitted — every source is inside this repo, so `generated-at` covers them (regen step 5c).
-shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-11-06 over 421 feature-linked tasks: 185 resolved, 236 did not —
-# polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
-# task id; 9 tasks the state gate refuses have a commit leading with their id. This area's evidence is all
-# FEATURE-014 (TASK-161, 165, 176, 641, 651). Earlier entries kept append-only. Respec 2026-11-07 (TASK-824):
-# TASK-824 has `feature: null`, so it adds no evidence and the counts above are carried unchanged.
-# 2026-12-02 (TASK-1042): a scoped regen of two requirements; the evidence pass was NOT re-run, so the two keys
-# below are carried from before. TASK-1042 has no feature, so it adds no shaped-by entry.
+shaped-by: [FEATURE-014, FEATURE-026, FEATURE-027]
+# Evidence pass 2026-12-23 over 706 feature-linked tasks: 565 resolved, 141 did not (no reachable commit whose subject
+# leads with the id, the state gate, or a collided id: TASK-554, 597 and 812 each named two tasks). A consumer's own id ("Symbio TASK-819") is not evidence. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 236
+shaped-by-unresolved: 141
 ---
 # Hashing, encryption, tokens, secrets and permission enforcement
 
@@ -612,6 +609,9 @@ The system SHALL resolve `ICurrentUser` from `IHttpContextAccessor.HttpContext?.
 `PermissionClaim` (default `"permission"`). `UserGuid` and `TenantGuid` SHALL be null when the claim is absent
 or fails `Guid.TryParse`. `IsAuthenticated` SHALL be false when there is no `HttpContext`, no identity, or an
 unauthenticated identity. `GetClaim` SHALL return the first value of an arbitrary claim type, or null.
+`Subject` SHALL be the raw value of the `UserIdClaim` claim when it is non-empty, unchanged (not parsed or reformatted),
+else `UserGuid` in `"D"` form, else null, on both `ClaimsCurrentUser` and `ResolvedPermissionsCurrentUser`; the
+interface's default body is `UserGuid` in `"D"` form (TASK-1035).
 
 #### Scenario: No ambient HttpContext
 
@@ -624,6 +624,12 @@ unauthenticated identity. `GetClaim` SHALL return the first value of an arbitrar
 - **Given** a principal with `tenant_id = "not-a-guid"`
 - **When** `TenantGuid` is read
 - **Then** it is null
+
+#### Scenario: A subject that is not a Guid
+
+- **Given** a principal whose user-id claim is `"github:4242"`
+- **When** `UserGuid` and `Subject` are read
+- **Then** `UserGuid` is null and `Subject` is `"github:4242"`
 
 ### Requirement: Role and permission claim values are split on both ',' and ';'
 
@@ -2271,6 +2277,31 @@ re-read state, not the intent.
 - **When** the stored invitation is read
 - **Then** it carries only `TokenHash`, equal to `SHA256(token)` in upper-case hex
 
+### Requirement: A resource's pending invitations can be listed, and a link described without redeeming it
+
+The system SHALL make `InvitationService.ListPendingForResourceAsync(resourceType, resourceId, tenantGuid?)` (TASK-1046)
+throw `GrantConfigurationException` for a resource type the role table does not declare, and otherwise return, checking
+no caller, every invitation on that resource or type-wide (`ResourceId == null`) that is neither redeemed, revoked nor
+expired at the clock's now, in the same tenant scope as a grant listing — with no tenant only untenanted invitations,
+with a tenant the untenanted ones and that tenant's — each as a `PendingInvitationEntry` whose `IsTypeWide` is true
+exactly when its `ResourceId` is null. `DescribeAsync(token)` SHALL return null for a null, empty or whitespace token or
+one whose trimmed SHA-256 hash matches no invitation, and otherwise an `InvitationDescription` carrying only the state,
+resource type, resource id, role, tenant and expiry — never the email, the inviter or the token hash — with the state
+`Revoked` when revoked, else `Redeemed` when redeemed, else `Expired` when `ExpiresAt <= now`, else `Pending`. Neither
+method writes.
+
+#### Scenario: Type-wide and exact invitations are listed together
+
+- **Given** a pending invitation on resource R and a pending type-wide invitation of the same type
+- **When** `ListPendingForResourceAsync(type, R)` is called
+- **Then** both are returned, the type-wide one with `IsTypeWide = true`
+
+#### Scenario: A used link is described, not redeemed
+
+- **Given** an invitation that was redeemed and is now also past its `ExpiresAt`
+- **When** `DescribeAsync` is called with its token
+- **Then** the state is `Redeemed`, not `Expired`, and the invitation is unchanged
+
 ### Requirement: An invitation is redeemed once, for its own verified email, as its inviter
 
 The system SHALL redeem an invitation under a per-invitation lock by first checking the email — a mismatch
@@ -2352,7 +2383,8 @@ with `ArgumentException` naming the backend, a factory whose store for `Invitati
 `Role`, `TokenHash`) and `[MaxLength(255)]` on the indexed strings. `GrantStoreIndexes.EnsureAsync(factory)` SHALL
 initialise both stores and, on a factory that implements `IIndexingStoreFactory`, create any of
 `IX_BirkoResourceGrants_User` (UserGuid, ResourceType), `IX_BirkoResourceGrants_Resource` (ResourceType, ResourceId),
-`IX_BirkoInvitations_Email` (Email) and the unique `UX_BirkoInvitations_TokenHash` that is absent, throwing
+`IX_BirkoInvitations_Email` (Email), `IX_BirkoInvitations_Resource` (ResourceType, ResourceId) and the unique
+`UX_BirkoInvitations_TokenHash` that is absent, throwing
 `InvalidOperationException` naming each one it could not create. No unique index is declared on a grant's (user, type,
 resource, tenant) key, which is why updates and deletes go by the key rather than by the entity.
 
@@ -2373,6 +2405,26 @@ resource, tenant) key, which is why updates and deletes go by the key rather tha
 - **Given** a SQLite database whose grant and invitation tables the deleted `Birko.Security.Grants.SQL` package wrote, with its indexes and the inline unique token hash
 - **When** the factory stores and the grant service run over it
 - **Then** its rows are found, new grants are written, and a second invitation with an existing token hash is refused
+
+### Requirement: AddBirkoGrantStores registers the factory grant stores, refusing a backend at registration
+
+The system SHALL make `AddBirkoGrantStores(factory)` (TASK-1042) throw `ArgumentNullException` for a null collection or
+factory, build a `FactoryResourceGrantStore` and a `FactoryInvitationStore` over the factory immediately — so a backend
+without a compare-and-set (JSON, XML) throws `ArgumentException` at registration — and register them as the singleton
+`IResourceGrantStore` and `IInvitationStore`. It SHALL NOT create tables or indexes; `GrantStoreIndexes.EnsureAsync`
+does that.
+
+#### Scenario: Both stores resolve
+
+- **Given** an InMemory store factory
+- **When** `AddBirkoGrantStores(factory)` is called and the provider is built
+- **Then** `IResourceGrantStore` resolves to the same `FactoryResourceGrantStore` each time and `IInvitationStore` to a `FactoryInvitationStore`
+
+#### Scenario: A JSON factory is refused at registration
+
+- **Given** a JSON store factory
+- **When** `AddBirkoGrantStores(factory)` is called
+- **Then** `ArgumentException` is thrown, saying the `'Json'` store backend cannot hold the grants, before any service is resolved
 
 ### Requirement: A health check reports stored grants the role table no longer declares
 
@@ -2540,7 +2592,8 @@ absent or foreign entity and `null` (proceed) with the entity otherwise. For an 
 `SeesEverything(viewAllPermission?)` SHALL be true when the permissions contain `"*"` (a host-supplied `"*"` is
 absent from the registered `ICurrentUser` implementations' permissions when `WildcardPermissionEnabled` is false) or the given non-empty
 view-all permission (throwing `ArgumentNullException` for a null user), and `CanAccess(owner, viewAllPermission?)`
-SHALL compare `UserGuid` — for a string owner in its `"D"` form — through `OwnerAccess`.
+SHALL compare `UserGuid` through `OwnerAccess` for a `Guid?` owner, and for a string owner SHALL match when the user
+sees everything or the owner equals, ordinally, either `Subject` or `UserGuid` in its `"D"` form (TASK-1035).
 
 #### Scenario: Two absent identities do not match
 
@@ -2565,6 +2618,12 @@ SHALL compare `UserGuid` — for a string owner in its `"D"` form — through `O
 - **Given** a user whose `UserGuid` is G and a resource whose owner string is `G.ToString("D")`
 - **When** `user.CanAccess(ownerString)` is evaluated
 - **Then** it returns `true`; the upper-case or `"N"` form of G does not match
+
+#### Scenario: A subject that is not a Guid owns its data
+
+- **Given** a user whose `Subject` is `"github:4242"` and no `UserGuid`, and a resource whose owner string is `"github:4242"`
+- **When** `user.CanAccess(ownerString)` is evaluated
+- **Then** it returns `true`
 
 ### Requirement: Transport adapters authenticate through the shared static-token service
 

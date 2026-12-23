@@ -1,7 +1,7 @@
 ---
 area: entity-localization
-generated-at: 50828c68d6f35ca2096600381c2d0c4481132330
-generated-on: 2026-10-21
+generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Localization.MongoDB/LocalizationMongoIndexes.cs
   - ../Birko.Data.Localization.MongoDB/MongoLocalizedWriteBoundary.cs
@@ -35,12 +35,11 @@ sources:
   - ../Birko.Data.Localization/Translations/EntityTranslationsServiceCollectionExtensions.cs
   - ../Birko.Data.Localization/Translations/IEntityTranslations.cs
 # source-commits: omitted — every source is inside this repo, so `generated-at` covers them (regen step 5c).
-shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-10-21 (TASK-696) over 376 feature-linked tasks: 117 resolved, 259 did not —
-# polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
-# task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
+shaped-by: [FEATURE-014, FEATURE-026, FEATURE-028]
+# Evidence pass 2026-12-23 over 706 feature-linked tasks: 565 resolved, 141 did not (no reachable commit whose subject
+# leads with the id, the state gate, or a collided id: TASK-554, 597 and 812 each named two tasks). A consumer's own id ("Symbio TASK-819") is not evidence. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 259
+shaped-by-unresolved: 141
 ---
 # Entity-level localization via store decoration
 
@@ -100,7 +99,9 @@ getter and setter — when the wrapper is constructed for the store's type, on e
 whose own declaration differs is translated or about to be written, before the inner store's write. It SHALL store each translated value as one
 translation model carrying `EntityGuid`, `EntityType`, `FieldName`, `Culture`, `Value` and `UpdatedAt` — any
 type implementing `IEntityTranslation` that derives from `AbstractModel`, with its members as public properties under
-those names (refused at construction otherwise; rows are created through the store's `CreateInstance()`), with
+those names (refused at construction otherwise; rows are created through the store's `CreateInstance()`), `UpdatedAt`
+a non-nullable `DateTime` as on `AbstractLogModel` and `ITimestamped`, so a translation model can derive from a log
+model (TASK-767), with
 `EntityTranslationModel` as the default — where `EntityType` is the store's type name (`typeof(T).Name`) and
 `FieldName` is the property name, and SHALL identify a row by `(EntityGuid, EntityType, FieldName, Culture)` on every
 read, write and delete, building each filter on the concrete translation type. Wrapped entity types SHALL derive from `Birko.Data.Models.AbstractModel` and implement
@@ -120,6 +121,12 @@ non-bulk. Each wrapper SHALL exist as `X<TStore, T, TTranslation>` and as `X<TSt
 - **Given** `ProductTranslation : TenantEntity, IEntityTranslation`, which cannot derive from `EntityTranslationModel`
 - **When** a wrapper `AsyncLocalizedBulkStoreWrapper<IAsyncBulkStore<Product>, Product, ProductTranslation>` creates, reads, filters and deletes
 - **Then** the rows are `ProductTranslation` instances with the same four-part key, and every behaviour in this spec applies unchanged
+
+#### Scenario: A translation model derived from a log model
+
+- **Given** `ProductTranslation : AbstractLogModel, IEntityTranslation`
+- **When** it is compiled and used as a wrapper's translation model
+- **Then** the log model's `DateTime UpdatedAt` implements `IEntityTranslation.UpdatedAt` and the wrappers stamp it on every create and update — the interface used to declare `DateTime?`, which a log model's `UpdatedAt` could not implement
 
 #### Scenario: Translation model copies all its own fields
 
@@ -237,13 +244,21 @@ The system SHALL apply translations to each entity of a bulk read result, materi
 sequence to a list first, and SHALL read the translations of the whole list in **one** translation-store read per
 500 entities (`LocalizedTranslationRows.ReadBatchSize`): `EntityGuid IN (…)` for the store's entity type and the
 current culture, grouped in memory. An empty list, or the default culture, reads nothing. The two single-entity
-wrappers return one entity per read and cost one translation read each.
+wrappers return one entity per read and cost one translation read each. On `AsyncLocalizedBulkStoreWrapper` the
+filter of `ReadAsync(filter, ct)` and of `ReadAsync(filter, orderBy, limit, offset, ct)` SHALL have no default, so
+`ReadAsync()` binds to the read-all `ReadAsync(ct)` (TASK-138).
 
 #### Scenario: Read-all translates each entity
 
 - **Given** `CurrentCulture` is non-default and the inner store returns three entities from `Read()` / `ReadAsync(ct)`
 - **When** the parameterless bulk read completes
 - **Then** all three entities are materialized to a list, their translations are read in one query, and each is replaced in it by its localized copy; an entity with no rows becomes a detached copy carrying its base values
+
+#### Scenario: ReadAsync with no argument reads everything
+
+- **Given** an `AsyncLocalizedBulkStoreWrapper`
+- **When** a caller writes `await wrapper.ReadAsync()`
+- **Then** it compiles and runs the read-all `ReadAsync(ct)` — with a defaulted filter on the other two overloads it was ambiguous (CS0121) and did not compile
 
 #### Scenario: A list larger than one batch
 
@@ -1194,7 +1209,8 @@ and at least one assignment targets a localizable field, convert the update to a
 native `PropertyUpdate` straight to the inner store.
 
 On the read-modify-write path it SHALL refuse, with `NotSupportedException`, an update that carries any
-increment at all, because replaying it there would silently drop the increment's atomicity; the refusal
+increment or any computed set (`PropertyUpdate.Compute`, TASK-826) at all, because replaying it there would silently
+drop its atomicity; the refusal names the member and the kind ("Cannot increment …" / "Cannot compute …") and
 throws before the inner store or the translation store is called. An increment can never target a localizable
 field: those are strings, which `Increment` does not accept, and a numeric one is refused at construction.
 
@@ -1227,6 +1243,12 @@ field: those are strings, which `Increment` does not accept, and a numeric one i
 - **Given** `CurrentCulture = "sk"`, `Label` is localizable and `Stock` is not, and the update is `Set(x => x.Label, "x").Increment(x => x.Stock, 1)`
 - **When** `Update(filter, updates)` runs
 - **Then** `TouchesLocalizableField` selects the read-modify-write fallback and `RefuseIncrementOnReadModifyWriteFallback` throws `NotSupportedException` naming `T.Stock` before the update is converted to an action; on the default culture the same update is delegated natively and both assignments apply
+
+#### Scenario: A computed set beside a localizable Set is refused on a non-default culture
+
+- **Given** `CurrentCulture = "sk"`, `Label` is localizable and `Total` is not, and the update `Set`s `Label` and `Compute`s `Total` from the row's columns
+- **When** `Update(filter, updates)` runs
+- **Then** `RefuseIncrementOnReadModifyWriteFallback` throws `NotSupportedException` saying it cannot compute `T.Total` in the same update as a localizable field and to send the computed set as its own update, before the update is converted to an action
 
 #### Scenario: An increment on a non-localizable field stays native
 
@@ -1397,7 +1419,8 @@ The system SHALL provide, in `Birko.Data.Localization.MongoDB`, `LocalizationMon
 (refusing a null or empty name with `ArgumentException`) declares a **unique** index `UX_{collection}_Key` ascending over
 `(EntityGuid, EntityType, FieldName, Culture)` and a non-unique `IX_{collection}_ValueHash` ascending over `ValueHash`, and
 whose `EnsureAsync(AsyncMongoDBStore<TTranslation> store)` initialises the store and creates each index on the collection
-named `typeof(TTranslation).Name` only when an index of that name does not exist. It SHALL refuse a null store with
+named `StorageName.Of(typeof(TTranslation))` — the model's `[Table]` name (`schema.name` with a schema), else its type
+name, the name the stores write under (TASK-1024) — only when an index of that name does not exist. It SHALL refuse a null store with
 `ArgumentNullException` and a store with no client with `InvalidOperationException`; an index MongoDB refuses (the unique
 key over a collection already holding a duplicate key) SHALL surface as the index manager's exception. Only the async
 store is accepted (TASK-699).
@@ -1407,6 +1430,12 @@ store is accepted (TASK-699).
 - **Given** an `AsyncMongoDBStore<EntityTranslationModel>` with settings set
 - **When** `EnsureAsync` is called twice
 - **Then** after the first call the collection `EntityTranslationModel` holds `UX_EntityTranslationModel_Key` (unique, the four key fields in order) and `IX_EntityTranslationModel_ValueHash`, and the second call creates nothing
+
+#### Scenario: A translation model with a [Table] name
+
+- **Given** an `AsyncMongoDBStore<ProductTranslation>` where `ProductTranslation` carries `[Table("product_translations")]`
+- **When** `EnsureAsync` runs
+- **Then** the indexes are created on the collection `product_translations`, the one the store writes, named `UX_product_translations_Key` and `IX_product_translations_ValueHash`
 
 #### Scenario: A collection holding a duplicate key
 

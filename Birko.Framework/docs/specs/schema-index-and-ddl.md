@@ -1,7 +1,7 @@
 ---
 area: schema-index-and-ddl
-generated-at: 6fd037c58334f95a35058f9e2ebf8210b991780b
-generated-on: 2026-12-18
+generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-on: 2026-12-23
 sources:
   - ../Birko.Data.CosmosDB/IndexManagement/CosmosDBIndexManager.cs
   - ../Birko.Data.ElasticSearch/IndexManagement/ElasticSearchIndexManagerAdapter.cs
@@ -12,6 +12,7 @@ sources:
   - ../Birko.Data.ElasticSearch/Stores/MappingRepairPlan.cs
   - ../Birko.Data.MongoDB/IndexManagement/MongoDBIndexManager.cs
   - ../Birko.Data.Patterns/IndexManagement/IIndexManager.cs
+  - ../Birko.Data.Patterns/IndexManagement/IIndexingStoreFactory.cs
   - ../Birko.Data.Patterns/IndexManagement/IndexDeclarationDrift.cs
   - ../Birko.Data.Patterns/IndexManagement/IndexDefinition.cs
   - ../Birko.Data.Patterns/IndexManagement/IndexInfo.cs
@@ -57,6 +58,7 @@ sources:
   - ../Birko.Data.SQL/SQL/Fields/FloatField.cs
   - ../Birko.Data.SQL/SQL/Fields/GuidField.cs
   - ../Birko.Data.SQL/SQL/Fields/IntegerField.cs
+  - ../Birko.Data.SQL/SQL/Fields/JsonColumnField.cs
   - ../Birko.Data.SQL/SQL/Fields/LongField.cs
   - ../Birko.Data.SQL/SQL/Fields/ShortField.cs
   - ../Birko.Data.SQL/SQL/Fields/StringField.cs
@@ -75,17 +77,11 @@ sources:
   - ../Birko.Models.SQL/Mapping/ModelMap.cs
   - ../Birko.Models.SQL/Mapping/ModelMapRegistry.cs
 # source-commits: omitted — every source is inside this repo, so `generated-at` covers them (regen step 5c).
-shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-11-28 over 439 feature-linked tasks: 190 resolved, 249 did not -
-# polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
-# task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
-# 2026-12-02 (TASK-1047): a scoped regen; the evidence pass was NOT re-run, so the two keys below are carried
-# from before. TASK-1047 has no feature, so it adds no shaped-by entry.
-# 2026-12-07 (TASK-298): a scoped regen (FieldDescriptor has no DefaultValue; WithField takes no default); the
-# evidence pass was NOT re-run, so the two keys below are carried from before. TASK-298 has no feature, so it adds
-# no shaped-by entry.
+shaped-by: [FEATURE-014, FEATURE-026, FEATURE-028]
+# Evidence pass 2026-12-23 over 706 feature-linked tasks: 565 resolved, 141 did not (no reachable commit whose subject
+# leads with the id, the state gate, or a collided id: TASK-554, 597 and 812 each named two tasks). A consumer's own id ("Symbio TASK-819") is not evidence. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 249
+shaped-by-unresolved: 141
 ---
 # Schema descriptors, index management and attribute-driven DDL
 
@@ -2795,6 +2791,39 @@ SHALL throw `ArgumentNullException`.
 - **When** `Clear` is called for its key
 - **Then** the entry is absent from the next `Snapshot`
 
+### Requirement: A store factory may create declared indexes on a model's storage and report the ones it could not
+
+The system SHALL declare `IIndexingStoreFactory.EnsureIndexesAsync(modelType, indexes, ct)`, implemented by the SQL
+providers' store factories and MongoDB's (Cosmos DB and Elasticsearch index every field already; InMemory, JSON and XML
+have nothing to index), which SHALL create each portable `IndexDefinition` on the type's storage one at a time, resolving
+each field's property name to its stored name (SQL: the column, from the table's metadata; MongoDB: the class map's element
+name), and SHALL return an `IndexEnsureFailure` (model type, index name, scope, error) for each index that could not be
+created — a field that names no stored member included — instead of throwing, so one unbuildable index does not stop the
+others (rule 49). Cancellation SHALL propagate rather than be recorded; a null model type or index list SHALL be
+`ArgumentNullException`. The SQL factories SHALL index the table `DataBase.LoadTable` names, which must already exist, leave
+an index already present under the name as it is (the provider's `IF NOT EXISTS` or equivalent), and refuse a table in a
+named schema with `NotSupportedException`. MongoDB SHALL index the collection the type's store uses
+(`StorageName.Of(modelType)`), refusing a type that is not an `AbstractModel` with `ArgumentException` (TASK-1023).
+`IndexEnsureFailure` SHALL refuse a null model type or error with `ArgumentNullException`.
+
+#### Scenario: One index that cannot be built
+
+- **Given** a SQL table holding duplicate values in one column, and a unique index on it declared with an ordinary index
+- **When** `EnsureIndexesAsync` is called with both
+- **Then** the ordinary index is created and the result holds one `IndexEnsureFailure` for the unique index, naming the table
+
+#### Scenario: A field the model does not store
+
+- **Given** an `IndexDefinition` naming a property that is no column of the type's table
+- **When** `EnsureIndexesAsync` is called on a SQL factory
+- **Then** the result holds a failure whose error is an `ArgumentException` naming the field and the table, and nothing is thrown
+
+#### Scenario: A table in a named schema
+
+- **Given** a model whose table is declared in schema `audit`
+- **When** `EnsureIndexesAsync` is called on a SQL factory
+- **Then** `NotSupportedException` is thrown and no index is created
+
 ### Requirement: Tables are dropped and columns altered one statement at a time
 
 The system SHALL drop each non-empty table name with `DROP TABLE IF EXISTS <TableIdentifier>`, skipping null tables and
@@ -3055,4 +3084,3 @@ default value's text.
 - **Given** a `[JsonField]` column on SQL Server
 - **When** `AlterTableDrop` drops it through a plain field of the same name, as a migration does
 - **Then** its unnamed ISJSON check is dropped first and the column is gone
-

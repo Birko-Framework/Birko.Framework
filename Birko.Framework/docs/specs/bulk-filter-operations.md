@@ -1,7 +1,7 @@
 ---
 area: bulk-filter-operations
-generated-at: 6317c278f867a48eadd3f1690be4603d1ab0291d
-generated-on: 2026-11-28
+generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Core/Exceptions/WholeTableWriteException.cs
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
@@ -41,12 +41,11 @@ sources:
   - ../Birko.Data.Stores/PropertyUpdate.cs
 # source-commits: omitted — since the monorepo migration (TASK-457) every source above is inside this
 # repo, so `generated-at` covers them (regen step 5c). The old per-sibling shas no longer resolve here.
-shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-11-27 over 439 feature-linked tasks: 187 resolved, 252 did not -
-# polyrepo-era `pr:` values that are not commits of this repo, or no reachable commit whose subject leads with the
-# task id; 2 tasks the state gate refuses have commits leading with their id. Earlier entries kept append-only.
+shaped-by: [FEATURE-014, FEATURE-026, FEATURE-028]
+# Evidence pass 2026-12-23 over 706 feature-linked tasks: 565 resolved, 141 did not (no reachable commit whose subject
+# leads with the id, the state gate, or a collided id: TASK-554, 597 and 812 each named two tasks). A consumer's own id ("Symbio TASK-819") is not evidence. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 252
+shaped-by-unresolved: 141
 ---
 # Bulk filter-based Update/Delete and Read semantics
 
@@ -467,7 +466,8 @@ persisting each one individually through the single-entity `Update(item)`.
   and discards it (TASK-170, SH-M434): the row no longer matches the filter, so it is skipped as a SQL
   `UPDATE … WHERE` would skip it, the first and third entities are written, and the call completes without an
   exception — the same holds for the `UpdateAll` action loops of the abstract bases and for both SQL bulk
-  stores' action loops
+  stores' action loops, the filtered ones and the `UpdateAll(Action<T>)` / `UpdateAllAsync(Action<T>, ct)` ones
+  (TASK-330)
 
 #### Scenario: The SQL bulk store keeps the same read-modify-save action path
 
@@ -548,8 +548,8 @@ property SHALL throw rather than be skipped. `Set` SHALL refuse, when it is **de
 not a direct access to a top-level property of `T` — a single `Convert` over one is allowed — with
 `ArgumentException` for the `property` parameter (TASK-170, SH-M026), so the reflection refusals of `ApplyTo`
 below are no longer reachable through the public builder. `Clone()` SHALL return a new `PropertyUpdate<T>`
-holding the same assignments in the same order, so a caller (a decorator adding its own assignment) can extend
-a copy without mutating the instance it was given (TASK-159).
+holding the same assignments in the same order, and the same `NotAnEdit` mark (TASK-677), so a caller (a decorator
+adding its own assignment) can extend a copy without mutating the instance it was given (TASK-159).
 
 #### Scenario: Set returns the same instance for chaining
 
@@ -604,6 +604,7 @@ a copy without mutating the instance it was given (TASK-159).
 - **When** `Clone()` is called and `Set(x => x.Count, 5)` is added to the copy
 - **Then** the copy holds both assignments in order and the original still holds only the first
 - **And** a cloned computed set evaluates the same formula (TASK-826)
+- **And** the clone of an update marked `NotAnEdit()` is marked too (TASK-677)
 
 #### Scenario: An increment adds to the current value
 
@@ -664,6 +665,28 @@ allowed.
 - **When** `Increment(x => x.Count, 1)` is added, or `Set(x => x.Count, 5)` is added after an increment
   of it
 - **Then** it throws `InvalidOperationException` naming `Count` and the assignment is not recorded
+
+### Requirement: A PropertyUpdate answers once whether a stamping decorator leaves it unstamped
+
+The system SHALL let a caller mark a `PropertyUpdate<T>` as not an edit with `NotAnEdit()`, which returns the same
+instance and sets `IsNotAnEdit`, and changes nothing the update writes. `IsExemptFromStamping` SHALL be true when the
+update is marked, when an `AuditSuppression` scope is active in the calling flow, or when the update holds at least one
+assignment and every assignment's property carries `[NotAuditedField]`; an update with no assignment is not exempt by
+the attribute rule. It is the one answer the Audit and Timestamp bulk decorators read for a filtered `PropertyUpdate`
+(TASK-677).
+
+#### Scenario: A marked update is exempt
+
+- **Given** `new PropertyUpdate<T>().Increment(x => x.Hits, 1).NotAnEdit()`
+- **When** `IsExemptFromStamping` is read
+- **Then** it is true, and the update still holds its one increment
+
+#### Scenario: Only not-audited properties make an update exempt
+
+- **Given** `Hits` carries `[NotAuditedField]` and `Name` does not
+- **When** an update holding only `Increment(x => x.Hits, 1)` is checked, and one that also sets `Name`
+- **Then** the first is exempt and the second is not
+- **And** an update with no assignment is not exempt unless it is marked or a suppression scope is active
 
 ### Requirement: A computed set accepts only an exact decimal formula with an explicit rounding mode
 
@@ -937,11 +960,39 @@ operators go through a double.
 - **Then** `ComputedArithmetic` emits `birko_decimal_add|sub|mul|div(left, right)` and `ComputedRound` emits
   `birko_decimal_round(value, digits, mode)`; a NULL operand yields NULL
 
+### Requirement: A connector update by table and values sets only the columns it is given
+
+The connector's `Update(Tables.Table table, IDictionary<string, object> values, conditions)` and its async twin
+`UpdateAsync(table, values, conditions, ct)` SHALL build the SET list and its bound values from one source, the caller's
+`values` (`SetListFromValues`, TASK-217): each key SHALL be resolved against the table's metadata
+(`DataBase.ResolveFieldNameIn` — a property name, then a column name) and every column the dictionary does not name
+SHALL be left as it is. A key that names no property or column of the table, and a second key naming a column another
+key already names, SHALL be refused with `ArgumentException` naming the key and the table ("Nothing was written."),
+before anything runs, so an unresolved key never reaches the statement; a null `values` SHALL be
+`ArgumentNullException`. The resolved statement then goes through the same `Update(tableName, …)` funnel as every other
+connector update, whole-table guard and `IN`-list planning included.
+
+#### Scenario: A partial update sets only the named columns
+
+- **Given** a table with columns `Name`, `Count` and `Note`, and one row
+- **When** `Update(table, new Dictionary<string, object> { ["Name"] = "n" }, conditions)` is called
+- **Then** only `Name` is in the SET list and is written; `Count` and `Note` keep their values — before TASK-217 the
+  SET list named every column while only the caller's values were bound, so the statement failed on an unbound
+  placeholder (measured on SQLite and PostgreSQL)
+
+#### Scenario: An unknown or doubled key is refused by name
+
+- **Given** a values dictionary holding a key that names no property or column of the table, or both a remapped property's
+  name and its column name
+- **When** `Update(table, values, conditions)` / `UpdateAsync(table, values, conditions, ct)` is called
+- **Then** `ArgumentException` naming the key and the table is thrown, no statement is sent and no row changes
+
 ### Requirement: Document-store PropertyUpdate translations render sets and increments natively
 
 The system SHALL, in `MongoDBStore<T>` / `AsyncMongoDBStore<T>`, render a non-empty `PropertyUpdate<T>`
 through the shared `MongoPropertyUpdateTranslator.Build` as one combined update definition — a set as
-`$set` and an increment as `$inc`, each under the target property's C# name — and issue one
+`$set` and an increment as `$inc`, each built under the target property's C# name, which the driver maps to the class
+map's element name (TASK-503) — and issue one
 `UpdateMany`, inside `TransactionContext` when one is set. When the update holds a computed set it SHALL instead
 build one pipeline update (`BuildPipeline`, MongoDB 4.2+): a single `$set` stage, keyed by each member's class-map
 element name, in which a set is a `$literal`, an increment an `$add` of the element and the delta, and a formula the
@@ -993,11 +1044,13 @@ ElasticSearch SHALL translate a by-query write's filter with the terms limit its
   away-from-zero form (`AwayFromZero`), and the stored value matches C#'s
 - **And** an update with no computed set keeps the `$set` / `$inc` form above
 
-#### Scenario: MongoDB writes under the C# property name
+#### Scenario: MongoDB writes a renamed member to its mapped element
 
 - **Given** a property mapped to a different element name (for example with `[BsonElement("n")]`)
 - **When** it is set or incremented through a `PropertyUpdate<T>`
-- **Then** the update names the C# property, not the mapped element name (TASK-503)
+- **Then** the `$set` / `$inc` definition is built with the C# property name, and the driver renders it through the
+  class map, so the value lands on the mapped element `n` and no C#-named field appears — the same for the id member
+  (TASK-503, measured: the suspected defect was falsified)
 - **And** the pipeline form used when the update holds a computed set names the class map's element name directly
   (`ElementName`, falling back to the C# name), because a raw pipeline stage is not mapped by the driver (TASK-826)
 
@@ -1272,10 +1325,12 @@ under AND, FALSE under OR).
 ### Requirement: Every-row destructive writes are reachable only through an explicit door
 
 The system SHALL keep a deliberate whole-table delete/update possible, through exactly two spellings:
-the named `DeleteAll()` / `UpdateAll(updates)` methods (plus `DeleteAllAsync(ct)` /
-`UpdateAllAsync(updates, ct)`), and a caller-supplied `x => true` predicate retained as their synonym.
-Both SHALL exist on the SQL bulk stores and on the portable bases `AbstractBulkStore<T>` /
-`AbstractAsyncBulkStore<T>`.
+the named `DeleteAll()` / `UpdateAll(updates)` / `UpdateAll(updateAction)` methods (plus `DeleteAllAsync(ct)` /
+`UpdateAllAsync(updates, ct)` / `UpdateAllAsync(updateAction, ct)`), and a caller-supplied `x => true` predicate
+retained as their synonym. Both SHALL exist on the SQL bulk stores and on the portable bases `AbstractBulkStore<T>` /
+`AbstractAsyncBulkStore<T>`. The SQL stores' action-form door (TASK-330) SHALL be the same read-then-loop as their
+filtered action overload, over `Read(null, …)`: each row is mutated and saved through the single-entity `Update`, and
+a row deleted after the read is skipped.
 
 The emitted SQL SHALL be the clean conditionless statement (`DELETE FROM "T"`) and SHALL NOT carry a
 `1 = 1` marker: that pattern is indistinguishable from `' OR 1=1--` in a query log and would train
@@ -1303,6 +1358,14 @@ added and its failure mode is a refused destructive operation on working code.
 - **When** `Delete(x => true)` is called
 - **Then** `IsExplicitAllRows` returns true and the call is routed to `Connector.DeleteAll(typeof(T))` —
   the pre-existing idiom keeps working and reaches the same clean statement
+
+#### Scenario: The SQL bulk stores offer the action-form door
+
+- **Given** a `DataBaseBulkStore<DB,T>` / `AsyncDataBaseBulkStore<DB,T>` holding three rows
+- **When** `UpdateAll(r => r.Name = "x")` / `UpdateAllAsync(r => r.Name = "x", ct)` is called
+- **Then** all three rows are read and each is written back through the single-entity `Update` / `UpdateAsync`, with no
+  filter guard in the way — before TASK-330 only the portable bases had this door, and the SQL refusal of an all-rows
+  action filter could point only at the `PropertyUpdate` door, a different shape
 
 #### Scenario: A captured-flag or arithmetic-true predicate is the same one node
 
@@ -1376,13 +1439,16 @@ operation means, not whether output was produced.**
 The refusal SHALL be `WholeTableWriteException` — the same type the SQL connectors throw, which for this
 reason lives in `Birko.Data.Core/Exceptions/` beside `StoreException` rather than in `Birko.Data.SQL` — so
 one `catch` selects the refusal on every backend. Its message SHALL name the deliberate door
-(`DeleteAll()` / `UpdateAll(updates)`) and SHALL NOT reference SQL machinery a document store does not
-have.
+(`DeleteAll()` / `UpdateAll(updates)`, and `UpdateAll(updateAction)` for the action overload) and SHALL NOT
+reference SQL machinery a document store does not have.
 
 The named door SHALL be one the refused caller can actually take. An asynchronous store has no
 `DeleteAll()`, so its refusal SHALL name `DeleteAllAsync()` / `UpdateAllAsync(updates)` — a message
 pointing at a method that does not exist for that caller is a wall wearing a door's label, the same defect
-as a refusal whose opt-out throws.
+as a refusal whose opt-out throws. For the same reason a refused `Update(filter, Action<T>)` SHALL name the door of its
+own shape, `UpdateAll(updateAction)` / `UpdateAllAsync(updateAction)`, on the abstract bases and the SQL bulk stores
+alike — the `RequireFilter` refusal of a null filter as well as the scope refusal (TASK-330); before, every action
+overload named the `PropertyUpdate` door.
 
 An **explicit** `x => true` (and every spelling `ExpressionNormalizer` folds into it) SHALL be checked
 **first** and allowed through: it is the documented `DeleteAll()` synonym, and a guard whose opt-out is
@@ -1405,7 +1471,8 @@ and of the SQL one, and requires the two to agree.
 - **When** `Update(filter, r => r.Name = "WIPED")` / `UpdateAsync(filter, action, ct)` is called
 - **Then** each throws `WholeTableWriteException` and all three rows keep their original values — before
   the guard was wired into this hierarchy the call rewrote **3 of 3** rows and threw nothing
-- **And** the async refusal names `UpdateAllAsync(updates)` while the sync one names `UpdateAll(updates)`
+- **And** the async refusal names `UpdateAllAsync(updateAction)` while the sync one names `UpdateAll(updateAction)`
+  (TASK-330; before, `UpdateAllAsync(updates)` / `UpdateAll(updates)`)
 
 #### Scenario: The SQL action path refuses what the SQL funnels refuse
 
@@ -1616,12 +1683,15 @@ it leaves as the statement's overhead (tenant, soft delete, SET values, limit), 
 A list SHALL be splittable only when it is reached from the root through AND alone (no root term after the first joins
 with OR, no enclosing group is OR or negated), is not a `NOT IN`, not column-to-column and not empty; its non-null values
 are all one type among Guid, the integral and floating numerics, `decimal`, enums, `bool`, `DateTime`, `DateTimeOffset`,
-`DateOnly`, `TimeOnly`, `TimeSpan`, and `string` when the condition compares `StringComparison.Ordinal`; no date/time value
+`DateOnly`, `TimeOnly`, `TimeSpan`, and `string` when the condition compares `StringComparison.Ordinal` or
+`StringComparison.OrdinalIgnoreCase`; no date/time value
 carries sub-microsecond ticks; `DateTime` kinds do not mix; and no instant appears at two offsets. The one OR group that
 SHALL split is `IN(L) OR c IS NULL` over one operand — what the parser writes for a list holding `null` (TASK-859) —
 whose `IS NULL` leg SHALL go with the first chunk only, so a NULL row is matched once; `NOT IN(L) OR c IS NULL` is still
 a `NOT IN`. A string list SHALL be split only when it compares `Ordinal` — every list the expression parser and the rule
-converter build (TASK-873 / TASK-895), so a row equals at most one of its distinct values; a string list built by hand,
+converter build (TASK-873 / TASK-895), so a row equals at most one of its distinct values — or `OrdinalIgnoreCase` (a
+`Contains` given `StringComparer.OrdinalIgnoreCase`, TASK-1017), whose duplicates SHALL be dropped ignoring case, so a
+row equals at most one of its distinct values ignoring case; a string list built by hand,
 which compares by the column's collation, and a `char` list SHALL never be split (a case- or accent-insensitive
 collation can make two C# strings one value). A sorted or paged read SHALL not be split (`SortOrPageReason`). An update
 SHALL not split a list whose operand reads any column its SET writes — the written columns read from the update's own
@@ -1695,6 +1765,14 @@ SHALL be non-virtual (rule 12); the per-statement seam is the `protected virtual
 - **Then** it runs as two chunks of distinct ordinal values and answers what one statement would (TASK-895) — before,
   every string list was refused past the maximum
 
+#### Scenario: An ignore-case string list past the chunk size is split with case duplicates dropped
+
+- **Given** a filter `x => names.Contains(x.Name, StringComparer.OrdinalIgnoreCase)` with `names` holding 1500 values,
+  some of which differ from another only by case
+- **When** a read, delete or update is called
+- **Then** the list is split into chunks of values distinct ignoring case, so no row is matched by two chunks and a
+  read returns each row once (TASK-1017; measured without the case-insensitive de-duplication: rows read up to 4 times)
+
 #### Scenario: A list that held null splits with its NULL leg in the first chunk only
 
 - **Given** a filter `x => ids.Contains(x.Ref)` over a nullable `Ref` whose `ids` holds `null` and 1500 other values,
@@ -1711,7 +1789,9 @@ replaces a name the command already holds with a newly created `CreateParameter(
 position — never adding it twice, which the multi-row insert relies on, and so a re-bound value is typed as a new one is
 (TASK-852) — and otherwise adds `CreateParameter(command, name, value)` (`DBNull` for null). SQLite's conversion SHALL bind a Guid as
 its string, PostgreSQL's SHALL strip `DateTimeKind`, and SQL Server's `CreateParameter` SHALL type a `DateTime` as
-`DateTime2`; MySQL uses the base. Every provider's native `BulkUpdate` / `BulkDelete` SHALL bind each row's SET and key
+`DateTime2`; MySQL uses the base. The base `CreateParameter` SHALL bind a `[JsonField]` value (`JsonText`) as its text,
+and PostgreSQL's SHALL bind it typed `NpgsqlDbType.Jsonb` (TASK-1094), so a filtered `PropertyUpdate` Set of such a
+column, which binds the field's stored value, reaches a `jsonb` column as `jsonb`. Every provider's native `BulkUpdate` / `BulkDelete` SHALL bind each row's SET and key
 values through `AddParameter` (SQL Server since TASK-854; MySQL, PostgreSQL and SQLite since TASK-1007, which assigned
 `.Value` to placeholders and skipped the conversion). PostgreSQL SHALL NOT prepare those statements, because Npgsql
 matched no row with a parameter replaced after `Prepare()` (measured); MySQL's sync ones are still prepared. A name `SqlBuilderContext` generated SHALL skip the lookup (`AddUniqueParameter`,
@@ -1872,8 +1952,12 @@ which it did not while only the iterator's construction was offloaded. Reaching 
 #### Scenario: The parameterless async read reads everything
 
 - **Given** an `AsyncDataBaseBulkStore<DB,T>` or `AbstractAsyncBulkStore<T>`
-- **When** `ReadAsync(ct)` is called
+- **When** `ReadAsync(ct)` is called, or `ReadAsync()` with no argument at all
 - **Then** it delegates to `ReadAsync(null, null, null, null, ct)`
+- **And** `await store.ReadAsync()` compiles and binds to this overload, because the filtered
+  `ReadAsync(filter, orderBy, limit, offset, ct)` declares its filter without a default on `IAsyncBulkStore<T>`,
+  `AbstractAsyncBulkStore<T>` and `AsyncDataBaseBulkStore<DB,T>` — before TASK-138 both overloads took no arguments and
+  the call was ambiguous (CS0121); a filtered read with no filter now passes `filter: null` explicitly
 
 ### Requirement: Aggregation on SQL bulk stores
 

@@ -1,7 +1,7 @@
 ---
 area: caching
-generated-at: de2a35307559d1d923abdc28ce57b62777bc2885
-generated-on: 2026-12-02
+generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-on: 2026-12-23
 sources:
   - ../Birko.Caching.Hybrid/HybridCache.cs
   - ../Birko.Caching.Hybrid/HybridCacheL2Failure.cs
@@ -20,14 +20,11 @@ sources:
   - ../Birko.Data.SQL.Caching/Stores/CachedAsyncDataBaseBulkStore.cs
 # source-commits: omitted — since the monorepo migration (TASK-457) every source above is inside this
 # repo, so `generated-at` covers them (regen step 5c). The old per-sibling shas no longer resolve here.
-shaped-by: []
-# Evidence pass ran 2026-10-12 over 325 feature-linked tasks: 59 resolved, 266 did not —
-# polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
-# task id; 9 of those are refused by the state gate (todo/cancelled). Earlier entries kept append-only.
-# 2026-12-02 (TASK-206): a scoped regen of the HybridCache fallback requirement; the evidence pass was NOT re-run, so
-# the two keys below are carried from before. TASK-206 has no feature, so it adds no shaped-by entry.
+shaped-by: [FEATURE-014]
+# Evidence pass 2026-12-23 over 706 feature-linked tasks: 565 resolved, 141 did not (no reachable commit whose subject
+# leads with the id, the state gate, or a collided id: TASK-554, 597 and 812 each named two tasks). A consumer's own id ("Symbio TASK-819") is not evidence. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 266
+shaped-by-unresolved: 141
 ---
 # Cache abstraction, tiering and query-cache decoration
 

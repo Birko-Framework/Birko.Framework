@@ -1,7 +1,7 @@
 ---
 area: filter-expression-translation
-generated-at: e8e99d223537ec8a828a3b15529636c9e785abb0
-generated-on: 2026-12-03
+generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
   - ../Birko.Data.Core/Expressions/CharComparison.cs
@@ -57,18 +57,11 @@ sources:
   - ../Birko.Data.SQL/SQL/SqlLiteral.cs
   - ../Birko.Data.TimescaleDB/Database/Connectors/TimescaleDBConnector.cs
 # source-commits: omitted — every source is inside this repo, so `generated-at` covers them (regen step 5c).
-shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-11-28 over 439 feature-linked tasks: 190 resolved, 249 did not -
-# polyrepo-era `pr:` values that are not commits of this repo, or no reachable commit whose subject leads with the
-# task id; 1 task the state gate refuses has commits leading with its id. Earlier entries kept append-only.
-# 2026-12-03 (TASK-1025): a scoped regen; the evidence pass was NOT re-run, so the two keys below are carried
-# from before. TASK-1025 has no feature, so it adds no shaped-by entry.
-# 2026-12-03 (TASK-1053): a scoped regen; the evidence pass was NOT re-run, so the two keys below are carried
-# from before. TASK-1053 has no feature, so it adds no shaped-by entry.
-# 2026-12-03 (TASK-1054): a scoped regen; the evidence pass was NOT re-run, so the two keys below are carried
-# from before. TASK-1054 has no feature, so it adds no shaped-by entry.
+shaped-by: [FEATURE-014, FEATURE-026, FEATURE-028]
+# Evidence pass 2026-12-23 over 706 feature-linked tasks: 565 resolved, 141 did not (no reachable commit whose subject
+# leads with the id, the state gate, or a collided id: TASK-554, 597 and 812 each named two tasks). A consumer's own id ("Symbio TASK-819") is not evidence. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 249
+shaped-by-unresolved: 141
 # 2026-11-15 (TASK-917): SqlValueFragmentDialect gained SqlValueFragmentDialect_View.cs (CreateOrReplaceViewSql,
 # ViewExistsSql) and each provider dialect overrides them. Their behaviour is specified in views-and-aggregation
 # ("Provider view DDL and existence"). TASK-1008 moved that file and SqlValueFragmentDialect_Aggregate.cs to
@@ -2088,6 +2081,14 @@ most-derived conversion; a provider types a new parameter by overriding `CreateP
   from the same override, so it is typed `DateTime2` too (TASK-852; before, only its `Value` was replaced and the first
   value's inferred type was kept)
 
+#### Scenario: A JSON document value is bound as its text, and as jsonb on PostgreSQL
+
+- **Given** a `Fields.JsonText` value (what a `[JsonField]` column's field writes)
+- **When** it is bound through `AddParameter`
+- **Then** the base `CreateParameter` binds its text (`JsonText.Unwrap`), which SQL Server's override, SQLite and MySQL
+  inherit; `PostgreSQLConnector` overrides `CreateParameter` for a `JsonText` and binds its text with
+  `NpgsqlDbType.Jsonb`, because Npgsql sends an untyped string as `text`, which a `jsonb` column refuses (TASK-1094)
+
 #### Scenario: Null becomes DBNull
 
 - **Given** a `null` value
@@ -2471,6 +2472,18 @@ through `OrdinalTextEquality` (see *SQL string equality and IN compare ordinally
 split like a parser-built one. A column of another type (a number, a Guid) keeps the plain `=`. The shared
 `tests/Shared/StoreContract/RuleLeftoversContract.cs` and `StringEqualityLeftoversContract.cs` ask these shapes of
 all four providers against C#.
+
+A rule over a `[JsonField]` column SHALL raise `NotSupportedException` naming the column instead of matching: a
+non-null value or `Between` bound (`DataBase.TryRuleStoredValue`, TASK-1094) and any string operator
+(`DataBase.RuleColumnHoldsText`, TASK-1095), whatever the property's type — see *A [JsonField] column is never
+compared by a filter*.
+
+#### Scenario: A rule over a JSON column is refused
+
+- **Given** an entity whose `Raw` property carries `[JsonField]`
+- **When** a rule `Raw Equal "{}"`, `Raw In [...]`, `Raw Between …` or `Raw Contains "a"` is converted
+- **Then** `NotSupportedException` naming `Raw` as a `[JsonField]` is thrown before any statement runs; a string
+  operator is refused even though the property is a `string`, where a non-string column would match nothing
 
 #### Scenario: Disabled rule matches nothing
 
@@ -3454,6 +3467,39 @@ entity had written.)
 - **Given** the same two rows
 - **When** filtering `r => instants.Contains(r.At)` (an array or a `List<DateTime>`), or its negation
 - **Then** `IN` returns both rows and `NOT IN` returns neither; an empty list still matches nothing
+
+### Requirement: A [JsonField] column is never compared by a filter
+
+`DataBase.ParseConditionExpression` SHALL refuse with `NotSupportedException` naming the column, before any statement
+runs, every predicate that reads a `[JsonField]` column (`Fields.JsonColumnField`) other than a null check of the bare
+column, because each provider compares a JSON document differently (MySQL matched nothing for the exact text written,
+PostgreSQL compares parsed documents and has no `lower(jsonb)`). A comparison (`==`, `!=`, `<`, `<=`, `>`, `>=`) any
+operand of which reads such a column — against a value, another column, through a case fold, a coalesce or a member such
+as `.Length` — SHALL be refused (`RefuseJsonComparison`, TASK-1095); only `x.Raw == null` / `x.Raw != null` (either side)
+passes. A value or `IN` list bound against such a column SHALL be refused when any value is non-null
+(`StoreColumnValues`, TASK-1094). A `string` method whose object or argument is such a column (`Contains`,
+`StartsWith`, `EndsWith`, a case fold, `string.Equals`, `string.IsNullOrEmpty`) SHALL be refused (TASK-1095). A
+document's content is queried with SQL of the caller's own.
+
+#### Scenario: A null check of a JSON column passes
+
+- **Given** an entity whose `Raw` property carries `[JsonField]`
+- **When** filtering `x => x.Raw == null` or `x => x.Raw != null`
+- **Then** the predicate translates to `IS NULL` / `IS NOT NULL` as for any column
+
+#### Scenario: Comparing a JSON column by value is refused
+
+- **Given** the same entity
+- **When** filtering `x => x.Raw == "{\"a\":1}"`, `x => list.Contains(x.Raw)`, `x => x.Raw == x.Name`,
+  `x => (x.Raw ?? x.Name) == null` or `x => x.Raw.ToLower() == "{}"`
+- **Then** `NotSupportedException` naming `Raw` as a `[JsonField]` is thrown and nothing runs
+
+#### Scenario: A string method over a JSON column is refused
+
+- **Given** the same entity
+- **When** filtering `x => x.Raw.Contains("a")`, `x => x.Raw.StartsWith("{")` or `x => string.IsNullOrEmpty(x.Raw)`
+- **Then** `NotSupportedException` is thrown: the call reads the document as text, which PostgreSQL refuses on `jsonb`
+  and the other providers answer by text
 
 ### Requirement: An expression node the SQL parser cannot claim is refused, not parsed into nothing
 

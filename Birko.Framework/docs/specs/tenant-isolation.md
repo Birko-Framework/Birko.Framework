@@ -1,7 +1,7 @@
 ---
 area: tenant-isolation
-generated-at: 6f385ccaa322b953d1177eedee604ce53fa1b3ef
-generated-on: 2026-12-14
+generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Sync.Tenant/Models/TenantSyncOptions.cs
   - ../Birko.Data.Sync.Tenant/Models/TenantSyncResult.cs
@@ -11,7 +11,6 @@ sources:
   - ../Birko.Data.Tenant/Middleware/ResolvedTenant.cs
   - ../Birko.Data.Tenant/Middleware/ServiceCollectionExtensions.cs
   - ../Birko.Data.Tenant/Middleware/TenantMiddleware.cs
-  - ../Birko.Data.Tenant/Models/ITenant.cs
   - ../Birko.Data.Tenant/Models/ITenantContext.cs
   - ../Birko.Data.Tenant/Models/TenantContext.cs
   - ../Birko.Data.Tenant/Models/TenantIsolationMode.cs
@@ -37,14 +36,11 @@ sources:
   - ../Birko.Security.AspNetCore/Tenant/TenantHeaderClaimGuardMiddleware.cs
   - ../Birko.Security.AspNetCore/Tenant/TenantMiddleware.cs
 # source-commits: omitted — every source is inside this repo, so `generated-at` covers them (regen step 5c).
-shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-10-21 (TASK-696) over 376 feature-linked tasks: 117 resolved, 259 did not —
-# polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
-# task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
-# 2026-12-01 (TASK-127 regen): the tasks that touched these sources since (TASK-708, 829, 138, 226, 127) add
-# nothing: only TASK-226 is feature-linked, to FEATURE-014, already listed.
+shaped-by: [FEATURE-014, FEATURE-027]
+# Evidence pass 2026-12-23 over 706 feature-linked tasks: 565 resolved, 141 did not (no reachable commit whose subject
+# leads with the id, the state gate, or a collided id: TASK-554, 597 and 812 each named two tasks). A consumer's own id ("Symbio TASK-819") is not evidence. Earlier entries kept append-only.
 shaped-by-derived: true
-shaped-by-unresolved: 259
+shaped-by-unresolved: 141
 ---
 # Multi-tenant isolation across stores, HTTP and events
 
