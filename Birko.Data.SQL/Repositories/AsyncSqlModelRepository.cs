@@ -1,6 +1,7 @@
 using System;
 using Birko.Data.SQL.Connectors;
 using Birko.Data.SQL.Stores;
+using Birko.Data.Stores;
 
 namespace Birko.Data.SQL.Repositories
 {
@@ -19,6 +20,10 @@ namespace Birko.Data.SQL.Repositories
         }
 
         /// <summary>The store's connector (shared by every store of its database).</summary>
-        public AbstractConnector? Connector => (Store as ISqlConnectedStore)?.Connector;
+        /// <remarks>
+        /// TASK-1130: found through store decorators, as every other SQL repository finds its connector; it read
+        /// <c>Store as ISqlConnectedStore</c>, so a subclass that wraps its store got null.
+        /// </remarks>
+        public AbstractConnector? Connector => Store?.GetUnwrappedStore<T, ISqlConnectedStore>()?.Connector;
     }
 }

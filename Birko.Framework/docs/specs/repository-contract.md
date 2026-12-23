@@ -1,6 +1,6 @@
 ---
 area: repository-contract
-generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-at: 3dc0d319c21937e74ab8be9ab40a880a8add42ad
 generated-on: 2026-12-23
 amended-on: 2026-11-06
 amended-by: "TASK-453/454 by hand, to match the code: the ViewModel change tracker and ReadMode removed, the unchanged-save skip, the hidden-row refusal. Not a regen."
@@ -1012,8 +1012,9 @@ repositories SHALL replace a `null` store (and the parameterless constructor) wi
 
 The system SHALL provide `AsyncSqlModelRepository<T>` (TASK-988), an `AbstractAsyncBulkRepository<T>` over an
 `IAsyncSqlBulkStore<T>` — any SQL provider's async store, seen without its connector type — throwing
-`ArgumentNullException` for a null store and exposing `Connector` as the store's own `ISqlConnectedStore.Connector`
-(null until its settings are set); `ISqlStoreFactory.GetAsyncRepository<T>()` SHALL return one over a fresh store from
+`ArgumentNullException` for a null store and exposing `Connector` as the `ISqlConnectedStore.Connector` of its store,
+found through store decorators as every other SQL repository finds its connector (TASK-1130: it read the store itself, so
+a subclass that wrapped its store got null), and null until the store's settings are set; `ISqlStoreFactory.GetAsyncRepository<T>()` SHALL return one over a fresh store from
 `GetAsyncStore<T>()`. The system SHALL also provide `AsyncStoreRepository<T>` (TASK-990), an
 `AbstractAsyncBulkRepository<T>` over any `IAsyncBulkStore<T>`, throwing `ArgumentNullException` for a null store, and
 the extension `IStoreFactory.GetAsyncRepository<T>()`, which throws `ArgumentNullException` for a null factory and
