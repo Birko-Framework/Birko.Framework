@@ -293,7 +293,8 @@ namespace Birko.Data.SQL
             => FindFieldIn(tables, key)?.GetSelectName(withTableName);
 
         /// <summary>The field <see cref="ResolveFieldNameIn"/> resolves <paramref name="key"/> to, in the same lookup order.</summary>
-        private static Fields.AbstractField? FindFieldIn(IReadOnlyList<Tables.Table> tables, string key)
+        /// <remarks>Internal since TASK-1123: <c>Update(Table, values)</c> needs the field itself, for its stored form.</remarks>
+        internal static Fields.AbstractField? FindFieldIn(IReadOnlyList<Tables.Table> tables, string key)
         {
             if (string.IsNullOrWhiteSpace(key))
             {

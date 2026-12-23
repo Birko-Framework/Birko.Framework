@@ -1,6 +1,6 @@
 ---
 area: bulk-filter-operations
-generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-at: 203035a92e11eaf39aa0f11c1712caff559caef9
 generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Core/Exceptions/WholeTableWriteException.cs
@@ -965,8 +965,10 @@ operators go through a double.
 The connector's `Update(Tables.Table table, IDictionary<string, object> values, conditions)` and its async twin
 `UpdateAsync(table, values, conditions, ct)` SHALL build the SET list and its bound values from one source, the caller's
 `values` (`SetListFromValues`, TASK-217): each key SHALL be resolved against the table's metadata
-(`DataBase.ResolveFieldNameIn` — a property name, then a column name) and every column the dictionary does not name
-SHALL be left as it is. A key that names no property or column of the table, and a second key naming a column another
+(`DataBase.FindFieldIn`, the lookup behind `ResolveFieldNameIn` — a property name, then a column name), each value
+SHALL be bound in that column's stored form through `AbstractField.ToStoredValue`, as an entity write and the
+PropertyUpdate Set path bind it (TASK-1123), and every column the dictionary does not name SHALL be left as it is. A key
+that names no property or column of the table, and a second key naming a column another
 key already names, SHALL be refused with `ArgumentException` naming the key and the table ("Nothing was written."),
 before anything runs, so an unresolved key never reaches the statement; a null `values` SHALL be
 `ArgumentNullException`. The resolved statement then goes through the same `Update(tableName, …)` funnel as every other
@@ -979,6 +981,14 @@ connector update, whole-table guard and `IN`-list planning included.
 - **Then** only `Name` is in the SET list and is written; `Count` and `Note` keep their values — before TASK-217 the
   SET list named every column while only the caller's values were bound, so the statement failed on an unbound
   placeholder (measured on SQLite and PostgreSQL)
+
+#### Scenario: A value is stored as an entity write stores it
+
+- **Given** a table with a `TimeSpan` column, a `[UtcField]` `DateTime` column and a `[JsonField]` object column
+- **When** `Update(table, values, conditions)` writes a value to each, and an entity update writes the same values to another row
+- **Then** both rows read back alike: the `TimeSpan` as ticks, the instant in UTC, the object as JSON text. They were bound
+  raw before, so the `TimeSpan` was written as text that could not be read back, the instant kept its local offset and
+  the object could not be bound at all (TASK-1123, measured on SQLite)
 
 #### Scenario: An unknown or doubled key is refused by name
 

@@ -126,6 +126,12 @@ namespace Birko.Data.SQL.Connectors
         /// column name), so a key that names no column is refused by name before anything runs and never reaches the
         /// statement (§ Conventions, the identifier rules). Before, the SET list was every column while only the caller's
         /// values were bound, so a partial update threw on an unbound placeholder (measured: SQLite, PostgreSQL).
+        /// <para>
+        /// TASK-1123: each value is bound in its column's stored form, through <see cref="Fields.AbstractField.ToStoredValue"/>,
+        /// the producer an entity write and the PropertyUpdate Set path use. It was bound raw, so a TimeSpan was written as
+        /// text (and could not be read back), a <c>[UtcField]</c> instant kept its local offset, and a <c>[JsonField]</c> object
+        /// could not be bound at all (measured on SQLite).
+        /// </para>
         /// </summary>
         protected static (IDictionary<int, string> Fields, IDictionary<string, object> Values) SetListFromValues(Tables.Table table, IDictionary<string, object> values)
         {
@@ -135,16 +141,17 @@ namespace Birko.Data.SQL.Connectors
             var tables = new[] { table };
             foreach (var kvp in values)
             {
-                var column = DataBase.ResolveFieldNameIn(tables, kvp.Key, withTableName: false)
+                var field = DataBase.FindFieldIn(tables, kvp.Key)
                     ?? throw new ArgumentException(
                         $"Cannot update '{kvp.Key}' on table '{table.Name}': it names no property or column of the table. "
                         + "Nothing was written.", nameof(values));
+                var column = field.GetSelectName(false);
                 if (resolved.ContainsKey(column))
                     throw new ArgumentException(
                         $"Two keys of the update name the column '{column}' on table '{table.Name}' ('{kvp.Key}' is the second). "
                         + "Nothing was written.", nameof(values));
                 fields.Add(fields.Count, column);
-                resolved.Add(column, kvp.Value);
+                resolved.Add(column, field.ToStoredValue(kvp.Value)!);
             }
             return (fields, resolved);
         }
