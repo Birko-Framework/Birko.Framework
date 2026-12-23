@@ -1,7 +1,7 @@
 ---
-id: TASK-554
+id: TASK-1121
 parent: EPIC-001
-feature: null
+feature: FEATURE-001
 status: done
 priority: P1
 assignee: ai
@@ -15,6 +15,8 @@ jira-key: null
 ---
 
 # A validator's refusal never reaches the screen — problem+json was read as text, and its entries printed as [object Object]
+
+> **Renumbered from TASK-554 on 2026-12-23:** that id was also given to another task (the one that keeps it). Commits and notes before this date call this task TASK-554.
 
 ## Context
 

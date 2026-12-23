@@ -1,7 +1,7 @@
 ---
-id: TASK-812
+id: TASK-1122
 parent: EPIC-001
-feature: null
+feature: FEATURE-001
 status: done
 priority: P2
 assignee: ai
@@ -15,6 +15,8 @@ jira-key: null
 ---
 
 # BAppShell can turn on the ribbon's Quick Access Toolbar, with a storage key the app chooses
+
+> **Renumbered from TASK-812 on 2026-12-23:** that id was also given to another task (the one that keeps it). Commits and notes before this date call this task TASK-812.
 
 ## Context
 

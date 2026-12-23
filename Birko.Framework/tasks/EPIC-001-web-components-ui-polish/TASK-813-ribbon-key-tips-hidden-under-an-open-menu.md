@@ -1,7 +1,7 @@
 ---
 id: TASK-813
 parent: EPIC-001
-feature: null
+feature: FEATURE-001
 status: done  # signed off by the user 2026-11-04
 priority: P2
 assignee: ai

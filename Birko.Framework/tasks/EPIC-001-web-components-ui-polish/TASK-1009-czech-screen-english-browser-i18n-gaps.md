@@ -1,7 +1,7 @@
 ---
 id: TASK-1009
 parent: EPIC-001
-feature: null
+feature: FEATURE-001
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
 status: done
 # blocked: <reason> — set by /tasks block, never by hand; status stays as it is; /tasks unblock removes it

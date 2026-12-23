@@ -13,7 +13,7 @@ created: 2026-05-28
 |----|----------|-------|-----------|------|----|---------|
 | D1 | Email providers (SendGrid + Mailgun) ([[STORY-007]]) | approved | Backfilled: decomposed into tracked work, so the scope decision was taken. Story is `planned`. | 2026-05-28 | ai | [[TASK-009]], [[TASK-010]] |
 | D2 | SMS via Twilio ([[STORY-008]]) | approved | Backfilled: decomposed into tracked work, so the scope decision was taken. Story is `planned`. | 2026-05-28 | ai | [[TASK-011]] |
-| D3 | Push notifications (Firebase + APNs) ([[STORY-009]]) | approved | Backfilled: decomposed into tracked work, so the scope decision was taken. Story is `planned`. | 2026-05-28 | ai | [[TASK-012]], [[TASK-013]] |
+| D3 | Push notifications (Firebase + APNs) ([[STORY-009]]) | approved | Backfilled: decomposed into tracked work, so the scope decision was taken. Story is `planned`. | 2026-05-28 | ai | [[TASK-012]], [[TASK-013]], [[TASK-676]] |
 | D4 | Dual-channel providers — Brevo + Mailjet, each one project implementing **both** `IEmailSender` and `ISmsSender` | approved | Neither provider was covered by D1–D3, and neither fits their channel split: one API and one credential set serve email *and* SMS, so splitting per channel would duplicate the client, settings and error mapping — hence two epic-direct tasks rather than rows under [[STORY-007]]/[[STORY-008]]. Approved knowing the epic has been unstarted since May: approval schedules nothing by itself. | 2026-09-19 | owner | [[TASK-471]], [[TASK-472]] |
 
 **States:** `proposed` (fresh from grill, awaiting decision) · `approved` (build it) · `deferred` (not now — note unblock condition) · `changed` (approved but altered — record the delta) · `removed` (rejected / out of scope).

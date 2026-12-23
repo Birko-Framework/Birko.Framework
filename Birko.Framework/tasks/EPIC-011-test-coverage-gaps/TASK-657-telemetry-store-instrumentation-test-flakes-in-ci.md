@@ -1,7 +1,7 @@
 ---
 id: TASK-657
 parent: EPIC-011
-feature: null
+feature: FEATURE-011
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
 status: done
 priority: P2

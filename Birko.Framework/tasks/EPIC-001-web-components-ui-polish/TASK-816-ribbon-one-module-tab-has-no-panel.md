@@ -1,7 +1,7 @@
 ---
 id: TASK-816
 parent: EPIC-001
-feature: null
+feature: FEATURE-001
 status: done  # signed off by the user in Symbio 2026-11-05
 priority: P2
 assignee: ai

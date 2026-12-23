@@ -1,6 +1,7 @@
 ---
 id: TASK-788
 parent: EPIC-001
+feature: FEATURE-001
 status: done
 priority: P2
 assignee: ai
