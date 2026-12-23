@@ -4,6 +4,13 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-14 — A missing required tenant is a 400; tenant bulk create stamps before the inner store
+
+[[TASK-185]], the low `tenant-isolation` findings. `TenantMiddleware` with `RequireTenant` answers 400, not 401 (the
+user's decision; no consumer sets it). Bulk create stamps every item before the inner store sees the batch, so a Strict
+refusal comes first; a null create is `ArgumentNullException`. `TenantSyncQueue.CurrentTenantGuid` is `Guid?` (null, not
+`Guid.Empty`, with no tenant).
+
 ## 2026-12-12 — GitService commits as a configured identity, also where git has none
 
 [[TASK-1091]], for DraCode's TASK-270 (the user's decisions). `GitServiceOptions.CommitterName` / `CommitterEmail`, else

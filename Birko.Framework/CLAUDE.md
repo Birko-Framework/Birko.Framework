@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### An agent's command sandbox reaches every run tool, and a tool's own is never erased (2026-12-23)
+[[TASK-1124]], [[TASK-1125]], from the spec regen. A `run_command` tool added with `AddTool` after `CommandSandbox` was set
+ran unconfined, and a rebuild overwrote a tool's own sandbox with the agent's (null by default). A tool now runs under
+`EffectiveSandbox`: the agent's while set, else its own. DraCode was not exposed and needs no change.
 ### Danger and warning badges have a full-hue edge; the desktop badge gains those variants (2026-12-23)
 [[TASK-1118]] (the user's decision after a preview: a border, no glyph). `--b-badge-{danger,warning}-border` =
 `var(--b-color-danger / -warning)` in tokens.json, so each theme gets its own hue. Web: an inset ring on the badges, the
@@ -382,11 +386,6 @@ message-queue header.
 (new `TenantName` column: an existing table needs it added), and `TagIndexes` declares the unique (TenantGuid, Name) and
 link indexes the consumer creates. `ITenant` lives in Data.Core now, same namespace. A rename to a taken name is
 `DuplicateTagNameException`; a blank name or entity type is refused; set adds before it removes.
-### A missing required tenant is a 400; tenant bulk create stamps before the inner store (2026-12-14)
-[[TASK-185]], the low `tenant-isolation` findings. `TenantMiddleware` with `RequireTenant` answers 400, not 401 (the
-user's decision; no consumer sets it). Bulk create stamps every item before the inner store sees the batch, so a Strict
-refusal comes first; a null create is `ArgumentNullException`. `TenantSyncQueue.CurrentTenantGuid` is `Guid?` (null, not
-`Guid.Empty`, with no tenant).
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh
