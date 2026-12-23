@@ -51,6 +51,9 @@ Each feature's `decisions.md` § History log states exactly what its backfilled 
 | [FEATURE-023](FEATURE-023-kanban-quieter-column-headers/) | Kanban board: quieter column headers (footer, lock, a board-wide lock) | done | 3/0/0/0/0 | 3/3 | not needed | [EPIC-001](../../tasks/EPIC-001-web-components-ui-polish/EPIC.md) |
 | [FEATURE-024](FEATURE-024-shell-auto-theme/) | App shell: an "Auto" theme that follows the browser's light or dark setting | done | 5/0/0/0/0 | 2/2 | not needed | [EPIC-001](../../tasks/EPIC-001-web-components-ui-polish/EPIC.md) |
 | [FEATURE-025](FEATURE-025-event-sourcing-diff-and-cause/) | Event sourcing: record what changed and why, not only the whole record | building | 12/0/0/1/0 | 0/9 | pending | [EPIC-024](../../tasks/EPIC-024-event-sourcing-change-history/EPIC.md) |
+| [FEATURE-026](FEATURE-026-birko-backports-from-dracode/) | Birko framework backports from DraCode | done | 6/0/0/0/0 | 57/57 | n/a (backfilled) | [EPIC-019](../../tasks/EPIC-019-birko-backports-from-dracode/EPIC.md) |
+| [FEATURE-027](FEATURE-027-security-access-control/) | Security: access control | done | 3/0/0/0/0 | 10/10 | n/a (backfilled) | [EPIC-020](../../tasks/EPIC-020-security-access-control/EPIC.md) |
+| [FEATURE-028](FEATURE-028-entity-localization/) | Entity localization: catalogues in several languages | done | 2/0/0/0/0 | 18/18 | n/a (backfilled) | [EPIC-021](../../tasks/EPIC-021-entity-localization-for-catalogues/EPIC.md), [EPIC-022](../../tasks/EPIC-022-entity-localization-on-document-stores/EPIC.md) |
 
 Phase ∈ idea · prototyping · deciding · building · review · done · dropped · superseded.
 Decisions column = approved/changed/deferred/removed/proposed counts.

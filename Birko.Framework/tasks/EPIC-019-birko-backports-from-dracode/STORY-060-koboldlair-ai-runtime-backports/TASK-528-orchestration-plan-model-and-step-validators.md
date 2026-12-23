@@ -1,7 +1,7 @@
 ---
 id: TASK-528
 parent: STORY-060
-feature: null
+feature: FEATURE-026
 status: done
 priority: P1
 assignee: ai

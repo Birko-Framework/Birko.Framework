@@ -1,6 +1,7 @@
 ---
 id: TASK-1033
 parent: STORY-060
+feature: FEATURE-026
 # status: todo | in-progress | verify | done | cancelled
 status: done
 priority: P2

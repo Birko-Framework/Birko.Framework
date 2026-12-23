@@ -1,7 +1,7 @@
 ---
 id: TASK-654
 parent: STORY-062
-feature: null
+feature: FEATURE-027
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
 status: done
 priority: P2
