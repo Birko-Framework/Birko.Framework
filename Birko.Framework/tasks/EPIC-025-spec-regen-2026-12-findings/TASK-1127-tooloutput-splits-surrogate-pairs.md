@@ -3,7 +3,7 @@ id: TASK-1127
 parent: EPIC-025
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-12-23
@@ -25,8 +25,20 @@ Spec area: `llm-provider-and-agents`. Filed from the 2026-12-23 spec regen ([[EP
 
 ## Acceptance criteria
 
-- [ ] Reproduced with an emoji at the cut point, or closed
-- [ ] If real: no cut leaves a lone surrogate (reuse ConversationWindow's guard), with a test
+- [x] Reproduced with an emoji at the cut point, or closed
+- [x] If real: no cut leaves a lone surrogate (reuse ConversationWindow's guard), with a test
+
+## Outcome (2026-12-23)
+
+**Real.** A result of emoji cut at any cap left half a surrogate pair at the cut, on the old code for every cap tested
+with `Cap` and `CapHeadAndTail` alike (a lone half is invalid in the JSON the result is sent in).
+
+**Fix** (`Birko.AI/Tools/ToolOutput.cs`, with TASK-1126): the same guard as `ConversationWindow`: a cut that would end on
+a high surrogate keeps one character less, and the kept end never starts on a low surrogate. The note counts what was
+kept.
+
+**Pinned:** `Cap_never_splits_an_emoji` / `CapHeadAndTail_never_splits_an_emoji` over 15 caps, failing on the old code
+(43 of 64 with TASK-1126's cases). Birko.AI 273/273. Spec `llm-provider-and-agents` respecced.
 
 ## Human test plan
 

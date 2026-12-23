@@ -1,6 +1,6 @@
 ---
 area: llm-provider-and-agents
-generated-at: 9f0c422a7cbd9091366795308b651cc87c143e73
+generated-at: 23f5ae95402e21a86e40d9b1b6432dc4699c81b5
 generated-on: 2026-12-23
 sources:
   - ../Birko.AI.Agents/Agents/AgentRegistration.cs
@@ -1409,11 +1409,17 @@ agent before it is reported to hooks and to the model, through `ToolOutput.Cap(t
 text within `max`, or any text when `max` is 0 or less, SHALL be returned unchanged; a longer one SHALL keep only its
 start, followed by `"\n\n[Result cut: showing {kept} of {total} characters. {howToGetMore}]"` (numbers grouped, invariant
 culture; default hint `"Narrow the request to see the rest."`), keeping `max` less a reserve of `min(max / 2, 120 +
-hint length)` characters. `ToolOutput.Budget(max, noteReserve = 240)` SHALL give a tool the characters left for its body
+hint length)` characters, fewer when the note would not otherwise fit. A capped result, note included, SHALL never be
+longer than `max` at any size (TASK-1126: small caps returned more, measured at cap 100: 133 characters, and 200 from
+`CapHeadAndTail`): when the full note leaves no text, the note SHALL be `"\n[cut]"`, and when even that leaves none, the
+text alone, cut to `max`. `ToolOutput.Budget(max, noteReserve = 240)` SHALL give a tool the characters left for its body
 once its own note is reserved (unlimited when `max` is 0 or less, never below 1), so a built-in tool that cuts itself
 first is not cut again by the agent. `ToolOutput.CapHeadAndTail(text, max)` SHALL keep the first third and the last two
 thirds of `Budget(max)` with a note in between of how many characters were omitted from the middle and that the output
-can be redirected to a file (`run_command`'s `command_line`) and read in pages.
+can be redirected to a file (`run_command`'s `command_line`) and read in pages, within `max` likewise: below the full
+note the marker `"\n[…]\n"`, and below that the end alone. No cut SHALL fall between the halves of a surrogate pair
+(TASK-1127: an emoji at the cut left a lone half, invalid in the JSON the result travels in); the kept part is one
+character shorter instead.
 
 #### Scenario: A custom tool's long result
 
@@ -1421,6 +1427,12 @@ can be redirected to a file (`run_command`'s `command_line`) and read in pages.
 - **When** the agent runs it
 - **Then** the result the model and `OnToolCallFinishedAsync` see starts with the tool's first characters and ends with
   `"[Result cut: showing … of 5,000 characters. Narrow the request to see the rest.]"`
+
+#### Scenario: A small cap is still honoured, emoji intact (TASK-1126, TASK-1127)
+
+- **Given** a result of 2,000 emoji and a cap of 50 (or any cap from 1 up)
+- **When** it is capped by `Cap` or `CapHeadAndTail`
+- **Then** the result is at most 50 characters, marked as cut with the short note, and holds no half of an emoji
 
 #### Scenario: The cap is off
 
