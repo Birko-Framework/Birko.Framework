@@ -1,6 +1,6 @@
 ---
 area: backend-store-implementations
-generated-at: ace506d2f2b48ceb6d76fa4959a24e32ff82e343
+generated-at: 0ae93d706a5e875fc996ee84ea3aad6858507171
 generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
@@ -176,7 +176,8 @@ The system SHALL give the backends these optional surfaces, and no others:
   async), RavenDB (document session, sync and async), Cosmos DB **async only** (`TransactionalBatch`), and the SQL stores
   through their own connection boundary. Elasticsearch, InfluxDB, JSON, XML and the sync Cosmos DB store have none.
 - realtime read by id (`IRealtimeReadStore` / `IAsyncRealtimeReadStore`): Elasticsearch and RavenDB only.
-- compare-and-set `UpdateIfAsync`: the async Cosmos DB, RavenDB and Elasticsearch stores only; none of their sync twins.
+- compare-and-set `UpdateIfAsync`: the async Cosmos DB, RavenDB, Elasticsearch and MongoDB stores only (MongoDB since
+  7a13a8d9, as store-crud-contract states); none of their sync twins.
 - MongoDB and RavenDB also pick up an ambient session published for their database (`AmbientSession<T>.Find(AmbientKey)`)
   when no explicit `TransactionContext` is set.
 

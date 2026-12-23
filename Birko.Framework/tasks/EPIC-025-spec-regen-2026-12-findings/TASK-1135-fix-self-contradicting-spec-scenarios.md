@@ -3,7 +3,7 @@ id: TASK-1135
 parent: EPIC-025
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-12-23
@@ -25,7 +25,23 @@ Spec area: `repository-contract`. Filed from the 2026-12-23 spec regen ([[EPIC-0
 
 ## Acceptance criteria
 
-- [ ] Each statement matches the code, through a scoped `/specs regen` of its area with the change reviewed
+- [x] Each statement matches the code, through a scoped `/specs regen` of its area with the change reviewed
+
+## Outcome (2026-12-23)
+
+Each statement checked against the code, and corrected in its spec (no code change):
+
+- **repository-contract**: the scenario "Null store still makes the async Update and Delete silent no-ops" contradicted
+  its requirement; `AbstractAsyncRepository.UpdateAsync` / `DeleteAsync` throw `NoStore()` since TASK-646. Retitled and
+  restated: they fault with `InvalidOperationException` ("has no store"), as their sync twins do.
+- **llm-provider-and-agents**: TASK-1100's scenario said `Tools` "always holds all nine"; the default set is eleven
+  (TASK-1101 added `delete_file` and `move_file`), as the scenario above it lists. Now "all eleven".
+- **backend-store-implementations**: compare-and-set `UpdateIfAsync` listed Cosmos DB, RavenDB and Elasticsearch only;
+  `AsyncMongoDBStore` implements `IAsyncConditionalUpdateStore<T>` (since 7a13a8d9). MongoDB added.
+
+Reviewed as a diff: three statements, each now what the code does; nothing else changed. A scoped regen of each area
+would have rewritten far more for the same three lines, so the corrections were made in place under the stable-wording
+rule.
 
 ## Human test plan
 

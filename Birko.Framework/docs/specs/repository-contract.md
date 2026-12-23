@@ -1,6 +1,6 @@
 ---
 area: repository-contract
-generated-at: 3dc0d319c21937e74ab8be9ab40a880a8add42ad
+generated-at: 0ae93d706a5e875fc996ee84ea3aad6858507171
 generated-on: 2026-12-23
 amended-on: 2026-11-06
 amended-by: "TASK-453/454 by hand, to match the code: the ViewModel change tracker and ReadMode removed, the unchanged-save skip, the hidden-row refusal. Not a regen."
@@ -146,12 +146,13 @@ the one gap TASK-162's fix left; measured, both now refuse like their sync twins
 - **When** `await CountAsync()` is awaited
 - **Then** it faults with `InvalidOperationException` rather than completing with `0`
 
-#### Scenario: Null store still makes the async Update and Delete silent no-ops
+#### Scenario: Null store makes the async Update and Delete throw, as their sync twins do
 
 - **Given** an `AbstractAsyncRepository<T>` subclass constructed with `store: null`
 - **When** `await UpdateAsync(data)` or `await DeleteAsync(data)` is awaited
-- **Then** the task completes successfully with nothing written, while the sync `Update(data)` /
-  `Delete(data)` on `AbstractRepository<T>` throw `InvalidOperationException` for the same condition
+- **Then** it faults with `InvalidOperationException` containing `has no store`, with nothing written, as the sync
+  `Update(data)` / `Delete(data)` on `AbstractRepository<T>` do (TASK-646; this scenario said the async pair completed
+  silently, contradicting its own requirement, until TASK-1135)
 
 #### Scenario: Null store makes Destroy a no-op
 

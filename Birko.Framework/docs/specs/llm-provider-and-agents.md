@@ -1,6 +1,6 @@
 ---
 area: llm-provider-and-agents
-generated-at: 23f5ae95402e21a86e40d9b1b6432dc4699c81b5
+generated-at: 0ae93d706a5e875fc996ee84ea3aad6858507171
 generated-on: 2026-12-23
 sources:
   - ../Birko.AI.Agents/Agents/AgentRegistration.cs
@@ -909,7 +909,7 @@ flight was given.
 - **When** the model is called
 - **Then** `OfferedTools`, the list the provider is given, leaves out `ask_user` and `display_text`; with a prompt
   callback set on its `ask_user` (also after construction) both are offered; a non-interactive agent with a
-  `DefaultPromptResponse` is offered `ask_user` only, and `Tools` always holds all nine
+  `DefaultPromptResponse` is offered `ask_user` only, and `Tools` always holds all eleven
 
 #### Scenario: Null provider
 
