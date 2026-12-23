@@ -1,6 +1,6 @@
 ---
 area: migrations
-generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-at: 6f182aad57b58b1f18010075b97516d872b8474e
 generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Migrations.CosmosDB/Context/CosmosDBDataMigrator.cs
@@ -1854,8 +1854,9 @@ statement. With a connector, the generator SHALL refuse with `NotSupportedExcept
 that provider rejects (`RequireUsableViewColumnNames`, TASK-891), and SHALL render aggregates, string join keys and
 string group keys in the connector's dialect, so a string `MIN` / `MAX` is ordinal (TASK-907) and a string `GROUP BY`
 makes the groups C# makes (TASK-911). Without a connector, a string `MIN` / `MAX`, and an aggregating view grouped by a
-string column, SHALL be refused with `NotSupportedException`. A bool join constant renders `TRUE`/`FALSE` either way, as
-the generator passes no bool-literal renderer.
+string column, SHALL be refused with `NotSupportedException`. A bool join constant SHALL be written as the connector
+writes a bool (`DefaultValueLiteral`: `1` / `0` on SQL Server, MySQL and SQLite, `TRUE` / `FALSE` on PostgreSQL), and
+`TRUE` / `FALSE` without a connector (TASK-1128: it was `TRUE` / `FALSE` always, which SQL Server refuses).
 `GenerateDropViewSql` SHALL return `DROP VIEW IF EXISTS {quoted name}`. The view name SHALL be `viewName` when given,
 else the first `ViewAttribute.Name`, else the distinct table names concatenated, else the type name. Identifiers SHALL
 be quoted with the single `quoteChar` (default `"`) on both sides, an embedded `quoteChar` doubled; the connector is
@@ -1889,6 +1890,14 @@ never consulted for quoting, so bracket quoting is not expressible.
 - **When** it runs
 - **Then** `NotSupportedException` is thrown naming the view and the property; the same view through
   `context.CreateView` is rendered in the migration connector's dialect, ordinal and grouped exactly
+
+#### Scenario: A bool join constant is written in the connector's dialect (TASK-1128)
+
+- **Given** a view type whose join requires `Active = true` (a `[View]` naming a constant in place of a property), and the
+  migration's SQL Server connector
+- **When** the migration creates the view
+- **Then** the constant is written `1`, the view is created and keeps only the active rows. Before, it was written `TRUE`,
+  and SQL Server refused the view ("Invalid column name 'TRUE'", measured on SQL Server 2022)
 
 #### Scenario: A view migration under a non-SQL runner fails
 

@@ -81,7 +81,12 @@ namespace Birko.Data.SQL.View.Migrations
                 RequireNoStringExtreme(view, name!);
                 RequireNoStringGroupKey(view, name!);
             }
-            var selectSql = ViewSelectSqlBuilder.BuildViewSelectSql(view, id => QuoteIdentifier(id, quoteChar), dialect: connector?.RenderDialect);
+            // TASK-1128: a bool constant in a join is written as the connector writes a bool (DefaultValueLiteral: 1 / 0 on SQL
+            // Server, MySQL and SQLite, TRUE / FALSE on PostgreSQL). With no renderer the builder wrote TRUE / FALSE, which SQL
+            // Server reads as a column name ("Invalid column name 'TRUE'", measured on 2022). DefaultValueLiteral, not the
+            // connector's ViewBoolLiteral: that override lives in the provider's View project, which a migration may not import.
+            Func<bool, string>? boolLiteral = connector == null ? null : value => connector.DefaultValueLiteral(value);
+            var selectSql = ViewSelectSqlBuilder.BuildViewSelectSql(view, id => QuoteIdentifier(id, quoteChar), boolLiteral: boolLiteral, dialect: connector?.RenderDialect);
             return "CREATE VIEW " + QuoteIdentifier(name!, quoteChar) + " AS " + selectSql;
         }
 
