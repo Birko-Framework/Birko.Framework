@@ -3,7 +3,7 @@ id: TASK-467
 parent: null
 feature: FEATURE-001
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-09-19
@@ -76,6 +76,34 @@ browsers and not others, with the same markup and no warning.
    this family keeps recording.
 3. If detection lands, it is pinned in a way that can fail — a check that only ever runs on an engine
    nobody tests is not a check.
+
+## Outcome (2026-12-23)
+
+**Real Safari is not affected (acceptance 1).** A measurement page, `min="2026-01-01"`, value `2025-06-01`, a raw
+`<input type="date">` and a `b-date-picker native`, opened by the user on an iPhone over Wi-Fi:
+
+| Engine | input `type` | `rangeUnderflow` | control `valid` / `form.checkValidity()` |
+|---|---|---|---|
+| Safari 27.2, iOS 18.7 (the user's iPhone) | date | true | false / false |
+| Chrome (local) | date | true | false / false |
+| Firefox 155 (local) | date | true | false / false |
+| Playwright WebKit 26.5 (Windows build) | **text** | **false** | **true / true** |
+
+So the gap is that one test build, which has no date input. **Option 3, document the limit**: detection (option 1)
+would warn only in a build nobody ships to, and the non-native fallback (option 2) would change rendering for no real
+user. Recorded in Components CLAUDE.md § borrowed validity, with these numbers.
+
+**The allow-list is gone (acceptance 2).** `form-assoc-smoke` no longer asserts "rangeUnderflow is true" everywhere; it
+checks what borrowing promises in any engine: the control's `rangeUnderflow` equals its inner input's, and where the
+engine reports `type="date"`, `min` is enforced. `webkit-check` lost its `KNOWN_ENGINE_GAPS` list, its only entry being
+this one, and the mechanism with it (rule 36). Chrome 105/105, WebKit 105/105 with nothing excused, `verify` 0 failing,
+`cross-engine-check` green.
+
+**The checks can fail (acceptance 3).** In a throwaway worktree `b-date-picker`'s `validationSource()` was made to
+return nothing (the borrowing broken): Chrome **103/105**, both new checks failing ("mirrors … (false / true)",
+"enforces min … (type date)"). They run in Chrome on every `verify`, not only in the engine nobody tests.
+
+Closed 2026-12-23 on the user's sign-off (option 3, docs merged).
 
 ## Out of scope
 
