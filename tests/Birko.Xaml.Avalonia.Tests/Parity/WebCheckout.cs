@@ -47,10 +47,15 @@ internal static class WebCheckout
         throw new FileNotFoundException("Birko.Xaml.Avalonia/PARITY.md was not found above the test binary.");
     }
 
+    /// <summary>A source file the parity list covers: not a declaration file and not a unit test. Birko.Web's unit tests sit
+    /// beside the code as <c>*.test.ts</c> (TASK-052), and a test is not a web piece with a desktop counterpart (TASK-1119).</summary>
+    private static bool IsSource(string file) =>
+        !file.EndsWith(".d.ts", StringComparison.Ordinal) && !file.EndsWith(".test.ts", StringComparison.Ordinal);
+
     /// <summary>The <c>b-*</c> component names in Birko.Web.Components, by file name.</summary>
     public static IReadOnlyList<string> ComponentNames(string webRoot) =>
         Directory.EnumerateFiles(Path.Combine(webRoot, "Birko.Web.Components", "src"), "b-*.ts", SearchOption.AllDirectories)
-            .Where(f => !f.EndsWith(".d.ts", StringComparison.Ordinal))
+            .Where(IsSource)
             .Select(f => Path.GetFileNameWithoutExtension(f))
             .ToList();
 
@@ -59,7 +64,7 @@ internal static class WebCheckout
     {
         var src = Path.Combine(webRoot, "Birko.Web.Shell", "src");
         return Directory.EnumerateFiles(src, "*.ts", SearchOption.AllDirectories)
-            .Where(f => !f.EndsWith(".d.ts", StringComparison.Ordinal) && Path.GetFileName(f) != "index.ts")
+            .Where(f => IsSource(f) && Path.GetFileName(f) != "index.ts")
             .Select(f => Path.ChangeExtension(Path.GetRelativePath(src, f), null).Replace('\\', '/'))
             .ToList();
     }
