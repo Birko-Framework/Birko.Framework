@@ -16,10 +16,7 @@ Each feature's `decisions.md` § History log states exactly what its backfilled 
 > tax-rate edit path) and **TASK-118** (a sign-in-protected app with a real JWT claim). **TASK-201**, the
 > `_loose` Reps-origin defect named here, is also closed.
 >
-> 🔍 **Feature-level close-out pending (1):** **FEATURE-016** (14/14 tasks done). FEATURE-018 was signed off on 2026-12-23.
-> It is not verification debt in the usual sense — every task under it was individually closed with its
-> own tests. It reads `review` rather than `done` because this repo's rule is that **`done` means signed
-> off** and there is no "done pending" hybrid. Run `/feature review FEATURE-016` to close it out.
+> ✅ **No feature-level close-out pending.** FEATURE-016 and FEATURE-018 were signed off on 2026-12-23.
 >
 > 💭 **Awaiting a decision (1):** FEATURE-001 D8 — whether `b-form` starts rejecting more kinds of invalid
 > input (`typeMismatch` first). Run `/feature decide FEATURE-001`; [[TASK-134]] gathers the evidence and must
@@ -44,7 +41,7 @@ Each feature's `decisions.md` § History log states exactly what its backfilled 
 | [FEATURE-013](FEATURE-013-reference-consumers/) | Reference consumers — integration smoke harness + Web playground | building | 1/0/0/0/0 | 3/4 | n/a (backfilled) | [EPIC-013](../../tasks/EPIC-013-reference-consumers/EPIC.md) |
 | [FEATURE-014](FEATURE-014-code-review-remediation/) | Code review — audit remediation | building | 11/0/0/0/0 | 112/199 | n/a (backfilled) | [EPIC-014](../../tasks/EPIC-014-code-review-remediation/EPIC.md) |
 | [FEATURE-015](FEATURE-015-birko-xaml-ui-framework/) | Birko.Xaml — Avalonia-first XAML UI framework mirroring Birko.Web | building | 12/0/0/0/0 | 10/22 | n/a (backfilled) | [EPIC-015](../../tasks/EPIC-015-birko-xaml-ui-framework/EPIC.md) |
-| [FEATURE-016](FEATURE-016-birko-backports-from-reps/) | Birko framework backports from Reps (+ cross-provider & Xaml follow-ups) | **review** | 6/0/0/0/0 | 14/14 | n/a (backfilled) | [EPIC-016](../../tasks/EPIC-016-birko-backports-from-reps/EPIC.md) |
+| [FEATURE-016](FEATURE-016-birko-backports-from-reps/) | Birko framework backports from Reps (+ cross-provider & Xaml follow-ups) | done | 6/0/0/0/0 | 26/26 | n/a (backfilled) | [EPIC-016](../../tasks/EPIC-016-birko-backports-from-reps/EPIC.md) |
 | [FEATURE-017](FEATURE-017-tenant-isolation-hardening/) | Tenant isolation hardening | building | 3/0/0/0/0 | 0/1 | n/a (backfilled) | [EPIC-017](../../tasks/EPIC-017-tenant-isolation-hardening/EPIC.md) |
 | [FEATURE-018](FEATURE-018-birko-web-core-runtime/) | Birko.Web.Core — the browser-side runtime | done | 1/0/0/0/0 | 14/14 | n/a (already ships) | [EPIC-018](../../tasks/EPIC-018-birko-web-core-runtime/EPIC.md) |
 | [FEATURE-019](FEATURE-019-office-like-ribbon/) | An Office-like ribbon (`b-ribbon`) | done | 12/1/0/0/0 | 31/31 | built (live preview, not kept) | [STORY-067](../../tasks/EPIC-001-web-components-ui-polish/STORY-067-office-like-ribbon/STORY.md) (EPIC-001) |

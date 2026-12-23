@@ -1,7 +1,7 @@
 ---
 id: TASK-601
 parent: STORY-038
-feature: null
+feature: FEATURE-016
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
 status: done
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
@@ -158,10 +158,10 @@ uses a token-sized control at `size="lg"` (searched 2026-11-29). Phone floors al
 
 ## Human test plan
 
-- [ ] On the iPhone, tap each of the session's rest controls repeatedly at the edges of the buttons — no missed
+- [x] (passed in Reps, its TASK-147, all three ticked there) On the iPhone, tap each of the session's rest controls repeatedly at the edges of the buttons — no missed
       taps.
-- [ ] The same row at 320px (Display Zoom, or the WebKit lane's viewport) — still 44px, still not wrapping.
-- [ ] One dense surface (Settings' per-exercise rows) to confirm nothing grew that should not have.
+- [x] (passed in Reps, its TASK-147, all three ticked there) The same row at 320px (Display Zoom, or the WebKit lane's viewport) — still 44px, still not wrapping.
+- [x] (passed in Reps, its TASK-147, all three ticked there) One dense surface (Settings' per-exercise rows) to confirm nothing grew that should not have.
 
 ## Regression (2026-11-29)
 

@@ -12,7 +12,7 @@ created: 2026-07-06
 | ID | Decision | State | Rationale | Date | By | → Tasks |
 |----|----------|-------|-----------|------|----|---------|
 | D1 | Backend / SQL framework backports (shipped) ([[STORY-037]]) | approved | Backfilled: decomposed into tracked work, so the scope decision was taken. Story is `done`. | 2026-07-06 | ai | — (tracked in prose) |
-| D2 | Frontend Birko.Web backports (shipped) ([[STORY-038]]) | approved | Backfilled: decomposed into tracked work, so the scope decision was taken. Story is `done`. | 2026-07-06 | ai | — (tracked in prose) |
+| D2 | Frontend Birko.Web backports (shipped) ([[STORY-038]]) | approved | Backfilled: decomposed into tracked work, so the scope decision was taken. Story is `done`. | 2026-07-06 | ai | [[TASK-599]], [[TASK-601]], [[TASK-602]], [[TASK-603]], [[TASK-604]], [[TASK-605]], [[TASK-670]], [[TASK-671]], [[TASK-993]], [[TASK-994]], [[TASK-1099]], [[TASK-1118]] |
 | D3 | Cross-provider SQL store-factory + DI backport ([[STORY-039]]) | approved | Backfilled: decomposed into tracked work, so the scope decision was taken. Story is `in-progress`. | 2026-07-06 | ai | [[TASK-042]], [[TASK-051]] |
 | D4 | Web → Xaml UI / offline / device backports ([[STORY-040]]) | approved | Backfilled: decomposed into tracked work, so the scope decision was taken. Story is `done`. | 2026-07-06 | ai | [[TASK-043]], [[TASK-044]], [[TASK-045]], [[TASK-046]], [[TASK-047]], [[TASK-048]] |
 | D5 | BMobileAppShell showcase / placement ([[STORY-041]]) | approved | Backfilled: decomposed into tracked work, so the scope decision was taken. Story is `done`. | 2026-07-06 | ai | [[TASK-049]], [[TASK-050]] |
@@ -50,3 +50,11 @@ Only `approved` and `changed` rows generate tasks at `/feature decompose`. No ro
   `/feature review`, because the gate itself cannot pass yet — the two open items are the sign-off, and one
   of them needs a physical device. **Not `done`, and not "done pending"**: the word for built-but-unverified
   is `review`. Flips to `done` when TASK-042 and TASK-135 are signed off; no decision row changed state.
+- 2026-12-23 — **Closed out (the user's sign-off).** All 27 tasks under EPIC-016 are done but one (TASK-600, cancelled).
+  The twelve under STORY-038 carried no `feature:` link (`/roadmap` DV3) and D2 listed none of them; they now link here
+  and are written into D2, with no decision invented. Their open device checks were found already run on the user's
+  iPhone in the consumer that asked for them, and are recorded from there: TASK-601 (Reps TASK-147), TASK-603 (Reps
+  TASK-152), TASK-604 (Reps TASK-165, the lock was held, so its "not held" branch does not apply), TASK-670 (Reps
+  TASK-124). TASK-135's comma-keypad check was run by the user today on an iPhone (81,8 → 81.8; 12,5 → 0.125).
+  **Not run, recorded as deferred:** TASK-045 and TASK-048's device checks need a mobile Avalonia target, which does not
+  exist yet. TASK-044, 051 and 671 carry an "N/A — fully automated" line written as a checkbox; nothing to run.

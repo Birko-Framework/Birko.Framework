@@ -1,7 +1,7 @@
 ---
 id: TASK-603
 parent: STORY-038
-feature: null
+feature: FEATURE-016
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
 status: done
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
@@ -128,7 +128,7 @@ Reps is mobile-first; the back-office consumers are documents. So:
 
 - [x] In the Playground, a page declaring `height: 100%` fills the content band and does not clip when its
       content grows past it.
-- [ ] Each existing consumer's pages render unchanged — this is the risk of options 2 and 3, and it is not
+- [x] (passed in Reps, its TASK-152) Each existing consumer's pages render unchanged — this is the risk of options 2 and 3, and it is not
       something the Playground can answer for a consumer it does not contain.
 
 ## Why P3

@@ -1,7 +1,7 @@
 ---
 id: TASK-670
 parent: STORY-038
-feature: null
+feature: FEATURE-016
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
 status: done
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
@@ -76,7 +76,7 @@ It is a one-line rule with a wide blast radius, which is why TASK-089 declined t
 
 ## Human test plan
 
-- [ ] After the eleven copies come out, walk the app at phone width and confirm nothing shifted. The automated
+- [x] (passed in Reps, its TASK-124) After the eleven copies come out, walk the app at phone width and confirm nothing shifted. The automated
       invariants cover geometry at one viewport; this is the "does every screen still look right" pass that a
       layout default deserves, and it is cheap to do alongside another device session.
 

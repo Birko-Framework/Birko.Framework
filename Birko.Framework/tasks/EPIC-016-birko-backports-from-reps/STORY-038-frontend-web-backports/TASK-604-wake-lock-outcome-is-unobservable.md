@@ -1,7 +1,7 @@
 ---
 id: TASK-604
 parent: STORY-038
-feature: null
+feature: FEATURE-016
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
 status: done
 # blocked: <reason> — add this line while the task is blocked, keeping its status; /tasks unblock removes it
@@ -79,9 +79,9 @@ being tested.
 
 ## Human test plan
 
-- [ ] On the phone, start a workout and confirm from the diagnostic whether the lock is held.
-- [ ] If it is held and the screen still sleeps, re-file against the platform behaviour with that evidence.
-- [ ] If it is not held, the reason is now visible — file the real cause.
+- [x] (passed in Reps, its TASK-165: run on the installed app, the lock was held) On the phone, start a workout and confirm from the diagnostic whether the lock is held.
+- [x] (passed in Reps, its TASK-165: run on the installed app, the lock was held) If it is held and the screen still sleeps, re-file against the platform behaviour with that evidence.
+- [x] (not applicable: Reps TASK-165 found the lock held) If it is not held, the reason is now visible — file the real cause.
 
 ## Change (2026-12-01)
 

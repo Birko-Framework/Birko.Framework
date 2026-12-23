@@ -105,11 +105,11 @@ Two outstanding items, neither of which is paperwork:
 
 ## Human test plan
 
-- [ ] **On a real iPhone with a Slovak (or other comma) keypad**, in the playground gallery: type `81,8`
+- [x] (passed 2026-12-23, by the user, iPhone with a comma keypad: 81,8 parsed 81.8; 12,5 stored 0.125) **On a real iPhone with a Slovak (or other comma) keypad**, in the playground gallery: type `81,8`
       into a `b-input type="decimal"` and confirm the comma is inserted, `numericValue` reads `81.8`, and an
       out-of-range value is refused. This is the only proof the mode works — the headless suite structurally
       cannot reproduce the bug it fixes.
-- [ ] The same, through a `b-form` `percent` field, confirming `12,5` stores `0.125`.
+- [x] (passed 2026-12-23, by the user, iPhone with a comma keypad: 81,8 parsed 81.8; 12,5 stored 0.125) The same, through a `b-form` `percent` field, confirming `12,5` stores `0.125`.
 
 ## Out of scope
 

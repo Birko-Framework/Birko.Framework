@@ -1,6 +1,6 @@
 ---
 id: EPIC-016
-status: in-progress
+status: done
 created: 2026-07-06
 owner: ai
 affects: [Birko.Helpers, Birko.Communication.AspNetCore, Birko.Data.Migrations.SQL, Birko.Data.SQL.SqLite, Birko.Data.SQL.MSSql, Birko.Data.SQL.MySQL, Birko.Data.SQL.PostgreSQL, Birko.Web.Core, Birko.Web.Components, Birko.Web.Shell, Birko.Xaml.Core, Birko.Xaml.Shell, Birko.Xaml.Avalonia]
