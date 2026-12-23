@@ -9,9 +9,12 @@
     <Setter Property="CornerRadius" Value="{DynamicResource BRadiusFull}" />
     <Setter Property="Padding" Value="10,2" />
     <Setter Property="FontFamily" Value="{DynamicResource BFont}" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Template">
       <ControlTemplate>
         <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
                 CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}">
           <ContentPresenter Content="{TemplateBinding Content}"
@@ -20,6 +23,25 @@
         </Border>
       </ControlTemplate>
     </Setter>
+  </ControlTheme>
+
+  <!-- ── Danger / warning badges (b-badge variant="danger" / "warning"): the badge's own stronger pair (TASK-599) and a
+       1px edge in the theme's full hue (TASK-1118). Padding is one less than BBadge's on each side, so the border keeps
+       the badge's size, as the web's inset ring does. -->
+  <ControlTheme x:Key="BBadgeDanger" TargetType="ContentControl" BasedOn="{StaticResource BBadge}">
+    <Setter Property="Background" Value="{DynamicResource BBadgeDangerBgBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource BBadgeDangerTextBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BBadgeDangerBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="9,1" />
+  </ControlTheme>
+
+  <ControlTheme x:Key="BBadgeWarning" TargetType="ContentControl" BasedOn="{StaticResource BBadge}">
+    <Setter Property="Background" Value="{DynamicResource BBadgeWarningBgBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource BBadgeWarningTextBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BBadgeWarningBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="9,1" />
   </ControlTheme>
 
   <!-- ── Tag — neutral chip (apply via Theme="{StaticResource BTag}") ─────── -->

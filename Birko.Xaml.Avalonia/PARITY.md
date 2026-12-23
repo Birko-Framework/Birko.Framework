@@ -47,7 +47,7 @@ Words outside backticks are not. By status:
 | Web component | Status | Desktop | Note |
 |---|---|---|---|
 | `b-command-palette` | built | `CommandPalette` | |
-| `b-badge` | themed | `BBadge` | a `ContentControl` theme |
+| `b-badge` | themed | `BBadge`, `BBadgeDanger`, `BBadgeWarning` | `ContentControl` themes; danger / warning paint the badge's own pair and a full-hue edge (TASK-1118) |
 | `b-chart` | built | `BChart` | over LiveCharts2 |
 | `b-code-block` | themed | `BCodeBlock` | a `SelectableTextBlock` theme (TASK-822); no syntax highlighting |
 | `b-data-table` | themed | `DataGrid` | `DataGridStyles.axaml` |
