@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Danger and warning badges have a full-hue edge; the desktop badge gains those variants (2026-12-23)
+[[TASK-1118]] (the user's decision after a preview: a border, no glyph). `--b-badge-{danger,warning}-border` =
+`var(--b-color-danger / -warning)` in tokens.json, so each theme gets its own hue. Web: an inset ring on the badges, the
+sync chips and `b-stat`'s negative chip. Desktop: `BBadgeDanger` / `BBadgeWarning` on `BBadge`, same size.
 ### BIRKO_WEB_SRC names the Web checkout; BIRKO_SRC stays the Framework one (2026-12-22)
 [[TASK-468]] (the user's call: every repo now). A frontend `build.js` reads `BIRKO_WEB_SRC`, else the `Web` bucket beside
 `BIRKO_SRC`, else walks up; a Framework path is never taken as Web, so one exported `BIRKO_SRC=…/Framework` serves both
@@ -383,10 +387,6 @@ link indexes the consumer creates. `ITenant` lives in Data.Core now, same namesp
 user's decision; no consumer sets it). Bulk create stamps every item before the inner store sees the batch, so a Strict
 refusal comes first; a null create is `ArgumentNullException`. `TenantSyncQueue.CurrentTenantGuid` is `Guid?` (null, not
 `Guid.Empty`, with no tenant).
-### GitService commits as a configured identity, also where git has none (2026-12-12)
-[[TASK-1091]], for DraCode's TASK-270 (the user's decisions). `GitServiceOptions.CommitterName` / `CommitterEmail`, else
-`AuthorName` / `AuthorEmail`: every commit and `--no-ff` merge runs with `-c user.name / user.email`, always when set, so
-a server user with no git config no longer fails with "Committer identity unknown". Neither set: git decides, as before.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

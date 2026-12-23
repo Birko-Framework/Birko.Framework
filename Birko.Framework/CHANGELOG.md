@@ -4,6 +4,12 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-12 — GitService commits as a configured identity, also where git has none
+
+[[TASK-1091]], for DraCode's TASK-270 (the user's decisions). `GitServiceOptions.CommitterName` / `CommitterEmail`, else
+`AuthorName` / `AuthorEmail`: every commit and `--no-ff` merge runs with `-c user.name / user.email`, always when set, so
+a server user with no git config no longer fails with "Committer identity unknown". Neither set: git decides, as before.
+
 ## 2026-12-12 — A sandboxed command no longer dies when the thread that started it ends
 
 [[TASK-1080]], found in CI. `bwrap --die-with-parent` kills the command when the *thread* that started it exits, and
