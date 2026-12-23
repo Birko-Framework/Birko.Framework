@@ -707,6 +707,15 @@ areas:
       - ../Birko.Data.ElasticSearch/Stores/MappingRepairPlan.cs
       - ../Birko.Health.Data.IndexManagement/**/*.cs
       - ../Birko.Health.Data.SQL/**/*.cs
+      # The provider connectors render each column's type (TASK-1094's JSON column per provider: JSONB, JSON, TEXT,
+      # NVARCHAR(MAX) with ISJSON) and AbstractConnectorBase the shared type mapping; filter-expression-translation maps
+      # them for their parameter binding. Shared on purpose (a file may serve two capabilities), so a change to how a
+      # provider creates a column marks this area stale too (2026-12-23, the user's decision after the spec regen).
+      - ../Birko.Data.SQL/SQL/Connectors/AbstractConnectorBase.cs
+      - ../Birko.Data.SQL.MSSql/Database/Connector/MSSqlConnector.cs
+      - ../Birko.Data.SQL.MySQL/Database/Connectors/MySQLConnector.cs
+      - ../Birko.Data.SQL.PostgreSQL/Database/Connectors/PostgreSQLConnector.cs
+      - ../Birko.Data.SQL.SqLite/Database/Connectors/SqLiteConnector.cs
 
   - name: unit-of-work-and-transactions
     title: Unit of work and transactional store boundaries
