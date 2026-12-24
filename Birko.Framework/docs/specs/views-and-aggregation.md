@@ -1,6 +1,6 @@
 ---
 area: views-and-aggregation
-generated-at: d31315c2eccba0e5b7261079220957ffd5adf161
+generated-at: b7db894a7a1f4bd7ff26dffef1864f701e33859f
 generated-on: 2026-12-24
 sources:
   - ../Birko.Data.CosmosDB.Views/CosmosViewManager.cs
@@ -1996,8 +1996,9 @@ A decimal `AVG` SHALL be refused with `NotSupportedException` before any request
 clock and selected as the group's least stored value, and an `ORDER BY` on it SHALL be refused with
 `NotSupportedException` before any request, Cosmos DB sorting only by a document path (TASK-899). A string `MIN` / `MAX`
 SHALL be `Ordinal`, Cosmos DB's code-point order: the statement also selects two check columns per such aggregate
-(`__birko907b_{ViewProperty}`, `__birko907a_{ViewProperty}`), which the view type does not read, the same statement is
-run a second time to read them, and a group holding both a character above U+FFFF and one in U+E000–U+FFFF SHALL be
+(`__birko907b_{ViewProperty}`, `__birko907a_{ViewProperty}`), which the view type does not read, read from the same
+response (the statement runs once, each page deserialized twice through the client's serializer, TASK-1146: it ran a
+second time to read them, twice the request charge and not one snapshot), and a group holding both a character above U+FFFF and one in U+E000–U+FFFF SHALL be
 refused with `NotSupportedException` by name (TASK-907). On the projection path a sort by a `DateTime` view property SHALL
 be corrected to C#'s order by `CosmosDateTimeOrder` — rows sharing the earlier keys and the DateTime's second re-sorted in
 memory, a run straddling the page read whole by a second query (TASK-902) — and a sort by a `DateTimeOffset` or

@@ -294,17 +294,77 @@ public class CosmosViewStore<TView> : IViewStore<TView> where TView : class, new
     {
         var queryDef = BuildAggregateSql(filter, orderBy, limit, offset);
 
-        var results = new List<TView>();
-        using var iterator = _container.GetItemQueryIterator<TView>(queryDef);
-        while (iterator.HasMoreResults)
+        var checks = StringExtremeChecks();
+        List<TView> results;
+        if (checks.Count == 0)
         {
-            var response = await iterator.ReadNextAsync(ct).ConfigureAwait(false);
-            results.AddRange(response);
+            results = new List<TView>();
+            using var iterator = _container.GetItemQueryIterator<TView>(queryDef);
+            while (iterator.HasMoreResults)
+            {
+                var response = await iterator.ReadNextAsync(ct).ConfigureAwait(false);
+                results.AddRange(response);
+            }
         }
-        await ThrowIfStringOrderUnsoundAsync(queryDef, ct).ConfigureAwait(false);
+        else
+        {
+            results = await ReadCheckedAsync(queryDef, checks, ct).ConfigureAwait(false);
+        }
 
         RoundDecimalSums(results);
         return results;
+    }
+
+    /// <summary>The documents of one page of a query response, as the container's serializer reads it.</summary>
+    private sealed class FeedPage<T>
+    {
+        public List<T>? Documents { get; set; }
+    }
+
+    /// <summary>
+    /// TASK-1146: a view with a string MIN/MAX runs its statement ONCE. Each page is read as a stream and deserialized
+    /// twice through the client's serializer, as the view type and as a dictionary for the check columns, so the rows
+    /// checked are exactly the rows answered. It ran the whole grouping statement a second time for the checks: twice the
+    /// request charge, and two reads that were not one snapshot.
+    /// </summary>
+    private async Task<List<TView>> ReadCheckedAsync(QueryDefinition queryDef,
+        List<(AggregateClause Aggregate, string HighBmp, string Astral)> checks, CancellationToken ct)
+    {
+        var serializer = _container.Database.Client.ClientOptions.Serializer;
+        var results = new List<TView>();
+        using var iterator = _container.GetItemQueryStreamIterator(queryDef);
+        while (iterator.HasMoreResults)
+        {
+            using var response = await iterator.ReadNextAsync(ct).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            using var buffer = new System.IO.MemoryStream();
+            await response.Content.CopyToAsync(buffer, ct).ConfigureAwait(false);
+            var bytes = buffer.ToArray();
+            foreach (var row in ReadPage<Dictionary<string, object?>>(serializer, bytes))
+            {
+                foreach (var (aggregate, highBmp, astral) in checks)
+                {
+                    if (Positive(row, highBmp) && Positive(row, astral))
+                    {
+                        throw AggregateMath.MixedAstralNotSupported($"Cosmos DB view {typeof(TView).Name}", aggregate.Function,
+                            $"{aggregate.SourceType.Name}.{aggregate.SourceProperty}");
+                    }
+                }
+            }
+            results.AddRange(ReadPage<TView>(serializer, bytes));
+        }
+        return results;
+    }
+
+    /// <summary>
+    /// One page's documents through <paramref name="serializer"/>, the client's own; with none configured, the SDK's
+    /// default, Newtonsoft.Json with its default settings, which <c>GetItemQueryIterator</c> would use.
+    /// </summary>
+    private static List<T> ReadPage<T>(CosmosSerializer? serializer, byte[] page)
+    {
+        if (serializer != null)
+            return serializer.FromStream<FeedPage<T>>(new System.IO.MemoryStream(page)).Documents ?? new List<T>();
+        return Newtonsoft.Json.JsonConvert.DeserializeObject<FeedPage<T>>(Encoding.UTF8.GetString(page))?.Documents ?? new List<T>();
     }
 
     /// <summary>
@@ -335,26 +395,9 @@ public class CosmosViewStore<TView> : IViewStore<TView> where TView : class, new
     /// <summary>
     /// TASK-907: a view's string MIN/MAX is Ordinal, which Cosmos DB's code-point order answers but for a group holding both
     /// a character above U+FFFF and one in U+E000–U+FFFF. The view's statement selects two check columns per string
-    /// MIN/MAX (<see cref="CosmosAggregationHelper.StringOrderChecks"/>), which the view type does not read; the same
-    /// statement is read again for them, so the rows checked are the rows answered, and such a group is refused by name.
+    /// MIN/MAX (<see cref="CosmosAggregationHelper.StringOrderChecks"/>), which the view type does not read; they are read
+    /// from the same response (<see cref="ReadCheckedAsync"/>, TASK-1146), and such a group is refused by name.
     /// </summary>
-    private async Task ThrowIfStringOrderUnsoundAsync(QueryDefinition queryDef, CancellationToken ct)
-    {
-        var checks = StringExtremeChecks();
-        if (checks.Count == 0) return;
-        foreach (var row in await RunAsync<Dictionary<string, object?>>(queryDef, ct).ConfigureAwait(false))
-        {
-            foreach (var (aggregate, highBmp, astral) in checks)
-            {
-                if (Positive(row, highBmp) && Positive(row, astral))
-                {
-                    throw AggregateMath.MixedAstralNotSupported($"Cosmos DB view {typeof(TView).Name}", aggregate.Function,
-                        $"{aggregate.SourceType.Name}.{aggregate.SourceProperty}");
-                }
-            }
-        }
-    }
-
     private static bool Positive(Dictionary<string, object?> row, string alias)
         => row.TryGetValue(alias, out var value) && value != null
            && Convert.ToInt64(value is System.Text.Json.JsonElement e ? e.GetDouble() : value, System.Globalization.CultureInfo.InvariantCulture) > 0;
