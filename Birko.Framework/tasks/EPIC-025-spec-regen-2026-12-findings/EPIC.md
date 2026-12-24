@@ -1,7 +1,7 @@
 ---
 id: EPIC-025
 # status — one of: planned, in-progress, done, cancelled
-status: in-progress
+status: done
 created: 2026-12-23
 owner: ai
 affects: [Birko.Data.SQL, Birko.AI, Birko.Data.Migrations, Birko.Data.Repositories, Birko.Rules, Birko.Data.Aggregation]
