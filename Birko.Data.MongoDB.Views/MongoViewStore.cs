@@ -185,6 +185,23 @@ public class MongoViewStore<TView> : IViewStore<TView> where TView : class, new(
             Aggregation.StoreAggregationHelper.ThrowIfUnsound(doc, MongoViewTranslator.CheckOwner(aggregate), aggregate.Function,
                 $"MongoDB view {_definition.Name ?? typeof(TView).Name}", $"{aggregate.SourceType.Name}.{aggregate.SourceProperty}");
         }
+        DropNullsForNonNullableMembers(doc);
         return BsonSerializer.Deserialize<TView>(doc);
+    }
+
+    /// <summary>
+    /// TASK-1144 (the user's decision): an aggregate with no value (Avg, Min or Max over no documents, TASK-886's one
+    /// empty row, or over only nulls) is null in a nullable view property and the type's default in a non-nullable one, as
+    /// on every backend. MongoDB answers BSON null, which the driver cannot put into an <c>int</c> or a <c>double</c>
+    /// (measured: FormatException), so such an element is removed and the member keeps its default.
+    /// </summary>
+    private static void DropNullsForNonNullableMembers(BsonDocument doc)
+    {
+        foreach (var member in BsonClassMap.LookupClassMap(typeof(TView)).AllMemberMaps)
+        {
+            var type = member.MemberType;
+            if (!type.IsValueType || Nullable.GetUnderlyingType(type) != null) continue;
+            if (doc.TryGetValue(member.ElementName, out var value) && value.IsBsonNull) doc.Remove(member.ElementName);
+        }
     }
 }

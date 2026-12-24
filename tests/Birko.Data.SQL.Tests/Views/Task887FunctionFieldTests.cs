@@ -84,14 +84,15 @@ namespace Birko.Data.SQL.Tests.Views
         }
 
         [Fact]
-        public void Null_reads_as_null_into_a_nullable_property_and_is_refused_into_a_non_nullable_one()
+        public void Null_reads_as_null_into_a_nullable_property_and_as_the_default_into_a_non_nullable_one()
         {
             var nullable = FunctionField.CreateFunctionField(T(nameof(Target.NullableInt)), "SUM", new NullableIntegerField(S(nameof(Source.Hits)), "Hits"));
             Read(nullable, null, typeof(long)).NullableInt.Should().BeNull();
 
+            // TASK-1144 (the user's decision), inverted from TASK-887's refusal: an aggregate with no value leaves a
+            // non-nullable view property at its default, as every view backend answers.
             var plain = FunctionField.CreateFunctionField(T(nameof(Target.Int)), "SUM", new IntegerField(S(nameof(Source.Hits)), "Hits"));
-            var act = () => Read(plain, null, typeof(long));
-            act.Should().Throw<InvalidCastException>().WithMessage("*answered NULL*Target.Int*");
+            Read(plain, null, typeof(long)).Int.Should().Be(0);
         }
 
         [Fact]

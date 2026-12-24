@@ -40,19 +40,32 @@ namespace Birko.Data.SQL.Fields
         /// </para>
         /// <para>
         /// A numeric view property now receives the server's value converted exactly to its type; a value it cannot hold
-        /// exactly (a fraction in an integral property, NULL in a non-nullable one) is refused with
-        /// <see cref="InvalidCastException"/>, one out of range with <see cref="OverflowException"/>. Any other view
-        /// property is a MIN / MAX, read by <see cref="ValueReader"/>.
+        /// exactly (a fraction in an integral property) is refused with <see cref="InvalidCastException"/>, one out of
+        /// range with <see cref="OverflowException"/>. Any other view property is a MIN / MAX, read by
+        /// <see cref="ValueReader"/>.
+        /// </para>
+        /// <para>
+        /// TASK-1144 (the user's decision): an aggregate with no value (NULL: an AVG, MIN or MAX over no rows or only NULLs)
+        /// leaves a non-nullable view property at its type's default and a nullable one null, as every view backend answers.
+        /// It was refused with <see cref="InvalidCastException"/> (TASK-887). The store's <c>Aggregate</c> keeps that rule:
+        /// it reads into nullable result types.
         /// </para>
         /// </summary>
         public sealed override void Read(object value, DbDataReader reader, int index)
         {
+            var declared = Property.PropertyType;
+            if (reader.IsDBNull(index))
+            {
+                Property.SetValue(value, declared.IsValueType && Nullable.GetUnderlyingType(declared) == null
+                    ? Activator.CreateInstance(declared) : null, null);
+                return;
+            }
             if (ValueReader != null)
             {
                 ValueReader.Read(value, reader, index);
                 return;
             }
-            Property.SetValue(value, ToViewValue(reader.IsDBNull(index) ? null : reader.GetValue(index)), null);
+            Property.SetValue(value, ToViewValue(reader.GetValue(index)), null);
         }
 
         /// <summary>The aggregate as it is rendered, without a table qualifier, for messages.</summary>

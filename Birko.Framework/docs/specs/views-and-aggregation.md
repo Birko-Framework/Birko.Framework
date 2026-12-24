@@ -1,6 +1,6 @@
 ---
 area: views-and-aggregation
-generated-at: 806acded00e898a59ccd83b105d3299df9922800
+generated-at: 1f6b101f5ba9777b801ed7e24abbb1301aaa2b56
 generated-on: 2026-12-24
 sources:
   - ../Birko.Data.CosmosDB.Views/CosmosViewManager.cs
@@ -587,7 +587,9 @@ no create, update or delete operation on a view store. A `null` filter SHALL mea
 
 - **Given** an aggregate view with no `GroupBy` (for example only `Count` and `Sum`) over a source with no documents
 - **When** `QueryAsync()`, `QueryFirstAsync()` or `CountAsync()` is called with no filter
-- **Then** one row is answered — `QueryFirstAsync` returns it rather than `null` and `CountAsync` returns `1` — with `Count` and `Sum` `0` and every other aggregate `null` / default: MongoDB runs the `$group` inside a `$facet` and replaces an empty result with that row (`$ifNull`), RavenDB substitutes the row when its map-reduce index has no result and then applies the filter in memory. MongoDB and RavenDB used to answer no row (TASK-886)
+- **Then** one row is answered — `QueryFirstAsync` returns it rather than `null` and `CountAsync` returns `1` — with `Count` and `Sum` `0` and every other aggregate `null` in a nullable view property and the type's default in a
+  non-nullable one, on every backend (TASK-1144, the user's decision: MongoDB wrote BSON null, which a non-nullable
+  property cannot take, and SQL refused it; MongoDB now drops such a null before reading the row): MongoDB runs the `$group` inside a `$facet` and replaces an empty result with that row (`$ifNull`), RavenDB substitutes the row when its map-reduce index has no result and then applies the filter in memory. MongoDB and RavenDB used to answer no row (TASK-886)
 ### Requirement: SQL view translation
 
 The system SHALL translate a `ViewDefinition` into SQL `View` metadata by resolving each
@@ -969,10 +971,11 @@ than the five SHALL throw `NotSupportedException`.
 
 Every aggregate SHALL be read by the one sealed `FunctionField.Read` (TASK-887), whatever its class: into a numeric
 view property the server's value is converted exactly to the property's type (`AggregateValue.Convert`, the rule the
-store's `Aggregate` reads by too, TASK-892; SQLite's decimal text is parsed invariantly), refusing a `NULL` into a
-non-nullable property or a fraction into an integral one with `InvalidCastException` and an out-of-range value with
-`OverflowException`; into any other view property (a `MIN` / `MAX`) the source column's own reader writes into the view
-property, so `DBNull` reads as `null` for a nullable or reference property. Measured before TASK-887: a `long` `SUM`,
+store's `Aggregate` reads by too, TASK-892; SQLite's decimal text is parsed invariantly), refusing a fraction into an
+integral property with `InvalidCastException` and an out-of-range value with `OverflowException`; into any other view
+property (a `MIN` / `MAX`) the source column's own reader writes into the view property. A `NULL` (an aggregate with no
+value) SHALL leave a non-nullable value-type property at its type's default and any other property `null` (TASK-1144,
+the user's decision: it was refused with `InvalidCastException`, TASK-887; the store's `Aggregate` keeps that rule). Measured before TASK-887: a `long` `SUM`,
 any `double` aggregate and an `AVG` into anything but a `decimal` threw on every provider, because the getter was
 picked by function and source class.
 
