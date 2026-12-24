@@ -40,6 +40,14 @@ So on PostgreSQL, Symbio's production provider, an idempotent import today means
 - read the batch's keys and split it into creates and updates, which is two round trips plus a diff in the caller; or
 - write row by row.
 
+**Widened 2026-12-24 (the user's choice), for FinStat TASK-003:** FinStat's import compares up to 100,000 source records
+with the stored rows by key and must write only the new and the changed ones, returning the counts; it does so today with
+hand-written SQL (COPY into a temporary table, `UPDATE … FROM … RETURNING`, `INSERT … WHERE NOT EXISTS`). So the call
+this task decides is a bulk **compare and write by key**: given rows and the key columns, insert the new, update those
+whose compared columns differ, leave the rest untouched, report the counts (question 4 below is answered by this ask:
+unchanged rows must not write). Related: TASK-1153 (bulk insert from an async stream), TASK-1154 (several statements on
+one connection).
+
 ## Open questions (decide when picked, with Symbio TASK-784's plan in hand)
 
 1. **Is this framework work at all?** TASK-784 may be served inside Symbio by "read keys, then bulk create plus bulk
