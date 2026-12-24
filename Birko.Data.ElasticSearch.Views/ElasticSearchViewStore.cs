@@ -116,7 +116,10 @@ public class ElasticSearchViewStore<TView> : IViewStore<TView> where TView : cla
 
         if (Grouped)
         {
-            IEnumerable<TView> rows = OrderByHelper.ApplyTo(await ReadGroupsAsync(filter, ct).ConfigureAwait(false), orderBy);
+            // TASK-1145: a string key orders ordinally, as TASK-909 orders the store aggregates, the SQL views and the Cosmos
+            // DB grouped view; the default comparer ordered it in the process culture ("apple" before "Banana").
+            IEnumerable<TView> rows = OrderByHelper.ApplyTo(await ReadGroupsAsync(filter, ct).ConfigureAwait(false), orderBy,
+                AggregateMath.ValueComparer(StringComparison.Ordinal));
             if (offset.HasValue && offset.Value > 0) rows = rows.Skip(offset.Value);
             if (limit.HasValue) rows = rows.Take(limit.Value);
             return rows.ToList();

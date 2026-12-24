@@ -48,6 +48,17 @@ namespace Birko.Data.Stores
         /// Suitable for in-memory collections (JSON, XML, etc.).
         /// </summary>
         public static IEnumerable<T> ApplyTo<T>(IEnumerable<T> source, OrderBy<T>? orderBy)
+            => ApplyTo(source, orderBy, null);
+
+        /// <summary>
+        /// Applies ordering to an <see cref="IEnumerable{T}"/>, comparing keys with <paramref name="comparer"/>
+        /// (the default comparer when null).
+        /// </summary>
+        /// <remarks>
+        /// TASK-1145: a caller whose rows must order as the servers order them passes
+        /// <see cref="AggregateMath.ValueComparer"/>; the default comparer orders strings in the current culture.
+        /// </remarks>
+        public static IEnumerable<T> ApplyTo<T>(IEnumerable<T> source, OrderBy<T>? orderBy, IComparer<object?>? comparer)
         {
             if (orderBy?.Fields == null || orderBy.Fields.Count == 0)
             {
@@ -66,14 +77,14 @@ namespace Birko.Data.Stores
                 if (orderedSource == null)
                 {
                     orderedSource = field.Descending
-                        ? source.OrderByDescending(compiledFunc)
-                        : source.OrderBy(compiledFunc);
+                        ? source.OrderByDescending(compiledFunc, comparer)
+                        : source.OrderBy(compiledFunc, comparer);
                 }
                 else
                 {
                     orderedSource = field.Descending
-                        ? orderedSource.ThenByDescending(compiledFunc)
-                        : orderedSource.ThenBy(compiledFunc);
+                        ? orderedSource.ThenByDescending(compiledFunc, comparer)
+                        : orderedSource.ThenBy(compiledFunc, comparer);
                 }
             }
 

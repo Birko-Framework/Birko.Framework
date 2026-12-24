@@ -1,6 +1,6 @@
 ---
 area: views-and-aggregation
-generated-at: d81f92b424a43ed715e3b83086c92e202808b784
+generated-at: ece8fa88e82c7251352e026088529e7baf800ac6
 generated-on: 2026-12-24
 sources:
   - ../Birko.Data.CosmosDB.Views/CosmosViewManager.cs
@@ -1807,8 +1807,9 @@ metrics named `m0`, `m1`, … by position, paged with `After` in pages of `Group
 that selects it. Its rows SHALL then be ordered with `OrderByHelper.ApplyTo`, skipped by a
 positive `offset` and taken by `limit` in memory, and `CountAsync` SHALL count those rows. An
 aggregate with no group-by SHALL yield exactly one row, read with `TrackTotalHits = true`.
-`OrderByHelper.ApplyTo` orders by each key's boxed value with the default comparer, so a string key is ordered by the
-current culture, not ordinally as store aggregates order since TASK-909.
+The rows SHALL be compared with `AggregateMath.ValueComparer(StringComparison.Ordinal)`, so a string key is ordered
+ordinally, as store aggregates order since TASK-909 (TASK-1145: the default comparer ordered it by the current culture,
+`"apple"` before `"Banana"`).
 
 A `Count` with no source member SHALL be no aggregation but the number of rows: the bucket's `doc_count`, or for an
 aggregate with no group-by the hit total (TASK-886: it was a `value_count` on `_id`, which Elasticsearch 8 refuses by
@@ -2698,7 +2699,8 @@ The system SHALL apply an `OrderBy<T>` to an `IQueryable<T>` by building
 `OrderBy`/`OrderByDescending`/`ThenBy`/`ThenByDescending` calls reflectively against
 `Queryable` (preserving the provider, so RavenDB / Cosmos / EF translate the sort
 server-side), and to an `IEnumerable<T>` by compiling each key selector to
-`Func<T, object>` and chaining LINQ-to-Objects sorts. A null `orderBy`, a null `Fields` or an
+`Func<T, object>` and chaining LINQ-to-Objects sorts, with the default comparer or, through the overload taking one, the
+caller's `IComparer<object?>` (TASK-1145). A null `orderBy`, a null `Fields` or an
 empty `Fields` SHALL return the input sequence unchanged.
 
 #### Scenario: Null or empty ordering is a pass-through
