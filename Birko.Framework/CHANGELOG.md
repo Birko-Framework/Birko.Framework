@@ -4,6 +4,13 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-14 — Tags are ITenant with unique indexes; ITenant moved to Birko.Data.Core
+
+[[TASK-166]], the medium `entity-tagging` findings (the user's decisions). `Tag` / `EntityTag` implement `ITenant`
+(new `TenantName` column: an existing table needs it added), and `TagIndexes` declares the unique (TenantGuid, Name) and
+link indexes the consumer creates. `ITenant` lives in Data.Core now, same namespace. A rename to a taken name is
+`DuplicateTagNameException`; a blank name or entity type is refused; set adds before it removes.
+
 ## 2026-12-14 — A missing required tenant is a 400; tenant bulk create stamps before the inner store
 
 [[TASK-185]], the low `tenant-isolation` findings. `TenantMiddleware` with `RequireTenant` answers 400, not 401 (the

@@ -385,11 +385,6 @@ YAML refuse an empty payload (a 0-byte JSON store file fails to load with them, 
 Newtonsoft writes nulls; async members throw only a null argument at the call. MessagePack defaults to `UntrustedData`
 (nesting capped at 500) except for custom-key collections; new `ISerializer.StringContentType` (`…+base64`) is the
 message-queue header.
-### Tags are ITenant with unique indexes; ITenant moved to Birko.Data.Core (2026-12-14)
-[[TASK-166]], the medium `entity-tagging` findings (the user's decisions). `Tag` / `EntityTag` implement `ITenant`
-(new `TenantName` column: an existing table needs it added), and `TagIndexes` declares the unique (TenantGuid, Name) and
-link indexes the consumer creates. `ITenant` lives in Data.Core now, same namespace. A rename to a taken name is
-`DuplicateTagNameException`; a blank name or entity type is refused; set adds before it removes.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh
