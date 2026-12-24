@@ -51,6 +51,9 @@ namespace Birko.Data.SQL.Connectors
         /// </summary>
         private string BuildSchemaBindingSelectSql(Tables.View view)
         {
+            // TASK-1141: the reserved-column refusal CreateView applies (TASK-872), before anything is sent. Calling the shared
+            // builder directly skipped it, so SQL Server answered "Incorrect syntax near the keyword …" (measured).
+            RequireUsableViewColumnNames(view);
             // SCHEMABINDING needs two-part names. TASK-272: a table's own schema, else this connector's default, else dbo.
             return ViewSelectSqlBuilder.BuildViewSelectSql(
                 view,

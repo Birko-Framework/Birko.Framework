@@ -1,6 +1,6 @@
 ---
 area: views-and-aggregation
-generated-at: 1f6b101f5ba9777b801ed7e24abbb1301aaa2b56
+generated-at: d31315c2eccba0e5b7261079220957ffd5adf161
 generated-on: 2026-12-24
 sources:
   - ../Birko.Data.CosmosDB.Views/CosmosViewManager.cs
@@ -1177,8 +1177,9 @@ the view is found) and every `CreateView` of a view whose own column names — i
 `NotSupportedException` reading "Column \"<name>\" of view \"<view>\" is a reserved word on <provider>, which rejects it
 as a column name, because Birko emits view column names unquoted. Rename the view property." (TASK-872). The check is
 the public, non-virtual `RequireUsableViewColumnNames`, run where every persistent read decides its path and at the
-start of the connector's `BuildViewSelectSql` (which PostgreSQL's materialized views build through too; SQL Server's
-`CreateIndexedView` builds its SCHEMABINDING body through `ViewSelectSqlBuilder` directly and is not checked). The
+start of the connector's `BuildViewSelectSql` (which PostgreSQL's materialized views build through too) and of SQL
+Server's SCHEMABINDING body for `CreateIndexedView(Async)` (TASK-1141: it called `ViewSelectSqlBuilder` directly and was
+not checked, so SQL Server answered "Incorrect syntax near the keyword 'Key'", measured). The
 on-the-fly path, whose columns are table-qualified, and the source tables (checked where Birko builds them) SHALL NOT
 be checked here.
 
