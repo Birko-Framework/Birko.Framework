@@ -1,6 +1,6 @@
 ---
 area: views-and-aggregation
-generated-at: 242a2d7eaff0d07efe3cf69a8ef45c9fdaba445a
+generated-at: d81f92b424a43ed715e3b83086c92e202808b784
 generated-on: 2026-12-24
 sources:
   - ../Birko.Data.CosmosDB.Views/CosmosViewManager.cs
@@ -553,7 +553,7 @@ exception.
 
 - **Given** a PostgreSQL materialized view backing a persistent definition
 - **When** `SqlViewManager.RefreshAsync("order_summary")` is called
-- **Then** `Task.CompletedTask` is returned and no `REFRESH MATERIALIZED VIEW` statement is executed; `SqlViewManager.RefreshAsync` is not `virtual`, so a derived class cannot override it and can only re-implement `IViewManager.RefreshAsync`
+- **Then** `Task.CompletedTask` is returned and no `REFRESH MATERIALIZED VIEW` statement is executed; `SqlViewManager.RefreshAsync` is `virtual`, so a subclass that manages a materialized view overrides it, and a call through `IViewManager` or the base type reaches the override (TASK-1139: it was not `virtual`, so a subclass could only re-implement the interface method)
 
 #### Scenario: ElasticSearch refresh lowercases the name and surfaces failure
 

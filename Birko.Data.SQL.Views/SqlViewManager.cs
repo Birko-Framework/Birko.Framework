@@ -92,11 +92,16 @@ public class SqlViewManager : IViewManager
         return _connector.ViewExists(viewName);
     }
 
-    public Task RefreshAsync(string viewName, CancellationToken ct = default)
-    {
-        // Standard SQL views are auto-maintained; no refresh needed.
-        // Platform-specific implementations (PostgreSQL materialized, MSSql indexed)
-        // can override this in derived classes.
-        return Task.CompletedTask;
-    }
+    /// <summary>
+    /// A no-op: <see cref="EnsureAsync"/> creates ordinary views, which the server keeps current, and a SQL Server indexed
+    /// view is maintained by the server too. A PostgreSQL materialized view is created and refreshed through its
+    /// connector (<c>CreateMaterializedView</c> / <c>RefreshMaterializedViewAsync</c>), not by this manager; a subclass
+    /// that manages one overrides this method.
+    /// </summary>
+    /// <remarks>
+    /// TASK-1139: virtual. Its comment promised that derived classes override it, but it was not virtual, so a subclass
+    /// could only re-implement the interface method and a call through the base type still did nothing.
+    /// </remarks>
+    public virtual Task RefreshAsync(string viewName, CancellationToken ct = default)
+        => Task.CompletedTask;
 }
