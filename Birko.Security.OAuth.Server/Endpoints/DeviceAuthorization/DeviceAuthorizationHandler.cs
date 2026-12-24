@@ -104,15 +104,7 @@ public class DeviceAuthorizationHandler
         if (device.Status != DeviceCodeStatus.Pending)
             throw new OAuthServerException(OAuthErrorCodes.InvalidGrant, "Device code has already been decided.");
 
-        var scope = device.Scope;
-        if (approved)
-        {
-            var held = new HashSet<string>(approverScopes!, StringComparer.Ordinal);
-            var requested = device.Scope.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            scope = string.Join(' ', requested.Where(held.Contains));
-            if (requested.Length > 0 && scope.Length == 0)
-                throw new OAuthServerException(OAuthErrorCodes.AccessDenied, "The approving user holds none of the requested scopes.");
-        }
+        var scope = approved ? ScopeUtil.NarrowToHeld(device.Scope, approverScopes!) : device.Scope;
 
         var decided = await _devices.TryUpdateIfStatusAsync(device, DeviceCodeStatus.Pending, d =>
         {

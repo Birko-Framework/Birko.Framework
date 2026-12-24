@@ -220,10 +220,18 @@ public static class OAuthServerEndpointExtensions
             CodeChallengeMethod = Val(q["code_challenge_method"]),
         };
 
+        // TASK-1149: the code is narrowed to what the signed-in user holds, so it needs to know. Unset, the request is
+        // refused rather than granting the client's full allowed scope, as device approval is (TASK-1148).
+        if (options.ResolveUserScopes == null)
+            return Results.Json(new { error = "server_error",
+                error_description = "Authorization is not configured: set OAuthServerEndpointOptions.ResolveUserScopes." },
+                WireJson, statusCode: StatusCodes.Status500InternalServerError);
+        var held = options.ResolveUserScopes(http.User) ?? Array.Empty<string>();
+
         AuthorizeResponse r;
         try
         {
-            r = await Server(http).Authorize.HandleAuthorizeAsync(request, userId, http.RequestAborted).ConfigureAwait(false);
+            r = await Server(http).Authorize.HandleAuthorizeAsync(request, userId, held, http.RequestAborted).ConfigureAwait(false);
         }
         catch (OAuthServerException ex)
         {

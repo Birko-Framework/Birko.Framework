@@ -363,7 +363,7 @@ public class OAuthServerEndpointTests
     [Fact]
     public async Task Authorize_needs_a_signed_in_user_and_reports_consent_or_a_code()
     {
-        var (host, http) = await StartAsync();
+        var (host, http) = await StartAsync(o => o.ResolveUserScopes = _ => new[] { "read" });
         using var owned = host;
         await AddClientAsync(host, "web", null, OAuthGrantTypes.AuthorizationCode);
 
@@ -389,7 +389,11 @@ public class OAuthServerEndpointTests
     [Fact]
     public async Task Redirect_mode_sends_the_code_to_the_registered_uri_and_never_redirects_an_error()
     {
-        var (host, http) = await StartAsync(o => o.AuthorizeResponseMode = OAuthAuthorizeResponseMode.Redirect);
+        var (host, http) = await StartAsync(o =>
+        {
+            o.AuthorizeResponseMode = OAuthAuthorizeResponseMode.Redirect;
+            o.ResolveUserScopes = _ => new[] { "read" };
+        });
         using var owned = host;
         await AddClientAsync(host, "web", null, OAuthGrantTypes.AuthorizationCode);
         await ConsentAsync(host, "alice");
@@ -407,6 +411,43 @@ public class OAuthServerEndpointTests
         var refused = await http.SendAsync(bad);
         refused.StatusCode.Should().Be(HttpStatusCode.BadRequest, "an unregistered redirect_uri is never redirected to");
         refused.Headers.Location.Should().BeNull();
+    }
+
+    // TASK-1149: the code is narrowed to what the signed-in user holds, read through ResolveUserScopes.
+
+    private static string AuthorizeUrlFor(string scope) =>
+        $"/authorize?response_type=code&client_id=web&redirect_uri={Uri.EscapeDataString("https://app.test/callback")}&scope={Uri.EscapeDataString(scope)}&state=xyz&code_challenge={Challenge}&code_challenge_method=S256";
+
+    [Fact]
+    public async Task Authorize_is_refused_while_ResolveUserScopes_is_unset()
+    {
+        var (host, http) = await StartAsync();
+        using var owned = host;
+        await AddClientAsync(host, "web", null, OAuthGrantTypes.AuthorizationCode);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, AuthorizeUrl());
+        request.Headers.Add("X-Test-User", "alice");
+        var refused = await http.SendAsync(request);
+        refused.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        (await Json(refused)).GetProperty("error").GetString().Should().Be("server_error");
+    }
+
+    [Fact]
+    public async Task Authorize_shows_and_issues_only_the_scopes_the_user_holds()
+    {
+        var (host, http) = await StartAsync(o => o.ResolveUserScopes = _ => new[] { "read" });
+        using var owned = host;
+        await AddClientAsync(host, "web", null, OAuthGrantTypes.AuthorizationCode);
+        await host.Services.GetRequiredService<IConsentStore>().CreateAsync(new ConsentRecord { UserId = "alice", ClientId = "web", Scope = "read write" });
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, AuthorizeUrlFor("read write"));
+        request.Headers.Add("X-Test-User", "alice");
+        var issued = await Json(await http.SendAsync(request));
+        issued.GetProperty("requested_scope").GetString().Should().Be("read", "write is not the user's, though they once consented to it");
+
+        var token = await http.PostAsync("/token", Form(("grant_type", "authorization_code"), ("client_id", "web"),
+            ("code", issued.GetProperty("code").GetString()!), ("redirect_uri", "https://app.test/callback"), ("code_verifier", Verifier)));
+        (await Json(token)).GetProperty("scope").GetString().Should().Be("read");
     }
 
     // ── registration ──

@@ -42,9 +42,22 @@ public class AuthorizationEndpointHandler
     /// is needed (host renders the consent UI) or returns a freshly minted authorization code
     /// for the host to send back via 302 redirect.
     /// </summary>
-    public async Task<AuthorizeResponse> HandleAuthorizeAsync(AuthorizeRequest request, string userId, CancellationToken ct = default)
+    /// <param name="request">The authorize request.</param>
+    /// <param name="userId">The signed-in user.</param>
+    /// <param name="userScopes">
+    /// The scopes the signed-in user holds. The requested scope is narrowed to them, so what the consent UI shows
+    /// (<see cref="AuthorizeResponse.RequestedScope"/>), the code and its tokens never carry a scope the user lacks
+    /// (TASK-1149). A user holding none of the requested scopes is refused (<c>access_denied</c>).
+    /// </param>
+    /// <param name="ct">Cancellation.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="userScopes"/> is null.</exception>
+    public async Task<AuthorizeResponse> HandleAuthorizeAsync(AuthorizeRequest request, string userId, IEnumerable<string> userScopes,
+        CancellationToken ct = default)
     {
-        var (client, scope) = await ValidateAsync(request, ct).ConfigureAwait(false);
+        if (userScopes == null)
+            throw new ArgumentNullException(nameof(userScopes), "The authorize step needs the scopes the user holds; the code is narrowed to them.");
+        var (client, requested) = await ValidateAsync(request, ct).ConfigureAwait(false);
+        var scope = ScopeUtil.NarrowToHeld(requested, userScopes);
 
         var prior = await _consents.GetAsync(userId, client.ClientId, ct).ConfigureAwait(false);
         if (prior != null && ScopeUtil.CoversAllScopes(prior.Scope, scope))
@@ -73,14 +86,28 @@ public class AuthorizationEndpointHandler
     /// and issues the authorization code. Pass <paramref name="approved"/>=false to record the
     /// denial; the host should redirect with <c>error=access_denied</c> in that case.
     /// </summary>
-    public async Task<AuthorizeResponse> HandleConsentAsync(AuthorizeRequest request, string userId, bool approved, CancellationToken ct = default)
+    /// <param name="request">The authorize request.</param>
+    /// <param name="userId">The consenting user.</param>
+    /// <param name="approved">Allow (true) or deny (false).</param>
+    /// <param name="userScopes">
+    /// The scopes the consenting user holds; the consent and the code are narrowed to them (TASK-1149). Required to
+    /// approve; ignored on denial.
+    /// </param>
+    /// <param name="ct">Cancellation.</param>
+    /// <exception cref="ArgumentNullException">Approving with <paramref name="userScopes"/> null.</exception>
+    public async Task<AuthorizeResponse> HandleConsentAsync(AuthorizeRequest request, string userId, bool approved,
+        IEnumerable<string>? userScopes, CancellationToken ct = default)
     {
-        var (client, scope) = await ValidateAsync(request, ct).ConfigureAwait(false);
+        if (approved && userScopes == null)
+            throw new ArgumentNullException(nameof(userScopes), "Consenting needs the scopes the user holds; the code is narrowed to them.");
+        var (client, requested) = await ValidateAsync(request, ct).ConfigureAwait(false);
 
         if (!approved)
         {
             throw new OAuthServerException(OAuthErrorCodes.AccessDenied, "User denied the request.");
         }
+
+        var scope = ScopeUtil.NarrowToHeld(requested, userScopes!);
 
         var existing = await _consents.GetAsync(userId, client.ClientId, ct).ConfigureAwait(false);
         if (existing == null)

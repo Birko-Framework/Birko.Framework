@@ -39,8 +39,9 @@ hands one grant type to the app.
   - **Registration body:** read camelCase with string or numeric `clientType`, since the response names it as a string.
 - `OAuthServerEndpointOptions`: paths, `AllowDynamicRegistration` (false), `ConfigureRegistration`,
   `ConfigureUserEndpoints`, `GrantHandlers`, `AuthorizeResponseMode`, `ResolveUserId`, `ResolveUserScopes`, `OnClientRegistered`.
-  `ResolveUserScopes` (TASK-1148) reads the scopes the signed-in approver holds; an approved device code is narrowed to
-  them. It has no default: while unset, `/device/approve` refuses an approval with 500 `server_error` (a denial works).
+  `ResolveUserScopes` (TASK-1148, TASK-1149) reads the scopes the signed-in user holds; an approved device code and an
+  authorization code are narrowed to them. It has no default: while unset, `/device/approve` refuses an approval and
+  `/authorize` every request, with 500 `server_error` (a device denial works).
 
 ⚠ The handlers are passed to `MapPost`/`MapGet` typed as `Delegate`. An `HttpContext => Task<IResult>` lambda otherwise
 binds the `RequestDelegate` overload, which never writes the returned `IResult`.

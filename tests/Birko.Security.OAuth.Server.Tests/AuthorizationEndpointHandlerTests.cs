@@ -19,7 +19,7 @@ public class AuthorizationEndpointHandlerTests
             ClientId = "c1",
             RedirectUri = "https://app.test/callback",
             Scope = "read"
-        }, userId: "user-1");
+        }, userId: "user-1", userScopes: new[] { "read", "write" });
 
         response.RequiresConsent.Should().BeTrue();
         response.Code.Should().BeNull();
@@ -44,7 +44,7 @@ public class AuthorizationEndpointHandlerTests
             RedirectUri = "https://app.test/callback",
             Scope = "read",
             State = "xyz"
-        }, userId: "user-1");
+        }, userId: "user-1", userScopes: new[] { "read", "write" });
 
         response.RequiresConsent.Should().BeFalse();
         response.Code.Should().NotBeNullOrEmpty();
@@ -64,7 +64,7 @@ public class AuthorizationEndpointHandlerTests
             ClientId = "c1",
             RedirectUri = "https://app.test/callback",
             Scope = "read"
-        }, userId: "user-1", approved: true);
+        }, userId: "user-1", approved: true, userScopes: new[] { "read", "write" });
 
         response.Code.Should().NotBeNullOrEmpty();
         var stored = await fixture.Consents.GetAsync("user-1", "c1");
@@ -84,7 +84,7 @@ public class AuthorizationEndpointHandlerTests
             ClientId = "c1",
             RedirectUri = "https://app.test/callback",
             Scope = "read"
-        }, userId: "user-1", approved: false);
+        }, userId: "user-1", approved: false, userScopes: null);
 
         (await act.Should().ThrowAsync<OAuthServerException>())
             .Which.ErrorCode.Should().Be(OAuthErrorCodes.AccessDenied);
@@ -102,7 +102,7 @@ public class AuthorizationEndpointHandlerTests
             ClientId = "c1",
             RedirectUri = "https://attacker.test/callback",
             Scope = "read"
-        }, userId: "user-1");
+        }, userId: "user-1", userScopes: new[] { "read", "write" });
 
         (await act.Should().ThrowAsync<OAuthServerException>())
             .Which.ErrorCode.Should().Be(OAuthErrorCodes.InvalidRequest);
@@ -121,7 +121,7 @@ public class AuthorizationEndpointHandlerTests
             RedirectUri = "https://app.test/callback",
             Scope = "read"
             // CodeChallenge intentionally omitted
-        }, userId: "user-1");
+        }, userId: "user-1", userScopes: new[] { "read", "write" });
 
         (await act.Should().ThrowAsync<OAuthServerException>())
             .Which.ErrorCode.Should().Be(OAuthErrorCodes.InvalidRequest);

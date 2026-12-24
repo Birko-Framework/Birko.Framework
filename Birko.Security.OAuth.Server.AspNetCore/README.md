@@ -6,8 +6,8 @@ ASP.NET Core endpoints for the Birko OAuth authorization server.
 - `app.MapOAuthServer()` maps `/token`, `/device_authorization`, `/device/approve`, `/authorize` and, opt-in,
   `/register` (+ `/register/{clientId}/disable`)
 - Form and HTTP Basic client authentication, RFC 6749 error bodies and status codes, `no-store` on credential responses
-- Device approval needs `OAuthServerEndpointOptions.ResolveUserScopes` (the scopes the signed-in user holds): an approved
-  code's tokens are narrowed to them, and an approval is refused while it is unset
+- Device approval and `/authorize` need `OAuthServerEndpointOptions.ResolveUserScopes` (the scopes the signed-in user
+  holds): their codes' tokens are narrowed to them, and both refuse while it is unset
 - `/authorize` and device approval act for the signed-in user from the request principal
 - `GrantHandlers` lets the app take over one grant type (or add an extension grant)
 

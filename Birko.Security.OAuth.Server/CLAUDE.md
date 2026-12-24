@@ -40,6 +40,8 @@ Birko.Security.OAuth.Server/
 │   ├── Token/                      — /token (all four grant types)
 │   ├── Authorize/                  — /authorize (response_type=code only; OAuth 2.1 default)
 │   ├── DeviceAuthorization/        — /device_authorization + Approve helper
+│   │                                 (Authorize/: HandleAuthorizeAsync / HandleConsentAsync take the user's scopes and
+│   │                                 narrow the code to them, ScopeUtil.NarrowToHeld, TASK-1149)
 │   └── ClientRegistration/         — RFC 7591 dynamic client registration
 └── Internal/
     ├── PkceValidator.cs            — S256 + plain (fixed-time compare)

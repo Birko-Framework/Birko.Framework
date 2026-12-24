@@ -85,10 +85,11 @@ public sealed class OAuthServerEndpointOptions
     public Func<ClaimsPrincipal, string?> ResolveUserId { get; set; } = DefaultUserId;
 
     /// <summary>
-    /// Reads the scopes the signed-in user holds, for device approval: an approved device code's scope is narrowed to
-    /// them, so a device never gets a scope its approver lacks (TASK-1148). No default: while it is unset, the device
-    /// approval endpoint refuses an approval (500, <c>server_error</c>); a denial still works. Return an empty set for a
-    /// user who holds none.
+    /// Reads the scopes the signed-in user holds, for device approval and <c>/authorize</c>: an approved device code's
+    /// scope (TASK-1148) and an authorization code's scope (TASK-1149) are narrowed to them, so a token never carries a
+    /// scope its user lacks. No default: while it is unset, the device approval endpoint refuses an approval and
+    /// <c>/authorize</c> refuses every request (500, <c>server_error</c>); a device denial still works. Return an empty
+    /// set for a user who holds none.
     /// </summary>
     public Func<ClaimsPrincipal, IEnumerable<string>>? ResolveUserScopes { get; set; }
 
