@@ -90,6 +90,7 @@ shaped-by: [FEATURE-014]
 # task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
 shaped-by-derived: true
 shaped-by-unresolved: 259
+harvest: partial
 # Partial regen 2026-11-15 (TASK-917): ONLY "Connector view DDL operations" and "Provider view DDL and existence"
 # were re-read from the code (the dialect's view DDL and catalogue probe). generated-at is left at the full harvest
 # on purpose: the rest of this area is still as of 22cd73f, so /specs verify keeps reporting it stale.
