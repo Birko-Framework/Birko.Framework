@@ -1,6 +1,6 @@
 ---
 area: views-and-aggregation
-generated-at: bc9b9f858712cace3c735c2f70d1e56e44e16f81
+generated-at: 806acded00e898a59ccd83b105d3299df9922800
 generated-on: 2026-12-24
 sources:
   - ../Birko.Data.CosmosDB.Views/CosmosViewManager.cs
@@ -463,17 +463,18 @@ the translated index definition, which replaces any existing index of that name.
 - **When** the index is translated
 - **Then** `RavenViewTranslator.TranslateToMapReduce(definition, documentStore.Conventions.GetCollectionName)` is used, so the map reads `docs.Orders` for `Order` under Raven's default convention rather than `docs.Order`, a collection no Birko-stored document is in
 
-### Requirement: Persistent-view Ensure on ElasticSearch creates an empty destination index once
+### Requirement: Persistent-view Ensure on ElasticSearch creates or replaces an empty destination index
 
 The system SHALL, on `ElasticSearchViewManager.EnsureAsync` for a `Persistent` definition,
 resolve the index through `ElasticSearchViewIndexResolver.Resolve(definition)` (the
-lower-cased view name), return without work when `Indices.ExistsAsync` reports the index
-exists, and otherwise create it with `Indices.CreateAsync` and no mappings or settings
-(dynamic mapping), throwing `InvalidOperationException` ("Failed to create view index
-'<index>'. DebugInfo: …", the NEST `OriginalException` as inner exception) when the create
-response is invalid or carries an original exception. It SHALL NOT populate the index nor
-change an existing one: a changed `ViewDefinition` never reaches an index that already exists,
-and filling it is left to an external process (a transform, a reindex or a background job).
+lower-cased view name), delete it with `Indices.DeleteAsync` when `Indices.ExistsAsync` reports it exists
+(`InvalidOperationException`, "Failed to replace view index '<index>': it could not be deleted…", when that fails), and
+create it with `Indices.CreateAsync` and no mappings or settings (dynamic mapping), throwing
+`InvalidOperationException` ("Failed to create view index '<index>'. DebugInfo: …", the NEST `OriginalException` as
+inner exception) when the create response is invalid or carries an original exception. So Ensure replaces an existing
+index, as the SQL, MongoDB and RavenDB managers replace their view, and whatever an external process (a transform, a
+reindex or a background job) wrote into it is gone; it SHALL NOT populate the index (TASK-1138, the user's decision: an
+existing index was left as it was, so a changed definition never reached it).
 
 #### Scenario: ElasticSearch Ensure creates a missing view index
 
@@ -481,11 +482,11 @@ and filling it is left to an external process (a transform, a reindex or a backg
 - **When** `ElasticSearchViewManager.EnsureAsync` is called
 - **Then** `Indices.CreateAsync("order_summary", c => c)` is issued and the new index holds no documents
 
-#### Scenario: ElasticSearch Ensure leaves an existing index untouched
+#### Scenario: ElasticSearch Ensure replaces an existing index
 
-- **Given** an index `"order_summary"` that already exists, created from an older definition
-- **When** `ElasticSearchViewManager.EnsureAsync` is called with a new definition of that name
-- **Then** the method returns after the existence check, issuing no create, mapping or reindex call
+- **Given** an index `"order_summary"` that already exists and holds documents an external process wrote
+- **When** `ElasticSearchViewManager.EnsureAsync` is called with a definition of that name
+- **Then** the index is deleted and created again, empty (TASK-1138: it was left untouched)
 
 #### Scenario: A failed index create surfaces
 

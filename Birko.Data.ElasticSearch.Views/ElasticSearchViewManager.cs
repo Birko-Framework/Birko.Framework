@@ -62,10 +62,20 @@ public class ElasticSearchViewManager : IViewManager
         }
         var indexName = ResolveIndexName(definition);
 
+        // TASK-1138 (the user's decision): "creates or updates", as the SQL, MongoDB and RavenDB managers replace their view.
+        // An existing destination index is deleted and created again, so a changed definition takes effect; whatever an
+        // external process had written into it is gone and must be filled again. It used to return once the index
+        // existed, so a changed definition never reached it.
         var existsResponse = await _connector.Indices.ExistsAsync(indexName, null, ct).ConfigureAwait(false);
         if (existsResponse.Exists)
         {
-            return;
+            var deleteResponse = await _connector.Indices.DeleteAsync(indexName, null, ct).ConfigureAwait(false);
+            if (!deleteResponse.IsValid || deleteResponse.OriginalException != null)
+            {
+                throw new InvalidOperationException(
+                    $"Failed to replace view index '{indexName}': it could not be deleted. DebugInfo: {deleteResponse.DebugInformation}",
+                    deleteResponse.OriginalException);
+            }
         }
 
         // Create the destination index with dynamic mapping.

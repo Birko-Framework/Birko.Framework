@@ -12,7 +12,7 @@ ElasticSearch platform implementation for Birko.Data.Views. Translates ViewDefin
 - **Count** of the rows is the bucket's `doc_count`, or the hit total of an ungrouped view (TASK-886). It was a
   `value_count` on `_id`: measured on 7.17 with `indices.id_field_data.enabled: false` (Elasticsearch 8's default) every
   Count view failed with a 400. An ungrouped view answers one row, also over no documents (Count 0, Sum 0).
-- **ElasticSearchViewManager** — Implements IViewManager. EnsureAsync creates a destination index for persistent views (ES lacks native views; data population requires Transforms or reindex jobs). DropAsync/ExistsAsync/RefreshAsync map to index lifecycle operations.
+- **ElasticSearchViewManager** — Implements IViewManager. EnsureAsync creates, or deletes and recreates (TASK-1138), a destination index for persistent views (ES lacks native views; data population requires Transforms or reindex jobs). DropAsync/ExistsAsync/RefreshAsync map to index lifecycle operations.
 
 ## Filter translation
 
