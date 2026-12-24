@@ -49,6 +49,10 @@ rows). PostgreSQL and SQLite compare text exactly already, so their answer did n
 Data.SQL 1288, Providers 73, SqLite 3334, live SQL Server 2772, MySQL 2734, PostgreSQL 2718. Spec
 `filter-expression-translation` respecced.
 
+**Correction (2026-12-24, TASK-1021):** the fix above covers the filter's CASE WHEN. A string equality as an update's
+SET value goes through the SET value parser, not `RenderBoolFragment`, and matched `ABC` there too on MySQL and SQL
+Server (measured at TASK-1021); TASK-1021 refuses a computed boolean SET value, that equality included.
+
 ## Human test plan
 
 N/A — fully covered by automated tests.

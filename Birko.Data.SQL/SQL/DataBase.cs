@@ -1798,6 +1798,27 @@ namespace Birko.Data.SQL
         private static Type UnwrapNullable(Type type) => Nullable.GetUnderlyingType(type) ?? type;
 
         /// <summary>
+        /// TASK-1021: an update's SET value of type <c>bool</c> may be a column of the row or a value with no row in it; any
+        /// other boolean (a comparison, a <c>HasValue</c> or a nullable bool compared with a constant, <c>!</c>, <c>&amp;&amp;</c>,
+        /// <c>??</c>, a string equality) is refused by name. The SET path renders a boolean as written, without the filter
+        /// path's two-valued rewrites (TASK-863, TASK-859, TASK-873), so it stored what C# would not or failed on the server:
+        /// measured through the connector's expression <c>Update</c>, 26 of 82 shapes wrong on SQLite and PostgreSQL, 27 on
+        /// MySQL and 45 on SQL Server. Compute the value in memory and set it, or update the rows a filter selects.
+        /// </summary>
+        /// <exception cref="NotSupportedException">The value is a computed boolean.</exception>
+        internal static void RequirePlainBooleanSetValue(LambdaExpression value)
+        {
+            if (UnwrapNullable(value.Body.Type) != typeof(bool)) return;
+            var body = UnwrapConvert(value.Body);
+            if (!ContainsParameter(body)) return;
+            if (body is MemberExpression { Expression: ParameterExpression }) return;
+            throw new NotSupportedException(
+                $"Cannot translate the computed boolean '{value.Body}' in an update's SET value to SQL: the SET path does not give "
+                + "it C#'s two-valued meaning (NULL operands, nullable bools, exact string equality), so it could store a "
+                + "different value. Compute the value in memory and set it, or update the rows a filter selects. (TASK-1021)");
+        }
+
+        /// <summary>
         /// A bool column used as a predicate (TASK-153, SH-M135/SH-M136). <c>col &lt;&gt; 0</c> fails on PostgreSQL
         /// (<c>boolean &lt;&gt; integer</c>) and a bare column fails on SQL Server (a BIT is no predicate). Comparing with
         /// the literal <c>'1'</c> is accepted by all four: PostgreSQL casts it to boolean, the others convert it to

@@ -1,6 +1,6 @@
 ---
 area: filter-expression-translation
-generated-at: fc27392cf2cd305cfdb63aac81c633acd794a57c
+generated-at: da22b5e473b1fb19dac88d6fc616d56e31c7514f
 generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
@@ -847,6 +847,24 @@ cased letter outside the Basic Multilingual Plane, and any pattern past its 4000
 
 - **Given** an OrdinalIgnoreCase term holding a Deseret letter, on SQL Server
 - **Then** `NotSupportedException` is thrown: a bracket class of surrogate pairs matched nothing (measured)
+
+### Requirement: A computed boolean SET value is refused
+
+The SET value parser SHALL accept a value of type `bool` / `bool?` only when it is a column of the row or holds no
+reference to the row; any other boolean value — a comparison, `HasValue` or a nullable bool compared with a constant,
+`!`, `&&` / `||`, `??`, a string equality — SHALL be refused with `NotSupportedException` naming it and TASK-1021
+(`DataBase.RequirePlainBooleanSetValue`, called by the connectors' expression `Update`). The SET path renders a boolean
+as written, without the filter path's rewrites (TASK-863's boolean comparisons, TASK-859's two-valued NULL logic,
+TASK-873's exact string equality). Measured before (TASK-1021) through the connector's expression `Update` with the
+shared bool-comparison contract's 82 shapes: 26 stored a wrong value or failed on SQLite and PostgreSQL, 27 on MySQL and
+45 on SQL Server; a string equality matched `ABC` on MySQL and SQL Server (TASK-1018's SET half).
+
+#### Scenario: A comparison as a boolean SET value is refused
+
+- **Given** `connector.Update<T, bool>(table, { x => x.Flag: x => (x.Score == 5) == false }, conditions)`
+- **When** it runs
+- **Then** `NotSupportedException` naming the value is thrown and nothing is written; `{ x => x.Flag: x => x.Other }`
+  (a column) and `{ x => x.Flag: x => true }` (no row) are written as before
 
 ### Requirement: An unrecognised call in an UPDATE SET value is refused, never invoked
 

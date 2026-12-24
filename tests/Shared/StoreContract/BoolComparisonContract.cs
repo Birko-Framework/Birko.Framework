@@ -216,4 +216,65 @@ public abstract class BoolComparisonContract
         await store.UpdateAsync(filter, new PropertyUpdate<BoolComparisonRow>().Set(x => x.Amount, 100));
         Codes(await store.ReadAsync(x => x.Amount == 100, null, null, null)).Should().Equal(matched, $"'{shape}' must update only the rows C# matches");
     }
+
+    /// <summary>A WHERE matching every seeded row, so the update passes the whole-table guard.</summary>
+    private static IEnumerable<Birko.Data.SQL.Conditions.Condition> EveryRow
+        => Birko.Data.SQL.DataBase.ParseConditionExpression((Expression<Func<BoolComparisonRow, bool>>)(x => x.Code != null), null, typeof(BoolComparisonRow));
+
+    /// <summary>
+    /// TASK-1021: each shape as an update's SET value (<c>SET Flag = shape</c>, through the connector's public
+    /// <c>Update(table, { x =&gt; x.Flag: shape })</c>, the only caller of the SET value parser that takes an arbitrary
+    /// expression) stores what C# computes for every row, from the row as it was, or is refused; never a wrong value. The
+    /// SET path renders a boolean itself, apart from the filter path TASK-863 rewrote.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ShapeNames))]
+    public async Task Contract_A_boolean_compared_with_a_constant_as_a_SET_value_stores_what_CSharp_computes(string shape)
+    {
+        if (!Ready()) return;
+        var value = Shapes[shape];
+        var (store, seed) = await Seeded();
+        var compiled = value.Compile();
+        var expected = seed.ToDictionary(x => x.Code!, x => compiled(x));
+        var connector = ((Birko.Data.SQL.Stores.ISqlConnectedStore)store).Connector!;
+
+        try
+        {
+            connector.Update<BoolComparisonRow, bool>("T863BoolRows",
+                new Dictionary<Expression<Func<BoolComparisonRow, bool>>, Expression<Func<BoolComparisonRow, bool>>> { [x => x.Flag] = value }, EveryRow);
+        }
+        catch (NotSupportedException)
+        {
+            return; // refused by name: no wrong value stored
+        }
+        (await store.ReadAsync(x => x.Code != null, null, null, null)).ToDictionary(x => x.Code!, x => x.Flag)
+            .Should().Equal(expected, $"'{shape}' as a SET value must store what C# computes");
+    }
+
+    /// <summary>
+    /// TASK-1018 / TASK-1021: a string equality as an update's SET value is C#'s exact one, as in a filter: <c>"ABC"</c> and
+    /// <c>"abc "</c> are not <c>"abc"</c>, whatever the column collation.
+    /// </summary>
+    [Fact]
+    public async Task Contract_A_string_equality_as_a_SET_value_is_exact()
+    {
+        if (!Ready()) return;
+        var store = NewStore();
+        foreach (var (code, name) in new[] { ("s0", "abc"), ("s1", "ABC"), ("s2", "abc ") })
+            await store.CreateAsync(new BoolComparisonRow { Guid = Guid.NewGuid(), Code = code, Name = name });
+        var connector = ((Birko.Data.SQL.Stores.ISqlConnectedStore)store).Connector!;
+
+        try
+        {
+            connector.Update<BoolComparisonRow, bool>("T863BoolRows",
+                new Dictionary<Expression<Func<BoolComparisonRow, bool>>, Expression<Func<BoolComparisonRow, bool>>> { [x => x.Flag] = x => x.Name == "abc" }, EveryRow);
+        }
+        catch (NotSupportedException)
+        {
+            return;
+        }
+
+        (await store.ReadAsync(x => x.Code != null, null, null, null)).ToDictionary(x => x.Code!, x => x.Flag)
+            .Should().Equal(new Dictionary<string, bool> { ["s0"] = true, ["s1"] = false, ["s2"] = false });
+    }
 }
