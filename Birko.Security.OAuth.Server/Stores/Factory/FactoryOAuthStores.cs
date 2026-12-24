@@ -121,12 +121,31 @@ public sealed class FactoryAuthorizationCodeStore : FactoryModelStore<Authorizat
     }
 }
 
-/// <summary><see cref="IDeviceCodeStore"/> over the factory's store for <see cref="DeviceCodeRecord"/>.</summary>
+/// <summary>
+/// <see cref="IDeviceCodeStore"/> over the factory's store for <see cref="DeviceCodeRecord"/>. Every status-guarded
+/// write (<see cref="TryUpdateIfStatusAsync"/>) is one conditional update, so of concurrent redemptions of one code
+/// exactly one wins (TASK-1148).
+/// </summary>
 public sealed class FactoryDeviceCodeStore : FactoryModelStore<DeviceCodeRecord>, IDeviceCodeStore
 {
     /// <exception cref="ArgumentException">The factory's backend cannot claim atomically (JSON, XML).</exception>
     public FactoryDeviceCodeStore(IStoreFactory factory, Action<IndexEnsureFailure>? onIndexFailure = null)
         : base(factory, onIndexFailure) { }
+
+    /// <inheritdoc />
+    public async Task<bool> TryUpdateIfStatusAsync(DeviceCodeRecord record, DeviceCodeStatus expected,
+        Action<DeviceCodeRecord> change, CancellationToken ct = default)
+    {
+        if (record == null) throw new ArgumentNullException(nameof(record));
+        if (change == null) throw new ArgumentNullException(nameof(change));
+        await IndexedAsync(ct).ConfigureAwait(false);
+        if (record.Guid is not { } guid) return false;
+        var won = await Claims.UpdateIfAsync(guid, d => d.Status == expected, change, ct).ConfigureAwait(false);
+        if (won == null) return false;
+        await MadeVisibleAsync(ct).ConfigureAwait(false);
+        change(record);
+        return true;
+    }
 }
 
 /// <summary><see cref="IConsentStore"/> over the factory's store for <see cref="ConsentRecord"/>.</summary>

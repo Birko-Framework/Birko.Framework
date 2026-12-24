@@ -38,7 +38,7 @@ public class DeviceAuthorizationHandlerTests
             Scope = "read"
         });
 
-        await fixture.Server.DeviceAuthorization.ApproveAsync(response.UserCode, userId: "user-7", approved: true);
+        await fixture.Server.DeviceAuthorization.ApproveAsync(response.UserCode, userId: "user-7", approved: true, approverScopes: new[] { "read" });
 
         var stored = await fixture.Devices.GetByUserCodeAsync(response.UserCode);
         stored.Should().NotBeNull();
@@ -56,7 +56,7 @@ public class DeviceAuthorizationHandlerTests
             ClientId = "c1"
         });
 
-        await fixture.Server.DeviceAuthorization.ApproveAsync(response.UserCode, userId: "user-7", approved: false);
+        await fixture.Server.DeviceAuthorization.ApproveAsync(response.UserCode, userId: "user-7", approved: false, approverScopes: null);
 
         var stored = await fixture.Devices.GetByUserCodeAsync(response.UserCode);
         stored!.Status.Should().Be(DeviceCodeStatus.Denied);

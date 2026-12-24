@@ -358,16 +358,33 @@ public class TokenEndpointHandler
             }
         }
 
-        device.LastPolledAt = _clock.UtcNow;
-        await _devices.UpdateAsync(device, ct: ct).ConfigureAwait(false);
-
-        return device.Status switch
+        // TASK-1148: the poll's timestamp is written only over the status it read, so it never overwrites a decision or
+        // a redemption made meanwhile (a whole-record write did). Lost to one, the poll answers the state as it is now.
+        var polledAt = _clock.UtcNow;
+        if (!await _devices.TryUpdateIfStatusAsync(device, device.Status, d => d.LastPolledAt = polledAt, ct).ConfigureAwait(false))
         {
-            DeviceCodeStatus.Pending => throw new OAuthServerException(OAuthErrorCodes.AuthorizationPending, "User has not yet completed authorization."),
-            DeviceCodeStatus.Denied => throw new OAuthServerException(OAuthErrorCodes.AccessDenied, "User denied the request."),
-            DeviceCodeStatus.Authorized => await IssueTokenPairAsync(client.ClientId, device.UserId ?? string.Empty, device.Scope, null, ct).ConfigureAwait(false),
-            _ => throw new OAuthServerException(OAuthErrorCodes.ServerError, "Unknown device-code state.")
-        };
+            device = await _devices.GetByDeviceCodeAsync(request.DeviceCode!, ct).ConfigureAwait(false)
+                ?? throw new OAuthServerException(OAuthErrorCodes.InvalidGrant, "Unknown device_code.");
+        }
+
+        switch (device.Status)
+        {
+            case DeviceCodeStatus.Pending:
+                throw new OAuthServerException(OAuthErrorCodes.AuthorizationPending, "User has not yet completed authorization.");
+            case DeviceCodeStatus.Denied:
+                throw new OAuthServerException(OAuthErrorCodes.AccessDenied, "User denied the request.");
+            case DeviceCodeStatus.Authorized:
+                // TASK-1148: a device code is single use. The redemption is claimed before anything is issued; of two
+                // concurrent polls exactly one claims it, and every later poll finds it Redeemed.
+                if (!await _devices.TryUpdateIfStatusAsync(device, DeviceCodeStatus.Authorized, d => d.Status = DeviceCodeStatus.Redeemed, ct)
+                        .ConfigureAwait(false))
+                    throw new OAuthServerException(OAuthErrorCodes.InvalidGrant, "Device code has already been used.");
+                return await IssueTokenPairAsync(client.ClientId, device.UserId ?? string.Empty, device.Scope, null, ct).ConfigureAwait(false);
+            case DeviceCodeStatus.Redeemed:
+                throw new OAuthServerException(OAuthErrorCodes.InvalidGrant, "Device code has already been used.");
+            default:
+                throw new OAuthServerException(OAuthErrorCodes.ServerError, "Unknown device-code state.");
+        }
     }
 
     private TokenResponse IssueAccessToken(string clientId, string subject, string scope, IReadOnlyDictionary<string, string>? extra = null)

@@ -179,9 +179,21 @@ public static class OAuthServerEndpointExtensions
         if (body == null || string.IsNullOrEmpty(body.UserCode))
             return Error("invalid_request", "user_code is required.");
 
+        // TASK-1148: an approval narrows the device's scope to the approver's, so it needs to know what they hold. Unset,
+        // an approval is refused rather than granting the client's full allowed scope; a denial needs nothing.
+        IEnumerable<string>? held = null;
+        if (body.Approved)
+        {
+            if (options.ResolveUserScopes == null)
+                return Results.Json(new { error = "server_error",
+                    error_description = "Device approval is not configured: set OAuthServerEndpointOptions.ResolveUserScopes." },
+                    WireJson, statusCode: StatusCodes.Status500InternalServerError);
+            held = options.ResolveUserScopes(http.User) ?? Array.Empty<string>();
+        }
+
         try
         {
-            await Server(http).DeviceAuthorization.ApproveAsync(body.UserCode, userId, body.Approved, http.RequestAborted).ConfigureAwait(false);
+            await Server(http).DeviceAuthorization.ApproveAsync(body.UserCode, userId, body.Approved, held, http.RequestAborted).ConfigureAwait(false);
             return Results.Json(new { status = "ok" }, WireJson);
         }
         catch (OAuthServerException ex)

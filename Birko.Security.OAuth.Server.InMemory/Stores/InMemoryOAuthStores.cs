@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Birko.Data.InMemory.Stores;
@@ -90,7 +91,22 @@ public class InMemoryRefreshTokenStore : AsyncInMemoryStore<RefreshTokenRecord>,
 }
 
 /// <summary>In-memory <see cref="IDeviceCodeStore"/>.</summary>
-public class InMemoryDeviceCodeStore : AsyncInMemoryStore<DeviceCodeRecord>, IDeviceCodeStore { }
+public class InMemoryDeviceCodeStore : AsyncInMemoryStore<DeviceCodeRecord>, IDeviceCodeStore
+{
+    /// <inheritdoc />
+    /// <remarks>TASK-1148: the in-memory store's own conditional update, so the check and the write are one step.</remarks>
+    public async Task<bool> TryUpdateIfStatusAsync(DeviceCodeRecord record, DeviceCodeStatus expected,
+        Action<DeviceCodeRecord> change, CancellationToken ct = default)
+    {
+        if (record == null) throw new ArgumentNullException(nameof(record));
+        if (change == null) throw new ArgumentNullException(nameof(change));
+        if (record.Guid is not { } guid) return false;
+        var won = await UpdateIfAsync(guid, d => d.Status == expected, change, ct).ConfigureAwait(false);
+        if (won == null) return false;
+        change(record);
+        return true;
+    }
+}
 
 /// <summary>In-memory <see cref="IConsentStore"/>.</summary>
 public class InMemoryConsentStore : AsyncInMemoryStore<ConsentRecord>, IConsentStore { }

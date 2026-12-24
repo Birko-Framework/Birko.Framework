@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Device codes are single use and narrowed to the approver's scopes — breaking (2026-12-24)
+[[TASK-1148]], from DraCode. A device code is decided once and exchanged once (`Redeemed`, then `invalid_grant`), through
+`IDeviceCodeStore.TryUpdateIfStatusAsync`. `ApproveAsync` takes the approver's scopes and narrows the code to them;
+`OAuthServerEndpointOptions.ResolveUserScopes` supplies them, and while it is unset `/device/approve` refuses approvals.
 ### An agent's command sandbox reaches every run tool, and a tool's own is never erased (2026-12-23)
 [[TASK-1124]], [[TASK-1125]], from the spec regen. A `run_command` tool added with `AddTool` after `CommandSandbox` was set
 ran unconfined, and a rebuild overwrote a tool's own sandbox with the agent's (null by default). A tool now runs under

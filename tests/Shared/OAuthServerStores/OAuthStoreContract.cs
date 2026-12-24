@@ -473,12 +473,67 @@ public abstract class OAuthStoreContract
         (await FluentActions.Awaiting(() => server.Token.HandleAsync(poll)).Should().ThrowAsync<OAuthServerException>())
             .Which.ErrorCode.Should().Be(OAuthErrorCodes.AuthorizationPending);
 
-        await server.DeviceAuthorization.ApproveAsync(started.UserCode, "user-7", approved: true);
+        await server.DeviceAuthorization.ApproveAsync(started.UserCode, "user-7", approved: true, approverScopes: new[] { "read" });
         Clock.Advance(TimeSpan.FromSeconds(6));
 
         var issued = await server.Token.HandleAsync(poll);
         issued.RefreshToken.Should().NotBeNullOrEmpty();
         PayloadClaims(issued.AccessToken)["sub"].Should().Be("user-7");
+
+        // TASK-1148: single use. A later poll, past the interval, is refused and issues nothing.
+        Clock.Advance(TimeSpan.FromSeconds(6));
+        (await FluentActions.Awaiting(() => server.Token.HandleAsync(poll)).Should().ThrowAsync<OAuthServerException>())
+            .Which.ErrorCode.Should().Be(OAuthErrorCodes.InvalidGrant);
+        (await stores.Devices.GetByDeviceCodeAsync(started.DeviceCode))!.Status.Should().Be(DeviceCodeStatus.Redeemed);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(8)]
+    [InlineData(16)]
+    public async Task Of_concurrent_polls_of_one_approved_device_code_exactly_one_gets_tokens(int callers)
+    {
+        if (!Ready()) return;
+        var stores = NewStores();
+        var server = NewServer(stores);
+        await stores.Clients.CreateAsync(NewPublicClient("tv", OAuthGrantTypes.DeviceCode, OAuthGrantTypes.RefreshToken));
+        var started = await server.DeviceAuthorization.HandleAsync(new DeviceAuthorizationRequest { ClientId = "tv", Scope = "read" });
+        await server.DeviceAuthorization.ApproveAsync(started.UserCode, "user-7", approved: true, approverScopes: new[] { "read" });
+        var poll = new TokenRequest { GrantType = OAuthGrantTypes.DeviceCode, ClientId = "tv", DeviceCode = started.DeviceCode };
+
+        var attempts = Enumerable.Range(0, callers).Select(_ => Task.Run(async () =>
+        {
+            try { return (await server.Token.HandleAsync(poll)).AccessToken != null; }
+            catch (OAuthServerException) { return false; }
+        }));
+        var results = await Task.WhenAll(attempts);
+
+        results.Count(r => r).Should().Be(1, "a device code is redeemed once (TASK-1148)");
+        (await stores.Refreshes.CountAsync()).Should().Be(1, "only the winner's refresh token was stored");
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(8)]
+    public async Task Of_concurrent_status_claims_on_one_device_code_exactly_one_succeeds(int callers)
+    {
+        if (!Ready()) return;
+        var stores = NewStores();
+        await stores.Devices.CreateAsync(new DeviceCodeRecord
+        {
+            DeviceCode = "d9", UserCode = "CLAIM-9", ClientId = "tv", Scope = "read", UserId = "u",
+            Status = DeviceCodeStatus.Authorized, ExpiresAt = Clock.UtcNow.AddMinutes(10),
+        });
+
+        var attempts = Enumerable.Range(0, callers).Select(_ => Task.Run(async () =>
+        {
+            var copy = await stores.Devices.GetByDeviceCodeAsync("d9");
+            return await stores.Devices.TryUpdateIfStatusAsync(copy!, DeviceCodeStatus.Authorized, d => d.Status = DeviceCodeStatus.Redeemed);
+        }));
+        var results = await Task.WhenAll(attempts);
+
+        results.Count(r => r).Should().Be(1);
+        (await stores.Devices.GetByDeviceCodeAsync("d9"))!.Status.Should().Be(DeviceCodeStatus.Redeemed);
     }
 
     [Fact]

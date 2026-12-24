@@ -75,17 +75,53 @@ public class DeviceAuthorizationHandler
     }
 
     /// <summary>Called by the consent UI once the user has entered a user_code and clicked Allow/Deny.</summary>
-    public async Task ApproveAsync(string userCode, string userId, bool approved, CancellationToken ct = default)
+    /// <param name="userCode">The code the user typed.</param>
+    /// <param name="userId">The approving user; becomes the token's <c>sub</c>.</param>
+    /// <param name="approved">Allow (true) or deny (false).</param>
+    /// <param name="approverScopes">
+    /// The scopes the approving user holds. On approval the code's scope is narrowed to them, so the device's tokens (the
+    /// refresh token included) never carry a scope its approver does not hold. Required to approve; ignored on denial.
+    /// </param>
+    /// <param name="ct">Cancellation.</param>
+    /// <remarks>
+    /// TASK-1148: a code is decided once, from <see cref="DeviceCodeStatus.Pending"/> only, so an approved, denied or
+    /// redeemed code cannot be decided again; and an approval narrows the scope to the approver's. The scope used to be
+    /// the client's allowed scopes alone, whoever approved.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Approving with <paramref name="approverScopes"/> null.</exception>
+    public async Task ApproveAsync(string userCode, string userId, bool approved, IEnumerable<string>? approverScopes,
+        CancellationToken ct = default)
     {
+        if (approved && approverScopes == null)
+            throw new ArgumentNullException(nameof(approverScopes),
+                "Approving a device code needs the scopes the approving user holds; its tokens are narrowed to them.");
+
         var device = await _devices.GetByUserCodeAsync(userCode, ct).ConfigureAwait(false)
             ?? throw new OAuthServerException(OAuthErrorCodes.InvalidGrant, "Unknown user_code.");
 
         if (device.ExpiresAt <= _clock.UtcNow)
             throw new OAuthServerException(OAuthErrorCodes.ExpiredToken, "Device code has expired.");
+        if (device.Status != DeviceCodeStatus.Pending)
+            throw new OAuthServerException(OAuthErrorCodes.InvalidGrant, "Device code has already been decided.");
 
-        device.Status = approved ? DeviceCodeStatus.Authorized : DeviceCodeStatus.Denied;
-        device.UserId = approved ? userId : null;
-        await _devices.UpdateAsync(device, ct: ct).ConfigureAwait(false);
+        var scope = device.Scope;
+        if (approved)
+        {
+            var held = new HashSet<string>(approverScopes!, StringComparer.Ordinal);
+            var requested = device.Scope.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            scope = string.Join(' ', requested.Where(held.Contains));
+            if (requested.Length > 0 && scope.Length == 0)
+                throw new OAuthServerException(OAuthErrorCodes.AccessDenied, "The approving user holds none of the requested scopes.");
+        }
+
+        var decided = await _devices.TryUpdateIfStatusAsync(device, DeviceCodeStatus.Pending, d =>
+        {
+            d.Status = approved ? DeviceCodeStatus.Authorized : DeviceCodeStatus.Denied;
+            d.UserId = approved ? userId : null;
+            d.Scope = scope;
+        }, ct).ConfigureAwait(false);
+        if (!decided)
+            throw new OAuthServerException(OAuthErrorCodes.InvalidGrant, "Device code has already been decided.");
     }
 
 }

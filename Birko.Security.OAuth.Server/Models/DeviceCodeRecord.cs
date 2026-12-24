@@ -43,5 +43,11 @@ public enum DeviceCodeStatus
     Authorized = 1,
 
     /// <summary>User has explicitly denied — /token returns <c>access_denied</c>.</summary>
-    Denied = 2
+    Denied = 2,
+
+    /// <summary>
+    /// The authorized code has been exchanged for tokens; /token returns <c>invalid_grant</c> from now on. TASK-1148: a
+    /// device code is single use.
+    /// </summary>
+    Redeemed = 3
 }

@@ -256,7 +256,7 @@ public class OAuthServerEndpointTests
     [Fact]
     public async Task Device_flow_end_to_end_with_the_approver_taken_from_the_principal()
     {
-        var (host, http) = await StartAsync();
+        var (host, http) = await StartAsync(o => o.ResolveUserScopes = _ => new[] { "read", "write" });
         using var owned = host;
         await AddClientAsync(host, "cli", null, OAuthGrantTypes.DeviceCode);
 
@@ -282,6 +282,54 @@ public class OAuthServerEndpointTests
         token.StatusCode.Should().Be(HttpStatusCode.OK);
         var jwt = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken((await Json(token)).GetProperty("access_token").GetString());
         jwt.Subject.Should().Be("alice", "the approver is the principal, never a body field");
+    }
+
+    // TASK-1148: an approval narrows the device's scope to the approver's, read through ResolveUserScopes.
+
+    private static async Task<(string UserCode, string DeviceCode)> StartDeviceAsync(HttpClient http, string scope)
+    {
+        var device = await Json(await http.PostAsync("/device_authorization", Form(("client_id", "cli"), ("scope", scope))));
+        return (device.GetProperty("user_code").GetString()!, device.GetProperty("device_code").GetString()!);
+    }
+
+    private static HttpRequestMessage Approval(string userCode, bool approved)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/device/approve") { Content = JsonContent.Create(new { user_code = userCode, approved }) };
+        request.Headers.Add("X-Test-User", "alice");
+        return request;
+    }
+
+    [Fact]
+    public async Task Device_approval_is_refused_while_ResolveUserScopes_is_unset_and_a_denial_still_works()
+    {
+        var (host, http) = await StartAsync();
+        using var owned = host;
+        await AddClientAsync(host, "cli", null, OAuthGrantTypes.DeviceCode);
+        var (userCode, _) = await StartDeviceAsync(http, "read");
+
+        using var approve = Approval(userCode, approved: true);
+        var refused = await http.SendAsync(approve);
+        refused.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        (await Json(refused)).GetProperty("error").GetString().Should().Be("server_error");
+
+        using var deny = Approval(userCode, approved: false);
+        (await http.SendAsync(deny)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Device_tokens_carry_only_the_scopes_the_approver_holds()
+    {
+        var (host, http) = await StartAsync(o => o.ResolveUserScopes = _ => new[] { "read" });
+        using var owned = host;
+        await AddClientAsync(host, "cli", null, OAuthGrantTypes.DeviceCode);
+        var (userCode, deviceCode) = await StartDeviceAsync(http, "read write");
+
+        using var approve = Approval(userCode, approved: true);
+        (await http.SendAsync(approve)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var token = await http.PostAsync("/token", Form(("grant_type", OAuthGrantTypes.DeviceCode), ("client_id", "cli"), ("device_code", deviceCode)));
+        token.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Json(token)).GetProperty("scope").GetString().Should().Be("read");
     }
 
     [Fact]

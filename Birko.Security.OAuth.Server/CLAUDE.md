@@ -31,7 +31,7 @@ Birko.Security.OAuth.Server/
 │   ├── IOAuthClientStore.cs        — GetByClientIdAsync, GetByNameAsync
 │   ├── IAuthorizationCodeStore.cs  — GetByCodeAsync, TryRedeemAsync (the single-use claim)
 │   ├── IRefreshTokenStore.cs       — GetByHashAsync, TryRevokeAsync (rotation's claim), RevokeFamilyAsync
-│   ├── IDeviceCodeStore.cs         — GetByDeviceCodeAsync / GetByUserCodeAsync
+│   ├── IDeviceCodeStore.cs         — GetByDeviceCodeAsync / GetByUserCodeAsync / TryUpdateIfStatusAsync
 │   ├── IConsentStore.cs            — GetAsync(userId, clientId)
 │   └── Factory/                    — the five stores over IStoreFactory (TASK-1013)
 ├── Extensions/
@@ -103,7 +103,7 @@ Tests: `tests/Birko.Security.OAuth.Server.StoreFactory.Tests` (the shared contra
 | `client_credentials` | `OAuthGrantTypes.ClientCredentials` | Confidential clients only. No refresh per RFC 6749 §4.4.3. |
 | `authorization_code` | `OAuthGrantTypes.AuthorizationCode` | PKCE enforced for public clients (`RequirePkceForPublicClients`, default true). |
 | `refresh_token` | `OAuthGrantTypes.RefreshToken` | Refresh-token rotation enabled by default (`RotateRefreshTokens`, RFC 6819 §5.2.2.3). |
-| `urn:ietf:params:oauth:grant-type:device_code` | `OAuthGrantTypes.DeviceCode` | RFC 8628; poll-interval enforced as `slow_down`. |
+| `urn:ietf:params:oauth:grant-type:device_code` | `OAuthGrantTypes.DeviceCode` | RFC 8628; poll-interval enforced as `slow_down`. A code is decided once (from `Pending`) and redeemed once (`Redeemed`, then `invalid_grant`), each through `IDeviceCodeStore.TryUpdateIfStatusAsync`, a conditional update in the factory and in-memory stores. `ApproveAsync(userCode, userId, approved, approverScopes)` narrows the code's scope to the approver's; approving without them throws (TASK-1148). |
 
 `password` (resource-owner password) is intentionally **not** supported — deprecated by OAuth 2.1.
 
