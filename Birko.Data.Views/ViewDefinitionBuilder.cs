@@ -210,15 +210,17 @@ public class ViewDefinitionBuilder<TView> where TView : class
             ? new Dictionary<string, object>(_hints)
             : new Dictionary<string, object>();
 
+        // TASK-1137: copies, so the definition is immutable as documented. AsReadOnly() wrapped the builder's own lists,
+        // so a builder used again after Build() changed a definition already registered or held by a store, unvalidated.
         return new ViewDefinition(
             _name,
             _queryMode,
             _primarySource,
             typeof(TView),
-            _fields.AsReadOnly(),
-            _joins.AsReadOnly(),
-            _aggregates.AsReadOnly(),
-            _groupBy.AsReadOnly(),
+            _fields.ToList().AsReadOnly(),
+            _joins.ToList().AsReadOnly(),
+            _aggregates.ToList().AsReadOnly(),
+            _groupBy.ToList().AsReadOnly(),
             hints);
     }
 

@@ -1,6 +1,6 @@
 ---
 area: views-and-aggregation
-generated-at: ece8fa88e82c7251352e026088529e7baf800ac6
+generated-at: d049bf0715ce17004fa2baf2fa810c8654b29e1f
 generated-on: 2026-12-24
 sources:
   - ../Birko.Data.CosmosDB.Views/CosmosViewManager.cs
@@ -175,10 +175,10 @@ instance, `HasQueryMode` defaults to `ViewQueryMode.OnTheFly`, `LeftJoin` is a s
 `Aggregate(AggregateFunction.X, ...)`, and `Hint` accumulates into a dictionary whose later
 value for the same key replaces the earlier one. `HasName(null)` SHALL throw
 `ArgumentNullException` (parameter `name`); an empty or whitespace name is accepted by
-`HasName` and judged only at `Build()`. `Build()` SHALL copy the hint dictionary but not the
-field, join, aggregate and group-by lists: `Fields`, `Joins`, `Aggregates` and `GroupBy` are
-`AsReadOnly()` wrappers over the builder's own lists, so a builder call made after `Build()`
-changes the already-built definition, unvalidated.
+`HasName` and judged only at `Build()`. `Build()` SHALL copy the hint dictionary and the
+field, join, aggregate and group-by lists, so a builder call made after `Build()` leaves the
+already-built definition as it was (TASK-1137: the lists were `AsReadOnly()` wrappers over the
+builder's own, so such a call changed the built definition, unvalidated).
 
 #### Scenario: Minimal on-the-fly definition
 
@@ -204,11 +204,12 @@ changes the already-built definition, unvalidated.
 - **When** a further `Hint("extra", 1)` call is made on the builder
 - **Then** the already-built `ViewDefinition.Hints` still has one entry (Build copies the hint dictionary)
 
-#### Scenario: Field lists are not copied at build time
+#### Scenario: Field lists are copied at build time
 
 - **Given** a builder with `From<Order>()` and one `Select` that has been built
 - **When** a further `Select<Order,string>(o => o.Status, v => v.Status)` call is made on the builder
-- **Then** the already-built `ViewDefinition.Fields` has two entries — the list is a read-only wrapper over the builder's, not a copy — and no `Build()` validation ran for the added field; the same holds for `Joins`, `Aggregates` and `GroupBy`
+- **Then** the already-built `ViewDefinition.Fields` still has one entry; the same holds for `Joins`, `Aggregates` and
+  `GroupBy` (TASK-1137: it had two, the list being a read-only wrapper over the builder's)
 
 #### Scenario: A null view name is refused at once
 
