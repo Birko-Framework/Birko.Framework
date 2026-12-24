@@ -26,7 +26,7 @@ public class SchemaDriftCollationLiveTests
     private static int Port => int.TryParse(Environment.GetEnvironmentVariable("BIRKO_MSSQL_PORT"), out var p) ? p : 1433;
     private static string User => Environment.GetEnvironmentVariable("BIRKO_MSSQL_USER") ?? "sa";
     private static string Password => Environment.GetEnvironmentVariable("BIRKO_MSSQL_PASSWORD") ?? "Birko!Passw0rd";
-    private static string DefaultDatabase => LiveDatabase.Name("MSSQL");
+    private static string DefaultDatabase => LiveDatabase.Dedicated("MSSQL", "schemadriftcollation");
 
     private readonly ITestOutputHelper _output;
     public SchemaDriftCollationLiveTests(ITestOutputHelper output) => _output = output;

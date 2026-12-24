@@ -39,7 +39,7 @@ public class Task1027LogModelLiveTests : IDisposable
     private static string User => Environment.GetEnvironmentVariable("BIRKO_MYSQL_USER") ?? "root";
     private static string Password => Environment.GetEnvironmentVariable("BIRKO_MYSQL_PASSWORD") ?? "root";
     private static bool RequireLive => !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BIRKO_REQUIRE_LIVE"));
-    private static MySqlSettings Settings() => new(Host!, LiveDatabase.Name("MYSQL"), User, Password, Port);
+    private static MySqlSettings Settings() => new(Host!, LiveDatabase.Dedicated("MYSQL", "task1027logmodel"), User, Password, Port);
 
     private readonly ITestOutputHelper _output;
     public Task1027LogModelLiveTests(ITestOutputHelper output) => _output = output;

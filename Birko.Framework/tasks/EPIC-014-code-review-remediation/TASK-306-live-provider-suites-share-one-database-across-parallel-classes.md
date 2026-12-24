@@ -2,7 +2,7 @@
 id: TASK-306
 parent: EPIC-014
 feature: FEATURE-014
-status: todo
+status: done
 priority: P2
 assignee: ai
 created: 2026-09-08
@@ -72,17 +72,17 @@ alternatives each have a measured objection:
 
 ## Acceptance criteria
 
-- [ ] Reproduce first, under load, with a `.trx` per run — TASK-276 records losing an identity twice in
+- [x] Reproduce first, under load, with a `.trx` per run — TASK-276 records losing an identity twice in
       one day to a sweep loop that grepped only the summary line. An idle run measures nothing here:
       0/12 idle against 1/12 loaded is the whole reason this is filed.
-- [ ] A decision on the isolation mechanism, with the per-run cost of the chosen one measured rather
+- [x] A decision on the isolation mechanism, with the per-run cost of the chosen one measured rather
       than assumed.
-- [ ] Applied to all three provider suites, or applied to one with the other two explicitly deferred and
+- [x] Applied to all three provider suites, or applied to one with the other two explicitly deferred and
       the reason recorded — not left implied by a passing suite.
-- [ ] Proven able to fail: the fix must be distinguishable from luck. A rate this low means a
+- [x] Proven able to fail: the fix must be distinguishable from luck. A rate this low means a
       before/after of 12 runs cannot do it, so pin whatever is deterministic (e.g. that two classes
       resolve different databases) the way TASK-276's `SchemaGeneration` fix did.
-- [ ] ⚠ Do not weaken any assertion. What these tests pin — inline `UNIQUE` constraints, index DDL,
+- [x] ⚠ Do not weaken any assertion. What these tests pin — inline `UNIQUE` constraints, index DDL,
       column types — is correct; only their isolation is wrong.
 
 ## Out of scope
@@ -96,7 +96,39 @@ alternatives each have a measured objection:
   reach for TASK-305 as the answer here.
 - First-class schema support — [[TASK-272]].
 
+## Outcome (2026-12-24)
+
+**Reproduction, honestly reported: not reproduced.** Six full SQL Server suite runs under 8 CPU burners, a `.trx` per run
+(2,769 tests each, 3 m 49 s to 5 m 29 s): **0 deadlock victims in 6** (scanned in every `.trx`). One failure, in run 2, was
+a timing threshold under the load (`Contract_A_long_list_over_an_indexed_column_of_many_rows_stays_fast`: 10.6 s against
+its 10 s bound), not a lock. At the recorded rate of 1 in 12, 0 in 6 is what chance gives about half the time, so the
+deadlock is neither confirmed nor falsified by this run; the September measurement (1 of 12 loaded, identity captured)
+stands as the evidence, and the fix rests on the mechanism, not on a before/after.
+
+**Mechanism decided: a database per class**, through `LiveDatabase.Dedicated(prefix, suffix)`, which the shared helper
+gained for TASK-276 after this task was filed. A schema per class was the cheaper alternative the task named, but every
+table here is attribute-declared with a fixed name and the per-run database already isolates by database; a class with
+its own database cannot reach a sibling's catalogue locks or connector, by construction. A shared xUnit collection stays
+rejected (TASK-276).
+
+**Cost, measured:** `CREATE DATABASE` + `DROP` on Docker, net of the `docker exec` overhead: about 400 ms on SQL Server,
+190 ms on PostgreSQL, 35 ms on MySQL. Suite durations before → after: SQL Server 2 m 16 s → 2 m 26 s, PostgreSQL
+2 m 13 s → 2 m 26 s (a first run took 3 m 16 s), MySQL 2 m 45 s → 2 m 23 s: about 5 to 10%.
+
+**Applied to all three suites:** 76 files (31 SQL Server, 22 PostgreSQL, 23 MySQL, one SQL Server file by hand after the
+guard caught it) now name `LiveDatabase.Dedicated("<prefix>", "<class>")`. Left on the run database on purpose:
+`SchemaEnsureRollbackResidueLiveTests.SharedDatabase` (it proves it does NOT share the run database's connector) and the
+PostgreSQL `admin` connections that create other databases.
+
+**Pinned (deterministic, as the criterion asks):** `Task306DedicatedDatabasePerClassTests` in each suite: no class builds
+its database from `LiveDatabase.Name("<prefix>")`, except the two named uses. It failed on the first full run, catching
+`Task724CreateTableAsyncLiveTests`, whose multi-line settings the conversion missed, so it is shown able to fail. No
+assertion was changed. Live: SQL Server 2,771, PostgreSQL 2,718, MySQL 2,733, all passing.
+
+**Seen, not fixed:** the timing threshold above can fail under heavy load; it is a contract pin on performance and was
+left as is.
+
 ## Human test plan
 
-- [ ] N/A — mechanical; the proof is a loaded repeated-run measurement plus a deterministic isolation
+- [x] N/A — mechanical; the proof is a loaded repeated-run measurement plus a deterministic isolation
       assertion.

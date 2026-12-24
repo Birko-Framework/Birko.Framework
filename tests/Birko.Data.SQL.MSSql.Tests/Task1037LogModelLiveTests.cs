@@ -45,7 +45,7 @@ public class Task1037LogModelLiveTests : IDisposable
     private static string User => Environment.GetEnvironmentVariable("BIRKO_MSSQL_USER") ?? "sa";
     private static string Password => Environment.GetEnvironmentVariable("BIRKO_MSSQL_PASSWORD") ?? "Birko!Passw0rd";
     private static bool RequireLive => !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BIRKO_REQUIRE_LIVE"));
-    private static MSSqlSettings Settings() => new(Host!, LiveDatabase.Name("MSSQL"), User, Password, Port) { TrustServerCertificate = true };
+    private static MSSqlSettings Settings() => new(Host!, LiveDatabase.Dedicated("MSSQL", "task1037logmodel"), User, Password, Port) { TrustServerCertificate = true };
 
     private readonly ITestOutputHelper _output;
     public Task1037LogModelLiveTests(ITestOutputHelper output) => _output = output;

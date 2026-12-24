@@ -29,7 +29,7 @@ internal sealed class PostgreSQLLive
     private static int Port => int.TryParse(Environment.GetEnvironmentVariable("BIRKO_PG_PORT"), out var p) ? p : 5432;
     private static string User => Environment.GetEnvironmentVariable("BIRKO_PG_USER") ?? "postgres";
     private static string Password => Environment.GetEnvironmentVariable("BIRKO_PG_PASSWORD") ?? "postgres";
-    private static string Database => LiveDatabase.Name("PG");
+    private static string Database => LiveDatabase.Dedicated("PG", "updatemisscontract");
 
     public PostgreSQLLive(ITestOutputHelper output) => _output = output;
 
