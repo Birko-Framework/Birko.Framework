@@ -24,6 +24,8 @@ Read from code: over no documents an aggregate view without GroupBy answers one 
 Spec area: `views-and-aggregation`. Filed from TASK-1134's full regen (2026-12-24, [[EPIC-025]]); specced as it is,
 not measured.
 
+**Decision (the user, 2026-12-24): null if the view property is nullable, else the type's default, on every backend** for Avg, Min and Max of an ungrouped aggregate view over no rows (Count and Sum stay 0). The alternative was to require a nullable property and refuse others at Build().
+
 ## Acceptance criteria
 
 - [ ] Reproduced on MongoDB and RavenDB, or closed

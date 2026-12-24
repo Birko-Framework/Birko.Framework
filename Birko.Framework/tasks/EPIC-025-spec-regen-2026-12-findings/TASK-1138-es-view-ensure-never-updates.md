@@ -24,6 +24,8 @@ Read from code: `ElasticSearchViewManager.EnsureAsync` returns as soon as the de
 Spec area: `views-and-aggregation`. Filed from TASK-1134's full regen (2026-12-24, [[EPIC-025]]); specced as it is,
 not measured.
 
+**Decision (the user, 2026-12-24): drop and recreate on every Ensure**, as the SQL, MongoDB and RavenDB managers replace their view, accepting that the externally filled data is wiped each time. Options were: keep create-only and document it (recommended), drop and recreate, or refuse when the index exists.
+
 ## Acceptance criteria
 
 - [ ] Reproduced, or closed with the evidence
