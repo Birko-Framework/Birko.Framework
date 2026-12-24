@@ -1,6 +1,6 @@
 ---
 area: views-and-aggregation
-generated-at: 441c26f1eed990b660b0083c1fa95ba9ded45809
+generated-at: bc9b9f858712cace3c735c2f70d1e56e44e16f81
 generated-on: 2026-12-24
 sources:
   - ../Birko.Data.CosmosDB.Views/CosmosViewManager.cs
@@ -1226,8 +1226,9 @@ transaction — the statement the connector's dialect renders (`CreateOrReplaceV
 existing definition is replaced on every provider, with or without the provider View package; `CreateViews(Async)`
 over a list (a null list a
 no-op); `DropView(Async)` by type or name as `DROP VIEW IF EXISTS <quoted>` (a blank name
-`ArgumentException`, an unnamed type `InvalidOperationException`); `DropViews(Async)` skipping null or empty
-names (a whitespace-only one reaches `DropView`'s `ArgumentException`); `RecreateView(Async)` as drop then create;
+`ArgumentException`, an unnamed type `InvalidOperationException`); `DropViews(Async)` skipping null, empty and
+whitespace names before dropping anything (TASK-1142: a whitespace one reached `DropView`'s `ArgumentException`
+after the earlier views were dropped); `RecreateView(Async)` as drop then create;
 and `CreateViewIfNotExists(Async)`, creating only when
 `ViewExists(Async)` answers false. `ViewExists(Async)` SHALL throw `ArgumentException` for a blank name and run the
 dialect's catalogue query (`ViewExistsSql`, next requirement) with the name bound as `@viewName`: a row means a VIEW

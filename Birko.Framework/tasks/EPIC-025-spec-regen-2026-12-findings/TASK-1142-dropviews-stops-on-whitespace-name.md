@@ -3,7 +3,7 @@ id: TASK-1142
 parent: EPIC-025
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-12-24
@@ -26,8 +26,22 @@ not measured.
 
 ## Acceptance criteria
 
-- [ ] Reproduced, or closed
-- [ ] If real: a whitespace name is skipped or refused before anything is dropped (decide which), with a test
+- [x] Reproduced, or closed
+- [x] If real: a whitespace name is skipped or refused before anything is dropped (decide which), with a test
+
+## Outcome (2026-12-24)
+
+**Real.** `DropViews(Async)` filtered with `IsNullOrEmpty`, so a whitespace name reached `DropView`, which refuses it with
+`ArgumentException`, after the views listed before it had already been dropped.
+
+**Decided: skip, not refuse.** The method's documented intent was to skip blank names; a whitespace name is blank, and
+skipping keeps the batch whole. Refusing the whole batch up front was the alternative; it would turn a list a caller
+built with a stray entry into a failure for no gain.
+
+**Fix:** `IsNullOrWhiteSpace`, sync and async.
+
+**Pinned:** `Task1142DropViewsBlankNameTests` (SQLite, sync and async: both views dropped, no throw), both failing on
+the old code. SQL.Views 4057. Spec `views-and-aggregation` respecced.
 
 ## Human test plan
 

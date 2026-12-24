@@ -96,13 +96,15 @@ namespace Birko.Data.SQL.Connectors
         }
 
         /// <summary>
-        /// Drops multiple views by name.
+        /// Drops multiple views by name, skipping null, empty and whitespace names.
         /// </summary>
         public void DropViews(IEnumerable<string> viewNames)
         {
             if (viewNames == null) return;
 
-            foreach (var name in viewNames.Where(x => !string.IsNullOrEmpty(x)))
+            // TASK-1142: a blank name, whitespace included, is skipped before anything is dropped. Only null and empty were,
+            // so a whitespace name reached DropView, which refuses it, after the views before it were already dropped.
+            foreach (var name in viewNames.Where(x => !string.IsNullOrWhiteSpace(x)))
             {
                 DropView(name);
             }
