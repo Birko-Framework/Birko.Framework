@@ -3,7 +3,7 @@ id: TASK-1018
 parent: null
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: done
 # blocked: <reason> — set by /tasks block, never by hand; status stays as it is; /tasks unblock removes it
 priority: P3
 # assignee — one of: agent (default), unassigned, human, or an installed agent type's name; ai is read as agent, never written
@@ -31,8 +31,23 @@ string `==` is exact since TASK-873, so `x.Code == "abc" ? 1 : 0` can pick the b
 
 ## Acceptance criteria
 
-- [ ] Red first, live: a conditional whose test compares strings answers what C# answers on the four providers.
-- [ ] The test goes through the provider's exact text equality, as a WHERE equality does.
+- [x] Red first, live: a conditional whose test compares strings answers what C# answers on the four providers.
+- [x] The test goes through the provider's exact text equality, as a WHERE equality does.
+
+## Outcome (2026-12-24)
+
+**Real, reproduced live:** `CountAsync(x => (x.Label == "abc" ? 1 : 0) == 1)` over `abc`, `ABC`, `abc ` counted **3** on
+SQL Server 2022 and **2** on MySQL 8.4 (C#: 1). `RenderBoolFragment` rendered the CASE WHEN test as a plain `=`, which
+follows the column collation.
+
+**Fix:** a `==` / `!=` of two strings in a CASE test goes through `SqlValueFragmentDialect.OrdinalTextEquality` (the
+row-read form; both operands are columns or inlined constants), the producer a WHERE string equality uses since
+TASK-873, so the collation term stays in front for the index and the exact term decides.
+
+**Pinned:** `Task1018CaseWhenStringEqualityLiveTests` on SQL Server and MySQL, each failing on the old code (3 and 2
+rows). PostgreSQL and SQLite compare text exactly already, so their answer did not change (their full suites pass).
+Data.SQL 1288, Providers 73, SqLite 3334, live SQL Server 2772, MySQL 2734, PostgreSQL 2718. Spec
+`filter-expression-translation` respecced.
 
 ## Human test plan
 

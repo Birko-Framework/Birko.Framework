@@ -1,6 +1,6 @@
 ---
 area: filter-expression-translation
-generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-at: fc27392cf2cd305cfdb63aac81c633acd794a57c
 generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
@@ -1457,7 +1457,10 @@ does not contain the literal there and the renderer has no dialect (SH-M139, TAS
 operator SHALL be used as-is; when the constant is on the left and the parameter-bearing expression on
 the right, the comparison SHALL be flipped via `FlipComparison`. A bare `bool` column used as a CASE test
 SHALL be rendered `(column = '1')` (`BoolColumnTest`), which all four providers accept: `column <> 0` is
-`boolean <> integer` on PostgreSQL and a bare BIT is no predicate on SQL Server (SH-M135/SH-M136).
+`boolean <> integer` on PostgreSQL and a bare BIT is no predicate on SQL Server (SH-M135/SH-M136). A `==` / `!=` of two strings in a CASE test SHALL be the provider's exact text equality
+(`SqlValueFragmentDialect.OrdinalTextEquality`), as a WHERE string equality is since TASK-873 (TASK-1018: it was a plain
+`=`, which follows the column collation; measured, `x.Label == "abc" ? 1 : 0` took the "abc" branch for `ABC` and `abc `
+on SQL Server and for `ABC` on MySQL).
 
 When both sides reference the parameter — any operator, whether or not either side is a value
 expression — the comparison SHALL be built by `BuildColumnComparison` before the value-expression,

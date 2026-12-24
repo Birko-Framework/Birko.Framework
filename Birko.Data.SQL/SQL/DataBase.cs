@@ -2023,8 +2023,14 @@ namespace Birko.Data.SQL
                     var right = RenderValueFragment(b.Right, exprType, resolved, dialect);
                     var leftNull = ContainsParameter(b.Left) && resolved.CanBeNull(b.Left, exprType);
                     var rightNull = ContainsParameter(b.Right) && resolved.CanBeNull(b.Right, exprType);
+                    // TASK-1018: two strings compare through the provider's exact text equality, as a WHERE equality does since
+                    // TASK-873; a plain = followed the column collation, so on SQL Server "ABC" and "abc " took the branch C#
+                    // gives only to "abc" (measured, and on MySQL "ABC"). Both operands are read from the row or inlined.
+                    var bothText = UnwrapNullable(b.Left.Type) == typeof(string) && UnwrapNullable(b.Right.Type) == typeof(string);
                     string Compare(string sqlOperator)
-                        => $"({dialect.Compared(left, b.Left.Type)} {sqlOperator} {dialect.Compared(right, b.Right.Type)})";
+                        => bothText && sqlOperator is "=" or "<>"
+                            ? $"({dialect.OrdinalTextEquality(left, new[] { right }, null, isNot: sqlOperator == "<>")})"
+                            : $"({dialect.Compared(left, b.Left.Type)} {sqlOperator} {dialect.Compared(right, b.Right.Type)})";
                     if (!leftNull && !rightNull)
                         return Compare(op);
 
