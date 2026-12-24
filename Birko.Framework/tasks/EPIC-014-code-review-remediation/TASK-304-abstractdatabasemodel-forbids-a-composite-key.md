@@ -2,7 +2,7 @@
 id: TASK-304
 parent: EPIC-014
 feature: FEATURE-014
-status: todo
+status: done
 priority: P2
 assignee: ai
 created: 2026-09-08
@@ -75,14 +75,14 @@ may be redundant for every single-key entity, which would make option 1 far less
 
 ## Acceptance criteria
 
-- [ ] **Measure first**: does `[UniqueField]` on `Guid` add anything a `PRIMARY KEY` does not already
+- [x] **Measure first**: does `[UniqueField]` on `Guid` add anything a `PRIMARY KEY` does not already
       guarantee, per provider? If it is redundant everywhere, say so with the emitted DDL — that changes
       which option is right.
-- [ ] A decision recorded on the three options, with the measurement behind it.
-- [ ] Whatever is chosen, an entity deriving from the framework's own base model can express `(Guid, Ts)`
+- [x] A decision recorded on the three options, with the measurement behind it.
+- [x] Whatever is chosen, an entity deriving from the framework's own base model can express `(Guid, Ts)`
       **or** is refused with a message naming the way to do it.
-- [ ] A live TimescaleDB test with a base-model-derived entity, since that is the shape this is about.
-- [ ] Proven able to fail.
+- [x] A live TimescaleDB test with a base-model-derived entity, since that is the shape this is about.
+- [x] Proven able to fail.
 
 ## Out of scope
 
@@ -90,6 +90,27 @@ may be redundant for every single-key entity, which would make option 1 far less
   round-trip showing update and delete address one row using both key columns.
 - `[UniqueField]` on any other column.
 
+## Outcome (2026-12-24)
+
+**Measured** (the first criterion), from the DDL each connector emits:
+- SQLite rendered `Guid TEXT PRIMARY KEY UNIQUE` for a single-key `AbstractDatabaseModel` entity (the `UNIQUE` redundant:
+  a primary key is unique, and SQLite built a second, duplicate index for it), and `Guid TEXT UNIQUE, PRIMARY KEY (Ts,
+  Guid)` for one adding `[PrimaryField] Ts`, which refused the second row sharing a Guid.
+- SQL Server, MySQL and PostgreSQL (TimescaleDB through it) already skip the inline `UNIQUE` on a primary field
+  (`UsesInlineUniqueConstraint && !field.IsPrimary`), and `DataBase.LoadIndexes` skips primary fields too; the defect was
+  SQLite's alone.
+
+**Decided (the user, 2026-12-24): option 1, no standalone `UNIQUE` on a composite-key member.** Since the inline form
+was the only one, the fix is SQLite rendering `UNIQUE` on a primary field never, as the others do. A single-key entity
+loses only the redundant constraint and index; a composite key is unique as a whole, and a table that needs `Guid`
+unique on its own declares a unique index. Asked in review how this works for 1:M and M:N: the child and link tables
+(e.g. `EntityTag`) keep a single `Guid` key, so nothing changes for them; their pair uniqueness is a declared index.
+
+**Pinned:** `Task304BaseModelCompositeKeyTests` (SQLite): two readings share a Guid under (Ts, Guid), failing on the old
+code; the duplicate (Ts, Guid) and a single-key duplicate Guid are still refused (contract pins).
+`Task304BaseModelCompositeKeyLiveTests` on live TimescaleDB (base-model entity, passing). SqLite 3334, TimescaleDB live.
+Spec `schema-index-and-ddl` respecced.
+
 ## Human test plan
 
-- [ ] N/A — mechanical; the proof is a base-model-derived entity storing two rows that share a Guid.
+- [x] N/A — mechanical; the proof is a base-model-derived entity storing two rows that share a Guid.

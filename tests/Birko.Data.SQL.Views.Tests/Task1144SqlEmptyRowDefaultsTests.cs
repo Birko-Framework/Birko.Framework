@@ -21,11 +21,7 @@ public class Task1144SqlEmptyRowDefaultsTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"birko-t1144-{Guid.NewGuid():N}");
 
-    public void Dispose()
-    {
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-        TestTempDirectory.Delete(_root);
-    }
+    public void Dispose() => TestTempDirectory.Delete(_root);   // scoped to this run's pools (rule 61)
 
     public class T1144Row : AbstractModel { public int Score { get; set; } }
 

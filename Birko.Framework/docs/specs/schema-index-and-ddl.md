@@ -1,6 +1,6 @@
 ---
 area: schema-index-and-ddl
-generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-at: 0364a5d1fa3e0bc685345a3070dca14a8a39e77e
 generated-on: 2026-12-23
 sources:
   - ../Birko.Data.CosmosDB/IndexManagement/CosmosDBIndexManager.cs
@@ -1267,7 +1267,11 @@ The system SHALL expose on `AbstractField` three computed answers: `IsInIndexKey
 || IsPrimary`; `UsesInlineUniqueConstraint` = `IsUnique && (IsNotNull || IsPrimary)`, so a nullable unique
 column does not carry an inline `UNIQUE`; and `UsesInlinePrimaryConstraint` = `IsPrimary` and the field's
 `Table` has at most one primary field (a null `Table` counting as one), so a table with several primary
-fields renders one table-level composite key rather than one inline `PRIMARY KEY` per column.
+fields renders one table-level composite key rather than one inline `PRIMARY KEY` per column. No provider SHALL render
+an inline `UNIQUE` on a primary field: on the only primary it is redundant, and on one of several it is a standalone
+constraint the composite key contradicts (TASK-304, the user's decision: SQLite rendered it, so an
+`AbstractDatabaseModel` entity adding `[PrimaryField] Ts` failed its second row sharing a Guid; SQL Server, MySQL and
+PostgreSQL already left it out).
 
 #### Scenario: A unique column is an index key even when no index names it
 

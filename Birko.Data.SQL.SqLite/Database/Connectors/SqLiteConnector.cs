@@ -526,8 +526,11 @@ namespace Birko.Data.SQL.Connectors
                 {
                     result.AppendFormat(" PRIMARY KEY");
                 }
-                // TASK-275 — see AbstractField.UsesInlineUniqueConstraint. Behaviour-preserving here.
-                if (field.UsesInlineUniqueConstraint)
+                // TASK-275 — see AbstractField.UsesInlineUniqueConstraint. TASK-304 (the user's decision): never on a primary
+                // field, as the other providers render it. On the only primary it was redundant (PRIMARY KEY is unique; SQLite
+                // built a second index for it); on one of several it was a standalone UNIQUE that contradicted the composite
+                // key, so AbstractDatabaseModel's [UniqueField] Guid failed the second row of a (Guid, Ts) entity (measured).
+                if (field.UsesInlineUniqueConstraint && !field.IsPrimary)
                 {
                     result.AppendFormat(" UNIQUE");
                 }
