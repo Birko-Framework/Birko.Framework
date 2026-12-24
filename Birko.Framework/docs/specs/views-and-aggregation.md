@@ -1,10 +1,11 @@
 ---
 area: views-and-aggregation
-generated-at: 22cd73f3630d64bfb02524fa2b85dc025bf59474
-generated-on: 2026-11-07
+generated-at: 242a2d7eaff0d07efe3cf69a8ef45c9fdaba445a
+generated-on: 2026-12-24
 sources:
   - ../Birko.Data.CosmosDB.Views/CosmosViewManager.cs
   - ../Birko.Data.CosmosDB.Views/CosmosViewStore.cs
+  - ../Birko.Data.CosmosDB/Aggregation/CosmosAggregatePlan.cs
   - ../Birko.Data.CosmosDB/Aggregation/CosmosAggregationHelper.cs
   - ../Birko.Data.ElasticSearch.Views/ElasticSearchViewIndexResolver.cs
   - ../Birko.Data.ElasticSearch.Views/ElasticSearchViewManager.cs
@@ -19,7 +20,6 @@ sources:
   - ../Birko.Data.RavenDB.Views/RavenViewManager.cs
   - ../Birko.Data.RavenDB.Views/RavenViewStore.cs
   - ../Birko.Data.RavenDB.Views/RavenViewTranslator.cs
-  - ../Birko.Data.RavenDB/Aggregation/FacetAggregationHelper.cs
   - ../Birko.Data.SQL.MSSql.View/Database/Connector/MSSqlConnector_View.cs
   - ../Birko.Data.SQL.MySQL.View/Database/Connectors/MySQLConnector_View.cs
   - ../Birko.Data.SQL.PostgreSQL.View/Database/Connectors/PostgreSQLConnector_View.cs
@@ -59,6 +59,8 @@ sources:
   - ../Birko.Data.SQL.Views/SqlViewManager.cs
   - ../Birko.Data.SQL.Views/SqlViewStore.cs
   - ../Birko.Data.SQL.Views/SqlViewTranslator.cs
+  - ../Birko.Data.SQL/SQL/Conditions/SqlValueFragmentDialect_Aggregate.cs
+  - ../Birko.Data.SQL/SQL/Conditions/SqlValueFragmentDialect_View.cs
   - ../Birko.Data.SQL/SQL/Connectors/AbstractAsyncConnector_Aggregate.cs
   - ../Birko.Data.SQL/SQL/Connectors/AbstractConnector_Aggregate.cs
   - ../Birko.Data.Stores/AggregateHelper.cs
@@ -83,17 +85,10 @@ sources:
   - ../Birko.Data.Views/ViewMapRegistry.cs
   - ../Birko.Data.Views/ViewQueryMode.cs
   - ../Birko.Data.Views/ViewResult.cs
-# source-commits: omitted — every source is inside this repo, so `generated-at` covers them (regen step 5c).
-shaped-by: [FEATURE-014]
-# Evidence pass ran 2026-10-21 (TASK-696) over 376 feature-linked tasks: 117 resolved, 259 did not —
-# polyrepo-era `pr:` shas the history import rewrote, or no reachable commit whose subject leads with the
-# task id; 1 commit leads with the id of a task the state gate refuses. Earlier entries kept append-only.
+shaped-by: [FEATURE-014, FEATURE-026]
 shaped-by-derived: true
-shaped-by-unresolved: 259
-harvest: partial
-# Partial regen 2026-11-15 (TASK-917): ONLY "Connector view DDL operations" and "Provider view DDL and existence"
-# were re-read from the code (the dialect's view DDL and catalogue probe). generated-at is left at the full harvest
-# on purpose: the rest of this area is still as of 22cd73f, so /specs verify keeps reporting it stale.
+shaped-by-unresolved: 141
+---
 ---
 # Fluent view definitions and aggregation queries
 
@@ -131,6 +126,13 @@ capability.
 
 ## Regen provenance
 
+Full regen at `242a2d7e` (TASK-1134, 2026-12-24): every one of the 82 sources re-read as of that commit, in five
+slices, against the spec as of `22cd73f`, the last full harvest. It supersedes TASK-917's partial regen of 2026-11-15,
+which re-read two requirements and was committed without a marker, so the area read fresh while 94 commits touching 46
+of its sources went unharvested (TASK-851 to TASK-1036). 55 changes (38 changed, 15 added, 1 removed, 1 renamed), all
+accepted as intended by the user; 11 suspected bugs filed as TASK-1137 to TASK-1147. One source dropped
+(`Birko.Data.RavenDB/Aggregation/FacetAggregationHelper.cs`, deleted at TASK-877), three added.
+
 Scoped regen at `22cd73f3` over the 16 sources changed since TASK-724's in-place edit (`c1a9d7a6`): TASK-833 (aggregate
 IN-list refusal), TASK-837 (SQL view IN chunking; Cosmos collection `Contains` no longer a substring test), TASK-839 /
 841 / 842 (Cosmos view `ARRAY_CONTAINS` and chunking), TASK-840 (Cosmos nested filter paths), TASK-843 (nested `Select`
@@ -166,12 +168,17 @@ builders, the connector view operations, the provider overrides and `SelectAggre
 
 ### Requirement: Fluent view definition construction
 
-The system SHALL let a caller build an immutable `ViewDefinition` through chained calls on
+The system SHALL let a caller build a `ViewDefinition` with no setters through chained calls on
 `ViewDefinitionBuilder<TView>`, where every builder method returns the same builder
 instance, `HasQueryMode` defaults to `ViewQueryMode.OnTheFly`, `LeftJoin` is a shorthand for
 `Join(..., JoinType.LeftOuter)`, `Sum`/`Avg`/`Min`/`Max` are shorthands for
 `Aggregate(AggregateFunction.X, ...)`, and `Hint` accumulates into a dictionary whose later
-value for the same key replaces the earlier one.
+value for the same key replaces the earlier one. `HasName(null)` SHALL throw
+`ArgumentNullException` (parameter `name`); an empty or whitespace name is accepted by
+`HasName` and judged only at `Build()`. `Build()` SHALL copy the hint dictionary but not the
+field, join, aggregate and group-by lists: `Fields`, `Joins`, `Aggregates` and `GroupBy` are
+`AsReadOnly()` wrappers over the builder's own lists, so a builder call made after `Build()`
+changes the already-built definition, unvalidated.
 
 #### Scenario: Minimal on-the-fly definition
 
@@ -196,6 +203,18 @@ value for the same key replaces the earlier one.
 - **Given** a builder that has recorded one hint and been built
 - **When** a further `Hint("extra", 1)` call is made on the builder
 - **Then** the already-built `ViewDefinition.Hints` still has one entry (Build copies the hint dictionary)
+
+#### Scenario: Field lists are not copied at build time
+
+- **Given** a builder with `From<Order>()` and one `Select` that has been built
+- **When** a further `Select<Order,string>(o => o.Status, v => v.Status)` call is made on the builder
+- **Then** the already-built `ViewDefinition.Fields` has two entries — the list is a read-only wrapper over the builder's, not a copy — and no `Build()` validation ran for the added field; the same holds for `Joins`, `Aggregates` and `GroupBy`
+
+#### Scenario: A null view name is refused at once
+
+- **Given** a fresh builder
+- **When** `HasName(null!)` is called
+- **Then** an `ArgumentNullException` with parameter name `name` is thrown; `HasName("  ")` is accepted, and `Build()` refuses it only for `Persistent` or `Auto`
 
 ### Requirement: Member-name extraction from selector expressions
 
@@ -419,6 +438,12 @@ the translated index definition, which replaces any existing index of that name.
 - **When** `MongoViewManager.EnsureAsync` is called
 - **Then** a `collMod` command with `viewOn` set to the primary source collection and the newly translated `pipeline` is run, and the `create` command is not
 
+#### Scenario: MongoDB Ensure over a same-named ordinary collection sends create
+
+- **Given** an ordinary MongoDB collection (not a view) named `"order_summary"`
+- **When** `MongoViewManager.EnsureAsync` is called for a definition of that name
+- **Then** the views-only existence check finds nothing, so the `create` command is run, and the server's refusal of an existing namespace propagates from `RunCommandAsync` unwrapped — the collection is neither modified nor replaced
+
 #### Scenario: RavenDB Ensure replaces the index
 
 - **Given** a RavenDB static index named `"order_summary"` built from an older definition
@@ -437,6 +462,36 @@ the translated index definition, which replaces any existing index of that name.
 - **When** the index is translated
 - **Then** `RavenViewTranslator.TranslateToMapReduce(definition, documentStore.Conventions.GetCollectionName)` is used, so the map reads `docs.Orders` for `Order` under Raven's default convention rather than `docs.Order`, a collection no Birko-stored document is in
 
+### Requirement: Persistent-view Ensure on ElasticSearch creates an empty destination index once
+
+The system SHALL, on `ElasticSearchViewManager.EnsureAsync` for a `Persistent` definition,
+resolve the index through `ElasticSearchViewIndexResolver.Resolve(definition)` (the
+lower-cased view name), return without work when `Indices.ExistsAsync` reports the index
+exists, and otherwise create it with `Indices.CreateAsync` and no mappings or settings
+(dynamic mapping), throwing `InvalidOperationException` ("Failed to create view index
+'<index>'. DebugInfo: …", the NEST `OriginalException` as inner exception) when the create
+response is invalid or carries an original exception. It SHALL NOT populate the index nor
+change an existing one: a changed `ViewDefinition` never reaches an index that already exists,
+and filling it is left to an external process (a transform, a reindex or a background job).
+
+#### Scenario: ElasticSearch Ensure creates a missing view index
+
+- **Given** a `Persistent` definition named `"Order_Summary"` and no index `"order_summary"`
+- **When** `ElasticSearchViewManager.EnsureAsync` is called
+- **Then** `Indices.CreateAsync("order_summary", c => c)` is issued and the new index holds no documents
+
+#### Scenario: ElasticSearch Ensure leaves an existing index untouched
+
+- **Given** an index `"order_summary"` that already exists, created from an older definition
+- **When** `ElasticSearchViewManager.EnsureAsync` is called with a new definition of that name
+- **Then** the method returns after the existence check, issuing no create, mapping or reindex call
+
+#### Scenario: A failed index create surfaces
+
+- **Given** a cluster that rejects the index create
+- **When** `ElasticSearchViewManager.EnsureAsync` is called for a missing `Persistent` view index
+- **Then** an `InvalidOperationException` is thrown whose message names the index and includes the NEST `DebugInformation`
+
 ### Requirement: View manager name validation and idempotent teardown
 
 The system SHALL, in every backend's `DropAsync` and `ExistsAsync`, throw `ArgumentException`
@@ -451,7 +506,16 @@ MongoDB, `DropAsync` and `ExistsAsync` SHALL mean **views only**: `ExistsAsync` 
 listing by `type: "view"`, and `DropAsync` of an ordinary collection SHALL throw
 `InvalidOperationException` rather than drop it. On Cosmos DB, where no container is ever a
 view, `DropAsync` SHALL do nothing and `ExistsAsync` SHALL always return `false`, neither
-contacting the database once the name is validated.
+contacting the database once the name is validated. `EnsureAsync` SHALL throw
+`ArgumentNullException` (parameter `definition`) for a null definition on RavenDB,
+ElasticSearch and Cosmos DB; the SQL and MongoDB managers read `definition.QueryMode`
+unchecked, so a null definition fails there with a `NullReferenceException`.
+
+#### Scenario: A null definition is refused unevenly
+
+- **Given** each of the five `IViewManager` implementations
+- **When** `EnsureAsync(null!)` is called
+- **Then** `RavenViewManager`, `ElasticSearchViewManager` and `CosmosViewManager` throw `ArgumentNullException` naming `definition`, while `SqlViewManager` and `MongoViewManager` throw `NullReferenceException`
 
 #### Scenario: Blank view name is rejected
 
@@ -489,7 +553,7 @@ exception.
 
 - **Given** a PostgreSQL materialized view backing a persistent definition
 - **When** `SqlViewManager.RefreshAsync("order_summary")` is called
-- **Then** `Task.CompletedTask` is returned and no `REFRESH MATERIALIZED VIEW` statement is executed; a derived class must override to do so
+- **Then** `Task.CompletedTask` is returned and no `REFRESH MATERIALIZED VIEW` statement is executed; `SqlViewManager.RefreshAsync` is not `virtual`, so a derived class cannot override it and can only re-implement `IViewManager.RefreshAsync`
 
 #### Scenario: ElasticSearch refresh lowercases the name and surfaces failure
 
@@ -515,8 +579,13 @@ no create, update or delete operation on a view store. A `null` filter SHALL mea
 
 - **Given** a view whose filter matches nothing
 - **When** `QueryFirstAsync(filter)` is called
-- **Then** `null` is returned (SQL `FirstOrDefault`, MongoDB `results.FirstOrDefault()` guard, ElasticSearch `results.FirstOrDefault()`, Raven `FirstOrDefaultAsync`, Cosmos `FirstOrDefault()` over the collected rows)
+- **Then** `null` is returned (SQL `FirstOrDefault`, MongoDB `results.FirstOrDefault()` guard, ElasticSearch `results.FirstOrDefault()`, Raven `FirstOrDefaultAsync` — or `null` at once when its rewritten filter matches nothing, and `FirstOrDefault()` over the filtered single row for an ungrouped aggregate view — Cosmos `FirstOrDefault()` over the collected rows)
 
+#### Scenario: An ungrouped aggregate view is never empty
+
+- **Given** an aggregate view with no `GroupBy` (for example only `Count` and `Sum`) over a source with no documents
+- **When** `QueryAsync()`, `QueryFirstAsync()` or `CountAsync()` is called with no filter
+- **Then** one row is answered — `QueryFirstAsync` returns it rather than `null` and `CountAsync` returns `1` — with `Count` and `Sum` `0` and every other aggregate `null` / default: MongoDB runs the `$group` inside a `$facet` and replaces an empty result with that row (`$ifNull`), RavenDB substitutes the row when its map-reduce index has no result and then applies the filter in memory. MongoDB and RavenDB used to answer no row (TASK-886)
 ### Requirement: SQL view translation
 
 The system SHALL translate a `ViewDefinition` into SQL `View` metadata by resolving each
@@ -527,7 +596,9 @@ when a join's type is not `Inner`, `LeftOuter` or `Cross` (an unknown type used 
 `Cross`, whose condition is not rendered), or when a field selects a nested member (`IsNested`, TASK-843: a table has
 a column only for a top-level property, and the last name used to read the row's top-level column of that name);
 `InvalidOperationException` for an unmapped source type, an unmapped source property, a
-missing public instance view property, or a `Count(*)` whose base table has no fields.
+missing public instance view property, or a `Count(*)` whose base table has no primary-key or NOT NULL column
+(TASK-887). A join whose two key columns both hold strings SHALL be marked to compare exactly
+(`DataBase.MarkOrdinalJoin`, TASK-895), as a LINQ join compares.
 
 #### Scenario: GroupBy without a matching Select is rejected
 
@@ -541,11 +612,11 @@ missing public instance view property, or a `Count(*)` whose base table has no f
 - **When** `SqlViewTranslator.Translate` runs
 - **Then** an `InvalidOperationException` reads "View field '<view prop>' references unmapped source property 'Order.Nonexistent'."
 
-#### Scenario: Count(*) uses the first table field as its base column
+#### Scenario: Count(*) counts by a column that is never NULL
 
 - **Given** an aggregate clause with `Function == Count` and `SourceProperty == null` over table `Order`
 - **When** the translation runs
-- **Then** the first entry of `table.Fields.Values` is used as the base column for the `COUNT` function field, and an `InvalidOperationException` is thrown if the table exposes no fields
+- **Then** the table's first primary-key field, else its first NOT NULL field, is used as the base column for the `COUNT` function field, and an `InvalidOperationException` reads "View aggregate '<view prop>' counts the rows of '<table>', which has no primary key or NOT NULL column to count them by. (TASK-887)" when it has neither. It used to count the first entry of `table.Fields.Values`, so a group whose rows held NULL in that column counted 0 (TASK-887, measured on all four providers)
 
 #### Scenario: Two aggregates of the same function both survive translation
 
@@ -649,6 +720,20 @@ before each operation; and SHALL materialize each row by reading reader columns
 - **When** it is queried or counted with `v => v.PersonName == "p2"`
 - **Then** the conditions, parsed for the on-the-fly SELECT (`Persons.Name`), are resolved by `DataBase.ResolveViewConditions` in the connector's view funnels, beside `ResolveViewOrderFields` once `usePersistent` is known: each source name a view field knows (qualified or not, and the other column of a field-to-field comparison, inside groups too) becomes that field's persistent column, the view property. A name that is already a persistent column, or that no field knows, passes through; an unqualified source name two fields share with different columns is refused with `ArgumentException`; the caller's conditions are not modified; the on-the-fly path is untouched. Measured live on SQLite, PostgreSQL, MySQL and SQL Server (TASK-639): before, every filtered read and count of such a view failed ("no such column: Persons.Name", 42P01, "could not be bound")
 
+#### Scenario: A computed filter runs on the fly and is refused by name on a persistent view
+
+- **Given** a view filter that computes over a column (`v => v.Amount * 2 > 10`, `COALESCE`, `CASE`, `Math.Round`), on
+  either side of the comparison
+- **When** it is read or counted
+- **Then** on the on-the-fly path it runs (TASK-858: since TASK-857 every such `SqlViewStore` filter threw "Cannot
+  translate operand" on all four providers); on the Persistent or Auto-persistent path `ResolveViewConditions` refuses
+  it before anything runs with `NotSupportedException` reading "View '<name>': the filter computes '<column>' over the
+  view's source columns, which a persistent view does not have. …", since a computed fragment's columns cannot be
+  renamed. A resolved condition is a `Condition.Copy` of the original (its comparison and nullability kept) with the
+  value-fragment re-renders cleared. A case fold (`ToLower()` / `ToUpper()` and their invariant forms) of a plain column
+  is the one fragment that is renamed: it folds the view's column through the provider's `CaseFold` (TASK-890); a fold
+  of a computed value is still refused
+
 #### Scenario: A filter on an aggregate view property is refused
 
 - **Given** a view whose `Sum` of `Order.Total` targets `TView.Total`, and the filter `v => v.Total > 1000m`
@@ -659,7 +744,7 @@ before each operation; and SHALL materialize each row by reading reader columns
 
 - **Given** an aggregate view whose `Sum` of `Order.Total` targets `TView.Total`, queried with `OrderBy<TView>.By(v => v.Total)`
 - **When** the select command is built
-- **Then** the key is resolved by `DataBase.ResolveViewOrderFields` before it reaches the clause, and the resolved form follows the path: on the on-the-fly path `ORDER BY SUM(Order.Total) ASC` (what that SELECT list projects, aliased `as Total` — the aggregate's view property, read off `AbstractField.Property`), and on the persistent path `ORDER BY Total ASC` — emitted bare, matching the bare `AS Total` alias the view DDL creates and the bare persistent SELECT list (TASK-209 brought all three into line). Before resolution existed the raw key was interpolated, so neither an aggregate nor a renamed view property matched an emitted column
+- **Then** the key is resolved by `DataBase.ResolveViewOrderFields` before it reaches the clause, and the resolved form follows the path: on the on-the-fly path the aggregate as the connector's dialect renders it, `ORDER BY COALESCE(SUM(Order.Total), 0) ASC` (what that SELECT list projects, aliased `as Total` — the aggregate's view property, read off `AbstractField.Property`; TASK-892 passes `FragmentDialect` to both), and on the persistent path `ORDER BY Total ASC` — emitted bare, matching the bare `AS Total` alias the view DDL creates and the bare persistent SELECT list (TASK-209 brought all three into line). Before resolution existed the raw key was interpolated, so neither an aggregate nor a renamed view property matched an emitted column
 
 ### Requirement: View sort keys are resolved against the view's field metadata, per path
 
@@ -685,14 +770,22 @@ a view property and its own source column are both accepted — the system SHALL
 entry (last direction wins) rather than throwing.
 
 The resolved form SHALL follow the path, because the two expose their columns under different names:
-**on-the-fly** → `field.GetSelectName(true)`, the `Table.Column` form `View.GetSelectFields()` always
-projects; **persistent** → `field.Property != null ? field.Property.Name : field.Name` for **every** field,
+**on-the-fly** → `field.GetSelectName(true, dialect)`, the `Table.Column` form `View.GetSelectFields()` always
+projects, an aggregate rendered by the connector's `FragmentDialect` as the SELECT renders it (TASK-892);
+**persistent** → `field.Property != null ? field.Property.Name : field.Name` for **every** field,
 aggregate or not, matching `GetPersistentViewSelectFields()` and the bare `AS <ViewProperty>` alias the view
 DDL emits for every column (TASK-209). The `Property != null` arm is load-bearing rather than defensive:
 `AbstractField.Property` is declared non-nullable but is assigned by the view builders, and a key matched on
 `Name` alone can reach this point, so a field with no `Property` SHALL fall back to its source name instead of
 raising `NullReferenceException` from a sort. The resolved identifier SHALL NOT be quoted on either path,
 matching both the on-the-fly and the persistent SELECT lists ("quote tables, never quote columns").
+
+On a view with aggregate fields, when a dialect is supplied (the connector funnels pass theirs), a key that resolves to
+a string group key (a non-aggregate column whose view property is a `string`) or to a `MIN` / `MAX` of a string column
+SHALL be replaced by the dialect's `OrdinalOrderTerms` of the resolved name — the Ordinal key, preceded by a NULL-first
+`CASE WHEN … IS NULL THEN 0 ELSE 1 END` term on a provider that sorts NULL last — each carrying the key's direction, so
+the rows come back in C#'s Ordinal order, as the store's `Aggregate` orders them (TASK-909); a provider with no Ordinal
+key SHALL refuse with `NotSupportedException`. A non-aggregating view's string keys are emitted unchanged.
 
 #### Scenario: Sorting by a renamed view property works
 
@@ -768,6 +861,15 @@ matching both the on-the-fly and the persistent SELECT lists ("quote tables, nev
   `ArgumentException` naming the expression — the failure is at key extraction, before any resolution or
   command building
 
+#### Scenario: An aggregating view sorted by a string group key is in Ordinal order (TASK-909)
+
+- **Given** a view grouping by `Person.Name → TView.PersonName` with a `COUNT` field, queried on any provider with
+  `OrderBy<TView>.By(v => v.PersonName)`
+- **When** the key is resolved
+- **Then** the clause orders by the provider's Ordinal key of the column (on the persistent path, of `PersonName`) rather
+  than the column itself, so `"Banana"` sorts before `"apple"` and NULL first ascending, on every provider. Measured
+  before: every provider ordered such a view in the column's collation, on the fly and persistent
+
 ### Requirement: Attribute-declared SQL view metadata
 
 The system SHALL build `DataBase.LoadView(type)` from the type's `[View]` attributes
@@ -778,8 +880,10 @@ The system SHALL build `DataBase.LoadView(type)` from the type's `[View]` attrib
 strings naming a mapped property, a field-to-constant condition when only one does (the other
 argument is the value), and no join when neither does. The join type SHALL be `LeftOuter` for
 `ViewConnect.Check` and `Inner` for `ViewConnect.CheckExisting` and the default `ViewConnect.None`
-(TASK-626). A non-aggregate view field SHALL be the source field(s) from `LoadField`, re-pointed at
-the view property; an aggregate one SHALL be a `FunctionField` keyed by the view property. The view's
+(TASK-626). A join condition whose column and other side (a column, or the constant's type) are both strings SHALL be
+marked to compare exactly (`MarkOrdinalJoin`, TASK-895). A non-aggregate view field SHALL be the source
+field(s) from `LoadField`, re-pointed at the view property; an aggregate one SHALL be a `FunctionField` keyed by
+the view property. The view's
 `QueryMode` SHALL come from the first `[View]` attribute (default `OnTheFly`), its `Name` from the
 first attribute's non-empty `Name`, otherwise the distinct table names concatenated. A `[ViewField]`'s
 own `name` argument SHALL have no effect on the built view. A type yielding no table — no `[View]`
@@ -824,7 +928,9 @@ different field under a taken key SHALL throw `FieldAttributeException` naming b
 existing join, and append any other. The constructor SHALL derive `Name` from the table names only when
 no name is supplied (CR-M147). `GetPersistentViewSelectFields()` SHALL return, by position, the view
 property (else `Name`) of every field of every table; `HasAggregateFields()` SHALL be true when any
-table has an aggregate field.
+table has an aggregate field. The SELECT list (`GetSelectFields`), the persistent column list and the row reader's field
+list (`GetTableFields`) SHALL walk one shared column order — each table's columns, in table order — so field *i* is
+always column *i* (TASK-887: each walked the tables on its own).
 
 #### Scenario: Two view properties over one source column are two fields
 
@@ -850,18 +956,55 @@ The system SHALL create an aggregate view column as a `FunctionField` whose sing
 source column name and whose `IsAggregate` is true: `COUNT` as an integer function and `AVG` as a
 decimal function, each nullable exactly when the source column is; `SUM`, `MIN` and `MAX` typed by the
 source field — integer, decimal, date-time, boolean and Guid sources giving the same-typed function
-(nullable when the source is), a char source a `CharFunction` of its length, and anything else a
-`StringFunction`, both typed non-nullable regardless of the source; a `StringFunction` SHALL read `DBNull` as `null`
-(TASK-724: `GetString` threw on a group whose every value was NULL, measured). An aggregate attribute other
-than the five SHALL throw `NotSupportedException`. Each typed function SHALL read its column with the
-matching typed reader getter (`GetInt32`, `GetDecimal`, `GetDateTime`, `GetBoolean`, `GetGuid`,
-`GetString`), the nullable forms first assigning `null` for `DBNull`.
+(nullable when the source is), a char source a `CharFunction` of its length, and a string source a
+`StringFunction`, both typed non-nullable regardless of the source; any other source (`long`, `short`, `double`,
+`float`, …) SHALL give a plain `FunctionField` carrying the source's `DbType` and nullability (TASK-887: it was a
+`StringFunction`, read as text). Attribute-declared and portable views SHALL share this one factory
+(`FunctionField.CreateFunctionField`), and it SHALL refuse with `NotSupportedException`, naming the view property, a
+`COUNT`, `SUM` or `AVG` whose view property is not numeric (an integer, `decimal`, `double`, `float`, an enum, or a
+nullable of one) and a `SUM` or `AVG` whose source column is not numeric (TASK-887). An aggregate attribute other
+than the five SHALL throw `NotSupportedException`.
 
-#### Scenario: Average over an integer column is decimal
+Every aggregate SHALL be read by the one sealed `FunctionField.Read` (TASK-887), whatever its class: into a numeric
+view property the server's value is converted exactly to the property's type (`AggregateValue.Convert`, the rule the
+store's `Aggregate` reads by too, TASK-892; SQLite's decimal text is parsed invariantly), refusing a `NULL` into a
+non-nullable property or a fraction into an integral one with `InvalidCastException` and an out-of-range value with
+`OverflowException`; into any other view property (a `MIN` / `MAX`) the source column's own reader writes into the view
+property, so `DBNull` reads as `null` for a nullable or reference property. Measured before TASK-887: a `long` `SUM`,
+any `double` aggregate and an `AVG` into anything but a `decimal` threw on every provider, because the getter was
+picked by function and source class.
 
-- **Given** `[AvgField(typeof(Order), "Quantity")]` over a non-null integer column
-- **When** the view is built
-- **Then** the field is a `DecimalFunction` named `AVG` and read with `GetDecimal`
+The aggregate's SQL SHALL be rendered by the connector's dialect (`SqlValueFragmentDialect.Aggregate`, TASK-892), the
+producer the store's `Aggregate` renders by: `COUNT(col)`; `SUM` as `COALESCE(SUM(col), 0)`, so a group of only NULLs
+sums to 0 as LINQ does (it answered NULL on all four providers; SQLite sums a decimal with its exact
+`birko_decimal_sum`); an integral `AVG` over a double (`AVG(col * 1.0E0)`, PostgreSQL `CAST(col AS DOUBLE
+PRECISION)`); and a string `MIN` / `MAX` in Ordinal order through the provider's Ordinal key (TASK-907). An `AVG` of a
+`decimal` column, or into a `decimal` view property, has no exact single-column form on PostgreSQL, MySQL or SQL
+Server, and SHALL be refused there with `NotSupportedException` naming the view property when the view is rendered
+(SQLite uses its exact `birko_decimal_avg`). Without a dialect (the migration generator with no connector) the
+portable dialect SHALL render the same base forms but refuse nothing: a plain `AVG(col)` where a provider would
+refuse, and a plain string `MIN` / `MAX`, which follows the column's collation.
+
+#### Scenario: Average over an integer column is read into its view property's type
+
+- **Given** `[AvgField(typeof(Order), "Quantity")]` over a non-null integer column, into a `double` view property
+- **When** the view is built and read
+- **Then** the field is a `DecimalFunction` named `AVG`, rendered as `AVG(… * 1.0E0)` (PostgreSQL: a `DOUBLE PRECISION`
+  cast), and the value is converted to `double`; into an `int` property a fractional average throws
+  `InvalidCastException`, and into a `decimal` property the view is refused with `NotSupportedException` on
+  PostgreSQL, MySQL and SQL Server
+
+#### Scenario: A non-numeric target of COUNT, SUM or AVG is refused at build (TASK-887)
+
+- **Given** `[SumField(typeof(Order), "Note")]` over a string column, or `[CountField(…)]` into a `string` view property
+- **When** `LoadView` (or `SqlViewTranslator.Translate`) builds the view
+- **Then** `NotSupportedException` is thrown naming the view property, before any row is read
+
+#### Scenario: A SUM of only NULLs reads 0 (TASK-892)
+
+- **Given** `[SumField(typeof(Order), "Discount")]` over a nullable decimal column, into a `decimal?` view property
+- **When** a group whose every `Discount` is `NULL` is read on any provider
+- **Then** the view property is `0`, not `null`
 
 #### Scenario: A nullable source gives a nullable aggregate column
 
@@ -879,7 +1022,7 @@ matching typed reader getter (`GetInt32`, `GetDecimal`, `GetDateTime`, `GetBoole
 
 The system SHALL build the `SELECT` that defines a view's body — used by `CREATE VIEW`, PostgreSQL
 materialized views and SQL Server indexed views — in `ViewSelectSqlBuilder.BuildViewSelectSql(view,
-quoteIdentifier, qualifyTableName)`, throwing `ArgumentNullException` for a null view or quoting
+quoteIdentifier, qualifyTableName, boolLiteral, dialect)`, throwing `ArgumentNullException` for a null view or quoting
 delegate, `InvalidOperationException("View has no source table to select from.")` when no table has a
 name and `InvalidOperationException("View must have at least one field.")` when nothing is projected. A
 view with no join SHALL select from its one table (TASK-151). Each column SHALL be the table-qualified
@@ -891,22 +1034,38 @@ conditions and an `Inner`/`LeftOuter` join without), and `ON (…)` conditions j
 field-to-field condition as `"Left".Column = "Right".Column`, a constant condition as `"Table".Column =
 <literal>` — a bool through the caller's `boolLiteral` (default `TRUE`/`FALSE`; the connector passes its
 `ViewBoolLiteral`, `1`/`0` on SQL Server, which refused `TRUE`, measured, TASK-717), an invariant-culture number, or
-a single-quoted string with its quotes doubled — and a constant condition with a null value omitted. An aggregate view SHALL end with
-`GROUP BY` over its non-aggregate projections. `qualifyTableName` SHALL change only the `FROM`/`JOIN`
+a single-quoted string with its quotes doubled — and a constant condition with a null value omitted. A condition
+marked to compare exactly (string keys, TASK-895) SHALL render through the dialect's `OrdinalTextEquality`, as the
+on-the-fly read renders it, so the persistent view pairs the rows a LINQ join pairs; without a dialect the portable
+one renders the plain `=`, which follows the collation. Aggregates SHALL be rendered by `dialect` (previous
+requirement; TASK-892), the connector passing its `FragmentDialect`. An aggregate view SHALL end with
+`GROUP BY` over its non-aggregate projections (`View.GetGroupByFields`, the one producer for the on-the-fly SELECT, its
+count and this body), each string-typed one (its view property a `string`) followed by the dialect's exact form of the
+column (`OrdinalGroupTerms`), so the groups are C#'s Ordinal groups whatever the collation merges (TASK-911: SQL Server
+made 13 groups of 20 distinct keys and MySQL 14, measured); without a dialect, or on a dialect with no exact form, the
+column alone. `qualifyTableName` SHALL change only the `FROM`/`JOIN`
 table token; the connector passes `ViewRelation`, which renders a schema-placed table as its relation
 aliased by the quoted logical name (TASK-272).
 
 #### Scenario: A grouped join view body
 
 - **Given** a view joining `Customers` to `Orders` inner on `Guid = CustomerGuid`, selecting `Customers.Name → CustomerName` and `COUNT(Orders.Guid) → OrderCount`
-- **When** the body is built with double-quote quoting
+- **When** the body is built with double-quote quoting and no dialect
 - **Then** it reads `SELECT "Customers".Name AS CustomerName, COUNT("Orders".Guid) AS OrderCount FROM "Customers" INNER JOIN "Orders" ON ("Customers".Guid = "Orders".CustomerGuid) GROUP BY "Customers".Name` — one alias per column, tables quoted, columns bare
 
 #### Scenario: A constant join condition is rendered as a literal
 
 - **Given** a `[View]` whose right property is the string constant `"O'Brien"` rather than a mapped property
-- **When** the body is built
-- **Then** the condition is `"Table".Column = 'O''Brien'`; a `true` constant renders `TRUE` (`1` on SQL Server) and `1.5` renders `1.5` under any culture
+- **When** the body is built without a dialect
+- **Then** the condition is `"Table".Column = 'O''Brien'`; a `true` constant renders `TRUE` (`1` on SQL Server) and `1.5` renders `1.5` under any culture. With a provider's dialect and a string column, the same literal is compared through that provider's `OrdinalTextEquality` (TASK-895)
+
+#### Scenario: A string group key also groups by its exact form (TASK-911)
+
+- **Given** an aggregate view grouping by `Customers.Name → CustomerName` (a `string`), built by a SQL Server or MySQL
+  connector
+- **When** the body (or the on-the-fly SELECT, or its count) is built
+- **Then** its `GROUP BY` lists `"Customers".Name` followed by the provider's exact form of it, so `"a"` and `"A"`, or
+  `ß` and `ss`, are two groups each answering its own text, as C# groups them
 
 #### Scenario: A view with no table is refused
 
@@ -918,11 +1077,15 @@ aliased by the quoted logical name (TASK-272).
 
 The system SHALL build the on-the-fly view read through the entity `CreateSelectCommand` with the view's
 `FROM` tables (`ViewFromTables`: the tables no join's right side names, or every table when there is no
-join), `GetSelectFields()`, the view's joins, the conditions, the non-aggregate projections as `GROUP BY`
-when the view aggregates, and the resolved order, limit and offset; a null view SHALL throw
-`ArgumentNullException`. The on-the-fly count SHALL be `SELECT COUNT(*) FROM (<inner>) birko_view_count`,
-where the inner select projects the constant `1 AS birko_one` grouped as the view is — or `COUNT(*) AS
-birko_one` with no grouping for an aggregate view with no non-aggregate field — so it counts the rows a
+join), `GetSelectFields()` with the aggregates rendered by the connector's `FragmentDialect` (TASK-892), the view's
+joins, the conditions, the non-aggregate projections as `GROUP BY` (`GetGroupByFields`, with a string column's exact
+form, TASK-911) when the view aggregates, and the resolved order, limit and offset; a null view SHALL throw
+`ArgumentNullException`. A read whose source table is missing SHALL throw the database's error rather than yield no
+rows (TASK-891: the view read paths pass `missingTableIsEmpty: false`; the table reader's empty answer is for a table a
+store creates lazily, and nothing creates a view's source on a read). The on-the-fly count SHALL be
+`SELECT COUNT(*) FROM (<inner>) birko_view_count`,
+where the inner select projects the constant `1 AS birko_one` grouped as the view is (the same `GetGroupByFields`) —
+or `COUNT(*) AS birko_one` with no grouping for an aggregate view with no non-aggregate field — so it counts the rows a
 query returns (TASK-151).
 
 #### Scenario: A grouped view counts its groups
@@ -943,8 +1106,13 @@ The system SHALL decide per read and per count whether to query the persistent v
 `OnTheFly` never, `Persistent` always, and `Auto` only when the view has a name and the existence check
 answers true. The read and the count SHALL follow that decision alike: the count's extra "and the view has a name" test,
 which fell back to counting on-the-fly with conditions already resolved to the persistent view's columns, is removed —
-a view's name comes from its tables when none is given, so it could not be reached (TASK-724, rule 53). In `Auto` it SHALL cache only a positive answer, per connector instance and view name, so a
-`false` (absent, or a swallowed transient failure) is re-checked on the next query (CR-M149).
+a view's name comes from its tables when none is given, so it could not be reached (TASK-724, rule 53). In `Auto` it
+SHALL cache only a positive answer, per connector instance and view name, so a
+`false` (absent) is re-checked on the next query (CR-M149); a failed probe throws rather than answering `false`
+(TASK-901). A persistent read or count of an `Auto` view that fails with a missing-relation error naming that view (or
+whose missing name the provider's wording does not reveal) SHALL forget the cached `true`
+(`ForgetViewIfReportedMissing`, an exception filter that never catches), so the error still propagates and the next
+read probes again (TASK-901); a missing source table, or a `Persistent` view, touches nothing.
 `CreateView`, `DropView`, `CreateIndexedView` and `DropIndexedView` SHALL invalidate the name's cache
 entry; `ClearViewExistsCache` and `InvalidateViewExistsCache` SHALL be public. The sync read and count funnels
 SHALL use `ViewExists` for this check and the async ones `ViewExistsAsync` with the caller's token (TASK-717: the
@@ -962,6 +1130,16 @@ make the read yield nothing and the count return `0`.
 - **Given** a `Persistent` view
 - **When** it is read
 - **Then** no existence check runs and the persistent command is issued — a missing view surfaces as the database's error
+
+#### Scenario: A read over a missing view throws, and Auto probes again (TASK-891, TASK-901)
+
+- **Given** an `Auto` view seen to exist (its `true` cached) and then dropped outside the connector, or a `Persistent`
+  view never created
+- **When** it is read (any of the read paths) or counted
+- **Then** the database's missing-relation error propagates; it is never answered as zero rows (TASK-891: the reads
+  answered 0 rows on all four providers while `CountAsync` threw, measured). For the `Auto` view the cached `true` is
+  forgotten, so the next read probes, finds no view and runs on-the-fly (before TASK-901 every later read failed until
+  `InvalidateViewExistsCache`, measured)
 
 ### Requirement: Persistent view read and count commands
 
@@ -986,6 +1164,28 @@ conditions, run against the view's name with no on-the-fly fallback (TASK-724).
 - **When** `SelectCount` runs
 - **Then** the command is `SELECT COUNT(*) FROM "order_summary"` followed by a `WHERE` on `PersonName` (the condition already resolved to the view's column)
 
+### Requirement: A persistent view refuses a column name its provider reads as a reserved word
+
+The system SHALL refuse, before any SQL is sent, a persistent read or count (sync or async, `Persistent`, or `Auto` once
+the view is found) and every `CreateView` of a view whose own column names — its view properties, as
+`GetPersistentViewSelectFields()` lists them — include a name in the provider's `ColumnNameRefusals`, with
+`NotSupportedException` reading "Column \"<name>\" of view \"<view>\" is a reserved word on <provider>, which rejects it
+as a column name, because Birko emits view column names unquoted. Rename the view property." (TASK-872). The check is
+the public, non-virtual `RequireUsableViewColumnNames`, run where every persistent read decides its path and at the
+start of the connector's `BuildViewSelectSql` (which PostgreSQL's materialized views build through too; SQL Server's
+`CreateIndexedView` builds its SCHEMABINDING body through `ViewSelectSqlBuilder` directly and is not checked). The
+on-the-fly path, whose columns are table-qualified, and the source tables (checked where Birko builds them) SHALL NOT
+be checked here.
+
+#### Scenario: A view property named like a server function is refused
+
+- **Given** a view whose property `User` (PostgreSQL, SQL Server), `CURRENT_USER` (MySQL) or `CURRENT_DATE` (SQLite) is
+  read Persistent, or created with `CreateView`
+- **When** the read, count or DDL is about to run
+- **Then** `NotSupportedException` names the column and the view, and nothing is sent. Measured before: PostgreSQL and
+  SQLite created the view and read back the session user or the current date in place of the column (a filter on it
+  matched 2 of 2 rows C# matched none of); MySQL and SQL Server rejected the DDL
+
 ### Requirement: A view read or count splits a long IN list as a table read does
 
 The system SHALL plan every SQL view read and count (`SelectView` / `SelectViewAsync`, `SelectCountView` /
@@ -993,9 +1193,12 @@ The system SHALL plan every SQL view read and count (`SelectView` / `SelectViewA
 — once the conditions are resolved for the chosen path, with a probe that builds the command the read will run (the
 persistent `SELECT` / count, or the on-the-fly one), so a view has no chunking rules of its own (TASK-837; the four view
 funnels used to run no planner). An `ids.Contains(x.Col)` list past `PreferredInListChunkSize` (1000) that is a plain
-`AND` conjunct of non-string values SHALL run as one statement per chunk: read rows streamed chunk after chunk, counts
-summed. A list that cannot be split — a string list, `NOT IN`, under `OR`, a sorted or paged read, or an on-the-fly view
-with aggregate fields (filtered before its `GROUP BY`, so a group could span chunks) — SHALL stay one statement while
+`AND` conjunct of non-string values, or of strings compared exactly (every list the expression parser builds; TASK-895,
+the resolved persistent condition keeping its comparison) or `OrdinalIgnoreCase` (TASK-1017), SHALL run as one
+statement per chunk: read rows streamed chunk after chunk, counts summed. A list that cannot be split — a string list
+built by hand (compared by the column's collation), a `char` list, `NOT IN`, under `OR`, a sorted or paged read, or an
+on-the-fly view with aggregate fields (filtered before its `GROUP BY`, so a group could span chunks) — SHALL stay one
+statement while
 it is within the provider's `MaxCommandParameters`, and past it SHALL be refused with `NotSupportedException` naming
 the operation ("view read" / "view count") and the reason, before anything runs. A grouped **persistent** view filters
 its own output rows and SHALL split like any other read.
@@ -1022,8 +1225,9 @@ transaction — the statement the connector's dialect renders (`CreateOrReplaceV
 existing definition is replaced on every provider, with or without the provider View package; `CreateViews(Async)`
 over a list (a null list a
 no-op); `DropView(Async)` by type or name as `DROP VIEW IF EXISTS <quoted>` (a blank name
-`ArgumentException`, an unnamed type `InvalidOperationException`); `DropViews(Async)` skipping blank
-names; `RecreateView(Async)` as drop then create; and `CreateViewIfNotExists(Async)`, creating only when
+`ArgumentException`, an unnamed type `InvalidOperationException`); `DropViews(Async)` skipping null or empty
+names (a whitespace-only one reaches `DropView`'s `ArgumentException`); `RecreateView(Async)` as drop then create;
+and `CreateViewIfNotExists(Async)`, creating only when
 `ViewExists(Async)` answers false. `ViewExists(Async)` SHALL throw `ArgumentException` for a blank name and run the
 dialect's catalogue query (`ViewExistsSql`, next requirement) with the name bound as `@viewName`: a row means a VIEW
 of that name exists, no row means none, and any failure, a cancelled token among them, propagates. A missing view is
@@ -1084,7 +1288,8 @@ or `ViewExists(Async)`; they keep only provider features (SQL Server indexed vie
 
 The system SHALL let `MSSqlConnector.CreateIndexedView(Async)(viewType, viewName)` create a
 `WITH SCHEMABINDING` view with `CREATE OR ALTER VIEW`, its body built by the shared builder with two-part
-table names (the table's own schema, else `GetSchemaName()`, default `dbo`; TASK-272), and then
+table names (the table's own schema, else `GetSchemaName()`, default `dbo`; TASK-272) and the connector's dialect
+(TASK-892), and then
 `CREATE UNIQUE CLUSTERED INDEX "IX_<name>" ON <quoted name> (<key columns>)`, invalidating the name's
 existence-cache entry (CR-H090). It SHALL refuse an aggregate view with `NotSupportedException`
 (SCHEMABINDING aggregates need `COUNT_BIG(*)`, which the builder does not emit), and throw
@@ -1107,7 +1312,6 @@ async forms SHALL use the connector's async primitives with the token (CR-M139).
 - **Given** a non-aggregate view over `Orders` whose primary key is `Guid`
 - **When** `CreateIndexedView(typeof(OrderView), "order_view")` runs
 - **Then** the index statement is `CREATE UNIQUE CLUSTERED INDEX [IX_order_view] ON [order_view] ([OrderId])` when the view exposes `Orders.Guid` as `OrderId`
-
 ### Requirement: PostgreSQL materialized views
 
 The system SHALL let `PostgreSQLConnector` create a materialized view from a view type with
@@ -1136,14 +1340,23 @@ SHALL NOT be reached by `ViewExists`, the existence cache, or `SqlViewManager.Re
 The system SHALL translate a `ViewDefinition` into an ordered list of BSON aggregation
 stages: one `$lookup` per join into the field `_joined_{RightTypeName}` followed by an
 `$unwind` that sets `preserveNullAndEmptyArrays: true` only for `JoinType.LeftOuter`, a
-`JoinType.Cross` join being refused with `NotSupportedException`; a
-`$group` stage when aggregates are present; and a final `$project` that always sets
+`JoinType.Cross` join being refused with `NotSupportedException`; when aggregates are present,
+a `$group` stage keyed by the group-by paths (each also carried forward with `$first`) if the
+definition groups, and otherwise (TASK-886) the same group run inside `$facet: { rows: [ … ] }`
+followed by a `$replaceRoot` whose new root is the first row or, when there is none, a row holding
+`0` for each Count and Sum and `null` for every other aggregate; and a final `$project` that always sets
 `_id: 0`, maps each field selector to its view property, and includes each aggregate view
 property as `1`. The `$project` stage SHALL be omitted entirely when it would contain nothing
 but `_id: 0`. A property named `Guid` SHALL be translated to the Mongo field `_id`, and a
-collection name SHALL be the CLR type's `Name`. `$match` SHALL never be part of the
+collection name SHALL be `StorageName.Of(type)` — the type's own BCL `[Table]` name (`schema.name` when
+it names a schema), else its class name, the name the stores write under (TASK-1024) — while the joined
+field keeps the class name. `$match` SHALL never be part of the
 translated pipeline — it is added at query time. A null definition SHALL raise
-`ArgumentNullException`.
+`ArgumentNullException`. A `Min` / `Max` of a string source member SHALL add to the group (and to the
+`$project`) two hidden flags, `__birko907_v_{ViewProperty}_bmp` and `…_astral`, each a `$max` of whether a
+value holds a character in U+E000–U+FFFF or above U+FFFF (TASK-907); a `Min` / `Max` of an enum stored as
+text SHALL be refused with `NotSupportedException` at translation, since a view's `$min` would order it by
+name.
 
 #### Scenario: Inner join does not preserve empty arrays
 
@@ -1151,11 +1364,35 @@ translated pipeline — it is added at query time. A null definition SHALL raise
 - **When** the pipeline is translated
 - **Then** stages are `$lookup` (`from: "Customer"`, `as: "_joined_Customer"`) followed by `$unwind { path: "$_joined_Customer" }` with no `preserveNullAndEmptyArrays` key
 
+#### Scenario: Collections are named as the stores name them
+
+- **Given** a primary source carrying `[Table("orders", Schema = "sales")]` and a joined `Customer` with no `[Table]`
+- **When** the pipeline is translated and the view is read on the fly
+- **Then** the source collection is `sales.orders`, the `$lookup` reads `from: "Customer"` into `_joined_Customer` — the lookup field is named from the class, so two joined types sharing a `[Table]` name never share a field (TASK-1024). The collection name used to be the class name whatever the type was stored under
+
 #### Scenario: Cross join is refused
 
 - **Given** a join with `JoinType.Cross`
 - **When** the pipeline is translated
 - **Then** a `NotSupportedException` explains that a Cross join cannot be a MongoDB view because `$lookup` joins on keys, and to use Inner or LeftOuter — it used to be rendered as an equality join, a different row set from SQL's
+
+#### Scenario: An ungrouped aggregate answers one row over no documents
+
+- **Given** an aggregate-only definition (`Count` and `Sum`, no `GroupBy`) over an empty collection
+- **When** the pipeline runs, on the fly or as a persistent view
+- **Then** the `$facet` / `$replaceRoot` stages answer one row with the count and the sum `0` (any `Avg`, `Min` or `Max` `null`); a bare `$group` answered no document over no input (TASK-886)
+
+#### Scenario: A string Min or Max carries its order checks
+
+- **Given** a `Max` of `Order.Name` (a string) into `TView.MaxName`
+- **When** the pipeline is translated
+- **Then** the group holds `MaxName: { $max: "$Name" }` plus `__birko907_v_MaxName_bmp` and `__birko907_v_MaxName_astral`, and the `$project` includes all three; `MongoViewStore` reads and removes the flags (see *MongoDB view store execution*)
+
+#### Scenario: An enum stored as text is refused as a view extreme
+
+- **Given** a `Min` of an enum member whose class map stores it with `[BsonRepresentation(BsonType.String)]`
+- **When** the pipeline is translated
+- **Then** a `NotSupportedException` says a MongoDB view would order the enum by name where C# orders it by value, and to store it as a number or use the store's `Aggregate` (TASK-907)
 
 #### Scenario: Joined-source field paths are prefixed
 
@@ -1214,6 +1451,15 @@ The system SHALL build the base pipeline once at construction and apply query-ti
 pipeline only on the on-the-fly path. `$skip` SHALL be emitted only for an offset strictly
 greater than zero and `$limit` only for a limit strictly greater than zero. `CountAsync`
 SHALL append `$count: "count"` and return `0` when the pipeline yields no document.
+The filter SHALL first pass `NullOrderingFold.Rewrite`, so an ordering against `null` is false as in C#
+(TASK-867: MongoDB's `$gte: null` matched the null rows). Before a row is deserialized, each string
+`Min` / `Max` aggregate's hidden flags SHALL be read and removed, and a row whose flags are both set
+(a group holding a character above U+FFFF and one in U+E000–U+FFFF, which MongoDB's code-point order and
+Ordinal take differently) SHALL be refused with `AggregateMath.MixedAstralNotSupported`'s
+`NotSupportedException` (TASK-907). The view's pipelines SHALL run with no collation option, so a
+collection created with a default collation still governs the view's `$match`, `$group`, `$min` / `$max`
+and `$sort` (the store's `Aggregate` runs with the simple collation; TASK-909, the view half open as
+TASK-912).
 
 #### Scenario: Limit of zero is ignored
 
@@ -1239,6 +1485,111 @@ SHALL append `$count: "count"` and return `0` when the pipeline yields no docume
 - **When** `QueryAsync` runs
 - **Then** only `$match`/`$sort`/`$skip`/`$limit` are aggregated against the named view — re-running `$lookup`/`$group`/`$project` over already-projected documents would produce wrong or empty results
 
+#### Scenario: An ordering against null matches nothing
+
+- **Given** a view filter `v => v.Total > null` over a nullable view property
+- **When** `QueryAsync` runs
+- **Then** no row is returned, as C# answers; the unfolded `$gt: null` would have matched rows (TASK-867)
+
+#### Scenario: A mixed-plane string extreme is refused, a sound one is answered clean
+
+- **Given** a view `Max` of a string member, one group holding `"\uFF5E"` and `"\U0001F600"` and another holding only ASCII
+- **When** `QueryAsync` reads the rows
+- **Then** the first group's row throws `NotSupportedException` naming the view and `Order.Name`; a row of the second group deserializes without the hidden `__birko907_…` elements
+
+### Requirement: MongoDB store aggregation pipeline
+
+The system SHALL translate a store's `AggregateQuery<T>` for MongoDB with
+`StoreAggregationHelper.BuildGroupStage<T>` into a `$group` and a `$project`: it SHALL refuse a query with
+nothing to aggregate (`ThrowIfNothingToAggregate`, `ArgumentException`) and a non-Ordinal string `Min` / `Max`
+(`ThrowIfStringOrderNotOrdinal`); key each group-by field as `_id.k{i}` and project it back under the field
+name as given; key a time bucket as `_id.bucket`, projected as `bucket_time`; and put each aggregate under its
+`ResolvedAlias` (`Count` as `{ $sum: 1 }`), with `_id: 0` projected. Every group-by field, aggregate source and
+time column SHALL be resolved as the in-memory aggregation resolves it — a public instance property of `T`,
+case-insensitively, else `ArgumentException` — and read at the element the driver stores it under (`_id` for
+the class map's id member); a property the class map does not store SHALL be refused with
+`NotSupportedException` (TASK-906). A time bucket SHALL need both `TimeBucketInterval` and `TimeColumn`
+(`ArgumentException`) and a positive interval (`ArgumentException`), and SHALL be refused with
+`NotSupportedException` unless the column is a `DateTime` stored by Birko's DateTime serializer or the
+driver's UTC `DateTime` default as a BSON date, the interval is whole milliseconds, and it divides the time
+from 0001-01-01 to 1970-01-01; the bucket SHALL be the stored time floored to the interval
+(`t - ((t mod ms) + ms) mod ms` in milliseconds since 1970, as a date), a row whose time is not a date
+falling into the `null` bucket (TASK-906, TASK-1045). A string `Min` / `Max` SHALL carry the same two hidden
+flags as a view's (`__birko907_a{i}_…`); a `Min` / `Max` of an enum stored as text SHALL be taken over the
+enum's value (a stored name looked up among the enum's names, a stored number taken as it is) with a hidden
+flag for a name the enum does not have, and a `[Flags]` or `ulong` enum stored as text SHALL be refused with
+`NotSupportedException` (TASK-907).
+
+The results SHALL be read by `StoreAggregationHelper.ReadResults<T>`: an ungrouped query (no group-by
+field and no time bucket) over no documents SHALL answer `AggregateHelper.LinqAggregate` over no rows — one
+row, Count 0, Sum 0, the others null (TASK-886); each row's hidden flags SHALL be checked and removed,
+refusing a mixed-plane string group with `NotSupportedException` and an unknown enum name with
+`InvalidOperationException`; a `Count` SHALL be read as an `int`, a `Sum` / `Avg` as the type
+`AggregateMath.ResultType` names (a `Decimal128` read as `decimal`), and a group key, time bucket and
+`Min` / `Max` with their member's serializer, as a read of that member returns it; other elements SHALL be
+mapped by `BsonTypeMapper`, a value it cannot map read as its string. The query's `OrderBy`, `Offset` and
+`Limit` SHALL then be applied in memory by `AggregateHelper.ApplyOrderingAndPaging` under the query's
+`StringComparison` (TASK-906, TASK-909); they are not sent to the server.
+
+#### Scenario: A differently-cased name and the identity are resolved to their elements
+
+- **Given** an `AggregateQuery<Order>` grouping by `"status"` and by `"Guid"`, with a `Count`
+- **When** the `$group` is built
+- **Then** the keys read `"$Status"` (`_id.k0`) and `"$_id"` (`_id.k1`), and the result rows are keyed `"status"` and `"Guid"`; a name read raw used to group every row as null (TASK-906)
+
+#### Scenario: An hourly time bucket
+
+- **Given** `TimeColumn = "Created"` (a `DateTime` stored as a BSON date) and `TimeBucketInterval = "1h"`
+- **When** the store aggregates
+- **Then** each row carries `bucket_time`, the `Created` floored to the hour as a `DateTime`; a time bucket used to be ignored, one row per kind where C# has one per hour (TASK-906)
+
+#### Scenario: A time bucket MongoDB cannot answer as memory does is refused
+
+- **Given** a time column of type `DateTimeOffset`, or an interval of `"7d"` (which does not divide the time from 0001-01-01 to 1970-01-01), or one finer than a millisecond
+- **When** the `$group` is built
+- **Then** a `NotSupportedException` names the column or interval, before any request
+
+#### Scenario: An enum stored as text is taken by value
+
+- **Given** an enum `Level { Zero, Low = 10, High = 30 }` stored as its name, with documents holding `Zero` and `High`
+- **When** the store takes `Min` of it
+- **Then** the answer is `Level.Zero`; MongoDB's `$min` over the names answered `High` (TASK-907)
+
+#### Scenario: An ungrouped aggregate over no documents
+
+- **Given** an empty collection and a query with a `Count` and a `Sum`, no group-by and no time bucket
+- **When** the store aggregates
+- **Then** one row is returned with the count and sum `0` (as `int` and the sum's result type), although `$group` answers no document
+
+#### Scenario: Rows are ordered and paged in memory
+
+- **Given** a grouped query with `OrderBy == { ["Name"] = false }`, `Offset == 1`, `Limit == 2`
+- **When** the store aggregates
+- **Then** the server's groups are ordered by `Name` in Ordinal order and paged here; ordering and paging used to be ignored (every group, in the server's order)
+
+### Requirement: MongoDB aggregation pipeline builder
+
+The system SHALL offer `AggregationPipelineBuilder<T>` (from a MongoDB store's `Aggregate()`, which throws
+`InvalidOperationException` when the store has no collection) as a fluent builder of `$match`, `$group`,
+`$sort`, `$project`, `$limit`, `$skip`, `$unwind`, `$lookup`, `$count` and `$addFields` stages, run with
+`ToList` / `ToListAsync` / `FirstOrDefault` / `FirstOrDefaultAsync`. A null or empty argument SHALL add no stage
+(`Limit` and `Skip` always add theirs), and `Unwind` SHALL prefix a field name with `$` when it has none. A
+predicate given to `Match` SHALL first pass `NullOrderingFold.Rewrite` (TASK-868). `WithCollation(collation)`
+SHALL run the pipeline under that collation, `null` keeping the collection's default (TASK-909); the store's
+`Aggregate` / `AggregateAsync` pass `Collation.Simple`.
+
+#### Scenario: A predicate ordering against null is folded
+
+- **Given** `store.Aggregate().Match(x => x.Score >= null)`
+- **When** the pipeline runs
+- **Then** no document matches, as C# answers; `$gte: null` matched the null rows (TASK-868)
+
+#### Scenario: The store's aggregate ignores a collection's default collation
+
+- **Given** a collection created with an `en` collation at strength 2, holding `zebra` and `Zebra`
+- **When** the store groups by that field
+- **Then** two groups are answered, because the pipeline runs with `Collation.Simple`; under the collection's collation they merged (TASK-909)
+
 ### Requirement: RavenDB map/reduce translation
 
 The system SHALL translate a `ViewDefinition` into a `(map, reduce)` string pair where `map`
@@ -1255,9 +1606,12 @@ and select each field as `{ViewProperty} = {alias}.{SourceProperty}` — for a n
 path, null-guarded per object on the way: `({alias}.Sub == null ? null : {alias}.Sub.X)`. A join whose
 `RightProperty` is not `Guid`, or whose type is neither `Inner` nor `LeftOuter`, SHALL be
 refused with `NotSupportedException`. For aggregates the map SHALL emit `1` for
-`Count`, the raw source value for `Sum`/`Min`/`Max`, and for `Avg` both the raw value and a
-`{ViewProperty}_Sum` plus a `{ViewProperty}_Count = 1` helper. A null definition SHALL raise
-`ArgumentNullException`.
+`Count`, the raw source value for `Sum`/`Min`/`Max`, and for an `Avg` with a source property both the raw
+value and a `{ViewProperty}_Sum` plus a `{ViewProperty}_Count = ({alias}.{SourceProperty} != null ? 1 : 0)`
+helper, counting the non-null values only (TASK-906). The reduce SHALL sum `Count` and `Sum`, take `Min` /
+`Max` over the non-null values only (`null` when there is none; TASK-906) — for a string source member by
+`string.CompareOrdinal`, Ordinal order (TASK-907) — and answer an `Avg` of `null` when its summed `_Count` is
+`0`. A null definition SHALL raise `ArgumentNullException`.
 
 #### Scenario: A join loads the related document by its id
 
@@ -1293,7 +1647,19 @@ refused with `NotSupportedException`. For aggregates the map SHALL emit `1` for
 
 - **Given** an `Avg` aggregate on `Order.Total` targeting `TView.AvgTotal`
 - **When** map and reduce are built
-- **Then** the map emits `AvgTotal`, `AvgTotal_Sum` and `AvgTotal_Count = 1`, and the reduce emits `AvgTotal_Sum = g.Sum(x => x.AvgTotal_Sum)`, `AvgTotal_Count = g.Sum(x => x.AvgTotal_Count)` and `AvgTotal = (double)g.Sum(x => x.AvgTotal_Sum) / (double)g.Sum(x => x.AvgTotal_Count)` so incremental re-reduce cannot double-average, and an integer column does not average by integer division (10 and 15 to 12)
+- **Then** the map emits `AvgTotal`, `AvgTotal_Sum` and `AvgTotal_Count = (entity.Total != null ? 1 : 0)`, and the reduce emits `AvgTotal_Sum = g.Sum(x => x.AvgTotal_Sum)`, `AvgTotal_Count = g.Sum(x => x.AvgTotal_Count)` and `AvgTotal = g.Sum(x => x.AvgTotal_Count) == 0 ? (double?)null : (double)g.Sum(x => x.AvgTotal_Sum) / (double)g.Sum(x => x.AvgTotal_Count)` so incremental re-reduce cannot double-average, and an integer column does not average by integer division (10 and 15 to 12)
+
+#### Scenario: Average, Min and Max skip nulls
+
+- **Given** a group whose `Total` values are `3` and `null`
+- **When** the index reduces `Avg`, `Min` and `Max` of `Total`
+- **Then** the average is `3` and the minimum and maximum `3`, as LINQ answers; the index answered an average of 1.5 and a minimum of `null`, and a group mixing nulls with numbers could fail to reduce (TASK-906)
+
+#### Scenario: A string Min or Max is Ordinal
+
+- **Given** a `Min` of a string member `Order.Name`
+- **When** the reduce is built
+- **Then** it emits `g.Any(x => x.MinName != null) ? g.Where(x => x.MinName != null).Select(x => (string)x.MinName).Aggregate((a, b) => string.CompareOrdinal(a, b) <= 0 ? a : b) : null` (`>=` for `Max`); the index's own `Min` compares UTF-8 bytes, which puts U+FF5E below U+1F600 where Ordinal puts the surrogate pair first (TASK-907)
 
 #### Scenario: Global aggregate groups by a constant
 
@@ -1325,6 +1691,12 @@ resulting queryable is not an `IRavenQueryable<TView>`. For a definition without
 `QueryAsync` and `QueryFirstAsync` SHALL project the rows with `ProjectInto<TView>()` from the
 index's stored fields; a map-reduce index already answers with its reduce results.
 Each call SHALL open and dispose its own async session.
+The filter SHALL first pass `RavenFilterRewriter.Rewrite`, so an ordering against `null` is false as in C#
+(TASK-867), and a filter that folds to match nothing SHALL answer an empty result, `null` or `0` without a
+query — after the mode and index checks. An aggregate definition with no `GroupBy` SHALL answer exactly one
+row (TASK-886): the index's rows are read whole, a missing row is replaced by a new `TView` whose `Count` and
+`Sum` properties are `0` and every other member its default, the filter is applied in memory by the compiled
+predicate, `offset` / `limit` are applied to that row with `Skip` / `Take`, and `orderBy` is ignored.
 
 #### Scenario: OnTheFly is refused
 
@@ -1356,12 +1728,27 @@ Each call SHALL open and dispose its own async session.
 - **When** `CountAsync(filter)` is called
 - **Then** `query.CountAsync(filter, ct)` is used rather than materializing results
 
+#### Scenario: An ungrouped aggregate view over no documents answers one row
+
+- **Given** a `Persistent` view with a `Count` and a `Sum` and no `GroupBy`, whose index has no documents
+- **When** `QueryAsync`, `QueryFirstAsync` or `CountAsync` runs with no filter
+- **Then** one row with the count and sum `0` is returned (`CountAsync` answers `1`); the map-reduce index has no result over no documents, and the view answered no row (TASK-886)
+
+#### Scenario: A filter that folds to nothing sends no query
+
+- **Given** a `Persistent` map-only view and a filter `v => v.Total > null`
+- **When** `QueryAsync` runs
+- **Then** an empty result is returned without querying the index, since RavenDB refuses a constant predicate; RQL used to match every non-null row (TASK-867)
 ### Requirement: ElasticSearch view index resolution
 
 The system SHALL resolve the ElasticSearch index for a view to
 `definition.Name.ToLowerInvariant()` only when the mode is `Persistent` **and** the name is
-non-empty, and otherwise to `definition.PrimarySource.Name.ToLowerInvariant()`, and the store
-and the manager SHALL both use this one resolver so they cannot target different indices.
+non-empty, and otherwise to the primary source's index: `settings.IndexNameFor(definition.PrimarySource)` when the
+settings of the store that writes it are given (TASK-1036: the store's own producer, `{Name}_{IndexSettings name, else
+StorageName.Of(type)}`, sanitized), and without them `StorageName.Of(definition.PrimarySource).ToLowerInvariant()`
+(TASK-1024: the BCL `[Table]` name, `schema.name` with a schema, else the type name), and the store
+and the manager SHALL both use this one resolver so they cannot target different indices. The manager passes no
+settings; it resolves only a `Persistent` view.
 
 #### Scenario: Persistent named view resolves to its own index
 
@@ -1374,6 +1761,18 @@ and the manager SHALL both use this one resolver so they cannot target different
 - **Given** an `Auto` definition named `"order_summary"` over primary source `Order`
 - **When** the resolver runs
 - **Then** `"order"` is returned, and `ElasticSearchViewManager.EnsureAsync` for that definition returns without creating anything — it used to create the `"order"` source index with dynamic mapping, while `DropAsync("order_summary")` targeted another index
+
+#### Scenario: An on-the-fly view reads the index its store writes
+
+- **Given** an `OnTheFly` or `Auto` definition over `Order`, and the `Settings` of the Elasticsearch store that writes `Order` (a `Name` prefix, possibly an `IndexSettings` entry for `Order`)
+- **When** the view store is constructed with `ElasticSearchViewStore(connector, definition, sourceSettings)`
+- **Then** it reads `sourceSettings.IndexNameFor(typeof(Order))`, the store's prefixed, `IndexSettings`-named and sanitized index; the obsolete two-argument constructor reads the unprefixed storage name, which only an index written outside a Birko store has. A `Persistent` named view keeps its own index either way (TASK-1036)
+
+#### Scenario: A [Table] name names the source index
+
+- **Given** an `Auto` definition over a type carrying `[Table("orders", Schema = "sales")]`, and no source settings
+- **When** the resolver runs
+- **Then** `"sales.orders"` is returned, not the lowercased CLR type name (TASK-1024)
 
 ### Requirement: ElasticSearch view store execution
 
@@ -1394,13 +1793,28 @@ the way reading as null; a **filter** on a view property that selects a nested m
 document. The effective page size SHALL be clamped so `From + Size` never exceeds
 10000.
 
+The store SHALL be constructed with the settings of the store whose documents it reads,
+`ElasticSearchViewStore(connector, definition, sourceSettings)` (a null `sourceSettings` throws
+`ArgumentNullException`); the two-argument constructor SHALL remain, marked `[Obsolete]`, and resolve the index without
+settings (TASK-1036). Its `MaxTermsCount` (init-only, `null` by default) SHALL be passed to the filter translation as the
+index's `index.max_terms_count`, a `null` using the process-wide `ElasticSearch.MaxTermsCount`, and a value below 1 SHALL
+throw `ArgumentOutOfRangeException` (TASK-851).
+
 A grouping view SHALL be read as a `CompositeAggregation("group_by")` with one
 `TermsCompositeAggregationSource` per group key named `k0`, `k1`, … (`MissingBucket = true`) and
 metrics named `m0`, `m1`, … by position, paged with `After` in pages of `GroupPageSize` (default
 1000) until a page is short or has no `AfterKey`; each key SHALL be written to the view property
 that selects it. Its rows SHALL then be ordered with `OrderByHelper.ApplyTo`, skipped by a
 positive `offset` and taken by `limit` in memory, and `CountAsync` SHALL count those rows. An
-aggregate with no group-by SHALL yield exactly one row.
+aggregate with no group-by SHALL yield exactly one row, read with `TrackTotalHits = true`.
+`OrderByHelper.ApplyTo` orders by each key's boxed value with the default comparer, so a string key is ordered by the
+current culture, not ordinally as store aggregates order since TASK-909.
+
+A `Count` with no source member SHALL be no aggregation but the number of rows: the bucket's `doc_count`, or for an
+aggregate with no group-by the hit total (TASK-886: it was a `value_count` on `_id`, which Elasticsearch 8 refuses by
+default). A `Min` or `Max` of a string member of the document SHALL be answered in ordinal order through
+`StoreAggregationHelper.AddStringExtreme` / `ReadStringExtreme` over the member's exact field, with the skipped-value
+check when that field is a `.keyword` sub-field (TASK-907: a `min` aggregation over a keyword was a 400).
 
 #### Scenario: Aggregate query reads every group, then orders and pages them
 
@@ -1474,61 +1888,58 @@ aggregate with no group-by SHALL yield exactly one row.
 - **When** `SetPropertyValue` runs
 - **Then** a null value returns without assigning, while a missing or non-writable property throws `NotSupportedException`; a value already of the property's type is assigned as-is
 
+#### Scenario: A row count is the document count
+
+- **Given** a view with a `Count` aggregate of no source member, grouped by `Status` and, separately, ungrouped
+- **When** it is queried on a cluster with `indices.id_field_data.enabled: false`
+- **Then** each group's count is its bucket's `doc_count` and the ungrouped row's count is the hit total; no `value_count` on `_id` is sent, so the query is not refused. An ungrouped view over no documents answers one row, its count `0` (TASK-886)
+
+#### Scenario: A string Min/Max is ordinal
+
+- **Given** a view with `Min` and `Max` of a string member, grouped and ungrouped
+- **When** it is queried
+- **Then** each is the first bucket of a `terms` aggregation of size 1 over the member's exact field, ordered by key ascending (Min) or descending (Max), so a null is skipped and the order is code-point order; a group holding both a character above U+FFFF and one in U+E000–U+FFFF throws `NotSupportedException` by name, and a `.keyword` sub-field that skipped a value past `ignore_above` throws `InvalidOperationException` advising `[Keyword]` (TASK-907)
+
+#### Scenario: A view's terms limit is its own
+
+- **Given** two view stores over indices with different `index.max_terms_count`, each with its `MaxTermsCount` set, and a third with none
+- **When** each translates a filter with a long collection `Contains`
+- **Then** each splits the list at its own limit, the third at the process-wide default; setting `MaxTermsCount` below 1 throws `ArgumentOutOfRangeException` (TASK-851)
+
 ### Requirement: ElasticSearch aggregation building and parsing
 
-The system SHALL build one NEST metric aggregation per `AggregateField` keyed by
-`ResolvedAlias`, mapping `Sum`→`SumAggregation`, `Avg`→`AverageAggregation`,
+The system SHALL build one NEST metric aggregation under the name it is given
+(`BuildSingleMetricAggregation(function, name, fieldName)`), mapping `Sum`→`SumAggregation`, `Avg`→`AverageAggregation`,
 `Min`→`MinAggregation`, `Max`→`MaxAggregation` and `Count`→`ValueCountAggregation` over the
-source field or `"_id"` when no field is given, and SHALL throw `NotSupportedException` for
-any other function value. Grouping SHALL use a `TermsAggregation` named `"group_by"` for a
-single field and a `CompositeAggregation` named `"group_by"` for two or more, with a default
-bucket `size` of 10000 (`DefaultGroupBySize`). Extracted metric values SHALL always be surfaced as `double?`.
-When parsing a grouped response, the system SHALL throw `InvalidOperationException` for a
-terms aggregation under a query with more than one group-by field, and for a response that is
-not every group — a terms aggregation with `sum_other_doc_count > 0`, or a terms or composite
-aggregation holding `DefaultGroupBySize` buckets or more.
+source field, and SHALL throw `NotSupportedException` for
+any other function value. A `Count` with no field SHALL be refused with `ArgumentException`: a count of the rows is a
+bucket's `doc_count` or the hit total, never a metric aggregation (TASK-886: it was a `value_count` on `"_id"`, which
+Elasticsearch 8 refuses by default). Extracted metric values SHALL always be surfaced as `double?`.
 
-#### Scenario: Count without a source field counts _id
+The `Min` or `Max` of a string SHALL be added by `AddStringExtreme` as a `TermsAggregation` of `Size = 1` over the
+keyword, ordered by key ascending for a `Min` and descending for a `Max`, beside two `FilterAggregation`s (`{name}b`,
+`{name}a`) whose `regexp` queries count values holding a character in U+E000–U+FFFF and one above U+FFFF, and, when a
+text field is given (the keyword is its `.keyword` sub-field), a third (`{name}s`) counting documents that have the text
+field and not the keyword. `ReadStringExtreme` SHALL answer the first bucket's key, or null over no value, and SHALL throw
+`NotSupportedException` (`AggregateMath.MixedAstralNotSupported`) when both character checks count a document, and
+`InvalidOperationException` advising `[Keyword]` when the skipped check counts one (TASK-907). A keyword orders by its
+UTF-8 bytes, which is C#'s `Ordinal` but for that mixed case.
 
-- **Given** an `AggregateField(Count, sourcePropertyName: null-or-empty)` passed as `fieldName == null`
-- **When** `BuildSingleMetricAggregation` runs
-- **Then** a `ValueCountAggregation` over `"_id"` is produced
+These members SHALL be the one producer for the view store and the entity stores' `StoreAggregatePlan`; the terms /
+composite group-by builder, the grouped-response parser and `ParseToTime` are no longer in this class (TASK-878 replaced
+them with `StoreAggregatePlan`, which reads its composite aggregation page by page and is not a source of this spec).
 
-#### Scenario: Two group-by fields produce a composite aggregation
+#### Scenario: A Count without a source field is refused
 
-- **Given** `groupByFields == ["Status", "Currency"]`
-- **When** `BuildGroupByAggregation` runs
-- **Then** a `CompositeAggregation("group_by")` with one `TermsCompositeAggregationSource` per field and `Size = 10000` is produced
+- **Given** `BuildSingleMetricAggregation(AggregateFunction.Count, "m0", fieldName: null)`
+- **When** it runs
+- **Then** an `ArgumentException` on `fieldName` says a count of the rows is the document count, not a metric aggregation — it used to produce a `ValueCountAggregation` over `"_id"`; a `Count` of a named field is still a `ValueCountAggregation` over it, counting its non-null values
 
-#### Scenario: Time-bucketed response parsing
+#### Scenario: A string extreme is read from its first terms bucket
 
-- **Given** a query with a time-bucket interval and a response containing a `time_bucket` date histogram
-- **When** `ParseAggregateResponse` runs with `hasTimeBucket == true`
-- **Then** one `AggregateResult` per histogram bucket is produced with `bucket_time` set to the bucket's `Date`; when the query also groups, each nested group bucket yields its own result carrying the same `bucket_time`
-
-#### Scenario: A missing time_bucket aggregation yields no results
-
-- **Given** `hasTimeBucket == true` but the response has no `time_bucket` date histogram
-- **When** `ParseAggregateResponse` runs
-- **Then** an empty list is returned with no error
-
-#### Scenario: Unparseable interval silently becomes one hour
-
-- **Given** the interval string `"fortnightly"`
-- **When** `StoreAggregationHelper.ParseToTime` runs
-- **Then** `TimeIntervalParser.Parse` yields `TimeSpan.Zero` and a `Nest.Time("1h")` is returned
-
-#### Scenario: Multi-field terms grouping is refused
-
-- **Given** a response parsed with `hasGroupBy == true`, more than one `GroupByFields` entry, and a `group_by` **terms** aggregation
-- **When** `ParseAggregateResponse` runs
-- **Then** an `InvalidOperationException` reports that a terms bucket carries one key while the query groups by several fields — each row used to carry only metric values, so the rows could not be told apart
-
-#### Scenario: A truncated group-by response is refused
-
-- **Given** a `group_by` terms aggregation whose `sum_other_doc_count` is greater than zero, or a terms or composite aggregation returning `DefaultGroupBySize` (10000) buckets or more
-- **When** `ParseAggregateResponse` runs, at the top level or inside a time bucket
-- **Then** an `InvalidOperationException` names how many groups were returned and how many documents were left out (or that a full page may have a successor), and advises narrowing the filter or grouping by fewer distinct values — a high-cardinality group-by used to return a complete-looking subset
+- **Given** `AddStringExtreme(aggregations, AggregateFunction.Max, "m1", "name.keyword", "name")`
+- **When** the response is read with `ReadStringExtreme(source, "m1", checksSkipped: true, …)`
+- **Then** `m1` is a terms aggregation of size 1 ordered by key descending and its first bucket's key is returned (null when no document has a value); a non-zero `m1s` count throws `InvalidOperationException`, and non-zero `m1b` and `m1a` counts together throw `NotSupportedException`
 
 #### Scenario: Min/Max on a date field is converted from epoch milliseconds
 
@@ -1566,6 +1977,23 @@ limit, a group being able to span chunks (TASK-839). A definition with joins SHA
 `NotSupportedException`, and every call on a `Persistent` definition SHALL throw
 `NotSupportedException`, Cosmos DB having no stored views; `OnTheFly` and `Auto` are computed
 on the fly.
+
+The grouping path SHALL build each aggregate through the shared `CosmosAggregationHelper` (as the Cosmos DB store
+aggregate requirement describes): over the source field's non-null values only (TASK-885), a `MIN` / `MAX` of a
+`DateTime` over its wall-clock key (TASK-897), and a `SUM` / `AVG` of a non-numeric member or a `MIN` / `MAX` of a type
+Cosmos DB does not order as C# refused before any request with the store aggregate's exception (`ResultType`, TASK-897).
+A decimal `AVG` SHALL be refused with `NotSupportedException` before any request, Cosmos DB averaging in double
+(TASK-899), and a decimal `SUM` read into a decimal view property SHALL be rounded to the double's 15 significant digits,
+`(decimal)(double)x`, as the store aggregate converts it (TASK-899). A `DateTime` group key SHALL be grouped on its wall
+clock and selected as the group's least stored value, and an `ORDER BY` on it SHALL be refused with
+`NotSupportedException` before any request, Cosmos DB sorting only by a document path (TASK-899). A string `MIN` / `MAX`
+SHALL be `Ordinal`, Cosmos DB's code-point order: the statement also selects two check columns per such aggregate
+(`__birko907b_{ViewProperty}`, `__birko907a_{ViewProperty}`), which the view type does not read, the same statement is
+run a second time to read them, and a group holding both a character above U+FFFF and one in U+E000–U+FFFF SHALL be
+refused with `NotSupportedException` by name (TASK-907). On the projection path a sort by a `DateTime` view property SHALL
+be corrected to C#'s order by `CosmosDateTimeOrder` — rows sharing the earlier keys and the DateTime's second re-sorted in
+memory, a run straddling the page read whole by a second query (TASK-902) — and a sort by a `DateTimeOffset` or
+`TimeSpan` view property SHALL be refused with `NotSupportedException` before any request (TASK-902, TASK-905).
 
 #### Scenario: Group-by-only view is routed consistently
 
@@ -1627,19 +2055,63 @@ on the fly.
 - **When** the SQL is built
 - **Then** it ends with `OFFSET 20 LIMIT 2147483647`
 
+#### Scenario: A grouped view skips nulls, and an ungrouped one over no rows answers one row
+
+- **Given** a grouped and an ungrouped view with `Sum`, `Avg`, `Min` and `Max` over a member some documents hold as null, and an ungrouped view whose filter matches nothing
+- **When** they are queried
+- **Then** each aggregate is computed over the non-null values only, as C# computes it (each reads `FUNC(IS_NULL(f) ? undefined : f)`; `SUM` and `AVG` over a null used to answer undefined and `MIN` the null), and the empty ungrouped view answers one row (TASK-885, TASK-886)
+
+#### Scenario: A decimal aggregate answers as C# or is refused
+
+- **Given** a view with a `Sum` of a decimal member over `0.1` and `0.2`, and another with an `Avg` of a decimal member
+- **When** they are queried
+- **Then** the `Sum` reads `0.3`, not `0.30000000000000004`; the `Avg` throws `NotSupportedException` advising a `Sum` and a `Count` divided in the caller, and no request is sent (TASK-899)
+
+#### Scenario: A DateTime group is its wall clock, and cannot be sorted
+
+- **Given** a view grouped by a `DateTime` member holding a UTC, a local and an unspecified value of one wall-clock time
+- **When** it is queried, then queried with `OrderBy` on that group key
+- **Then** the three are one group, keyed by the group's least stored value; the sorted query throws `NotSupportedException` ("Cosmos DB cannot sort a grouped view by a DateTime group key: …") before any request (TASK-899)
+
+#### Scenario: A string MIN/MAX is Ordinal, a mixed astral group is refused
+
+- **Given** a grouped view with `Min` and `Max` of a string member
+- **When** it is queried
+- **Then** each group answers in code-point order (`"Banana"` below `"apple"`); a group holding both a character above U+FFFF and one in U+E000–U+FFFF throws `NotSupportedException` by name after its check columns are read (TASK-907)
+
+#### Scenario: A DateTime sort is corrected, a DateTimeOffset or TimeSpan sort refused
+
+- **Given** a plain view sorted by a `DateTime` property whose values differ inside one second, with and without paging, and the same view sorted by a `DateTimeOffset` or a `TimeSpan` property
+- **When** each is queried
+- **Then** the `DateTime` sort returns C#'s order (`"…00Z"` before `"…00.5Z"`), each page the rows C# would page; the other two throw `NotSupportedException` before any request (TASK-902, TASK-905)
+
 ### Requirement: Cosmos DB filter translation refuses what it cannot express
 
 The system SHALL translate a filter expression into a Cosmos SQL `WHERE` fragment supporting
 `AndAlso`, `OrElse`, `Not`, the six binary comparisons, a string's `Contains` (a substring test,
-`CONTAINS(field, @p)`), a collection `Contains`, and a
-boolean constant, and SHALL throw `NotSupportedException` whenever any part of the expression
-cannot be translated.
+`CONTAINS(field, @p)`), a collection `Contains`, a
+boolean constant, and the nodes the pre-pass below produces, and SHALL throw `NotSupportedException` whenever any part
+of the expression cannot be translated.
+
+Every filter SHALL first take the store's own pre-pass, `CosmosFilterRewrite.Prepare` (TASK-896), so a view and a store
+answer one filter alike: `SpanContains`, the char narrowing (TASK-1025), `DateTruncation`, the null-ordering fold
+(TASK-867: an ordering against null is `false`, and the boolean constants that leaves are reduced), the TimeSpan shapes
+and keys (TASK-905), the null semantics (TASK-896: `HasValue`, `== null`, `!=`, a negated comparison and a list holding
+null answer a stored null and a missing member as C# does; a missing non-nullable member reads as its default, TASK-899;
+a comparison with the document on the right is mirrored; `string.IsNullOrEmpty` and an ordinal string comparison
+translate, a culture comparison and `IsNullOrWhiteSpace` are refused by name) and the DateTime keys (TASK-902: a
+`DateTime` comparison is a text range on the property plus its wall-clock key; a `DateTimeOffset` or a member of a
+`DateTime` such as `Year` is refused by name). The translator SHALL render what the pre-pass produces:
+`IS_DEFINED(<path>)` and `IS_NULL(<path>)`, a predicate compared with a boolean constant (`NOT (…)` where it is compared
+with the other value), and a produced comparison whose operands may be computed from the property with `SUBSTRING`,
+`REPLACE`, `INDEX_OF`, `CONCAT` and a conditional — the key's own positions and characters written into the statement,
+every other value bound — and SHALL refuse any other operand of such a comparison.
 
 A field SHALL be a view property or a member path under one (`v.Inner.X`), rendered in full and bracket-quoted
 (`c["Src"]["X"]`) with only its first segment mapped to the source field — itself a dotted path for a nested source,
 split into segments (TASK-840, TASK-843, TASK-844; it used to render `c.X` and read the wrong field). Only a conversion is
 looked through, and `Nullable<T>.Value` is the value itself; a member that is not a field of the stored document (a
-string's `Length`, `HasValue`, a collection's `Count`, a struct's member) or a chain that does not start at the view's
+string's `Length`, a collection's `Count`, a struct's member) or a chain that does not start at the view's
 parameter (a captured variable) SHALL be refused by name before any request.
 
 A collection `Contains` SHALL be `ARRAY_CONTAINS`, an exact comparison, in two shapes only (TASK-839): a caller's list
@@ -1651,7 +2123,7 @@ reading the view, or neither side reading it SHALL be refused with `NotSupported
 values. Before TASK-837 a collection `Contains` took the string path and rendered `CONTAINS()` over an array, which
 matched nothing.
 
-An empty return SHALL mean exactly one thing — the predicate is the explicit constant `true`,
+An empty return SHALL mean exactly one thing — the predicate, after the pre-pass, is the constant `true`,
 which constrains nothing. It SHALL NOT mean that translation failed: both callers append the
 `WHERE` only when the clause is non-empty, so a swallowed failure ran the aggregate over every
 document and a tenant-scoped query returned other tenants' rows (SH-H055). This is the same
@@ -1673,8 +2145,9 @@ A parameter's value SHALL be the operand's CLR value, with one exception: an ope
 a boxed `Enum` SHALL be converted to its underlying integral value, because Birko's own Cosmos store
 writes enums in numeric form. An ordinary enum comparison never reaches that conversion — C# builds
 `v.State == Status.Published` as `Convert(…, Int32) == Convert(…, Int32)`, so the operand is already
-an `Int32`. `OFFSET` and `LIMIT` SHALL remain interpolated, being `int?` values from the store's own
-API with no caller text in them.
+an `Int32`. A `DateTime` or `TimeSpan` comparison binds the text of the keys the pre-pass computed from the
+caller's value (TASK-902, TASK-905), not the CLR value. `OFFSET` and `LIMIT` SHALL remain interpolated, being `int?`
+values from the store's own API with no caller text in them.
 
 #### Scenario: An untranslatable predicate is refused
 
@@ -1690,21 +2163,21 @@ API with no caller text in them.
 
 #### Scenario: An operand that cannot be evaluated is reported as a translation failure
 
-- **Given** a column-vs-column filter such as `v => v.TenantGuid == v.OwnerGuid`
-- **When** `EvaluateValue` compiles the right operand and `Compile()` throws because the lambda parameter is not in scope
-- **Then** a `NotSupportedException` naming the operand's node type is thrown with the original exception as its inner — one exception type selects every "this filter cannot be translated" case, and the message carries the node's shape rather than the rendered expression
+- **Given** a comparison whose value operand reads the view's parameter, so `EvaluateValue` compiles it and `Compile()` throws because the lambda parameter is not in scope
+- **When** the value is bound
+- **Then** a `NotSupportedException` naming the operand's node type is thrown with the original exception as its inner — one exception type selects every "this filter cannot be translated" case, and the message carries the node's shape rather than the rendered expression. A column-vs-column filter over two non-nullable members, such as `v => v.TenantGuid == v.OwnerGuid`, no longer gets that far: the pre-pass reads each side as its default where it is missing (TASK-899), and the left operand, now a conditional, is refused by `TranslateFieldAccess` ("Cannot translate field access expression.", no inner exception)
 
-#### Scenario: Constant on the left of a comparison is refused
+#### Scenario: A constant on the left of a comparison is mirrored
 
-- **Given** the filter `v => 100 < v.Total`
+- **Given** the filter `v => 100 < v.Total` on a plain view
 - **When** the binary expression is translated
-- **Then** `TranslateFieldAccess` throws on the constant left operand and the exception propagates; the filter is not silently dropped
+- **Then** the pre-pass mirrors it to `v.Total > 100`, so it renders as that comparison does, `<path> > @p0` with `100` bound — `TranslateFieldAccess` used to throw on the constant left operand (TASK-896)
 
 #### Scenario: An explicit always-true predicate constrains nothing
 
 - **Given** the filter `v => true`
 - **When** `Translate` runs
-- **Then** an empty clause is returned and no `WHERE` is appended — the caller asked for every document. The check is on the expression body, and accepts a single `ConstantExpression` node only, never a shape that merely reduces to true
+- **Then** an empty clause is returned and no `WHERE` is appended — the caller asked for every document. The check is on the expression body after the pre-pass, and accepts a single `ConstantExpression` node only; a filter the null-ordering fold reduces to the constant `true` (`v => !(v.Score > nul)` with `nul` null) is answered the same way (TASK-867)
 
 #### Scenario: An explicit always-false predicate matches nothing
 
@@ -1722,7 +2195,7 @@ API with no caller text in them.
 
 - **Given** the filters `v => v.Status == OrderStatus.Active` and `v => v.Created > new DateTime(2026, 1, 1)`
 - **When** the values are translated
-- **Then** each clause carries a `@pN` placeholder and the CLR value is bound; the SDK serializes it with the same serializer that wrote the documents, so no hand-written literal format is involved. CR-M086 fixed that format twice while it existed
+- **Then** each clause carries `@pN` placeholders and no value appears in the statement. The enum's value is bound and the SDK serializes it with the same serializer that wrote the documents, so no hand-written literal format is involved (CR-M086 fixed that format twice while it existed); the `DateTime` comparison renders as a text range on the field and its wall-clock key, `(c["T"] >= @p0 AND CONCAT(SUBSTRING(c["T"], …`, with the key texts computed from the value bound (`"2026-01-01T10:00:00"` …) rather than the CLR value (TASK-902)
 
 #### Scenario: Values are parameterized, not inlined
 
@@ -1766,18 +2239,105 @@ API with no caller text in them.
 - **When** they are translated
 - **Then** the first renders `c["Src"]["X"] = @p0` — it used to be `c.X`, a same-named top-level field, with no error; the second throws `NotSupportedException` because `Length` of `String` is not a field of the stored document
 
+#### Scenario: Null and missing members answer as C#
+
+- **Given** a view property `Points` selecting the nullable `Score`, a non-nullable `Amount` selecting `A`, and the filters `v => v.Points.HasValue`, `v => v.Points == null`, `v => v.Amount == 0`, `v => v.Amount > 3` and `v => !(v.Amount > 3)`
+- **When** they are translated
+- **Then** they render `(IS_DEFINED(c["Score"]) AND NOT (IS_NULL(c["Score"])))`, `(NOT (IS_DEFINED(c["Score"])) OR IS_NULL(c["Score"]))`, `(NOT (IS_DEFINED(c["A"])) OR c["A"] = @p0)` (a missing member reads as `0`), `c["A"] > @p0` (a test the default fails keeps its rendering) and `NOT ((IS_DEFINED(c["A"]) AND c["A"] > @p0))` (TASK-896, TASK-899)
+
+#### Scenario: A null ordering is folded before rendering
+
+- **Given** a null `int?` captured as `nul`, and the filters `v => !(v.Points > nul) && v.A > 4` and `v => v.Points > nul`
+- **When** they are translated
+- **Then** the first renders `c["A"] > @p0` and the second `false`: an ordering against null is `false` in C#, where Cosmos DB's is undefined and so is its `NOT` (TASK-867)
+
+#### Scenario: A culture string comparison is refused by name
+
+- **Given** the filter `v => string.Compare(v.S, "b") > 0`
+- **When** it is translated
+- **Then** a `NotSupportedException` naming TASK-896 is thrown: Cosmos DB compares strings ordinally by code point, and `string.CompareOrdinal` or `StringComparison.Ordinal` compared with `0` translates
+
+### Requirement: Cosmos DB store aggregates answer in the in-memory aggregation's names and types
+
+The system SHALL build a Cosmos DB store's aggregate with `CosmosAggregationHelper.BuildAggregateQuery`,
+`SELECT … FROM root [WHERE …] [GROUP BY …]`, and read each answered row with `CosmosAggregatePlan.Read` into an
+`AggregateResult` shaped as `AggregateHelper.LinqAggregate` shapes it. Before building, it SHALL refuse a query with
+nothing to aggregate (TASK-886: it was a 400) and a string `Min` / `Max` asked in a comparison other than `Ordinal`
+(TASK-907). Every name — group-by field, time column, aggregate source — SHALL be resolved as the in-memory aggregation
+resolves it (a public instance property, in any case, else `ArgumentException`), and each result SHALL be keyed by the
+name as the caller wrote it (TASK-897). The `WHERE` SHALL be the store's own rendering of the rewritten filter: the
+predicate of `SELECT VALUE root FROM root WHERE <predicate>`, with every parameter it carries; a rendering of any other
+shape SHALL be refused with `NotSupportedException`, never dropped (TASK-876: the filter was dropped and the whole
+container aggregated).
+
+Each aggregate SHALL be `COUNT(1)` for a `Count`, and otherwise `FUNC(IS_NULL(f) ? undefined : f)`, over the field's
+non-null values (TASK-885: Cosmos DB's `SUM` / `AVG` over a null answered undefined and its `MIN` the null; shared with the
+view store through `BuildFunctionSql` and `BuildAggregateSqlParts`, whose public overloads take no member types). Its
+type SHALL be the in-memory one (`ResultType`, TASK-897): a `SUM` or `AVG` of a non-numeric member is refused with LINQ's
+own exception and message; a `MIN` / `MAX` is answered for a number, an enum, a bool, a `Guid`, a `DateTime` (compared on
+`WallClockKey`, the stored text with its fraction padded to seven digits and its stored suffix) and a string (`Ordinal`,
+Cosmos DB's code-point order, TASK-907), and refused with `NotSupportedException` for any other type. A group-by member
+SHALL be a scalar (`GroupKeyType`, else `NotSupportedException`), a `DateTime` grouped on its wall clock and keyed by the
+group's least stored value. A decimal `AVG` SHALL be a hidden `SUM` and non-null count divided in decimal. A string
+`MIN` / `MAX` SHALL select two hidden check columns (`StringOrderChecks`: `RegexMatch` counts of values holding a character
+in U+E000–U+FFFF and one above U+FFFF, the pattern written as its characters, TASK-919), and a group where both count SHALL
+be refused with `NotSupportedException` by name when read. Hidden columns are named `__birko_n{N}`, clear of every caller
+name, and are not in the result.
+
+A row SHALL be read as follows: a group key and a `MIN` / `MAX` deserialized as their member is read; a `COUNT` an `int`;
+a `SUM` or `AVG` converted, checked, to its result type (an `int` `SUM` past `int.MaxValue` throws `OverflowException`;
+a decimal `SUM` is the double to 15 significant digits); a `SUM` over no value `0` (`AggregateMath.SumOfNoValues`,
+TASK-886); an `AVG`, `MIN` or `MAX` over no value, and a group key of a missing field, null.
+
+A time bucket SHALL need both `TimeColumn` and `TimeBucketInterval` and a positive interval (else `ArgumentException`), a
+`DateTime` column, a whole number of seconds and an interval dividing the time from 0001-01-01 to 1970-01-01 (each else
+`NotSupportedException`). It SHALL be grouped on `FLOOR(DateTimeToTimestamp(LEFT(t, 19)) / ms) * ms` under `bucket_time`
+and returned as a `DateTimeKind.Unspecified` `DateTime`; a bucket holding a non-null time Cosmos DB cannot bucket (before
+1601-01-01, or text that is not ISO 8601) SHALL be refused with `NotSupportedException` (TASK-885: the bucket was ignored).
+`ParseJsonResult` SHALL map a JSON row to .NET values: an integral number as `long`, another number as `double`, a string,
+a bool, null, anything else as its JSON text.
+
+#### Scenario: A filtered aggregate keeps its filter
+
+- **Given** an `AggregateQuery<T>` whose filter the store renders as `SELECT VALUE root FROM root WHERE root["A"] > @p0`
+- **When** `BuildAggregateQuery` runs
+- **Then** the query is `SELECT … FROM root WHERE root["A"] > @p0 …` with `@p0` carried over; a rendering of another shape throws `NotSupportedException` (TASK-876)
+
+#### Scenario: Results come back in LINQ's types
+
+- **Given** a grouped aggregate with a `Count`, an `int` `Sum`, a `Guid` group key and a `DateTime` `Max`
+- **When** a row is read
+- **Then** the count is an `int`, the sum an `int` (checked), the key a `Guid` and the max a `DateTime` — each used to be a `long`, a `double` or text (TASK-897)
+
+#### Scenario: A decimal average is exact
+
+- **Given** an `Avg` of a decimal member over `1`, `0` and `0`
+- **When** the aggregate runs
+- **Then** it answers the decimal `SUM` divided by the count in decimal, not Cosmos DB's double `0.3333333333333333` (TASK-897)
+
+#### Scenario: A time bucket that Cosmos DB cannot match is refused
+
+- **Given** a time bucket of `"1.5 seconds"`, of `"7 days"`, or over a `DateTimeOffset` column
+- **When** `BuildAggregateQuery` runs
+- **Then** each throws `NotSupportedException` before any request: not whole seconds, not a divisor of the time from 0001-01-01 to 1970-01-01, not a `DateTime` column (TASK-885)
 ### Requirement: Store-agnostic aggregation query specification
 
 The system SHALL describe a store-level aggregation with `AggregateQuery<T>` (where
 `T : AbstractModel`) carrying an optional pre-aggregation `Filter`, `GroupByFields` (property
 names), `Aggregates`, an optional `TimeBucketInterval` plus `TimeColumn`, an optional
-`OrderBy` map of field → descending, and `Limit`/`Offset`, with `GroupByFields` and
+`OrderBy` map of field → descending, `Limit`/`Offset`, and a `StringComparison` (default
+`StringComparison.Ordinal`, TASK-907/TASK-909), with `GroupByFields` and
 `Aggregates` defaulting to empty. Each `AggregateField` SHALL resolve its output key as its
 explicit `Alias`, or `"{function-lowercase}_{SourcePropertyName}"` when no alias is given.
 Server-side aggregation SHALL be offered as the *optional* interfaces
 `IAggregatableStore<T>.Aggregate` and `IAsyncAggregatableStore<T>.AggregateAsync`.
 `WithFilter(filter)` SHALL return a new query identical in every other member, with `filter`
 in place of `Filter` (what a scoping decorator uses to narrow a caller's query).
+`IsGrouped` SHALL be true when the query has a group-by field, a `TimeBucketInterval` or a `TimeColumn` (an ungrouped
+query answers one row, also over no rows; a grouped one a row per group). `ThrowIfNothingToAggregate()` SHALL throw
+`ArgumentException` (parameter `query`) naming the type and "Read the rows with Read instead. (TASK-886)" when the query
+has no aggregate and is not grouped; the in-memory aggregation and the SQL connectors call it before anything runs
+(TASK-886: such a query used to answer the raw rows in memory and a syntax error or column-less rows on SQL).
 
 #### Scenario: Default alias derivation
 
@@ -1797,9 +2357,15 @@ in place of `Filter` (what a scoping decorator uses to narrow a caller's query).
 - **When** its collections are inspected
 - **Then** `GroupByFields` and `Aggregates` are empty and every optional member is `null`
 
+#### Scenario: A query with nothing to aggregate is refused
+
+- **Given** `new AggregateQuery<Order>()`, or one with only a filter, ordering or paging
+- **When** `ThrowIfNothingToAggregate()` is called
+- **Then** an `ArgumentException` reads "The aggregate query of Order has nothing to aggregate: it names no aggregate, no group-by field and no time bucket. Read the rows with Read instead. (TASK-886)"; a query with one aggregate, one group-by field or a time bucket passes
+
 #### Scenario: WithFilter replaces only the filter
 
-- **Given** a query with a filter, group-by fields, aggregates, a time bucket, ordering and paging
+- **Given** a query with a filter, group-by fields, aggregates, a time bucket, ordering, paging and a `StringComparison`
 - **When** `WithFilter(other)` is called
 - **Then** a new `AggregateQuery<T>` is returned whose `Filter` is `other` and whose every other member is the original's; the original is unchanged
 
@@ -1810,25 +2376,30 @@ implementation for stores without native support: it SHALL compile and apply `Fi
 SHALL resolve every group-by field, aggregate source property and time column
 case-insensitively against `T`'s public instance properties, throwing `ArgumentException`
 ("Aggregate {role} '{name}' is not a property of {T}.") for a name that resolves to nothing.
-When `Aggregates` and `GroupByFields` are both empty and no time bucketing is requested it
-SHALL return one `AggregateResult` per source item holding every public instance property of
-that item, ordered and paged like any other result. Otherwise it SHALL group by the key tuple of
+A query with nothing to aggregate SHALL be refused by `ThrowIfNothingToAggregate` before the source is read (TASK-886;
+it used to answer one `AggregateResult` per source item). An ungrouped query (`IsGrouped` false) SHALL be one group of
+every filtered row, so over no rows it still answers one row with no key columns (Count 0, Sum 0, Avg / Min / Max
+`null`) as SQL does (TASK-886; it used to answer no row). Otherwise it SHALL group by the key tuple of
 the group-by values (plus the bucket time when bucketing), compared element by element with
 `object.Equals`, compute each aggregate per group, and apply ordering, offset and limit.
+Each aggregate SHALL be computed with the query's `StringComparison`, and the rows SHALL be ordered by
+`AggregateMath.ValueComparer(query.StringComparison)`: two strings in that comparison's order (Ordinal by default), any
+other value by `Comparer<object>.Default`, `null` below every value, ties keeping the order the groups first occur in
+(TASK-909; strings used to be ordered in the current culture). The in-memory aggregation honours every comparison.
 Grouping SHALL NOT mutate the source entities.
 `LinqAggregate` SHALL be a blocking wrapper (`GetAwaiter().GetResult()`) over the async form.
 
-#### Scenario: No aggregates and no grouping returns raw rows
+#### Scenario: No aggregates and no grouping is refused
 
-- **Given** three `Order` instances and `new AggregateQuery<Order>()`
+- **Given** three `Order` instances and `new AggregateQuery<Order>()`, with or without `OrderBy`, `Offset` or `Limit`
 - **When** `LinqAggregateAsync` runs
-- **Then** three `AggregateResult`s are returned, each keyed by the entity's public property names
+- **Then** an `ArgumentException` from `ThrowIfNothingToAggregate` is thrown and nothing is read — it used to return one raw row per entity, keyed by the entity's public property names
 
-#### Scenario: Raw rows are ordered and paged
+#### Scenario: An ungrouped query over no rows answers one row
 
-- **Given** five `Order` instances and a query with no aggregates or grouping but `OrderBy == { ["Number"] = false }`, `Offset == 1`, `Limit == 2`
+- **Given** an empty source and a query with `Count` of `Guid`, `Sum` of `Total`, `Avg` of `Total` and `Max` of `Total`, no group-by field and no time bucket
 - **When** `LinqAggregateAsync` runs
-- **Then** two raw rows are returned — the second and third by `Number` — through the same `ApplyOrderingAndPaging` as aggregated rows; they used to be returned whole
+- **Then** one row is returned, with no group key, holding `count_Guid == 0`, `sum_Total == 0` in the Sum's result type, and `null` for the average and the maximum; a grouped query over the same empty source answers no row
 
 #### Scenario: Group keys are compared as tuples, not joined strings
 
@@ -1872,26 +2443,59 @@ Grouping SHALL NOT mutate the source entities.
 - **When** `ApplyOrderingAndPaging` runs
 - **Then** the rows are sorted descending by the boxed value of `sum_Total`, the first two are skipped and at most three are returned; multiple order entries chain via `ThenBy`/`ThenByDescending` in the dictionary's enumeration order
 
+#### Scenario: Rows ordered by a string key are in Ordinal order by default
+
+- **Given** groups keyed by `Name` values `"apple"`, `"Banana"` and `null`, and `OrderBy == { ["Name"] = false }` with the default `StringComparison`
+- **When** `ApplyOrderingAndPaging` runs (on any machine culture)
+- **Then** the order is `null`, `"Banana"`, `"apple"`; with `StringComparison.OrdinalIgnoreCase` (or a culture comparison) the strings are ordered in that comparison instead, `null` still first
+
 ### Requirement: SQL native aggregation
 
 The system SHALL let a SQL connector answer an `AggregateQuery<T>` with one `GROUP BY` statement
 through `SelectAggregate<T>(type, query)` (sync) and `SelectAggregateAsync<T>(type, query, ct)`
-(async, streaming), yielding nothing when `DataBase.LoadTable(type)` returns null. The statement
+(async, streaming). The table SHALL be resolved through `LoadUsableTable(type)`, which never answers null: a type that
+maps to no table throws `TableAttributeException` (from `DataBase.LoadTable`), and a table with a column name the
+provider rejects throws `NotSupportedException` before any SQL (TASK-872, TASK-891; a null table used to yield nothing).
+A query with nothing to aggregate SHALL be refused by `ThrowIfNothingToAggregate` (TASK-886). The statement
 SHALL select from the type's one table with no joins; each group-by field SHALL be both selected
-and grouped by; each aggregate SHALL be selected as `{FN}({column}) AS {QuoteIdentifier(ResolvedAlias)}`,
-a `Count` always as `COUNT(*)` whatever its source property; the filter SHALL be parsed with
+and grouped by; each aggregate SHALL be selected as `{FragmentDialect.Aggregate(function, column, source, result,
+query.StringComparison)} AS {QuoteIdentifier(ResolvedAlias)}`, where `result` is `AggregateMath.ResultType(function,
+source)` (TASK-892), a `Count` always as `COUNT(*)` whatever its source property; the filter SHALL be parsed with
 `DataBase.ParseConditionExpression`; `Limit` and `Offset` SHALL be passed to the entity `CreateSelectCommand`.
+The dialect SHALL render a `Sum` as `COALESCE({Sum(column)}, {ZeroSum})`, so a SUM over no rows or only NULLs is 0
+(TASK-886); an `Avg` of an integral column over a double operand (`AVG(column * 1.0E0)`, PostgreSQL its own cast), so
+it is C#'s double average (TASK-892); a `Min` / `Max` of a non-string column as `MIN(column)` / `MAX(column)`; and a
+`Min` / `Max` of a string column as the provider's `OrdinalStringExtreme` (UTF-16 code-unit order, no padding), refusing
+with `NotSupportedException` (`AggregateMath.StringOrderNotSupported`, "SQL aggregate refused: …") a `StringComparison`
+other than `Ordinal`, or a provider with no ordinal form (TASK-907). An `Avg` the dialect cannot compute as C# does in
+one column (`HasExactAverage` false: a `decimal` source or result on a server) SHALL instead select `Sum(column)` and
+`COUNT(column)`, read as the SUM divided by the COUNT in C# `decimal` (`null` when the COUNT is 0), and be ordered by the
+server's `AVG(column)` (TASK-892). A string group-by field SHALL be grouped by `FragmentDialect.OrdinalGroupTerms(column)`
+— the column and its exact form (`OrdinalText`), or the column alone where the dialect has no exact form — so the groups
+are exactly C#'s whatever the column's collation merges (case twins, trailing spaces, `ß`/`ss`), each answering its own
+text (TASK-911).
 Every property name — group-by field, time column, aggregate source — SHALL be resolved to its SQL column by
 `ResolveSqlName`, which matches the type's field metadata case-insensitively on property name, then on column name,
 and **throws `ArgumentException` naming the role and the name** when neither matches (TASK-706: the name used to be
 interpolated as written). Every `query.OrderBy` key SHALL be resolved before it reaches `CreateSelectCommand`: a
 group-by field (property or column name) to its column, an aggregate alias to the quoted alias, `bucket_time` to
-`bucket_time`; any other key SHALL throw `ArgumentException`. A time bucket SHALL need both `TimeBucketInterval` and
+`bucket_time`; any other key SHALL throw `ArgumentException`. A key that is a string group-by field or a string
+`Min` / `Max` alias SHALL be rendered as `FragmentDialect.OrdinalOrderTerms(operand, role)` — the provider's
+`OrdinalOrderKey`, after a `CASE WHEN … IS NULL THEN 0 ELSE 1 END` term on a provider that puts NULL last ascending
+(PostgreSQL) — each term taking the key's direction, so the server orders and pages the rows in Ordinal order, NULL
+first; a `StringComparison` other than `Ordinal` with such a key, or a provider with no ordinal key, SHALL throw
+`NotSupportedException` (`AggregateMath.StringRowOrderNotSupported`) before a request (TASK-909). A time bucket SHALL need both `TimeBucketInterval` and
 `TimeColumn` (one alone throws `ArgumentException`), an interval `TimeIntervalParser.Parse` reads as a positive
 `TimeSpan` (otherwise `ArgumentException`), and is selected as the connector's `TimeBucketExpression(interval, column)
 AS bucket_time`, grouped by `bucket_time`: the base connector throws `NotSupportedException`, and TimescaleDB renders
 `time_bucket(INTERVAL '<seconds> seconds', column)` from the parsed `TimeSpan`, so no caller text reaches the SQL.
-Each row SHALL become an `AggregateResult` keyed by the reader's column names, `DBNull` read as `null`.
+Each row SHALL become an `AggregateResult` keyed by each group-by field as the query names it, `bucket_time` and each
+aggregate's `ResolvedAlias` (TASK-892: it used to be keyed by the reader's column names, which PostgreSQL folded, so
+`GetValue("Kind")` found nothing), `DBNull` read as `null`: a group key and a non-numeric `Min` / `Max` read by the
+column's own reader into the property's type (SQLite's text dates and Guids, an enum, a UTC column's kind), `bucket_time`
+as the reader's raw value, and a `Count` or numeric aggregate converted exactly by `Fields.AggregateValue.Convert` into
+`ResultType` (a `Count` an `int`, the others nullable), which throws `InvalidCastException` for a fraction read into an
+integral type and `OverflowException` for a value out of range (TASK-892).
 An aggregate SHALL never be split by IN-list chunking (its groups would span chunks): it is planned through
 `PlanInListChunks("aggregate", …)` with that reason, so a filter whose `IN` list is within the provider's
 `MaxCommandParameters` runs as one statement and one past it is refused with `NotSupportedException` before the reader
@@ -1901,7 +2505,25 @@ runs, rather than failing in the driver (TASK-833).
 
 - **Given** `AggregateQuery<Order>` with `GroupByFields == ["Status"]` and `Sum` of `Total`
 - **When** `SelectAggregate` builds the command
-- **Then** it selects `Status` and `SUM(Total) AS <quoted "sum_Total">` from the order table, grouped by `Status`, and each row's result carries the reader's column names as keys
+- **Then** it selects `Status` and `COALESCE(SUM(Total), 0) AS <quoted "sum_Total">` (SQLite sums a `decimal` through its exact `SqLiteDecimal.SumAggregate`) from the order table, grouped by `Status` (and its exact form when `Status` is a string), and each row's result is keyed `Status` and `sum_Total`, the sum in the type `AggregateMath.ResultType(Sum, typeof(decimal))` names
+
+#### Scenario: An ungrouped SUM over no rows is 0
+
+- **Given** an empty table and an ungrouped query with `Count` and `Sum` of an `int` property
+- **When** `SelectAggregate` runs
+- **Then** one row is returned with the count `0` (an `int`) and the sum `0` (an `int`), not `NULL` — TASK-886 removed the `sumOfNoValuesIsZero` flag that kept the store's SUM `NULL`
+
+#### Scenario: A string group key and a string MIN are Ordinal
+
+- **Given** rows whose `Name` holds `"a"`, `"A"` and `"a "` on SQL Server or MySQL, `GroupByFields == ["Name"]`, `Min` of `Name` and `OrderBy == { ["Name"] = false }`
+- **When** the statement runs with the default `StringComparison`
+- **Then** three groups come back, each with its own key text, ordered as C#'s Ordinal orders them, and the MIN of a group is its Ordinal minimum; the same query with `StringComparison.OrdinalIgnoreCase` throws `NotSupportedException` naming the comparison before anything is sent
+
+#### Scenario: A decimal average on a server is divided in C#
+
+- **Given** `Avg` of a `decimal` property on SQL Server, MySQL or PostgreSQL
+- **When** the select list is built and read
+- **Then** it selects `SUM(column)` and `COUNT(column)` instead of `AVG`, and the row's value is their `decimal` quotient (`null` over no values); ordering by that alias orders by `AVG(column)`
 
 #### Scenario: Count ignores its source property
 
@@ -1932,12 +2554,19 @@ runs, rather than failing in the driver (TASK-833).
 The system SHALL compute aggregates over boxed values in `AggregateMath`:
 `TruncateToBucket` floors a `DateTime` to a multiple of `bucketTicks` preserving its `Kind`;
 `ComputeSum` and `ComputeAvg` throw `NotSupportedException` for a non-numeric underlying
-(non-nullable) property type — checked before the values, so even for an empty list — return
-`null` for an empty value list, and dispatch across `decimal`, `double`, `float`, `int` and
+(non-nullable) property type — checked before the values, so even for an empty list —
+`ComputeSum` returns 0 in its result type for an empty value list (TASK-886, the user's decision: it used to be `null`),
+`ComputeAvg` returns `null` for an empty value list, and both dispatch across `decimal`, `double`, `float`, `int` and
 `long` natively, summing `short`, `byte`, `sbyte`, `ushort` and `uint` as `long` and `ulong` as
-`decimal`, and averaging every one of those integral types as `double`; `ComputeAggregate` returns the supplied
+`decimal`, and averaging every one of those integral types as `double`; `SumOfNoValues(propertyType)` SHALL answer that
+0 (the one producer a native store answers a SUM over no values with); `ComputeAggregate` returns the supplied
 `groupCount` for `Count` without inspecting the values, strips nulls before `Sum`/`Avg`, and
-returns `Min`/`Max` via the default comparer or `null` when nothing non-null remains.
+returns `Min`/`Max` via `ValueComparer(stringComparison)` (its optional last parameter, default `Ordinal`) or `null` when
+nothing non-null remains (TASK-907: a string extreme used the default comparer, the current culture's order).
+`ResultType(function, propertyType)` SHALL name the CLR type `ComputeAggregate` answers in: `Count` an `int`; `Sum` the
+property's `int`, `long`, `decimal`, `double` or `float`, a smaller integer as `long`, a `ulong` as `decimal`; `Avg` a
+`decimal`, `double` or `float` as itself and any integer as `double`; `Min` / `Max` the property's own (non-nullable)
+type; a `Sum` / `Avg` of a non-numeric type throws `NotSupportedException` as `ComputeSum` does (TASK-892).
 
 #### Scenario: Sum over a small integral type is a long
 
@@ -1957,17 +2586,53 @@ returns `Min`/`Max` via the default comparer or `null` when nothing non-null rem
 - **When** it runs
 - **Then** `7` is returned
 
-#### Scenario: All-null group yields null for every non-Count function
+#### Scenario: All-null group yields 0 for Sum and null for Avg, Min and Max
 
-- **Given** a group whose aggregated property is null on every item
+- **Given** a group whose aggregated `int?` property is null on every item
 - **When** `ComputeAggregate` runs for `Sum`, `Avg`, `Min` and `Max`
-- **Then** `null` is returned in each case
+- **Then** `Sum` returns `0` (an `int`, as `SumOfNoValues(typeof(int?))` does) and `Avg`, `Min` and `Max` return `null` — the Sum used to be `null` too
+
+#### Scenario: Result types follow the function and the property
+
+- **Given** `ResultType` for `Count` of a `string`, `Sum` of a `short`, `Sum` of a `ulong`, `Avg` of an `int?`, `Avg` of a `decimal` and `Max` of a `DateTime?`
+- **When** each is read
+- **Then** they are `int`, `long`, `decimal`, `double`, `decimal` and `DateTime`; `ResultType(Sum, typeof(string))` throws `NotSupportedException`
 
 #### Scenario: Bucket truncation preserves DateTimeKind
 
 - **Given** `dt = 2026-07-30T13:47:12Z` (`Kind == Utc`) and `bucketTicks == TimeSpan.FromHours(1).Ticks`
 - **When** `TruncateToBucket` runs
 - **Then** `2026-07-30T13:00:00` with `Kind == Utc` is returned
+
+### Requirement: Aggregate string order is Ordinal unless the query asks otherwise
+
+The system SHALL take a string `Min` / `Max`, and order result rows by a string group key or string `Min` / `Max`, in
+`AggregateQuery<T>.StringComparison` (default `StringComparison.Ordinal`, so `"Banana"` is below `"apple"` in every
+culture; TASK-907, TASK-909, the user's decisions). `AggregateMath.ValueComparer(comparison)` SHALL compare two strings
+by `StringComparer.FromComparison(comparison)` and any other pair by `Comparer<object>.Default`; it never orders a
+non-string value differently. `ThrowIfStringOrderNotOrdinal(provider)` SHALL throw, before anything is read,
+`AggregateMath.StringOrderNotSupported(provider, function, "{T}.{Member}", comparison)` for the first `Min` / `Max`
+whose source property (resolved case-insensitively) is a `string` when the comparison is not `Ordinal`, and pass
+otherwise; the native MongoDB and Cosmos DB stores call it first. The refusal texts SHALL have one producer each:
+`StringOrderNotSupported` ("{provider} refused: {function} of the string {member} in {comparison} order. … (TASK-907)",
+naming the order the provider does take, or that it takes none exactly when `supported` is null),
+`StringRowOrderNotSupported` ("{provider} refused: the result rows ordered by the string {key} in {comparison} order. …
+(TASK-909)"), and `MixedAstralNotSupported` (a code-point-ordering provider's refusal of a group holding both a
+character above U+FFFF and one in U+E000–U+FFFF, the one case where code-point order and UTF-16 Ordinal disagree), all
+`NotSupportedException`. `HighBmpCharacters` and `AstralCharacters` SHALL be the regular-expression classes of those two
+ranges, written with the characters themselves.
+
+#### Scenario: Ordinal by default, culture-independent
+
+- **Given** a group whose `Name` values are `"apple"` and `"Banana"`, under the `sk-SK` culture
+- **When** `ComputeAggregate(Min, values, typeof(string), 2)` runs with the default comparison
+- **Then** `"Banana"` is returned; with `StringComparison.OrdinalIgnoreCase` `"apple"` is returned
+
+#### Scenario: A provider taking only Ordinal refuses another order before reading
+
+- **Given** an `AggregateQuery<Order>` with `Min` of `Name` (a `string`) and `StringComparison == CurrentCulture`
+- **When** `ThrowIfStringOrderNotOrdinal("MongoDB aggregate of Order")` is called
+- **Then** a `NotSupportedException` starting "MongoDB aggregate of Order refused: Min of the string Order.Name in CurrentCulture order." is thrown; with `Ordinal`, or a `Min` of a non-string property, nothing is thrown
 
 ### Requirement: Aggregate result access
 
