@@ -3,7 +3,7 @@ id: TASK-1140
 parent: EPIC-025
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-12-24
@@ -26,8 +26,19 @@ not measured.
 
 ## Acceptance criteria
 
-- [ ] Reproduced, or closed
-- [ ] If real: every manager throws `ArgumentNullException`, with a test
+- [x] Reproduced, or closed
+- [x] If real: every manager throws `ArgumentNullException`, with a test
+
+## Outcome (2026-12-24)
+
+**Real.** `SqlViewManager.EnsureAsync` and `MongoViewManager.EnsureAsync` dereferenced a null definition
+(`NullReferenceException`); the RavenDB, Elasticsearch and Cosmos DB managers throw `ArgumentNullException`.
+
+**Fix:** both throw `ArgumentNullException` (`definition`) first.
+
+**Pinned:** `Task1140SqlEnsureNullTests`, `Task1140MongoEnsureNullTests` (no server contacted), each failing on the old
+code. SQL.Views 4055, MongoDB.Views 43. The views spec's manager requirement already lists the five managers' null
+handling as found at TASK-1134; respecced to the one answer.
 
 ## Human test plan
 

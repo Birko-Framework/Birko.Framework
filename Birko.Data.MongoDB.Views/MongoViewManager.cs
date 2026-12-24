@@ -29,6 +29,8 @@ public class MongoViewManager : IViewManager
 
     public async Task EnsureAsync(ViewDefinition definition, CancellationToken ct = default)
     {
+        // TASK-1140: refused by name, as the RavenDB, Elasticsearch and Cosmos DB managers refuse it (it was a NullReferenceException).
+        if (definition == null) throw new ArgumentNullException(nameof(definition));
         if (definition.QueryMode == Birko.Data.Views.ViewQueryMode.OnTheFly)
         {
             return;

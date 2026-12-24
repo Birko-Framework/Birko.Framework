@@ -1,6 +1,6 @@
 ---
 area: views-and-aggregation
-generated-at: d049bf0715ce17004fa2baf2fa810c8654b29e1f
+generated-at: 441c26f1eed990b660b0083c1fa95ba9ded45809
 generated-on: 2026-12-24
 sources:
   - ../Birko.Data.CosmosDB.Views/CosmosViewManager.cs
@@ -508,15 +508,15 @@ listing by `type: "view"`, and `DropAsync` of an ordinary collection SHALL throw
 `InvalidOperationException` rather than drop it. On Cosmos DB, where no container is ever a
 view, `DropAsync` SHALL do nothing and `ExistsAsync` SHALL always return `false`, neither
 contacting the database once the name is validated. `EnsureAsync` SHALL throw
-`ArgumentNullException` (parameter `definition`) for a null definition on RavenDB,
-ElasticSearch and Cosmos DB; the SQL and MongoDB managers read `definition.QueryMode`
-unchecked, so a null definition fails there with a `NullReferenceException`.
+`ArgumentNullException` (parameter `definition`) for a null definition on every backend (TASK-1140: the SQL and
+MongoDB managers read `definition.QueryMode` unchecked and failed with a `NullReferenceException`).
 
-#### Scenario: A null definition is refused unevenly
+#### Scenario: A null definition is refused alike
 
 - **Given** each of the five `IViewManager` implementations
 - **When** `EnsureAsync(null!)` is called
-- **Then** `RavenViewManager`, `ElasticSearchViewManager` and `CosmosViewManager` throw `ArgumentNullException` naming `definition`, while `SqlViewManager` and `MongoViewManager` throw `NullReferenceException`
+- **Then** each throws `ArgumentNullException` with parameter name `definition` (TASK-1140: `SqlViewManager` and
+  `MongoViewManager` threw `NullReferenceException`)
 
 #### Scenario: Blank view name is rejected
 
