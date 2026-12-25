@@ -3,7 +3,7 @@ id: TASK-1016
 parent: null
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: done
 # blocked: <reason> — set by /tasks block, never by hand; status stays as it is; /tasks unblock removes it
 priority: P3
 # assignee — one of: agent (default), unassigned, human, or an installed agent type's name; ai is read as agent, never written
@@ -32,11 +32,28 @@ that does not guard first would write the whole collection with no exception.
 
 ## Acceptance criteria
 
-- [ ] Every write path that calls `Rewrite` is listed and shown to guard first (or the ones that do not are fixed,
+- [x] Every write path that calls `Rewrite` is listed and shown to guard first (or the ones that do not are fixed,
   red first).
-- [ ] `Rewrite` no longer turns a folded-to-true filter into "no predicate" silently on a write: either the order is
+- [x] `Rewrite` no longer turns a folded-to-true filter into "no predicate" silently on a write: either the order is
   changed so only an explicit `x => true` drops the predicate, or a write-path test pins the guard-first order.
-- [ ] RavenDB's live suite passes.
+- [x] RavenDB's live suite passes.
+
+## Outcome (2026-12-25): the guard-first order holds and is pinned; no code change
+
+**Every write path that reaches `Rewrite` guards first** (the first criterion). `RavenFilterRewriter.Rewrite` is called by
+the sync and async `ReadCore` / `CountCore`, the aggregates, the views and the index manager's map-reduce queries, all
+reads. The filtered writes (`Update(filter, PropertyUpdate)`, `Update(filter, Action)`, `Delete(filter)`, sync and
+async) call `RequireFilter` and `RequireBoundedFilter` on the caller's original filter first and reach `Rewrite` only
+through `Read`, so a filter that folds to `true` (`!(x.Score > nul)`) is refused before it can become "no predicate".
+
+**The pin already exists** (the second criterion's "a write-path test pins the guard-first order"): the shared
+`NullOrderingScopeContract.Contract_A_destructive_filter_negating_a_null_ordering_is_refused`, 54 cases on RavenDB
+(every shape × Delete / Update(PropertyUpdate) / Update(Action), sync and async). **Proven able to fail:** with
+`RequireBoundedFilter` removed from the sync `Update` for the run, 9 of the 54 failed (every shape on that write); restored,
+54/54. Changing `Rewrite`'s order was the alternative and was not needed: reads must still answer a folded-to-true filter
+as every document, which is what `Rewrite` returning no predicate does.
+
+**Live:** RavenDB's null-ordering scope contract 160/160 (Docker, 2026-12-25).
 
 ## Human test plan
 
