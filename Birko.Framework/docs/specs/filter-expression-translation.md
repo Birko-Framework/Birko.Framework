@@ -1,6 +1,6 @@
 ---
 area: filter-expression-translation
-generated-at: da22b5e473b1fb19dac88d6fc616d56e31c7514f
+generated-at: eb6f6d56589ca365be4990c404586f94c4fe346e
 generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
@@ -1783,16 +1783,15 @@ untranslated call.
 ### Requirement: SQL case-normalisation and date truncation wrappers
 
 The SQL translator SHALL wrap a resolved column in `LOWER(...)` for `ToLower`/`ToLowerInvariant`,
-`UPPER(...)` for `ToUpper`/`ToUpperInvariant`, and `DATE(...)` for a `DateTime.Date` member access
-whose inner expression resolves to a column; a parameter-bound `DateTime.Date` whose inner expression does
-not resolve to a column SHALL be refused with `NotSupportedException` (TASK-860; it was evaluated as a
-constant from the row). `LOWER` / `UPPER` is the portable name: the condition SHALL also carry a re-render
+and `UPPER(...)` for `ToUpper`/`ToUpperInvariant`. A parameter-bound `DateTime.Date` that is not rewritten to a range
+(§ *A `.Date` comparison against a value is a half-open range on the raw column*) SHALL be refused with
+`NotSupportedException` naming it: column-versus-column and a set `Contains` are refused before the condition parser,
+and any other `.Date` reaching it is refused there (TASK-1019: it rendered `DATE(column)`, which is no T-SQL function,
+and was unreachable, measured on SQL Server and SQLite; removed with its dead constant arm, TASK-860). `LOWER` / `UPPER` is the portable name: the condition SHALL also carry a re-render
 through the dialect's `CaseFold`, which is `LOWER` / `UPPER` on PostgreSQL, MySQL and SQL Server and, on
 SQLite, the registered C# function `birko_case_fold` — the current culture for `ToLower()` / `ToUpper()`, the
 invariant culture for the invariant forms (TASK-870). A fold of a plain column SHALL be recorded in
-`Condition.CaseFold` (`FoldColumn`, TASK-890). The `DATE(...)` wrapper SHALL be reached only by a `.Date` comparison
-that is not rewritten to a range (§ *A `.Date` comparison against a value is a half-open range on the raw
-column*) and is not column-versus-column: a value side that does not evaluate to a `DateTime`.
+`Condition.CaseFold` (`FoldColumn`, TASK-890).
 
 #### Scenario: Case-insensitive comparison via LOWER
 

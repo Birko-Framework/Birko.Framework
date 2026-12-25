@@ -1270,28 +1270,14 @@ namespace Birko.Data.SQL
                         var hasValueResult = TryParseHasValue(memberExpression, parent, exprType, isNegated: false);
                         if (hasValueResult != null) return hasValueResult;
 
-                        // Handle DateTime.Date property: x.OpenedAt.Date → DATE(column)
+                        // TASK-1019: a column's .Date reaching this point is refused by name. A .Date compared with a value is a
+                        // range (TryBuildDateTruncatedComparison), and the column-vs-column and set-Contains shapes are refused
+                        // before here (measured), so the DATE(column) this rendered was unreachable, and on SQL Server it named
+                        // no function. Its constant arm was dead since TASK-860. Both removed (rule 53).
                         if (memberExpression.Member.Name == "Date"
                             && memberExpression.Member.DeclaringType == typeof(DateTime)
-                            && memberExpression.Expression is MemberExpression innerDateMember)
-                        {
-                            if (ContainsParameter(innerDateMember))
-                            {
-                                var inner = new Condition(null, null);
-                                ParseConditionExpression(innerDateMember, inner, exprType);
-                                if (!string.IsNullOrEmpty(inner.Name))
-                                {
-                                    parent.Name = $"DATE({inner.Name})";
-                                    return new[] { parent };
-                                }
-                                // TASK-860: a .Date of something that is no column was evaluated as a constant from the row.
-                                throw RefuseMember(memberExpression);
-                            }
-                            // Right-hand side: evaluate as constant
-                            var dateValue = EvaluateExpression(memberExpression);
-                            parent.Values = new[] { dateValue };
-                            return Array.Empty<Condition>();
-                        }
+                            && ContainsParameter(memberExpression))
+                            throw RefuseMember(memberExpression);
 
                         string name = string.Empty;
                         if (
