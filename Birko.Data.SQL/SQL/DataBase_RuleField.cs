@@ -68,14 +68,10 @@ namespace Birko.Data.SQL
         /// It resolves **table-qualified**, matching what the expression path already emits for WHERE
         /// (<c>ResolveColumnName(exprType, name, withTableName: true)</c>) and closing the finding's
         /// "nothing qualifies the name, making it ambiguous in a join".
-        /// <b>Note the qualifier is a separate question from the column, and the PostgreSQL argument above
-        /// does not extend to it.</b> The emitted <c>Table.Column</c> leaves the table part unquoted while
-        /// <c>CreateSelectCommand</c> emits <c>FROM "Table"</c> quoted, so on PostgreSQL a table whose name
-        /// is not already lower case folds to lower case here and the statement fails with
-        /// <c>42P01 missing FROM-clause entry</c>. That is **pre-existing and framework-wide**, not
-        /// introduced here — the SELECT list qualifies identically via <c>GetSelectFields(true)</c>, so any
-        /// mixed-case table is already affected on every multi-column read. Tracked separately; this method
-        /// deliberately matches the surrounding convention rather than diverging from it in one sink.
+        /// The emitted <c>Table.Column</c> qualifier resolves against the statement's bare <c>FROM</c> alias, which
+        /// TASK-211 gives every table (§ Conventions: a qualifier resolves against a bare alias), so a mixed-case table
+        /// name no longer folds into PostgreSQL's <c>42P01 missing FROM-clause entry</c> (TASK-1020: this still described
+        /// that failure as open).
         /// </para>
         /// </summary>
         /// <param name="entityType">The entity the rule filters; supplies the field metadata.</param>

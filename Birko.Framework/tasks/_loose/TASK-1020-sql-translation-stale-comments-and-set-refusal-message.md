@@ -3,7 +3,7 @@ id: TASK-1020
 parent: null
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: done
 # blocked: <reason> — set by /tasks block, never by hand; status stays as it is; /tasks unblock removes it
 priority: P3
 # assignee — one of: agent (default), unassigned, human, or an installed agent type's name; ai is read as agent, never written
@@ -35,8 +35,22 @@ Found by [[TASK-1008]]'s pass 2 (method calls, casts and string matching) on 202
 
 ## Acceptance criteria
 
-- [ ] The comments state what the code does now.
-- [ ] The SET refusal message lists what a SET actually refuses; any test asserting the message is updated.
+- [x] The comments state what the code does now.
+- [x] The SET refusal message lists what a SET actually refuses; any test asserting the message is updated.
+
+## Outcome (2026-12-25)
+
+- `DataBase.cs`'s string-pattern comment no longer says the comparison argument is intentionally ignored: it is honoured
+  or refused by the string-method translation (TASK-869).
+- The "comparison semantics are delegated to the column collation" comment the task placed near line 1311 is gone
+  already (rewritten since TASK-873); nothing left to change there.
+- The SET refusal message now lists what a SET value translates: `string.Replace`, `ToLower` / `ToUpper` and their
+  invariant forms without a culture; it says `GetValueOrDefault` arrives as `??` and that a Math call is not translated
+  in a SET value (TASK-857). No test or spec asserts the message text (searched).
+- `DataBase_RuleField.cs` no longer describes PostgreSQL's 42P01 on a mixed-case qualifier as open: TASK-211's bare
+  `FROM` alias fixed it.
+
+Comments and one message only; Data.SQL 1294, SqLite 3419.
 
 ## Human test plan
 

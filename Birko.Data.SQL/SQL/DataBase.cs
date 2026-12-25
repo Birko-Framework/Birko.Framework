@@ -376,7 +376,8 @@ namespace Birko.Data.SQL
                     throw new NotSupportedException(
                         $"The value expression cannot be translated to SQL: "
                         + $"{callExpression.Method.DeclaringType?.Name}.{callExpression.Method.Name} "
-                        + "is not one of the translated calls (Replace, ToLower, ToUpper without a culture, GetValueOrDefault) "
+                        + "is not one of the calls a SET value translates (string.Replace, ToLower / ToUpper and their invariant "
+                        + "forms, without a culture; GetValueOrDefault arrives as ??; a Math call is not translated in a SET value) "
                         + "and it references the entity, so it cannot be evaluated to a constant either. "
                         + "Before this was refused it was invoked reflectively with the entity's "
                         + "arguments evaluated to null and the result written to the column. "
@@ -1071,9 +1072,9 @@ namespace Birko.Data.SQL
                         // a bool ignoreCase, a CultureInfo — that map to no SQL operand. Feeding
                         // them into the loop overwrote the pattern with the enum/flag value, so
                         // e.g. Title.Contains(query, StringComparison.OrdinalIgnoreCase) produced
-                        // `Title LIKE '%5%'`. Case-insensitivity is delegated to the column's DB
-                        // collation (SQLite LIKE is already case-insensitive for ASCII); the
-                        // comparison argument is intentionally ignored when building the pattern.
+                        // `Title LIKE '%5%'`. Only the first argument builds the pattern; the comparison
+                        // argument is honoured or refused by the string-method translation (TASK-869), never
+                        // dropped (TASK-1020: this said it was intentionally ignored).
                         var methodName = methodExpression.Method.Name;
                         var isStringPatternMethod = methodName == "StartsWith"
                             || methodName == "EndsWith"
