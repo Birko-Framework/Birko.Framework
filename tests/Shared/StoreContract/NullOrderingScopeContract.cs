@@ -83,6 +83,10 @@ public abstract class NullOrderingScopeContract<T> where T : AbstractModel, new(
             ["!(Score > nul || A > 3)"] = x => !(x.Score > Nul || x.A > 3),
             ["Score > nul || A > 4"] = x => x.Score > Nul || x.A > 4,
             ["!(Score > nul) && A > 4"] = x => !(x.Score > Nul) && x.A > 4,
+            // TASK-1015: the fold leaves a constant INSIDE these (`(A > 3) == False`, a ternary with a False test), which
+            // the translator downstream of it must still answer as C# does.
+            ["(A > 3) == (Score > nul)"] = x => (x.A > 3) == (x.Score > Nul),
+            ["(Score > nul) ? A > 100 : A > 3"] = x => x.Score > Nul ? x.A > 100 : x.A > 3,
         };
 
     public static readonly string[] Operations =
@@ -276,6 +280,13 @@ public abstract class NullOrderingScopeContract<T> where T : AbstractModel, new(
 
         var because = $"{operation} with '{shape}' (C# matches {string.Join(",", expected)}; "
                     + $"read {string.Join(",", read)}, count {count}, thrown {thrown?.GetType().Name}: {thrown?.Message})";
+        // TASK-1015: a recorded gap may refuse by name, never answer wrongly; inverted so it fails once the gap closes.
+        if (KnownTranslationGap(shape) is { } gap)
+        {
+            thrown.Should().BeOfType<NotSupportedException>($"{because}: a recorded gap ({gap}) refuses by name, and once it "
+                + "answers, the entry is removed");
+            return;
+        }
         thrown.Should().BeNull(because);
         if (operation.StartsWith("Read")) read.Should().Equal(expected, because);
         else count.Should().Be(expected.Count, because);

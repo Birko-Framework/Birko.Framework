@@ -25,9 +25,12 @@ namespace Birko.Data.Expressions
     /// their <c>*Core</c> translation, after the public write has refused the filter.
     /// </para>
     /// <para>
-    /// After the fold a boolean constant survives only as the whole body: <c>&amp;&amp;</c>, <c>||</c>, <c>!</c> and a
-    /// conditional over a constant are reduced. A translator still has to render a top-level <c>true</c> / <c>false</c>
-    /// (<see cref="MatchesNothing"/>).
+    /// The fold reduces <c>&amp;&amp;</c>, <c>||</c>, <c>!</c> and a conditional whose TEST became constant, so a constant
+    /// survives as the whole body (<see cref="MatchesNothing"/> renders a top-level <c>true</c> / <c>false</c>) and also
+    /// inside what it does not reduce: an equality with another boolean (<c>(x.A &gt; 3) == False</c>) and a conditional's
+    /// branch (<c>IIF(x.B, False, x.Flag)</c>). TASK-1015 measured every translator downstream of it on both: MongoDB,
+    /// RavenDB, Cosmos DB and the in-memory stores answer as C# does, and Elasticsearch refuses the equality by name
+    /// (<c>NullOrderingScopeContract</c>); none answers wrongly. This remark said a constant survived only as the whole body.
     /// </para>
     /// </remarks>
     public static class NullOrderingFold

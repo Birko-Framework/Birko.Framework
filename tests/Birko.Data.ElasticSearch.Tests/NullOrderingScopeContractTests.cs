@@ -23,6 +23,14 @@ public sealed class ElasticNullOrderingScopeContractTests : NullOrderingScopeCon
     protected override bool Ready() => _live.Ready();
     protected override void Settle() => ElasticLive.Refresh();
 
+    /// <summary>
+    /// TASK-1015 (measured live, 2026-12-25): a boolean comparison compared with another, once the null ordering folds to
+    /// <c>False</c> (<c>(A &gt; 3) == False</c>), has no Elasticsearch translation and is refused by name; it is never
+    /// answered wrongly. MongoDB, RavenDB and Cosmos DB answer it.
+    /// </summary>
+    protected override string? KnownTranslationGap(string shape)
+        => shape == "(A > 3) == (Score > nul)" ? "a bool compared with a bool has no query form here; refused by name" : null;
+
     protected override IAsyncBulkStore<NullOrderingDoc> NewAsyncStore()
     {
         var store = new AsyncElasticSearchStore<NullOrderingDoc>();
