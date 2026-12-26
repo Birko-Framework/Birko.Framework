@@ -104,6 +104,17 @@ public class UtcFieldFallbackLiveTests : IDisposable
     /// A server-wide named lock, held on an unpooled connection from before the change until after the reset, makes
     /// the windows take turns; disposing the connection releases it, and a killed run's lock dies with its session.
     /// </summary>
+    /// <summary>
+    /// TASK-918: clears only this class's pool, so the next connection reads the new global time zone, where
+    /// <c>ClearAllPools</c> reached every class in the process (rule 61). This class has a database of its own (TASK-306),
+    /// so its connection string, and so its pool, is its own.
+    /// </summary>
+    private static void ClearOwnPool()
+    {
+        using var conn = new MySqlConnection(Settings().GetConnectionString());
+        MySqlConnection.ClearPool(conn);
+    }
+
     private static MySqlConnection HoldGlobalTimeZone()
     {
         var builder = new MySqlConnectionStringBuilder(Settings().GetConnectionString()) { Pooling = false };
@@ -247,7 +258,7 @@ public class UtcFieldFallbackLiveTests : IDisposable
         Exec("SET GLOBAL time_zone = '+05:30'");
         try
         {
-            MySqlConnection.ClearAllPools();
+            ClearOwnPool();
             Scalar("SELECT @@session.time_zone").Should().Be("+05:30");
 
             // NoticeDate is an unmarked DateTime carrying Kind=Utc -- the exact shape that shifts on PostgreSQL.
@@ -260,7 +271,7 @@ public class UtcFieldFallbackLiveTests : IDisposable
         }
         finally
         {
-            try { Exec("SET GLOBAL time_zone = 'SYSTEM'"); MySqlConnection.ClearAllPools(); } catch { }
+            try { Exec("SET GLOBAL time_zone = 'SYSTEM'"); ClearOwnPool(); } catch { }
         }
     }
 
@@ -279,7 +290,7 @@ public class UtcFieldFallbackLiveTests : IDisposable
         Exec("SET GLOBAL time_zone = '+05:30'");
         try
         {
-            MySqlConnection.ClearAllPools();
+            ClearOwnPool();
             Scalar("SELECT @@session.time_zone").Should().Be("+05:30",
                 "if the session is not actually non-UTC this test cannot observe what it exists for");
 
@@ -294,7 +305,7 @@ public class UtcFieldFallbackLiveTests : IDisposable
         }
         finally
         {
-            try { Exec("SET GLOBAL time_zone = 'SYSTEM'"); MySqlConnection.ClearAllPools(); } catch { }
+            try { Exec("SET GLOBAL time_zone = 'SYSTEM'"); ClearOwnPool(); } catch { }
         }
     }
 }
