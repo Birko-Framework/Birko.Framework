@@ -26,6 +26,12 @@ Guid failed with `23505 duplicate key value violates unique constraint "UpdateMi
 all 254 TimescaleDB tests pass locally (TimescaleDB on Docker). So in that run the table had a primary key the fixture
 assumes it lacks: an order dependency (something created the table first with another shape) or a shared table name.
 
+**Not reproduced (2026-12-26):** 8 full TimescaleDB suite runs under 8 CPU burners on Docker
+(`timescale/timescaledb:latest-pg16`, as CI), 254/254 each. The table names are used only by the four providers' own
+update-miss contracts, each in its own process and run database, and CI runs TimescaleDB as its own container on 5433, so
+no cross-suite collision explains it. Left open (rule 54): adopt no fix until the mechanism is found; if it recurs in CI,
+capture the table's DDL (`\d "UpdateMissSyncRows"`) in that run.
+
 ## Acceptance criteria
 
 - [ ] Find where `UpdateMissSyncRows` / `UpdateMissAsyncRows` can be created with a primary key on the CI run's database
