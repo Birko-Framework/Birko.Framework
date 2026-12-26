@@ -1,6 +1,6 @@
 ---
 area: views-and-aggregation
-generated-at: b7db894a7a1f4bd7ff26dffef1864f701e33859f
+generated-at: 7ed4fe1a041b958f8b95c32e3b44204e89462a61
 generated-on: 2026-12-24
 sources:
   - ../Birko.Data.CosmosDB.Views/CosmosViewManager.cs
@@ -1045,7 +1045,7 @@ on-the-fly read renders it, so the persistent view pairs the rows a LINQ join pa
 one renders the plain `=`, which follows the collation. Aggregates SHALL be rendered by `dialect` (previous
 requirement; TASK-892), the connector passing its `FragmentDialect`. An aggregate view SHALL end with
 `GROUP BY` over its non-aggregate projections (`View.GetGroupByFields`, the one producer for the on-the-fly SELECT, its
-count and this body), each string-typed one (its view property a `string`) followed by the dialect's exact form of the
+count and this body), each text-typed one (its view property a `string` or a `char`, TASK-913) followed by the dialect's exact form of the
 column (`OrdinalGroupTerms`), so the groups are C#'s Ordinal groups whatever the collation merges (TASK-911: SQL Server
 made 13 groups of 20 distinct keys and MySQL 14, measured); without a dialect, or on a dialect with no exact form, the
 column alone. `qualifyTableName` SHALL change only the `FROM`/`JOIN`
@@ -2479,10 +2479,12 @@ with `NotSupportedException` (`AggregateMath.StringOrderNotSupported`, "SQL aggr
 other than `Ordinal`, or a provider with no ordinal form (TASK-907). An `Avg` the dialect cannot compute as C# does in
 one column (`HasExactAverage` false: a `decimal` source or result on a server) SHALL instead select `Sum(column)` and
 `COUNT(column)`, read as the SUM divided by the COUNT in C# `decimal` (`null` when the COUNT is 0), and be ordered by the
-server's `AVG(column)` (TASK-892). A string group-by field SHALL be grouped by `FragmentDialect.OrdinalGroupTerms(column)`
+server's `AVG(column)` (TASK-892). A string or `char` group-by field SHALL be grouped by `FragmentDialect.OrdinalGroupTerms(column)`
 — the column and its exact form (`OrdinalText`), or the column alone where the dialect has no exact form — so the groups
 are exactly C#'s whatever the column's collation merges (case twins, trailing spaces, `ß`/`ss`), each answering its own
-text (TASK-911).
+text (TASK-911), and ordered ordinally (TASK-909). A `char` key is stored as text too (TASK-913: measured, SQL Server and
+MySQL made one group `(a, 7)` of `'a'`, `'A'`, `'a'`, where C# makes `(A, 2)`, `(a, 5)`). An unreadable time bucket interval
+SHALL be refused through `TimeIntervalParser.Refusal`, naming the forms the parser reads (TASK-913).
 Every property name — group-by field, time column, aggregate source — SHALL be resolved to its SQL column by
 `ResolveSqlName`, which matches the type's field metadata case-insensitively on property name, then on column name,
 and **throws `ArgumentException` naming the role and the name** when neither matches (TASK-706: the name used to be

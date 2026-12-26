@@ -206,7 +206,14 @@ namespace Birko.Data.SQL.Tables
         /// TASK-911: whether a view column is grouped as a string, so exactly: its view property holds a string, as TASK-909
         /// decides a string row key.
         /// </summary>
-        internal static bool IsStringGroupKey(AbstractField field) => field.Property?.PropertyType == typeof(string);
+        internal static bool IsStringGroupKey(AbstractField field) => IsTextType(field.Property?.PropertyType);
+
+        /// <summary>
+        /// TASK-913: a <c>string</c> or a <c>char</c> (stored as text, and following the collation on SQL Server and MySQL
+        /// like a string: <c>'a'</c> grouped with <c>'A'</c>), nullable or not.
+        /// </summary>
+        internal static bool IsTextType(Type? type)
+            => type != null && (Nullable.GetUnderlyingType(type) ?? type) is var t && (t == typeof(string) || t == typeof(char));
 
         /// <summary>
         /// The fields in SELECT order; a row reader reads field <c>i</c> at ordinal <c>i</c>. It enumerates the same

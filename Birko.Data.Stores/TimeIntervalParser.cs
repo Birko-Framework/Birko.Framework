@@ -45,6 +45,15 @@ namespace Birko.Data.Stores
         }
 
         /// <summary>
+        /// TASK-913: the refusal of a time bucket interval <see cref="Parse"/> could not read as a positive interval, naming
+        /// both forms it reads. The one producer for every aggregation that buckets by time; it said only "is not a positive
+        /// interval", which reads as a value error for a syntax one (<c>"1h"</c>).
+        /// </summary>
+        public static ArgumentException Refusal(string? interval, string paramName)
+            => new($"Time bucket interval '{interval}' could not be read as a positive interval. Write a TimeSpan "
+                   + "(\"01:00:00\") or a number, a space and a unit (\"1 hour\", \"30 s\", \"1.5 hours\").", paramName);
+
+        /// <summary>
         /// Formats a time interval string into SQL-friendly format (e.g., "5 minutes", "1 hours").
         /// Handles both TimeSpan and human-readable input formats.
         /// </summary>

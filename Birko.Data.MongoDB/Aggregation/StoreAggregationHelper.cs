@@ -296,7 +296,7 @@ namespace Birko.Data.MongoDB.Aggregation
                 throw new ArgumentException("Time bucketing needs both TimeBucketInterval and TimeColumn.", nameof(query));
             var span = TimeIntervalParser.Parse(query.TimeBucketInterval);
             if (span <= TimeSpan.Zero)
-                throw new ArgumentException($"Time bucket interval '{query.TimeBucketInterval}' is not a positive interval.", nameof(query));
+                throw Birko.Data.Stores.TimeIntervalParser.Refusal(query.TimeBucketInterval, nameof(query));   // TASK-913
 
             var (element, serializer, type) = Member<T>(query.TimeColumn, "time column");
             var refused = $"MongoDB aggregate of {typeof(T).Name} refused: ";

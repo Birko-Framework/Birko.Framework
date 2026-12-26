@@ -2085,7 +2085,9 @@ namespace Birko.Data.SQL.Connectors
                 fields[idx] = sqlName;
                 orderable[groupBy] = sqlName;
                 orderable[sqlName] = sqlName;
-                if (field.Property.PropertyType == typeof(string))
+                // TASK-913: a char key is stored as text too, and followed the collation (SQL Server merged 'a' with 'A', measured).
+                var keyType = Nullable.GetUnderlyingType(field.Property.PropertyType) ?? field.Property.PropertyType;
+                if (keyType == typeof(string) || keyType == typeof(char))
                 {
                     stringOrder[sqlName] = (sqlName, $"group-by field '{groupBy}'");
                     // TASK-911: grouped into exactly C#'s groups, by the column and its exact form.
@@ -2109,7 +2111,7 @@ namespace Birko.Data.SQL.Connectors
                     throw new ArgumentException("Time bucketing needs both TimeBucketInterval and TimeColumn.", nameof(query));
                 var interval = Birko.Data.Stores.TimeIntervalParser.Parse(query.TimeBucketInterval);
                 if (interval <= TimeSpan.Zero)
-                    throw new ArgumentException($"Time bucket interval '{query.TimeBucketInterval}' is not a positive interval.", nameof(query));
+                    throw Birko.Data.Stores.TimeIntervalParser.Refusal(query.TimeBucketInterval, nameof(query));   // TASK-913
                 var timeCol = ResolveSqlName(allFields, query.TimeColumn, "time column");
                 fields[idx] = $"{TimeBucketExpression(interval, timeCol)} AS bucket_time";
                 groupFields[groupFields.Count] = "bucket_time";

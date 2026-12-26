@@ -107,9 +107,9 @@ namespace Birko.Data.SQL
         {
             if (field is FunctionField function)
             {
-                return function.IsAggregate && function.Name is ("MIN" or "MAX") && function.SourceType == typeof(string);
+                return function.IsAggregate && function.Name is ("MIN" or "MAX") && Tables.View.IsTextType(function.SourceType);
             }
-            return !field.IsAggregate && field.Property?.PropertyType == typeof(string);
+            return !field.IsAggregate && Tables.View.IsTextType(field.Property?.PropertyType);   // TASK-913: a char key too
         }
 
         /// <summary>

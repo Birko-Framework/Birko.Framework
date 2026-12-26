@@ -255,7 +255,7 @@ namespace Birko.Data.ElasticSearch.Aggregation
                 throw new ArgumentException("Time bucketing needs both TimeBucketInterval and TimeColumn.", nameof(column));
             var span = TimeIntervalParser.Parse(interval);
             if (span <= TimeSpan.Zero)
-                throw new ArgumentException($"Time bucket interval '{interval}' is not a positive interval.", nameof(interval));
+                throw Birko.Data.Stores.TimeIntervalParser.Refusal(interval, nameof(interval));   // TASK-913
 
             var member = ElasticSearch.ResolveMember(type, column, "Aggregate time column");
             var memberType = Nullable.GetUnderlyingType(member.PropertyType) ?? member.PropertyType;

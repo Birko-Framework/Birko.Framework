@@ -194,7 +194,7 @@ namespace Birko.Data.CosmosDB.Aggregation
 
             var span = TimeIntervalParser.Parse(interval);
             if (span <= TimeSpan.Zero)
-                throw new ArgumentException($"Time bucket interval '{interval}' is not a positive interval.", nameof(interval));
+                throw Birko.Data.Stores.TimeIntervalParser.Refusal(interval, nameof(interval));   // TASK-913
 
             // The in-memory lookup (TASK-897: the one every aggregate name takes). The query names it by its own name.
             var member = CosmosAggregationHelper.ResolveMember(typeof(T), column, "time column");

@@ -64,7 +64,7 @@ namespace Birko.Data.Stores
                     throw new ArgumentException("Time bucketing needs both TimeBucketInterval and TimeColumn.", nameof(query));
                 bucketTicks = TimeIntervalParser.Parse(query.TimeBucketInterval).Ticks;
                 if (bucketTicks <= 0)
-                    throw new ArgumentException($"Time bucket interval '{query.TimeBucketInterval}' is not a positive interval.", nameof(query));
+                    throw TimeIntervalParser.Refusal(query.TimeBucketInterval, nameof(query));   // TASK-913
                 timeProp = RequireProperty<T>(query.TimeColumn, "time column");
                 // Do NOT mutate the source entities here (CR-H097): the list holds the caller's own
                 // instances (e.g. an InMemory store's live values). The bucket time is computed
