@@ -417,6 +417,57 @@ namespace Birko.Data.SQL
         /// on MySQL 30 and on SQL Server 36 of 42 string rule cases read other rows than the compiled rule (<c>Equal "abc"</c>
         /// matched <c>ABC</c> and <c>abc </c>, <c>Equal "ss"</c> matched <c>ß</c>); SQLite and PostgreSQL were already exact.
         /// </remarks>
+        /// <summary>
+        /// TASK-1022 (the user's decision): resolves, against the statement's tables, an exact-text mark the rule converter
+        /// placed without knowing the column's type (<see cref="MarkRuleOrdinalText"/>, the type-less overloads). On a column
+        /// that is not text the mark is dropped and each value converted to the column's stored form, as the typed overload
+        /// converts it (<see cref="TryRuleStoredValue"/>); a value that does not convert matches nothing, as in the compiled
+        /// rule. Measured before, live on SQL Server: <c>Qty Equal "5"</c> and a Guid as text failed with "Expression type int
+        /// is invalid for COLLATE clause" / "uniqueidentifier and nvarchar are incompatible". A table not loaded, a column not
+        /// found, a text or char column or a value fragment is left as it is.
+        /// </summary>
+        internal static void ResolveTextMarksAgainst(IReadOnlyCollection<string> tableNames, IEnumerable<Conditions.Condition>? conditions)
+        {
+            if (conditions == null || tableNames == null || tableNames.Count == 0) return;
+            List<Tables.Table>? tables = null;
+            foreach (var condition in conditions)
+            {
+                if (condition == null) continue;
+                if (condition.SubConditions != null) ResolveTextMarksAgainst(tableNames, condition.SubConditions);
+                if (condition.Comparison != StringComparison.Ordinal || condition.NameFragment != null || condition.IsField
+                    || condition.Type is not (Conditions.ConditionType.Equal or Conditions.ConditionType.In)
+                    || string.IsNullOrEmpty(condition.Name) || condition.Values == null) continue;
+                tables ??= tableNames.Select(TryFindLoadedTable).Where(t => t != null).Select(t => t!).ToList();
+                if (tables.Count == 0) return;
+                var dot = condition.Name!.LastIndexOf('.');
+                var column = FindFieldIn(tables, dot > 0 ? condition.Name.Substring(dot + 1) : condition.Name);
+                var type = column?.Property?.PropertyType;
+                // A char is stored as text too (the parser marks its equality exact, TASK-1025), so only other types are resolved.
+                if (column == null || type == null || UnwrapNullable(type) == typeof(string) || UnwrapNullable(type) == typeof(char)) continue;
+
+                condition.Comparison = null;
+                var converted = new List<object?>();
+                foreach (var value in condition.Values.Cast<object?>())
+                {
+                    if (value == null) { converted.Add(null); continue; }
+                    if (TryRuleStoredValue(column, value, out var stored)) converted.Add(stored);
+                }
+                if (converted.Count == 0)
+                {
+                    condition.Type = Conditions.ConditionType.In; // an empty IN: matches nothing, its negation everything
+                    condition.Values = Array.Empty<object>();
+                }
+                else
+                {
+                    condition.Values = converted.ToArray();
+                }
+            }
+        }
+
+        /// <summary>A loaded table whose name is <paramref name="name"/> (ordinal, ignoring case), or null.</summary>
+        private static Tables.Table? TryFindLoadedTable(string name)
+            => _tableCache.Values.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+
         internal static void MarkRuleOrdinalText(Conditions.Condition condition, Type? entityType, string field)
         {
             if (condition.Values == null) return;

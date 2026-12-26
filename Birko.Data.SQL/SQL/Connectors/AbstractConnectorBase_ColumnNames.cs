@@ -112,6 +112,9 @@ namespace Birko.Data.SQL.Connectors
         /// <exception cref="NotSupportedException">A column name is one this provider rejects.</exception>
         protected void RequireUsableStatementColumns(IReadOnlyCollection<string> tableNames, IEnumerable<string>? columns, IEnumerable<Conditions.Condition>? conditions)
         {
+            // TASK-1022: every statement by name runs through here with its tables, so an exact-text mark placed without the
+            // column's type (a type-less rule) is resolved against them first.
+            DataBase.ResolveTextMarksAgainst(tableNames, conditions);
             if (ColumnNameRefusals == null || tableNames == null)
             {
                 return;

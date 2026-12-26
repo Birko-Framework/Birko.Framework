@@ -1,6 +1,6 @@
 ---
 area: filter-expression-translation
-generated-at: eb6f6d56589ca365be4990c404586f94c4fe346e
+generated-at: 0496dc9eeb146eaed1eb8fb82fa181fca0088b80
 generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
@@ -2489,7 +2489,13 @@ SHALL match nothing under any negation (`DataBase.RuleColumnHoldsText`). `Equal`
 whose bound values are all strings, over a string column or a column nothing describes, SHALL be marked
 `StringComparison.Ordinal` through `DataBase.MarkRuleOrdinalText`, which calls `MarkOrdinalText`, so they render
 through `OrdinalTextEquality` (see *SQL string equality and IN compare ordinally*) and a long string `In` list is
-split like a parser-built one. A column of another type (a number, a Guid) keeps the plain `=`. The shared
+split like a parser-built one. A column of another type (a number, a Guid) keeps the plain `=`. Where nothing described
+the column when the rule was converted (the type-less overloads), the statement resolves the mark against its own tables
+(`DataBase.ResolveTextMarksAgainst`, run from every statement-by-name funnel): on a loaded table's column that is neither
+text nor `char` the mark is dropped and each value converted to the column's stored form (`TryRuleStoredValue`), a
+value that does not convert matching nothing (TASK-1022, the user's decision: measured, `Qty Equal "5"` and a Guid as
+text failed on SQL Server with "Expression type int is invalid for COLLATE clause" and on PostgreSQL with "operator does
+not exist: integer = text"; MySQL answered). The shared
 `tests/Shared/StoreContract/RuleLeftoversContract.cs` and `StringEqualityLeftoversContract.cs` ask these shapes of
 all four providers against C#.
 
