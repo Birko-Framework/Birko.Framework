@@ -28,4 +28,15 @@ public interface IRuleContext
     /// store does.
     /// </remarks>
     bool HasFixedFields => false;
+
+    /// <summary>
+    /// The declared type of <paramref name="field"/> where the fields are fixed by a type, else null (the default; an open
+    /// context has no declared types).
+    /// </summary>
+    /// <remarks>
+    /// TASK-916 (the user's decision, 2026-12-27): on a null member <see cref="RuleEvaluator"/> had no type to convert the
+    /// rule's value to, so <c>OptState NotEqual "Bogus"</c> matched the null rows there while the compiled rule (which converts
+    /// to the property type) matched nothing. With the declared type an unconvertible value matches nothing in both.
+    /// </remarks>
+    Type? FieldType(string field) => null;
 }

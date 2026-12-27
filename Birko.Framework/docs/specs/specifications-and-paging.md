@@ -1,6 +1,6 @@
 ---
 area: specifications-and-paging
-generated-at: 4b5bf7e6a33b66aa46da5e6adc40ff88e547da43
+generated-at: 77bb56937546918ef9454f9ca9e6f10879d4207b
 generated-on: 2026-10-16
 sources:
   - ../Birko.Data.Patterns/Paging/AsyncPagedRepositoryWrapper.cs
@@ -425,9 +425,9 @@ false, so that a negated comparison with a non-convertible value cannot invert i
 For the six comparison operators, and for each bound of `Between` and each candidate of `In` / `NotIn`
 (TASK-645), a fractional `double` / `float` / `decimal` value against an integral
 member SHALL be compared in `double` (the member converted to `double` / `double?`) rather than rounded to
-the member's type (SH-M294), and a comparison the member type has no operator for (`string > string`,
-`bool >= bool`) SHALL be an unevaluable match-none rather than an exception (SH-M291); `Between` SHALL
-degrade the same way when its type has no ordering.
+the member's type (SH-M294), a string ordering SHALL be `string.CompareOrdinal` against the value, false on a null
+member (TASK-916), and a comparison the member type has no operator for (`bool >= bool`) SHALL be an unevaluable
+match-none rather than an exception (SH-M291); `Between` SHALL degrade the same way when its type has no ordering.
 
 #### Scenario: Numeric string is converted
 

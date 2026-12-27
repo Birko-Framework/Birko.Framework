@@ -232,6 +232,12 @@ internal static class ComparisonHelper
         if (a is DateTime dtA && b is DateTime dtB)
             return dtA.CompareTo(dtB);
 
+        // TASK-916 (the user's decision, 2026-12-27): two strings order as Ordinal, UTF-16 code unit by code unit, as the
+        // compiled rule and SQL order them (TASK-909's precedent). string.CompareTo below is the host culture's order:
+        // `Name GreaterThan "apple"` took "Banana" here and nothing compiled.
+        if (a is string sa && b is string sb)
+            return string.CompareOrdinal(sa, sb);
+
         // IComparable fallback
         if (a is IComparable comparable)
         {

@@ -1,6 +1,6 @@
 ---
 area: validation-and-rules
-generated-at: 6bb639c6f43760a8a018646e74a82b3003e9a8fa
+generated-at: 77bb56937546918ef9454f9ca9e6f10879d4207b
 generated-on: 2026-12-23
 sources:
   - ../Birko.Rules/Context/DictionaryRuleContext.cs
@@ -222,7 +222,11 @@ with `NotSupportedException` (through `RuleLikePattern.Parse`, naming the field)
 (TASK-882), SHALL return `NoMatch` — for every operator, negated or
 not — when the context has fixed fields (`IRuleContext.HasFixedFields`, default `false`) and cannot
 reach the field, SHALL otherwise evaluate `IsNull` / `IsNotNull` **without requiring the field to
-exist**, SHALL return `NoMatch` for every other operator when the field is absent, and SHALL carry the
+exist**, SHALL return `NoMatch` for every other operator when the field is absent, SHALL return `NoMatch`, negated or
+not, for `Equal` / `NotEqual` / an ordering whose value does not convert to the field's declared type
+(`IRuleContext.FieldType`, default `null`; `ObjectRuleContext` reports the property type) when the actual value is
+`null` (TASK-916, the user's decision: `OptState NotEqual "Bogus"` matched the null rows here and nothing compiled; a
+dictionary context declares no types and keeps the old answer), and SHALL carry the
 resolved field value on the result as `ActualValue`.
 
 #### Scenario: Matching comparison
@@ -451,7 +455,8 @@ both promoted values are integral, and SHALL otherwise accept a relative toleran
 ### Requirement: Comparison semantics — ordering, null and Between
 
 The system SHALL order values exactly (as `decimal`) when both are exact numbers, then by numeric
-promotion (under the same string-against-a-number rule as equality), then `DateTime`, then `IComparable`
+promotion (under the same string-against-a-number rule as equality), then `DateTime`, then two strings by
+`string.CompareOrdinal` (TASK-916, the user's decision: they ordered by the host culture), then `IComparable`
 (swallowing a thrown comparison exception and falling through), then an ordinal-ignore-case
 `ToString()` comparison, after aligning the value(s) to the actual value's type as equality does; SHALL give
 **no order** when either side is `null`, so every ordering operator and either `Between` bound is `false` on a
@@ -503,7 +508,7 @@ inclusive conjunction `actual >= Value && actual <= UpperValue`.
 
 - **Given** an actual value of the string `"10"` and an expected value of the string `"9"`
 - **When** `GreaterThan` is evaluated
-- **Then** neither side is a number, so `string.CompareTo` (the `IComparable` step, culture-sensitive) orders `"10"` before `"9"` and the rule does not match. The translator has no store form for ordering strings and degrades such a leaf to match-nothing, so string ordering is evaluator-only
+- **Then** neither side is a number, so `string.CompareOrdinal` (TASK-916) orders `"10"` before `"9"` and the rule does not match. The translator compiles the same ordering (`x.Name != null && string.CompareOrdinal(x.Name, "9") > 0`); before TASK-916 it had no store form for ordering strings and degrades such a leaf to match-nothing, so string ordering is evaluator-only
 
 ### Requirement: Comparison semantics — string operators and LIKE
 
@@ -748,8 +753,9 @@ the member converted to `double` when the value is fractional and the member int
 non-nullable value-type member lifted to its `Nullable<>` form when the value is `null` (C#'s lifted comparison:
 `!=` is `true`, `==` and every ordering `false`, TASK-882); an enum (or nullable enum) ordering as the comparison of
 both sides converted to the enum's underlying type (TASK-882); a
-comparison for which the type defines no operator (`string > string`, `bool >= bool`) as an unevaluable
-leaf (SH-M291); `Between` as `member >= lower && member <= upper`, each bound built by that same comparison
+string ordering as `member != null && string.CompareOrdinal(member, value) <op> 0` (C#'s lifted `false` against a null
+member or a null value; TASK-916, the user's decision: it was unevaluable, SH-M291); a comparison for which the type
+defines no other operator (`bool >= bool`) as an unevaluable leaf (SH-M291); `Between` as `member >= lower && member <= upper`, each bound built by that same comparison
 (so a fractional bound against an integral member is compared in `double`, TASK-645), unevaluable when a bound
 cannot be converted or the type has no ordering; `Contains` / `StartsWith` / `EndsWith` as a null-guarded
 `string` method call with `OrdinalIgnoreCase`, unevaluable on a non-`string` member or for a `null`

@@ -186,7 +186,8 @@ public abstract class CallCastFilterContract
             // Culture- or case-sensitive comparisons.
             ["string.Compare(Code, \"b\") > 0"] = (x => string.Compare(x.Code, "b") > 0, "Compare"),
             ["string.Compare(Code, \"b\", Ordinal) > 0"] = (x => string.Compare(x.Code, "b", StringComparison.Ordinal) > 0, "Compare"),
-            ["string.CompareOrdinal(Code, \"b\") > 0"] = (x => string.CompareOrdinal(x.Code, "b") > 0, "CompareOrdinal"),
+            // string.CompareOrdinal against a value is translated since TASK-916 (StringEqualityContract's shapes).
+            ["string.CompareOrdinal(Code, Name) > 0"] = (x => string.CompareOrdinal(x.Code, x.Name) > 0, "CompareOrdinal"),
             ["Code.CompareTo(\"b\") > 0"] = (x => x.Code.CompareTo("b") > 0, "CompareTo"),
             ["Hits.CompareTo(3) > 0"] = (x => x.Hits.CompareTo(3) > 0, "CompareTo"),
             ["Hits.Equals((object)3)"] = (x => x.Hits.Equals((object)3), "Equals"),

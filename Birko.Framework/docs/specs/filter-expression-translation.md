@@ -1,6 +1,6 @@
 ---
 area: filter-expression-translation
-generated-at: 0496dc9eeb146eaed1eb8fb82fa181fca0088b80
+generated-at: 77bb56937546918ef9454f9ca9e6f10879d4207b
 generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
@@ -2489,7 +2489,17 @@ SHALL match nothing under any negation (`DataBase.RuleColumnHoldsText`). `Equal`
 whose bound values are all strings, over a string column or a column nothing describes, SHALL be marked
 `StringComparison.Ordinal` through `DataBase.MarkRuleOrdinalText`, which calls `MarkOrdinalText`, so they render
 through `OrdinalTextEquality` (see *SQL string equality and IN compare ordinally*) and a long string `In` list is
-split like a parser-built one. A column of another type (a number, a Guid) keeps the plain `=`. Where nothing described
+split like a parser-built one. A column of another type (a number, a Guid) keeps the plain `=`. `GreaterThan`,
+`GreaterThanOrEqual`, `LessThan`, `LessThanOrEqual` and each `Between` bound with a string value are marked the same way
+and render through `SqlValueFragmentDialect.OrdinalOrdering`, both sides through the provider's Ordinal key (TASK-909's
+`OrdinalOrderKey`), refused where a provider has none (TASK-916, the user's decision: they followed the collation). The
+parser translates `string.CompareOrdinal(column, value) <op> 0` (either argument order, either side) into the same
+condition, a NULL column answering as C# (`< 0` and `<= 0` take it); two columns, a null value, a comparison with anything
+but 0 and a column under a function stay refused by name. A Guid ordering renders through `GuidOrdering`: on SQL Server
+both sides as `CONVERT(CHAR(36), …) COLLATE Latin1_General_100_BIN2`, because a uniqueidentifier orders by its last group
+first (measured: `Ref LessThan ffffffff-0000-…` read other rows than C#); PostgreSQL, MySQL and SQLite already order as
+C#'s `Guid.CompareTo`. Of the other stores, Cosmos DB answers the compiled string ordering as C#; MongoDB, Elasticsearch
+and RavenDB refuse it by name (`tests/Shared/StoreContract/RuleStringOrderingContract.cs`). Where nothing described
 the column when the rule was converted (the type-less overloads), the statement resolves the mark against its own tables
 (`DataBase.ResolveTextMarksAgainst`, run from every statement-by-name funnel): on a loaded table's column that is neither
 text nor `char` the mark is dropped and each value converted to the column's stored form (`TryRuleStoredValue`), a

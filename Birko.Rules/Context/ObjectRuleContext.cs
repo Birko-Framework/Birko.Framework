@@ -43,6 +43,9 @@ public class ObjectRuleContext<T> : IRuleContext where T : class
 
     public bool HasField(string field) => GetPath(field) is not null;
 
+    /// <summary>TASK-916: the declared type of the property <paramref name="field"/> names, null when there is none.</summary>
+    public Type? FieldType(string field) => GetPath(field) is { Length: > 0 } path ? path[^1].PropertyType : null;
+
     /// <summary>A typed entity's fields are its properties: one it does not have is a mistake in the rule.</summary>
     public bool HasFixedFields => true;
 

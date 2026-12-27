@@ -220,6 +220,8 @@ public static class RuleConditionConverter
                 return null;
             var lower = Bound(name, lowerValue, ConditionType.GreatherAndEqual, isNegated, nullable);
             var upper = Bound(name, upperValue, ConditionType.LessAndEqual, isNegated, nullable);
+            DataBase.MarkRuleOrdinalText(lower, entityType, rule.Field);   // TASK-916: a string bound orders as Ordinal
+            DataBase.MarkRuleOrdinalText(upper, entityType, rule.Field);
             return isNegated ? Condition.OrSubCondition([lower, upper]) : Condition.AndSubCondition([lower, upper]);
         }
 
@@ -322,7 +324,11 @@ public static class RuleConditionConverter
 
         // TASK-895 (the user's decision): string Equal / NotEqual / In / NotIn are exact, as a lambda's == and Contains are —
         // one answer for a rule in SQL, compiled to C# and in RuleEvaluator.
-        if (rule.Operator is ComparisonOperator.Equal or ComparisonOperator.NotEqual or ComparisonOperator.In or ComparisonOperator.NotIn)
+        // TASK-916 (the user's decision, 2026-12-27): a string ordering is Ordinal too, as in memory and compiled; it followed
+        // the collation (PostgreSQL's and MySQL's default put "apple" below "Banana").
+        if (rule.Operator is ComparisonOperator.Equal or ComparisonOperator.NotEqual or ComparisonOperator.In or ComparisonOperator.NotIn
+                or ComparisonOperator.GreaterThan or ComparisonOperator.GreaterThanOrEqual or ComparisonOperator.LessThan
+                or ComparisonOperator.LessThanOrEqual)
             DataBase.MarkRuleOrdinalText(condition, entityType, rule.Field);
         return condition;
     }

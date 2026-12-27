@@ -435,7 +435,7 @@ namespace Birko.Data.SQL
                 if (condition == null) continue;
                 if (condition.SubConditions != null) ResolveTextMarksAgainst(tableNames, condition.SubConditions);
                 if (condition.Comparison != StringComparison.Ordinal || condition.NameFragment != null || condition.IsField
-                    || condition.Type is not (Conditions.ConditionType.Equal or Conditions.ConditionType.In)
+                    || condition.Type is not (Conditions.ConditionType.Equal or Conditions.ConditionType.In) && !IsOrdering(condition.Type)
                     || string.IsNullOrEmpty(condition.Name) || condition.Values == null) continue;
                 tables ??= tableNames.Select(TryFindLoadedTable).Where(t => t != null).Select(t => t!).ToList();
                 if (tables.Count == 0) return;
@@ -454,6 +454,8 @@ namespace Birko.Data.SQL
                 }
                 if (converted.Count == 0)
                 {
+                    // TASK-916: an ordering whose value does not convert matches nothing under any negation, as the compiled rule.
+                    if (IsOrdering(condition.Type)) condition.IsNot = false;
                     condition.Type = Conditions.ConditionType.In; // an empty IN: matches nothing, its negation everything
                     condition.Values = Array.Empty<object>();
                 }
@@ -463,6 +465,11 @@ namespace Birko.Data.SQL
                 }
             }
         }
+
+        /// <summary>TASK-916: the four ordering condition types.</summary>
+        private static bool IsOrdering(Conditions.ConditionType type)
+            => type is Conditions.ConditionType.Greather or Conditions.ConditionType.GreatherAndEqual
+                or Conditions.ConditionType.Less or Conditions.ConditionType.LessAndEqual;
 
         /// <summary>A loaded table whose name is <paramref name="name"/> (ordinal, ignoring case), or null.</summary>
         private static Tables.Table? TryFindLoadedTable(string name)
@@ -477,6 +484,12 @@ namespace Birko.Data.SQL
             var table = entityType == null ? null : TryLoadTable(entityType);
             var columnType = table == null ? null : FindFieldIn(new[] { table }, field)?.Property?.PropertyType;
             if (columnType != null && UnwrapNullable(columnType) != typeof(string)) return;
+            if (IsOrdering(condition.Type))
+            {
+                // TASK-916: a string ordering of a rule, rendered by ComparisonConditionStrategy through the provider's Ordinal key.
+                if (condition.SubConditions?.Any() != true && condition.Comparison == null) condition.Comparison = StringComparison.Ordinal;
+                return;
+            }
             MarkOrdinalText(condition, typeof(string));
         }
     }

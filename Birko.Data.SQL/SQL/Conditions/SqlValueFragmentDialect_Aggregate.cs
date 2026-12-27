@@ -180,6 +180,37 @@ namespace Birko.Data.SQL.Conditions
         /// </summary>
         protected virtual string? OrdinalOrderKey(string operand) => null;
 
+        /// <summary>
+        /// TASK-916: an expression over a <see cref="Guid"/> <paramref name="operand"/> that orders as C#'s
+        /// <see cref="Guid.CompareTo(Guid)"/> (its "D" text, digit by digit), or null where the server's own uuid order already
+        /// is that order (PostgreSQL, MySQL and SQLite, measured). SQL Server orders a uniqueidentifier by its last group first.
+        /// </summary>
+        protected virtual string? GuidOrderKey(string operand) => null;
+
+        /// <summary>
+        /// TASK-916: <paramref name="left"/> <paramref name="op"/> <paramref name="right"/> between two Guids in C#'s order: both
+        /// sides through <see cref="GuidOrderKey"/> where this provider has one, else as written.
+        /// </summary>
+        public string GuidOrdering(string left, string op, string right)
+            => GuidOrderKey(left) is { } key ? $"{key}{op}{GuidOrderKey(right)}" : $"{left}{op}{right}";
+
+        /// <summary>
+        /// TASK-916 (the user's decision, 2026-12-27): <paramref name="left"/> <paramref name="op"/> <paramref name="right"/>
+        /// (<c>&gt;</c>, <c>&gt;=</c>, <c>&lt;</c>, <c>&lt;=</c>) between two strings in Ordinal order, as C#'s
+        /// <c>string.CompareOrdinal</c>: both sides through <see cref="OrdinalOrderKey"/>, the key a row order and a string
+        /// extreme use. Refused where this provider has no such key.
+        /// </summary>
+        /// <exception cref="NotSupportedException">This provider has no Ordinal key.</exception>
+        public string OrdinalOrdering(string left, string op, string right)
+        {
+            var leftKey = ReferenceEquals(this, Portable) ? null : OrdinalOrderKey(left);
+            if (leftKey == null)
+                throw new NotSupportedException(
+                    $"A string ordering of '{left}' cannot be rendered in Ordinal order here (no exact string key on this provider); "
+                    + "C# orders strings as string.CompareOrdinal, which the column's collation does not.");
+            return $"{leftKey}{op}{OrdinalOrderKey(right)}";
+        }
+
         /// <summary>TASK-909: whether this provider orders NULL below every value when ascending (and above when descending), as C# does.</summary>
         protected virtual bool NullsOrderFirst => true;
 

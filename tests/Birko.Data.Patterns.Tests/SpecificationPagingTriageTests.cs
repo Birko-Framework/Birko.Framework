@@ -65,10 +65,14 @@ public class SpecificationPagingTriageTests
 
     /// <summary>SH-M291: an ordering with no operator for the type threw out of ToExpression; it degrades.</summary>
     [Fact]
-    public void An_ordering_with_no_operator_for_the_type_degrades_instead_of_throwing()
+    public void A_string_ordering_is_ordinal_in_the_store_and_in_memory()
     {
-        Both(new Rules.Rule(nameof(W.Name), ComparisonOperator.GreaterThan, "a")).Store.Should().BeEmpty();
-        Both(Rules.Rule.Between(nameof(W.Name), "a", "c")).Store.Should().BeEmpty();
+        // Inverted by TASK-916 (rule 56; the user's decision): SH-M291's string ordering matched nothing in the store
+        // expression. It is Ordinal in both now ("beta" orders after "a", "Open" before it).
+        var greater = Both(new Rules.Rule(nameof(W.Name), ComparisonOperator.GreaterThan, "a"));
+        greater.Store.Should().Equal(greater.Memory).And.NotBeEmpty();
+        var between = Both(Rules.Rule.Between(nameof(W.Name), "a", "c"));
+        between.Store.Should().Equal(between.Memory).And.NotBeEmpty();
     }
 
     /// <summary>SH-M292: a Guid or enum given as text could not be converted and matched nothing.</summary>
@@ -129,16 +133,15 @@ public class SpecificationPagingTriageTests
     [Fact]
     public void A_composite_evaluates_through_its_operands()
     {
-        // The evaluator and the expression answer a string ordering differently (SH-M291: the expression has no store form
-        // for it and matches nothing; the evaluator orders the two strings): that difference is what makes the dispatch
-        // observable. It was string case (SH-M295) until TASK-895, then a null against a non-nullable member until TASK-882
-        // made the expression answer C#'s lifted comparison too.
-        var rule = new RuleSpecification<W>(new Rules.Rule(nameof(W.Name), ComparisonOperator.GreaterThan, "a"));
+        // An evaluator that matches everything makes the dispatch observable: the expression answers the rule itself. It
+        // used to lean on a rule the two engines answered differently, and TASK-916 made the last such shape (a string
+        // ordering) agree, as TASK-895 and TASK-882 had the earlier ones.
+        var rule = new RuleSpecification<W>(new Rules.Rule(nameof(W.Name), ComparisonOperator.GreaterThan, "zzz"), new MatchAll());
         var always = new RuleSpecification<W>(new Rules.Rule(nameof(W.Qty), ComparisonOperator.GreaterThan, 0));
         var never = new RuleSpecification<W>(new Rules.Rule(nameof(W.Qty), ComparisonOperator.LessThan, 0));
 
         var alone = Sample().Count(rule.IsSatisfiedBy);
-        alone.Should().Be(2, "Open and beta order after a; the null name does not");
+        alone.Should().Be(Sample().Count, "the evaluator given to the specification answers");
         Sample().Count(rule.ToExpression().Compile()).Should().Be(0, "the premise: the expression answers otherwise");
         Sample().Count(rule.And(always).IsSatisfiedBy).Should().Be(alone);
         Sample().Count(rule.Or(never).IsSatisfiedBy).Should().Be(alone);
@@ -195,5 +198,15 @@ public class SpecificationPagingTriageTests
         wrapper.ReadPaged(orderBy: callers, page: 1, pageSize: 2);
         repository.LastOrder!.Fields.Select(f => (f.PropertyName, f.Descending)).Should().Equal((nameof(W.Qty), true), (nameof(W.Guid), false));
         callers.Fields.Should().HaveCount(1, "the order the caller passed is copied, not modified");
+    }
+
+    /// <summary>An evaluator whose answer no rule would give: every rule matches.</summary>
+    private sealed class MatchAll : IRuleEvaluator
+    {
+        public RuleResult Evaluate(IRule rule, IRuleContext context) => RuleResult.Match(rule, null);
+        public IReadOnlyList<RuleResult> EvaluateAll(IEnumerable<IRule> rules, IRuleContext context)
+            => rules.Select(r => Evaluate(r, context)).ToList();
+        public IReadOnlyList<RuleResult> EvaluateMatches(IEnumerable<IRule> rules, IRuleContext context) => EvaluateAll(rules, context);
+        public IReadOnlyList<RuleResult> Evaluate(RuleSet ruleSet, IRuleContext context) => EvaluateAll(ruleSet.Rules.Snapshot(), context);
     }
 }

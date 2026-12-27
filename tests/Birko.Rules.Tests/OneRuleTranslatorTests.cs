@@ -71,13 +71,20 @@ public class OneRuleTranslatorTests
         Converter(new Rule("Id", ComparisonOperator.Equal, FirstId.ToString())).Should().ContainSingle().Which.Id.Should().Be(FirstId);
     }
 
+    /// <summary>
+    /// Inverted by TASK-916 (rule 56; the user's decision, 2026-12-27): SH-M291 pinned that a string ordering matched nothing
+    /// here, because no store could order culturally as the evaluator did. Every engine now orders strings as
+    /// <c>string.CompareOrdinal</c>, so the compiled rule answers instead of matching nothing.
+    /// </summary>
     [Fact]
-    public void Ordering_strings_has_no_store_form_and_matches_nothing_rather_than_throwing()
+    public void Ordering_strings_is_ordinal()
     {
-        var act = () => Converter(new Rule("Name", ComparisonOperator.GreaterThan, "A"));
+        var lambda = RuleExpressionConverter.ToExpression<Item>(new Rule("Name", ComparisonOperator.GreaterThan, "A")).Compile();
 
-        act.Should().NotThrow();
-        Converter(new Rule("Name", ComparisonOperator.GreaterThan, "A")).Should().BeEmpty();
+        lambda(new Item { Name = "B" }).Should().BeTrue();
+        lambda(new Item { Name = "a" }).Should().BeTrue("ordinal: 'a' (97) is above 'A' (65)");
+        lambda(new Item { Name = "A" }).Should().BeFalse();
+        lambda(new Item { Name = null }).Should().BeFalse("C#'s lifted ordering against a null is false");
     }
 
     [Fact]

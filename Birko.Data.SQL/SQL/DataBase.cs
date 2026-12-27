@@ -717,6 +717,8 @@ namespace Birko.Data.SQL
 
                 if (expr is BinaryExpression binaryExpression)
                 {
+                    if (TryParseCompareOrdinal(binaryExpression, parent, exprType) is { } ordinalOrdering)
+                        return ordinalOrdering;
                     bool isAnd = false;
                     bool isOR = false;
                     bool isNot = false;
@@ -1405,6 +1407,67 @@ namespace Birko.Data.SQL
         /// <param name="parent">Parent condition to populate, or null to create a new one.</param>
         /// <param name="exprType">The lambda parameter type for column resolution.</param>
         /// <param name="isNegated">True when inside a Not() wrapper (HasValue negated → IS NULL), false for bare HasValue (→ IS NOT NULL).</param>
+        private static readonly System.Reflection.MethodInfo CompareOrdinalMethod
+            = typeof(string).GetMethod(nameof(string.CompareOrdinal), new[] { typeof(string), typeof(string) })!;
+
+        /// <summary>
+        /// TASK-916 (the user's decision, 2026-12-27): <c>string.CompareOrdinal(column, value) &lt;op&gt; 0</c> (either order,
+        /// either side of the operator) is a string ordering in Ordinal order, rendered through the provider's Ordinal key
+        /// (<see cref="Conditions.SqlValueFragmentDialect.OrdinalOrdering"/>). It is how a rule's string ordering compiles
+        /// (<c>RuleExpressionConverter</c>), so a rule answers the same as a specification as through the SQL rule converter;
+        /// it was refused by name. A NULL column answers as C# does: <c>CompareOrdinal(null, value)</c> is negative, so
+        /// <c>&lt; 0</c> and <c>&lt;= 0</c> take the NULL rows. Two columns, a null value, a comparison with anything but 0, or a
+        /// column under a function are left to the parser, which refuses the call by name.
+        /// </summary>
+        private static IEnumerable<Condition>? TryParseCompareOrdinal(BinaryExpression binary, Condition? parent, Type? exprType)
+        {
+            if (binary.NodeType is not (ExpressionType.LessThan or ExpressionType.LessThanOrEqual
+                    or ExpressionType.GreaterThan or ExpressionType.GreaterThanOrEqual))
+                return null;
+            var op = binary.NodeType;
+            MethodCallExpression? call;
+            Expression other;
+            if (binary.Left is MethodCallExpression l && l.Method == CompareOrdinalMethod) { call = l; other = binary.Right; }
+            else if (binary.Right is MethodCallExpression r && r.Method == CompareOrdinalMethod) { call = r; other = binary.Left; op = Flip(op); }
+            else return null;
+            if (ContainsParameter(other) || EvaluateExpression(other) is not int zero || zero != 0)
+                return null;   // the parser refuses the call by name
+
+            Expression column = call.Arguments[0], value = call.Arguments[1];
+            if (!ContainsParameter(column)) { (column, value) = (value, column); op = Flip(op); }
+            if (!ContainsParameter(column) || ContainsParameter(value) || EvaluateExpression(value) is not string text)
+                return null;   // the parser refuses the call by name
+
+            var leaf = ParseConditionExpression(Expression.Equal(column, Expression.Constant(text, typeof(string))), null, exprType)
+                .ToList();
+            if (leaf.Count != 1 || leaf[0].Type != ConditionType.Equal || leaf[0].SubConditions?.Any() == true || leaf[0].IsField
+                || leaf[0].NameFragment != null || leaf[0].CaseFold != null || string.IsNullOrEmpty(leaf[0].Name))
+                return null;   // the parser refuses the call by name
+
+            var condition = parent ?? new Condition(null, null);
+            condition.Name = leaf[0].Name;
+            condition.Values = leaf[0].Values;
+            condition.Type = op switch
+            {
+                ExpressionType.LessThan => ConditionType.Less,
+                ExpressionType.LessThanOrEqual => ConditionType.LessAndEqual,
+                ExpressionType.GreaterThan => ConditionType.Greather,
+                _ => ConditionType.GreatherAndEqual,
+            };
+            condition.Comparison = StringComparison.Ordinal;
+            condition.NullableOperands = leaf[0].NullableOperands;
+            condition.NullOperandMatches = op is ExpressionType.LessThan or ExpressionType.LessThanOrEqual;
+            return new[] { condition };
+
+            static ExpressionType Flip(ExpressionType t) => t switch
+            {
+                ExpressionType.LessThan => ExpressionType.GreaterThan,
+                ExpressionType.LessThanOrEqual => ExpressionType.GreaterThanOrEqual,
+                ExpressionType.GreaterThan => ExpressionType.LessThan,
+                _ => ExpressionType.LessThanOrEqual,
+            };
+        }
+
         private static IEnumerable<Condition>? TryParseHasValue(MemberExpression member, Condition? parent, Type? exprType, bool isNegated)
         {
             if (member.Member.Name != "HasValue"

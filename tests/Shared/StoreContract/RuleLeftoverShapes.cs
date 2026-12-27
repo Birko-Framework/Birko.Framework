@@ -55,7 +55,7 @@ public sealed class RuleLeftoverShape
         Refused = refused;
     }
 
-    /// <summary>The TASK-882 item: 1 (null against a non-nullable column), 2 (Like), 3 (values in their stored form).</summary>
+    /// <summary>The TASK-882 item: 1 (null against a non-nullable column), 2 (Like), 3 (values in their stored form); 4 (TASK-916: string orderings, an unconvertible value on a null member).</summary>
     public string Item { get; }
 
     public Func<Rule> Rule { get; }
@@ -86,6 +86,8 @@ public static class RuleLeftoverShapes
     public static readonly Guid G1 = new("1b4e28ba-2fa1-11d2-883f-0016d3cca427");
     public static readonly Guid G2 = new("6f9619ff-8b86-d011-b42d-00c04fc964ff");
     public static readonly Guid G3 = new("a3bb189e-8bf9-3888-9912-ace4e6543002");
+    public static readonly Guid GHighFirst = new("ffffffff-0000-0000-0000-000000000000");
+    public static readonly Guid GHighLast = new("00000000-0000-0000-0000-ffffffffffff");
     public static readonly DateTime D1 = new(2026, 1, 1, 0, 0, 0);
     public static readonly DateTime D2 = new(2026, 1, 2, 3, 4, 5);
     public static readonly DateTime D3 = new(2026, 3, 1, 12, 0, 0);
@@ -210,6 +212,25 @@ public static class RuleLeftoverShapes
         ["Price GreaterThan \"2\""] = RuleLeftoverShape.Answer("3", () => R("Price", ComparisonOperator.GreaterThan, "2"), x => x.Price > 2m),
         ["Amount GreaterThan 2.5"] = RuleLeftoverShape.Answer("3", () => R("Amount", ComparisonOperator.GreaterThan, 2.5), x => x.Amount > 2.5),
         ["Flag Equal \"true\""] = RuleLeftoverShape.Answer("3", () => R("Flag", ComparisonOperator.Equal, "true"), x => x.Flag),
+        // ── 4. TASK-916 (the user's decisions, 2026-12-27): a string ordering is Ordinal everywhere, as string.CompareOrdinal;
+        //       an unconvertible value on a null member matches nothing in memory too ──
+        ["Name GreaterThan \"B\""] = RuleLeftoverShape.Answer("4", () => R("Name", ComparisonOperator.GreaterThan, "B"), x => x.Name != null && string.CompareOrdinal(x.Name, "B") > 0),
+        ["Name GreaterThan \"abc\""] = RuleLeftoverShape.Answer("4", () => R("Name", ComparisonOperator.GreaterThan, "abc"), x => x.Name != null && string.CompareOrdinal(x.Name, "abc") > 0),
+        ["Name GreaterThanOrEqual \"abc \""] = RuleLeftoverShape.Answer("4", () => R("Name", ComparisonOperator.GreaterThanOrEqual, "abc "), x => x.Name != null && string.CompareOrdinal(x.Name, "abc ") >= 0),
+        ["Name LessThan \"a\""] = RuleLeftoverShape.Answer("4", () => R("Name", ComparisonOperator.LessThan, "a"), x => x.Name != null && string.CompareOrdinal(x.Name, "a") < 0),
+        ["Name LessThanOrEqual \"café\""] = RuleLeftoverShape.Answer("4", () => R("Name", ComparisonOperator.LessThanOrEqual, "café"), x => x.Name != null && string.CompareOrdinal(x.Name, "café") <= 0),
+        ["Name LessThan \"ı\""] = RuleLeftoverShape.Answer("4", () => R("Name", ComparisonOperator.LessThan, "ı"), x => x.Name != null && string.CompareOrdinal(x.Name, "ı") < 0),
+        ["Name Between \"ABC\"..\"abc\""] = RuleLeftoverShape.Answer("4", () => Between("Name", "ABC", "abc"), x => x.Name != null && string.CompareOrdinal(x.Name, "ABC") >= 0 && string.CompareOrdinal(x.Name, "abc") <= 0),
+        ["Name GreaterThan null"] = RuleLeftoverShape.Answer("4", () => R("Name", ComparisonOperator.GreaterThan, null), x => false),
+        ["OptState NotEqual \"Bogus\""] = RuleLeftoverShape.Nothing("4", () => R("OptState", ComparisonOperator.NotEqual, "Bogus")),
+        ["OptState GreaterThan \"Bogus\""] = RuleLeftoverShape.Nothing("4", () => R("OptState", ComparisonOperator.GreaterThan, "Bogus")),
+        // TASK-916 item 4: a Guid ordering is C#'s Guid.CompareTo (field by field), whatever the server's own uuid order.
+        ["Ref GreaterThan G2"] = RuleLeftoverShape.Answer("4", () => R("Ref", ComparisonOperator.GreaterThan, G2), x => x.Ref.CompareTo(G2) > 0),
+        ["Ref LessThanOrEqual G2"] = RuleLeftoverShape.Answer("4", () => R("Ref", ComparisonOperator.LessThanOrEqual, G2), x => x.Ref.CompareTo(G2) <= 0),
+        // SQL Server orders a uniqueidentifier by its last group first: ffffffff-0000-… is above every row in C#, below on SQL Server.
+        ["Ref LessThan ffffffff-0000"] = RuleLeftoverShape.Answer("4", () => R("Ref", ComparisonOperator.LessThan, GHighFirst), x => x.Ref.CompareTo(GHighFirst) < 0),
+        ["Ref GreaterThan 00000000-…-ffffffffffff"] = RuleLeftoverShape.Answer("4", () => R("Ref", ComparisonOperator.GreaterThan, GHighLast), x => x.Ref.CompareTo(GHighLast) > 0),
+        ["OptRef LessThan G3"] = RuleLeftoverShape.Answer("4", () => R("OptRef", ComparisonOperator.LessThan, G3), x => x.OptRef != null && x.OptRef.Value.CompareTo(G3) < 0),
     };
 
     public static readonly string[] Forms = { "plain", "negated", "NOT group" };

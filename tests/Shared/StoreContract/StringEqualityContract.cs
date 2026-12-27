@@ -137,6 +137,15 @@ public abstract class StringEqualityContract
                 ("(Hits > 3 ? Text : Code) == \"abc\"", x => (x.Hits > 3 ? x.Text : x.Code) == "abc"),
                 ("string.IsNullOrEmpty(Opt)", x => string.IsNullOrEmpty(x.Opt)),
                 ("!string.IsNullOrEmpty(Text)", x => !string.IsNullOrEmpty(x.Text)),
+                // TASK-916 (the user's decision, 2026-12-27): CompareOrdinal against a value orders as C# (how a rule's string
+                // ordering compiles); refused before. A NULL column answers as C#: CompareOrdinal(null, "b") is negative.
+                ("string.CompareOrdinal(Text, \"b\") < 0", x => string.CompareOrdinal(x.Text, "b") < 0),
+                ("string.CompareOrdinal(Text, \"abc\") >= 0", x => string.CompareOrdinal(x.Text, "abc") >= 0),
+                ("string.CompareOrdinal(\"b\", Text) > 0", x => string.CompareOrdinal("b", x.Text) > 0),
+                ("!(string.CompareOrdinal(Text, \"b\") > 0)", x => !(string.CompareOrdinal(x.Text, "b") > 0)),
+                ("string.CompareOrdinal(Opt, \"b\") < 0", x => string.CompareOrdinal(x.Opt, "b") < 0),
+                ("string.CompareOrdinal(Opt, \"b\") > 0", x => string.CompareOrdinal(x.Opt, "b") > 0),
+                ("!(string.CompareOrdinal(Opt, \"b\") <= 0)", x => !(string.CompareOrdinal(x.Opt, "b") <= 0)),
                 // Combined, negated, collapsed, compared with a boolean.
                 ("Text == \"abc\" || Code == \"ß\"", x => x.Text == "abc" || x.Code == "ß"),
                 ("Text == \"abc\" && Hits >= 0", x => x.Text == "abc" && x.Hits >= 0),
@@ -149,12 +158,12 @@ public abstract class StringEqualityContract
 
     public static IEnumerable<object[]> ShapeNames => Shapes.Keys.Select(k => new object[] { k });
 
-    /// <summary>String orderings: no SQL collation orders as C#'s ordinal comparison does, so they stay refused (TASK-860).</summary>
+    /// <summary>String orderings: no SQL collation orders as C#'s ordinal comparison does, so they stay refused (TASK-860);
+    /// <c>string.CompareOrdinal</c> against a value is translated since TASK-916 (in <see cref="Shapes"/>).</summary>
     public static readonly IReadOnlyDictionary<string, Expression<Func<StringEqualityRow, bool>>> Refused =
         new Dictionary<string, Expression<Func<StringEqualityRow, bool>>>
         {
             ["string.Compare(Text, \"b\") > 0"] = x => string.Compare(x.Text, "b") > 0,
-            ["string.CompareOrdinal(Text, \"b\") < 0"] = x => string.CompareOrdinal(x.Text, "b") < 0,
             ["Text.CompareTo(\"b\") >= 0"] = x => x.Text.CompareTo("b") >= 0,
             ["string.Compare(Code, \"b\", Ordinal) == 0"] = x => string.Compare(x.Code, "b", StringComparison.Ordinal) == 0,
             // TASK-1017: a culture or custom comparer has no exact SQL form.

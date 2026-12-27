@@ -106,6 +106,15 @@ public class RuleEvaluator : IRuleEvaluator
         if (!context.TryGetValue(rule.Field, out var actual))
             return RuleResult.NoMatch(rule);
 
+        // TASK-916 (the user's decision): on a null member the value has nothing to be aligned with, so it is converted to the
+        // field's declared type, as the compiled rule converts it; a value that does not convert matches nothing, negated or
+        // not. `OptState NotEqual "Bogus"` matched every null row here, and nothing compiled.
+        if (actual is null && rule.Value is not null && context.FieldType(rule.Field) is { } declared
+            && rule.Operator is ComparisonOperator.Equal or ComparisonOperator.NotEqual or ComparisonOperator.GreaterThan
+                or ComparisonOperator.GreaterThanOrEqual or ComparisonOperator.LessThan or ComparisonOperator.LessThanOrEqual
+            && !RuleValueConverter.TryConvert(rule.Value, declared, out _))
+            return RuleResult.NoMatch(rule, actual);
+
         var match = ComparisonHelper.Compare(actual, rule.Operator, rule.Value, rule.UpperValue);
 
         // Negate only an answer the comparison could actually give. A `false` meaning "this operator does

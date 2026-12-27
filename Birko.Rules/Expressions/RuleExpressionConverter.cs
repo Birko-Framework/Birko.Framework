@@ -286,10 +286,22 @@ public static class RuleExpressionConverter
             // C# compiler emits `(int)x.State > 0` for `x.State > State.Pending`. It matched nothing before.
             return Leaf.Predicate(comparison(Expression.Convert(left, underlying), Expression.Convert(constant, underlying)));
         }
+        catch (InvalidOperationException) when (left.Type == typeof(string))
+        {
+            // TASK-916 (the user's decision, 2026-12-27): a string ordering is Ordinal in every engine, as C# writes it:
+            // `x.Name != null && string.CompareOrdinal(x.Name, "apple") > 0`. A null member is C#'s lifted ordering, false
+            // (and so true negated); against a null value too. It degraded to match nothing before (SH-M291), while the
+            // evaluator ordered culturally.
+            if (constant is ConstantExpression { Value: null })
+                return Leaf.Predicate(Expression.Constant(false));
+            var compare = Expression.Call(typeof(string).GetMethod(nameof(string.CompareOrdinal), new[] { typeof(string), typeof(string) })!, left, constant);
+            return Leaf.Predicate(Expression.AndAlso(
+                Expression.NotEqual(left, Expression.Constant(null, typeof(string))),
+                comparison(compare, Expression.Constant(0))));
+        }
         catch (InvalidOperationException)
         {
-            // SH-M291 (TASK-171): no such operator for the type (`string > string`, `bool >= bool`). No store can order
-            // strings as the evaluator does (culturally), so it degrades.
+            // SH-M291 (TASK-171): no such operator for the type (`bool >= bool`), so it degrades.
             return Leaf.Unevaluable();
         }
     }
