@@ -59,6 +59,15 @@ namespace Birko.Data.SQL.TimescaleDB.Stores
 
         #endregion
 
+        /// <summary>
+        /// TASK-1155: the time column and chunk interval are part of the identity, because they decide what the connector
+        /// cached under it creates (a hypertable on that column, the Guid key left out, TASK-567). Without them two settings for
+        /// one database shared the connector made first: measured, a store with a <c>Ts</c> column on a connector configured
+        /// for <c>At</c> kept the Guid key and made a plain table, which refused a duplicate Create (CI's TASK-1155 failure,
+        /// whenever a test class with another time column ran first). As TASK-164 did for the other settings classes.
+        /// </summary>
+        public override string GetId() => $"{base.GetId()}:{TimeColumn}:{ChunkTimeInterval}";
+
         #region ILoadable Implementation
 
         /// <summary>

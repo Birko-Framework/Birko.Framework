@@ -3,7 +3,7 @@ id: TASK-1155
 parent: null
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-12-24
@@ -34,9 +34,31 @@ capture the table's DDL (`\d "UpdateMissSyncRows"`) in that run.
 
 ## Acceptance criteria
 
-- [ ] Find where `UpdateMissSyncRows` / `UpdateMissAsyncRows` can be created with a primary key on the CI run's database
-- [ ] Make the contract independent of that (its own table, or a dedicated database per class as TASK-306 did), with a
+- [x] Find where `UpdateMissSyncRows` / `UpdateMissAsyncRows` can be created with a primary key on the CI run's database
+- [x] Make the contract independent of that (its own table, or a dedicated database per class as TASK-306 did), with a
       deterministic test
+
+## Outcome (2026-12-27): mechanism found, reproduced, fixed
+
+**Correction to the note above:** the failing call was not the test's first `Create`. This contract class sets
+`RefusesDuplicateCreate => false` (TASK-567: a hypertable carries no Guid key), so the test expects the **duplicate**
+`Create` to be accepted; it was refused by `UpdateMissSyncRows_pkey`, which means the table had a primary key, i.e. it
+was a plain table, not a hypertable. The retry hypothesis is withdrawn (rule 54 did its job: it was recorded, not adopted).
+
+**Mechanism:** SQL connectors are cached per `Settings.GetId()` (`DataBase.GetConnector`), and `TimescaleDBSettings`
+did not override it, so two settings for one database with different `TimeColumn`s shared the connector created first.
+`Task1147TimeBucketUtcKindLiveTests` (added 2026-12-24, time column `At`) uses the same per-run database; when it ran
+first, the `UpdateMissSyncRow` store (column `Ts`) got the connector configured for `At`, whose `EmitsPrimaryKey` found no
+`At` column, kept the Guid key and created a plain table. That is why it began on CI just after TASK-1147, and why 8 local
+runs of the TimescaleDB suite alone did not hit it (class order).
+
+**Reproduced:** `Task1155ConnectorIdentityTests`: two offline tests (identity; one connector for two time columns) and a
+live one in CI's order (a store for `At`, then a store for `Ts` on the same database): the same
+`StoreUniqueViolationException` on `T1155TsRows_pkey`. All three failed on the old code.
+
+**Fix:** `TimescaleDBSettings.GetId()` appends `TimeColumn` and `ChunkTimeInterval` (as TASK-164 did for the other settings
+classes, rule 62). TimescaleDB 265/265 live, Migrations.TimescaleDB 90/90, Configuration 19/19. Spec
+settings-configuration-chain respecced (the scenario that said all four SQL providers share one identity format).
 
 ## Human test plan
 

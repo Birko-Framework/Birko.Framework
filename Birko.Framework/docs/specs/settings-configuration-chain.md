@@ -1,6 +1,6 @@
 ---
 area: settings-configuration-chain
-generated-at: 0a7d461bab380a5622ef77de67e004c4fa15ca1f
+generated-at: 721b9b78df5594671c664ed1629e718458b79e92
 generated-on: 2026-12-15
 sources:
   - ../Birko.Configuration/Settings.cs
@@ -81,7 +81,9 @@ and `Port` appended, i.e. `"{Location}:{Name}:{UserName}:{Port}"`.
 The system SHALL allow descendants to override `GetId()` without calling `base.GetId()`, and the
 concrete backends SHALL do so with mutually incompatible field orders and field sets:
 `SqlSettings.GetId()` returns `"{Location}:{Port}:{Name}:{UserName}"` (with `:{Schema}` appended when
-`Schema` is non-empty), `SqLiteSettings.GetId()` returns `base.GetId()` (with `:{Schema}` appended when
+`Schema` is non-empty), `TimescaleDBSettings.GetId()` returns that followed by `:{TimeColumn}:{ChunkTimeInterval}`
+(TASK-1155: they decide what the cached connector creates; measured, a store on a connector cached for another time
+column kept the Guid key and made a plain table), `SqLiteSettings.GetId()` returns `base.GetId()` (with `:{Schema}` appended when
 `Schema` is non-empty), `MongoDB.Stores.Settings.GetId()` returns
 `"{Location}:{Port}:{Name}:{UserName}:{AuthDatabase}:{ReplicaSet}:{UseSecure}:{raw}"`, where `{raw}` is the first 8
 bytes of the HMAC-SHA256 of `RawConnectionString` under a key random per process (hex; empty when unset), `CosmosDB.Stores.Settings.GetId()` returns
@@ -100,11 +102,11 @@ by `:` and its entries as `{TypeName}={Name}/{MaxResultWindow}/{MaxTermsCount}` 
 - **When** `GetId()` is called
 - **Then** it returns `"srv:1433:db:sa"` — not the `"srv:db:sa:1433"` its `RemoteSettings` base would have produced
 
-#### Scenario: All four SQL providers share the SqlSettings identity format
+#### Scenario: Three SQL providers share the SqlSettings identity format; TimescaleDB extends it
 
-- **Given** an `MSSqlSettings`, a `MySqlSettings`, a `PostgreSqlSettings` and a `TimescaleDBSettings`, each with `Location = "srv"`, `Name = "db"`, `UserName = "u"` and `Port = 1`
+- **Given** an `MSSqlSettings`, a `MySqlSettings`, a `PostgreSqlSettings` and a `TimescaleDBSettings` (`TimeColumn = "Ts"`, `ChunkTimeInterval = "1 day"`), each with `Location = "srv"`, `Name = "db"`, `UserName = "u"` and `Port = 1`
 - **When** `GetId()` is called on each
-- **Then** all four return `"srv:1:db:u"`, because none of them overrides `GetId()`
+- **Then** the first three return `"srv:1:db:u"`, because none of them overrides `GetId()`, and `TimescaleDBSettings` returns `"srv:1:db:u:Ts:1 day"` (TASK-1155)
 
 #### Scenario: RavenDB identity ignores credentials
 
