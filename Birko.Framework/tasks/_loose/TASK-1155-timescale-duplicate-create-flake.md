@@ -41,3 +41,15 @@ capture the table's DDL (`\d "UpdateMissSyncRows"`) in that run.
 ## Human test plan
 
 N/A — fully covered by automated tests.
+
+## Second CI occurrence (2026-12-27, run on `267cff00`)
+
+The same two tests failed again: `TimescaleDBUpdateMissContractTests.Contract_Create_of_a_stored_guid_is_refused…` and
+its bulk twin. New evidence from the stack: the failing call is the test's **first** `Create`, of a `Guid.NewGuid()`, so
+no other row can hold that key, yet the insert failed on `UpdateMissSyncRows_pkey` (23505). The insert ran inside
+`RunCommandTransaction`'s retry (`RetryAttempt` frame); `EnsureSchemaAndReport` only rethrew it (line 736, the
+not-missing-table branch). **Hypothesis, not adopted (rule 54):** an earlier attempt of the same insert was applied, and a
+retry ran after an error classified as not-applied (TimescaleDB's concurrent chunk creation deadlocks are a known source,
+and a deadlock is retried as not-applied). To confirm: log the attempt number and the first attempt's error (e.g. enable
+`Include Error Detail` in the CI connection string and record `RetryAttempt` failures), or reproduce with concurrent
+inserts into a fresh hypertable.
