@@ -1,6 +1,6 @@
 ---
 area: views-and-aggregation
-generated-at: 7ed4fe1a041b958f8b95c32e3b44204e89462a61
+generated-at: 267cff00579a2246852c86f9c9a8f060c0faef0e
 generated-on: 2026-12-24
 sources:
   - ../Birko.Data.CosmosDB.Views/CosmosViewManager.cs
@@ -445,6 +445,11 @@ the translated index definition, which replaces any existing index of that name.
 - **When** `MongoViewManager.EnsureAsync` is called for a definition of that name
 - **Then** the views-only existence check finds nothing, so the `create` command is run, and the server's refusal of an existing namespace propagates from `RunCommandAsync` unwrapped — the collection is neither modified nor replaced
 
+A RavenDB map-reduce view index SHALL index every view column whose view property is a `string` with
+`FieldIndexing.Exact`, so an ORDER BY on it is the term's order (TASK-912: measured, the default analyzer ordered
+`a apple Banana Zebra` where C#'s Ordinal gives `Banana Zebra a apple`). MongoDB, Elasticsearch and Cosmos DB views
+already order a string group key as C#, NULL first ascending (measured).
+
 #### Scenario: RavenDB Ensure replaces the index
 
 - **Given** a RavenDB static index named `"order_summary"` built from an older definition
@@ -789,7 +794,10 @@ a string group key (a non-aggregate column whose view property is a `string`) or
 SHALL be replaced by the dialect's `OrdinalOrderTerms` of the resolved name — the Ordinal key, preceded by a NULL-first
 `CASE WHEN … IS NULL THEN 0 ELSE 1 END` term on a provider that sorts NULL last — each carrying the key's direction, so
 the rows come back in C#'s Ordinal order, as the store's `Aggregate` orders them (TASK-909); a provider with no Ordinal
-key SHALL refuse with `NotSupportedException`. A non-aggregating view's string keys are emitted unchanged.
+key SHALL refuse with `NotSupportedException`. Any other key of an aggregating view that can be NULL (an aggregate other
+than `COUNT`, a group key whose property is nullable) SHALL be preceded by the same NULL-first term
+(`NullFirstOrderTerms`, TASK-912: measured, PostgreSQL put NULL last on the fly and persistent). A non-aggregating view's
+string keys are emitted unchanged.
 
 #### Scenario: Sorting by a renamed view property works
 
@@ -1583,7 +1591,9 @@ The system SHALL offer `AggregationPipelineBuilder<T>` (from a MongoDB store's `
 (`Limit` and `Skip` always add theirs), and `Unwind` SHALL prefix a field name with `$` when it has none. A
 predicate given to `Match` SHALL first pass `NullOrderingFold.Rewrite` (TASK-868). `WithCollation(collation)`
 SHALL run the pipeline under that collation, `null` keeping the collection's default (TASK-909); the store's
-`Aggregate` / `AggregateAsync` pass `Collation.Simple`.
+`Aggregate` / `AggregateAsync` pass `Collation.Simple`, and so does an on-the-fly `MongoViewStore` query (TASK-912:
+measured, `zebra` and `Zebra` made one group over a collated collection); a persistent view is queried without one, since
+a MongoDB view has the simple collation unless created with another and refuses a different one per query.
 
 #### Scenario: A predicate ordering against null is folded
 
@@ -2494,7 +2504,10 @@ group-by field (property or column name) to its column, an aggregate alias to th
 `Min` / `Max` alias SHALL be rendered as `FragmentDialect.OrdinalOrderTerms(operand, role)` — the provider's
 `OrdinalOrderKey`, after a `CASE WHEN … IS NULL THEN 0 ELSE 1 END` term on a provider that puts NULL last ascending
 (PostgreSQL) — each term taking the key's direction, so the server orders and pages the rows in Ordinal order, NULL
-first; a `StringComparison` other than `Ordinal` with such a key, or a provider with no ordinal key, SHALL throw
+first; every other key that can be NULL (a nullable group key, a `Sum` / `Avg` / `Min` / `Max` alias) SHALL be rendered
+as `FragmentDialect.NullFirstOrderTerms(sql, operand)`, the same NULL-first term (over the aggregate, which PostgreSQL
+does not accept by alias inside an expression) before the key (TASK-912: measured, PostgreSQL and TimescaleDB put a NULL
+int key and a NULL `Min` last ascending); a `StringComparison` other than `Ordinal` with such a key, or a provider with no ordinal key, SHALL throw
 `NotSupportedException` (`AggregateMath.StringRowOrderNotSupported`) before a request (TASK-909). A time bucket SHALL need both `TimeBucketInterval` and
 `TimeColumn` (one alone throws `ArgumentException`), an interval `TimeIntervalParser.Parse` reads as a positive
 `TimeSpan` (otherwise `ArgumentException`), and is selected as the connector's `TimeBucketExpression(interval, column)

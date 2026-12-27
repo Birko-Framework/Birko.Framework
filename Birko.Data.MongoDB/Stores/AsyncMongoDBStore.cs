@@ -123,16 +123,16 @@ namespace Birko.Data.MongoDB.Stores
         /// </remarks>
         private IFindFluent<T, T> FindIn(IMongoCollection<T> collection, FilterDefinition<T> filter)
             => Session != null
-                ? collection.Find(Session, filter)
-                : collection.Find(filter);
+                ? collection.Find(Session, filter, MongoCollation.Find)
+                : collection.Find(filter, MongoCollation.Find);
 
         /// <summary>
         /// Counts within <see cref="TransactionContext"/> when one is set. See <see cref="FindIn"/>.
         /// </summary>
         private Task<long> CountIn(IMongoCollection<T> collection, FilterDefinition<T> filter, CancellationToken ct)
             => Session != null
-                ? collection.CountDocumentsAsync(Session, filter, null, ct)
-                : collection.CountDocumentsAsync(filter, null, ct);
+                ? collection.CountDocumentsAsync(Session, filter, MongoCollation.Count, ct)
+                : collection.CountDocumentsAsync(filter, MongoCollation.Count, ct);
 
         protected override async Task<T?> ReadCoreAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default)
         {
@@ -250,8 +250,8 @@ namespace Birko.Data.MongoDB.Stores
         {
             var filter = new ModelByGuid<T>(item.Guid!.Value).Filter();
             var result = Session != null
-                ? await Collection!.ReplaceOneAsync(Session, filter, item, new ReplaceOptions { IsUpsert = false }, ct)
-                : await Collection!.ReplaceOneAsync(filter, item, new ReplaceOptions { IsUpsert = false }, ct);
+                ? await Collection!.ReplaceOneAsync(Session, filter, item, new ReplaceOptions { IsUpsert = false, Collation = Collation.Simple }, ct)
+                : await Collection!.ReplaceOneAsync(filter, item, new ReplaceOptions { IsUpsert = false, Collation = Collation.Simple }, ct);
             return !result.IsAcknowledged || result.MatchedCount > 0;
         }
 
@@ -287,8 +287,8 @@ namespace Birko.Data.MongoDB.Stores
                 throw new InvalidOperationException($"UpdateIfAsync's update changed the id of {typeof(T).Name} {guid}; an update must not change it.");
 
             var result = Session != null
-                ? await Collection.ReplaceOneAsync(Session, filter, item, new ReplaceOptions { IsUpsert = false }, ct).ConfigureAwait(false)
-                : await Collection.ReplaceOneAsync(filter, item, new ReplaceOptions { IsUpsert = false }, ct).ConfigureAwait(false);
+                ? await Collection.ReplaceOneAsync(Session, filter, item, new ReplaceOptions { IsUpsert = false, Collation = Collation.Simple }, ct).ConfigureAwait(false)
+                : await Collection.ReplaceOneAsync(filter, item, new ReplaceOptions { IsUpsert = false, Collation = Collation.Simple }, ct).ConfigureAwait(false);
             if (!result.IsAcknowledged)
                 throw new InvalidOperationException(
                     "UpdateIfAsync needs the replace's match count; an unacknowledged write concern does not report it.");
@@ -305,9 +305,9 @@ namespace Birko.Data.MongoDB.Stores
 
             var filter = new ModelByGuid<T>(data.Guid.Value).Filter();
             if (Session != null)
-                await Collection.DeleteOneAsync(Session, filter, null, ct);
+                await Collection.DeleteOneAsync(Session, filter, MongoCollation.Delete, ct);
             else
-                await Collection.DeleteOneAsync(filter, ct);
+                await Collection.DeleteOneAsync(filter, MongoCollation.Delete, ct);
         }
 
         /// <inheritdoc />
@@ -337,9 +337,9 @@ namespace Birko.Data.MongoDB.Stores
                 try
                 {
                     if (Session != null)
-                        await Collection.ReplaceOneAsync(Session, filter, data, new ReplaceOptions { IsUpsert = true }, ct);
+                        await Collection.ReplaceOneAsync(Session, filter, data, new ReplaceOptions { IsUpsert = true, Collation = Collation.Simple }, ct);
                     else
-                        await Collection.ReplaceOneAsync(filter, data, new ReplaceOptions { IsUpsert = true }, ct);
+                        await Collection.ReplaceOneAsync(filter, data, new ReplaceOptions { IsUpsert = true, Collation = Collation.Simple }, ct);
                 }
                 catch (Exception ex) when (ex is not StoreUniqueViolationException && IsDuplicateKeyException(ex))
                 {
@@ -511,9 +511,9 @@ namespace Birko.Data.MongoDB.Stores
 
             var filter = new ModelsByGuid<T>(guids).Filter();
             if (Session != null)
-                await Collection.DeleteManyAsync(Session, filter, null, ct);
+                await Collection.DeleteManyAsync(Session, filter, MongoCollation.Delete, ct);
             else
-                await Collection.DeleteManyAsync(filter, ct);
+                await Collection.DeleteManyAsync(filter, MongoCollation.Delete, ct);
         }
 
         /// <inheritdoc />
@@ -531,9 +531,9 @@ namespace Birko.Data.MongoDB.Stores
             if (Collection == null) return;
 
             if (Session != null)
-                await Collection.DeleteManyAsync(Session, filter, null, ct);
+                await Collection.DeleteManyAsync(Session, filter, MongoCollation.Delete, ct);
             else
-                await Collection.DeleteManyAsync(filter, ct);
+                await Collection.DeleteManyAsync(filter, MongoCollation.Delete, ct);
         }
 
         /// <inheritdoc />
@@ -552,9 +552,9 @@ namespace Birko.Data.MongoDB.Stores
 
             var combined = MongoPropertyUpdateTranslator.Build(updates);
             if (Session != null)
-                await Collection.UpdateManyAsync(Session, filter, combined, cancellationToken: ct);
+                await Collection.UpdateManyAsync(Session, filter, combined, MongoCollation.Update, ct);
             else
-                await Collection.UpdateManyAsync(filter, combined, cancellationToken: ct);
+                await Collection.UpdateManyAsync(filter, combined, MongoCollation.Update, ct);
         }
 
         #endregion

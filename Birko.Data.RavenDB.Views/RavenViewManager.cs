@@ -55,6 +55,14 @@ public class RavenViewManager : IViewManager
         if (reduce != null)
         {
             indexDefinition.Reduce = reduce;
+            // TASK-912: a string view column is indexed as its exact term, so an ORDER BY on it is the term's order, not the
+            // default analyzer's lower-cased one (measured: "a apple Banana Zebra" where C#'s Ordinal gives "Banana Zebra a apple").
+            foreach (var field in definition.Fields)
+            {
+                var property = definition.ViewType.GetProperty(field.ViewProperty);
+                if (property?.PropertyType == typeof(string))
+                    indexDefinition.Fields[field.ViewProperty] = new IndexFieldOptions { Indexing = FieldIndexing.Exact };
+            }
         }
         else
         {

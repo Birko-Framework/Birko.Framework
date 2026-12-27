@@ -2078,6 +2078,8 @@ namespace Birko.Data.SQL.Connectors
             var orderable = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             // TASK-909: the ORDER BY sql that orders a string (a string group-by column, a string MIN / MAX), with what it is for a refusal.
             var stringOrder = new Dictionary<string, (string Operand, string Role)>(StringComparer.Ordinal);
+            // TASK-912: the ORDER BY sql of every other key that can be NULL, with the operand its IS NULL tests.
+            var nullableOrder = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var groupBy in query.GroupByFields)
             {
                 var field = ResolveAggregateField(allFields, groupBy, "group-by field");
@@ -2096,6 +2098,8 @@ namespace Birko.Data.SQL.Connectors
                 else
                 {
                     groupFields[groupFields.Count] = sqlName;
+                    if (!field.Property.PropertyType.IsValueType || Nullable.GetUnderlyingType(field.Property.PropertyType) != null)
+                        nullableOrder[sqlName] = sqlName;   // TASK-912
                 }
                 var ordinal = idx;
                 var readKey = ColumnValueReader(field);
@@ -2145,6 +2149,7 @@ namespace Birko.Data.SQL.Connectors
                     fields[idx++] = sum;
                     fields[idx++] = $"COUNT({field.Name})";
                     orderable[alias] = $"AVG({field.Name})";
+                    nullableOrder[$"AVG({field.Name})"] = $"AVG({field.Name})";   // TASK-912: NULL over no value
                     readers.Add((reader, row) => row[alias] = ExactAverage(reader, ordinal, sum, target));
                     continue;
                 }
@@ -2152,6 +2157,7 @@ namespace Birko.Data.SQL.Connectors
                 var sql = dialect.Aggregate(agg.Function, field.Name, source, result, query.StringComparison);   // TASK-907
                 fields[idx++] = $"{sql} AS {QuoteIdentifier(alias)}";
                 orderable[alias] = QuoteIdentifier(alias);
+                nullableOrder[QuoteIdentifier(alias)] = sql;   // TASK-912: a SUM / AVG / MIN / MAX is NULL over no value
                 if (!Birko.Data.SQL.Fields.AggregateValue.IsNumeric(result))
                 {
                     if (result == typeof(string)) stringOrder[QuoteIdentifier(alias)] = (sql, $"aggregate '{alias}'");   // TASK-909
@@ -2183,6 +2189,12 @@ namespace Birko.Data.SQL.Connectors
                         if (query.StringComparison != StringComparison.Ordinal)
                             throw Birko.Data.Stores.AggregateMath.StringRowOrderNotSupported("SQL aggregate", ordered.Role, query.StringComparison);
                         foreach (var term in dialect.OrdinalOrderTerms(ordered.Operand, ordered.Role)) orderFields[term] = kvp.Value;
+                        continue;
+                    }
+                    // TASK-912: C# puts NULL first ascending; PostgreSQL put it last for every key but a string (measured).
+                    if (nullableOrder.TryGetValue(sql, out var nullOperand))
+                    {
+                        foreach (var term in dialect.NullFirstOrderTerms(sql, nullOperand)) orderFields[term] = kvp.Value;
                         continue;
                     }
                     orderFields[sql] = kvp.Value;

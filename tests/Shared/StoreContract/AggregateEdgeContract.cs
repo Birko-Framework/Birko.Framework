@@ -254,4 +254,38 @@ public abstract class AggregateEdgeContract<T> where T : AbstractModel, new()
         thrown.Should().BeAssignableTo<ArgumentException>(because);
         thrown!.Message.Should().Contain("nothing to aggregate", because);
     }
+
+    /// <summary>TASK-912: the orderings whose key can be NULL, each as C# orders it (NULL first ascending, last descending).</summary>
+    public static IEnumerable<object[]> NullKeyOrders
+        => from order in new[] { "Score asc", "Score desc", "minScore asc", "minScore desc" }
+           from mode in new[] { "sync", "async" }
+           select new object[] { order, mode };
+
+    /// <summary>
+    /// TASK-912 (measured): an aggregate ordered by a key that can be NULL — a nullable group key, an aggregate that can be
+    /// NULL — puts the NULL where C# puts it, as the in-memory aggregation (<see cref="AggregateHelper.LinqAggregate{T}"/>)
+    /// does. PostgreSQL puts NULL last ascending; only string keys were corrected (TASK-909).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(NullKeyOrders))]
+    public async Task Contract_An_ordering_by_a_nullable_key_puts_NULL_where_CSharp_does(string order, string mode)
+    {
+        if (!Ready()) return;
+        var byScore = order.StartsWith("Score", StringComparison.Ordinal);
+        var ascending = order.EndsWith("asc", StringComparison.Ordinal);
+        var query = new AggregateQuery<T>
+        {
+            GroupByFields = new[] { byScore ? "Score" : "Kind" },
+            Aggregates = new[] { new AggregateField(AggregateFunction.Count, "Code", "count"), new AggregateField(AggregateFunction.Min, "Score", "minScore") },
+            OrderBy = new Dictionary<string, bool> { [byScore ? "Score" : "minScore"] = !ascending },
+        };
+        var key = byScore ? "Score" : "Kind";
+
+        var expected = AggregateHelper.LinqAggregate(SeedShapes().Select(ToRow).ToList(), query).Select(r => Render(r.Values[key])).ToList();
+        var got = (await Run(mode, true, query)).Select(r => Render(r.Values[key])).ToList();
+
+        got.Should().Equal(expected, $"{mode} aggregate ordered by {order}");
+    }
+
+    private static string Render(object? value) => value == null ? "NULL" : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture)!;
 }

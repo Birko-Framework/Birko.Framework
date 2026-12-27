@@ -93,9 +93,31 @@ namespace Birko.Data.SQL
                     }
                     continue;
                 }
+                if (dialect != null && view!.HasAggregateFields() && CanBeNullRowKey(field))
+                {
+                    // TASK-912: any other key that can be NULL puts it where C# does (measured: PostgreSQL put an int group key
+                    // and an int MIN last ascending, on the fly and persistent).
+                    foreach (var term in dialect.NullFirstOrderTerms(name, name))
+                    {
+                        resolved[term] = kvp.Value;
+                    }
+                    continue;
+                }
                 resolved[name] = kvp.Value;
             }
             return resolved;
+        }
+
+        /// <summary>
+        /// TASK-912: whether a column of an aggregating view can be NULL: an aggregate other than <c>COUNT</c> (NULL over no
+        /// value), or a group key whose property is nullable.
+        /// </summary>
+        private static bool CanBeNullRowKey(AbstractField field)
+        {
+            if (field is FunctionField function)
+                return function.IsAggregate && function.Name != "COUNT";
+            var type = field.Property?.PropertyType;
+            return !field.IsAggregate && type != null && (!type.IsValueType || Nullable.GetUnderlyingType(type) != null);
         }
 
         /// <summary>

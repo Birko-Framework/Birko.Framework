@@ -164,7 +164,10 @@ public class MongoViewStore<TView> : IViewStore<TView> where TView : class, new(
 
         var collection = _database.GetCollection<BsonDocument>(collectionName);
         var pipeline = PipelineDefinition<BsonDocument, BsonDocument>.Create(onTheFlyStages);
-        var result = await collection.AggregateAsync(pipeline, null, ct).ConfigureAwait(false);
+        // TASK-912: compared as C# compares (Collation.Simple). On a source collection with a default collation the pipeline
+        // ran in it (measured: "zebra" and "Zebra" one group). A persistent view has the simple collation unless created
+        // with another, and refuses a different one per query, so it is queried without one.
+        var result = await collection.AggregateAsync(pipeline, new AggregateOptions { Collation = Collation.Simple }, ct).ConfigureAwait(false);
         return await result.ToListAsync(ct).ConfigureAwait(false);
     }
 

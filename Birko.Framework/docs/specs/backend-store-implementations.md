@@ -1,6 +1,6 @@
 ---
 area: backend-store-implementations
-generated-at: 0a7d461bab380a5622ef77de67e004c4fa15ca1f
+generated-at: 267cff00579a2246852c86f9c9a8f060c0faef0e
 generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
@@ -571,7 +571,10 @@ is `null` or empty.
 The system SHALL run `Delete(filter)` and `Update(filter, PropertyUpdate<T>)` as:
 - MongoDB: public overrides that rewrite `MemoryExtensions.Contains`, run `RequireFilter` and `RequireBoundedFilter`, then
   issue `DeleteMany` / `UpdateMany` with the translated update — bypassing `DeleteCore`, so a subclass's `DeleteCore` is
-  not reached. No miss is reported. An empty `PropertyUpdate` returns without writing.
+  not reached. No miss is reported. An empty `PropertyUpdate` returns without writing. Every MongoDB store find, count,
+  replace, delete and update SHALL run with `Collation.Simple` (`MongoCollation`), so a collection created with a default
+  collation compares as C# does (TASK-912: measured, `== "zebra"` read `Zebra` too and an update filtered on it changed
+  both).
 - Elasticsearch: public overrides that run `RequireBoundedFilter`, open the gate, and issue `_delete_by_query` /
   `_update_by_query`; any version conflict throws `StoreConcurrencyException` (with applied and conflict counts), any
   failure or invalid response `StoreException`, a timeout `StoreException`. The query matches the index as of its last

@@ -134,10 +134,10 @@ namespace Birko.Data.MongoDB.Stores
 
             if (filter == null)
             {
-                return Collection.Find(FilterDefinition<T>.Empty).FirstOrDefault();
+                return Collection.Find(FilterDefinition<T>.Empty, MongoCollation.Find).FirstOrDefault();
             }
 
-            return Collection.Find(filter).FirstOrDefault();
+            return Collection.Find(filter, MongoCollation.Find).FirstOrDefault();
         }
 
         /// <inheritdoc />
@@ -149,10 +149,10 @@ namespace Birko.Data.MongoDB.Stores
 
             if (filter == null)
             {
-                return Collection.CountDocuments(FilterDefinition<T>.Empty);
+                return Collection.CountDocuments(FilterDefinition<T>.Empty, MongoCollation.Count);
             }
 
-            return Collection.CountDocuments(filter);
+            return Collection.CountDocuments(filter, MongoCollation.Count);
         }
 
         /// <inheritdoc />
@@ -210,8 +210,8 @@ namespace Birko.Data.MongoDB.Stores
         {
             var filter = new ModelByGuid<T>(item.Guid!.Value).Filter();
             var result = Session != null
-                ? Collection!.ReplaceOne(Session, filter, item, new ReplaceOptions { IsUpsert = false })
-                : Collection!.ReplaceOne(filter, item, new ReplaceOptions { IsUpsert = false });
+                ? Collection!.ReplaceOne(Session, filter, item, new ReplaceOptions { IsUpsert = false, Collation = Collation.Simple })
+                : Collection!.ReplaceOne(filter, item, new ReplaceOptions { IsUpsert = false, Collation = Collation.Simple });
             return !result.IsAcknowledged || result.MatchedCount > 0;
         }
 
@@ -222,9 +222,9 @@ namespace Birko.Data.MongoDB.Stores
 
             var filter = new ModelByGuid<T>(data.Guid.Value).Filter();
             if (Session != null)
-                Collection.DeleteOne(Session, filter);
+                Collection.DeleteOne(Session, filter, MongoCollation.Delete);
             else
-                Collection.DeleteOne(filter);
+                Collection.DeleteOne(filter, MongoCollation.Delete);
         }
 
         #region Bulk Operations (IBulkStore<T>)
@@ -236,7 +236,7 @@ namespace Birko.Data.MongoDB.Stores
             filter = Data.Expressions.NullOrderingFold.Rewrite(filter);   // TASK-867: `$gte: null` matches the null rows
             if (Collection == null) return Enumerable.Empty<T>();
 
-            var query = Collection.Find(filter ?? FilterDefinition<T>.Empty);
+            var query = Collection.Find(filter ?? FilterDefinition<T>.Empty, MongoCollation.Find);
 
             if (orderBy?.Fields.Count > 0)
             {
@@ -326,9 +326,9 @@ namespace Birko.Data.MongoDB.Stores
 
             var filter = new ModelsByGuid<T>(guids).Filter();
             if (Session != null)
-                Collection.DeleteMany(Session, filter);
+                Collection.DeleteMany(Session, filter, MongoCollation.Delete);
             else
-                Collection.DeleteMany(filter);
+                Collection.DeleteMany(filter, MongoCollation.Delete);
         }
 
         /// <inheritdoc />
@@ -347,9 +347,9 @@ namespace Birko.Data.MongoDB.Stores
             if (Collection == null) return;
 
             if (Session != null)
-                Collection.DeleteMany(Session, filter);
+                Collection.DeleteMany(Session, filter, MongoCollation.Delete);
             else
-                Collection.DeleteMany(filter);
+                Collection.DeleteMany(filter, MongoCollation.Delete);
         }
 
         /// <inheritdoc />
@@ -368,9 +368,9 @@ namespace Birko.Data.MongoDB.Stores
 
             var combined = MongoPropertyUpdateTranslator.Build(updates);
             if (Session != null)
-                Collection.UpdateMany(Session, filter, combined);
+                Collection.UpdateMany(Session, filter, combined, MongoCollation.Update);
             else
-                Collection.UpdateMany(filter, combined);
+                Collection.UpdateMany(filter, combined, MongoCollation.Update);
         }
 
         #endregion

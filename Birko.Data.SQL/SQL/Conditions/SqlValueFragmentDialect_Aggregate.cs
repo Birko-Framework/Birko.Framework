@@ -181,6 +181,15 @@ namespace Birko.Data.SQL.Conditions
         protected virtual string? OrdinalOrderKey(string operand) => null;
 
         /// <summary>
+        /// TASK-912: the ORDER BY terms that order by <paramref name="orderSql"/> with NULL where C# puts it (first ascending,
+        /// last descending), <paramref name="nullOperand"/> being what can be NULL (a column, or an aggregate where the key is
+        /// its alias, which PostgreSQL does not accept inside an expression). Measured: PostgreSQL put a NULL int key and a
+        /// NULL MIN last ascending; only string keys were corrected (<see cref="OrdinalOrderTerms"/>).
+        /// </summary>
+        public System.Collections.Generic.IReadOnlyList<string> NullFirstOrderTerms(string orderSql, string nullOperand)
+            => NullsOrderFirst ? new[] { orderSql } : new[] { $"CASE WHEN {nullOperand} IS NULL THEN 0 ELSE 1 END", orderSql };
+
+        /// <summary>
         /// TASK-916: an expression over a <see cref="Guid"/> <paramref name="operand"/> that orders as C#'s
         /// <see cref="Guid.CompareTo(Guid)"/> (its "D" text, digit by digit), or null where the server's own uuid order already
         /// is that order (PostgreSQL, MySQL and SQLite, measured). SQL Server orders a uniqueidentifier by its last group first.
