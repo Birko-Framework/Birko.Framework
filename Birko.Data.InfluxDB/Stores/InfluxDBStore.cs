@@ -86,18 +86,22 @@ namespace Birko.Data.InfluxDB.Stores
 
             try
             {
-                var bucketsApi = Client.GetBucketsApi();
-                var bucket = bucketsApi.FindBucketByNameAsync(_settings.Bucket).GetAwaiter().GetResult();
-                if (bucket == null)
+                // TASK-914: through the retry wrapper, as the async store (a timeout is a TimeoutException, and retried).
+                ExecuteWithRetry(() =>
                 {
-                    var orgsApi = Client.GetOrganizationsApi();
-                    var orgs = orgsApi.FindOrganizationsAsync(org: _settings.Organization).GetAwaiter().GetResult();
-                    var org = orgs.FirstOrDefault();
-                    if (org != null)
+                    var bucketsApi = Client.GetBucketsApi();
+                    var bucket = bucketsApi.FindBucketByNameAsync(_settings.Bucket).GetAwaiter().GetResult();
+                    if (bucket == null)
                     {
-                        bucketsApi.CreateBucketAsync(_settings.Bucket, org.Id).GetAwaiter().GetResult();
+                        var orgsApi = Client.GetOrganizationsApi();
+                        var orgs = orgsApi.FindOrganizationsAsync(org: _settings.Organization).GetAwaiter().GetResult();
+                        var org = orgs.FirstOrDefault();
+                        if (org != null)
+                        {
+                            bucketsApi.CreateBucketAsync(_settings.Bucket, org.Id).GetAwaiter().GetResult();
+                        }
                     }
-                }
+                });
             }
             catch (Exception ex) when (ex is not OperationCanceledException)   // TASK-720: a cancellation stays one
             {
@@ -468,37 +472,24 @@ namespace Birko.Data.InfluxDB.Stores
         /// <summary>
         /// Executes an action with retry logic for transient InfluxDB failures.
         /// </summary>
-        protected void ExecuteWithRetry(Action action)
-        {
-            if (_settings == null || _settings.RetryPolicy.MaxRetries <= 0)
-            {
-                action();
-                return;
-            }
-
-            var policy = _settings.RetryPolicy;
-            for (int attempt = 0; ; attempt++)
-            {
-                try
-                {
-                    action();
-                    return;
-                }
-                catch (Exception ex) when (attempt < policy.MaxRetries && _settings.IsTransientException(ex))
-                {
-                    Thread.Sleep(policy.GetDelay(attempt + 1));
-                }
-            }
-        }
+        protected void ExecuteWithRetry(Action action) => ExecuteWithRetry<bool>(() => { action(); return true; });
 
         /// <summary>
         /// Executes a function with retry logic for transient InfluxDB failures.
         /// </summary>
+        /// <remarks>TASK-914: as <see cref="AsyncInfluxDBStore{T}"/>: with no caller token here, a cancellation in the chain is
+        /// the client's timeout, rethrown as a <see cref="TimeoutException"/> and retried by the policy.</remarks>
         protected TResult ExecuteWithRetry<TResult>(Func<TResult> action)
         {
+            TResult Timed()
+            {
+                try { return action(); }
+                catch (Exception ex) when (_settings?.AsTimeout(ex) is { } timeout) { throw timeout; }
+            }
+
             if (_settings == null || _settings.RetryPolicy.MaxRetries <= 0)
             {
-                return action();
+                return Timed();
             }
 
             var policy = _settings.RetryPolicy;
@@ -506,7 +497,7 @@ namespace Birko.Data.InfluxDB.Stores
             {
                 try
                 {
-                    return action();
+                    return Timed();
                 }
                 catch (Exception ex) when (attempt < policy.MaxRetries && _settings.IsTransientException(ex))
                 {

@@ -1,6 +1,6 @@
 ---
 area: backend-store-implementations
-generated-at: 0ae93d706a5e875fc996ee84ea3aad6858507171
+generated-at: 0a7d461bab380a5622ef77de67e004c4fa15ca1f
 generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
@@ -530,9 +530,15 @@ async stores: with a filter, or a sort whose fields do not share one direction, 
 after the filter; otherwise they run in Flux (TASK-720: they always ran in Flux, before the filter, and the sort took
 the first field's direction for all, measured). A filtered count SHALL read all rows and count in memory. Delete SHALL
 use the delete API with predicate `_measurement` + `Guid` over epoch to now + 1 year. Every operation SHALL be retried on
-transient failures per `RetryPolicy` and any failure rethrown as `InvalidOperationException`. A failure is transient when
+transient failures per `RetryPolicy` and any failure rethrown as `InvalidOperationException`; the first-use bucket check
+goes through the same retry. A failure is transient when
 it is a timeout, an `HttpRequestException`, or an `InfluxException` with status 429 or 503 (`Settings.IsTransientException`;
-TASK-724: it matched "429", "503" or "unavailable" anywhere in the message text).
+TASK-724: it matched "429", "503" or "unavailable" anywhere in the message text). The client's own timeout SHALL surface
+as a `TimeoutException` naming `RequestTimeout` (inside the `InvalidOperationException`), and be retried, while the
+caller's cancellation stays an `OperationCanceledException` (TASK-914, `Settings.AsTimeout`: measured, a timeout arrived
+as `TaskCanceledException` → `IOException` → `SocketException 995`, or an `HttpException` with status 0 around it, with
+no `TimeoutException`, so it read as a cancellation and was never retried). A retried write re-sends the same point
+(same series and timestamp), which overwrites itself.
 
 #### Scenario: Paging with a filter on InfluxDB (TASK-720)
 

@@ -24,7 +24,8 @@ public class T908Point : AbstractModel
 /// <summary>
 /// TASK-908, live InfluxDB: <see cref="Settings.RequestTimeout"/> decides whether a large read and aggregate finish. Every
 /// point is its own series (the <c>Guid</c> tag), so reading 100k points takes 45–50 s and fails at the client's 10 s
-/// default (measured 2026-11-11: <c>TaskCanceledException</c> after 10.05 s for the read, 10.02 s for the aggregate).
+/// default (measured 2026-11-11: <c>TaskCanceledException</c> after 10.05 s for the read, 10.02 s for the aggregate; since TASK-914 an
+/// <c>InvalidOperationException</c> around a <c>TimeoutException</c>).
 /// Gated on <c>BIRKO_INFLUX_HOST</c> like <see cref="Task906InfluxAggregateLiveTests"/>; the 100k-point case also needs
 /// <c>BIRKO_INFLUX_HEAVY</c>, since it runs for over a minute.
 /// </summary>
@@ -48,7 +49,8 @@ public sealed class Task908InfluxReadTimeoutLiveTests
             using var shortStore = Store(url, bucket, token, TimeSpan.FromMilliseconds(300));
             var watch = Stopwatch.StartNew();
             var shortRead = async () => await shortStore.ReadAsync();
-            await shortRead.Should().ThrowAsync<OperationCanceledException>();
+            // TASK-914 (rule 56): a timeout was a bare OperationCanceledException, indistinguishable from a cancellation.
+            (await shortRead.Should().ThrowAsync<InvalidOperationException>()).WithInnerException<TimeoutException>();
             _output.WriteLine($"300 ms timeout: failed after {watch.ElapsedMilliseconds} ms");
             watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
 
@@ -72,7 +74,7 @@ public sealed class Task908InfluxReadTimeoutLiveTests
             using var defaultStore = Store(url, bucket, token, null);
             var watch = Stopwatch.StartNew();
             var defaultRead = async () => await defaultStore.ReadAsync();
-            await defaultRead.Should().ThrowAsync<OperationCanceledException>();
+            (await defaultRead.Should().ThrowAsync<InvalidOperationException>()).WithInnerException<TimeoutException>();   // TASK-914
             _output.WriteLine($"default timeout: read failed after {watch.ElapsedMilliseconds} ms");
             watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(20));
 

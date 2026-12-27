@@ -156,6 +156,26 @@ namespace Birko.Data.InfluxDB.Stores
             return false;
         }
 
+        /// <summary>
+        /// TASK-914: <paramref name="ex"/> as the client's own timeout, or null. Measured on InfluxDB 2: a timed-out query
+        /// throws <c>TaskCanceledException</c> → <c>IOException</c> → <c>SocketException 995</c>, and a timed-out bucket call an
+        /// <c>HttpException</c> (status 0) around the same, with no <see cref="TimeoutException"/> anywhere. A cancellation in
+        /// the chain while the caller's <paramref name="ct"/> is not cancelled can only be the client's timeout; it surfaced
+        /// as a bare cancellation (rule 9: a caller could not tell it from its own) and was never retried.
+        /// </summary>
+        public TimeoutException? AsTimeout(Exception ex, CancellationToken ct = default)
+        {
+            if (ex is TimeoutException || ct.IsCancellationRequested) return null;
+            for (var e = ex; e != null; e = e.InnerException)
+            {
+                if (e is OperationCanceledException)
+                    return new TimeoutException(
+                        $"The InfluxDB request did not finish within RequestTimeout ({RequestTimeout?.ToString() ?? "unset: the connection string's timeout or the client's 10 s default"}).",
+                        ex);
+            }
+            return null;
+        }
+
         /// <inheritdoc />
         public override string GetId()
         {
@@ -174,6 +194,7 @@ namespace Birko.Data.InfluxDB.Stores
                 Token = data.Token;
                 Organization = data.Organization;
                 RequestTimeout = data.RequestTimeout;
+                RetryPolicy = data.RetryPolicy;   // TASK-914: it was dropped, so a copied configuration never retried
             }
         }
 

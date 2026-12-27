@@ -343,18 +343,23 @@ namespace Birko.Data.InfluxDB.Stores
 
             try
             {
-                var bucketsApi = Client.GetBucketsApi();
-                var bucket = await bucketsApi.FindBucketByNameAsync(_settings.Bucket, ct);
-                if (bucket == null)
+                // TASK-914: through the retry wrapper, so a timeout here is a TimeoutException and the policy retries it. Re-running
+                // it finds a bucket a timed-out create made.
+                await ExecuteWithRetryAsync(async () =>
                 {
-                    var orgsApi = Client.GetOrganizationsApi();
-                    var orgs = await orgsApi.FindOrganizationsAsync(org: _settings.Organization, cancellationToken: ct);
-                    var org = orgs.FirstOrDefault();
-                    if (org != null)
+                    var bucketsApi = Client.GetBucketsApi();
+                    var bucket = await bucketsApi.FindBucketByNameAsync(_settings.Bucket, ct);
+                    if (bucket == null)
                     {
-                        await bucketsApi.CreateBucketAsync(_settings.Bucket, org.Id, ct);
+                        var orgsApi = Client.GetOrganizationsApi();
+                        var orgs = await orgsApi.FindOrganizationsAsync(org: _settings.Organization, cancellationToken: ct);
+                        var org = orgs.FirstOrDefault();
+                        if (org != null)
+                        {
+                            await bucketsApi.CreateBucketAsync(_settings.Bucket, org.Id, ct);
+                        }
                     }
-                }
+                }, ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)   // TASK-720: a cancellation stays one
             {
@@ -564,26 +569,23 @@ namespace Birko.Data.InfluxDB.Stores
         /// <summary>
         /// Executes an async action with retry logic for transient InfluxDB failures.
         /// </summary>
+        /// <remarks>
+        /// TASK-914: the client's timeout leaves here as a <see cref="TimeoutException"/> (<see cref="Settings.AsTimeout"/>),
+        /// transient, so a policy retries it; the caller's cancellation stays one. A retried write is safe: the point is built
+        /// once, so it is re-sent with the same series and timestamp and overwrites itself; a delete is idempotent.
+        /// </remarks>
         protected async Task ExecuteWithRetryAsync(Func<Task> action, CancellationToken ct = default)
-        {
-            if (_settings == null || _settings.RetryPolicy.MaxRetries <= 0)
-            {
-                await action().ConfigureAwait(false);
-                return;
-            }
+            => await ExecuteWithRetryAsync<bool>(async () => { await action().ConfigureAwait(false); return true; }, ct).ConfigureAwait(false);
 
-            var policy = _settings.RetryPolicy;
-            for (int attempt = 0; ; attempt++)
+        private async Task<TResult> TimedAsync<TResult>(Func<Task<TResult>> action, CancellationToken ct)
+        {
+            try
             {
-                try
-                {
-                    await action().ConfigureAwait(false);
-                    return;
-                }
-                catch (Exception ex) when (attempt < policy.MaxRetries && _settings.IsTransientException(ex))
-                {
-                    await Task.Delay(policy.GetDelay(attempt + 1), ct).ConfigureAwait(false);
-                }
+                return await action().ConfigureAwait(false);
+            }
+            catch (Exception ex) when (_settings?.AsTimeout(ex, ct) is { } timeout)
+            {
+                throw timeout;
             }
         }
 
@@ -594,7 +596,7 @@ namespace Birko.Data.InfluxDB.Stores
         {
             if (_settings == null || _settings.RetryPolicy.MaxRetries <= 0)
             {
-                return await action().ConfigureAwait(false);
+                return await TimedAsync(action, ct).ConfigureAwait(false);
             }
 
             var policy = _settings.RetryPolicy;
@@ -602,7 +604,7 @@ namespace Birko.Data.InfluxDB.Stores
             {
                 try
                 {
-                    return await action().ConfigureAwait(false);
+                    return await TimedAsync(action, ct).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (attempt < policy.MaxRetries && _settings.IsTransientException(ex))
                 {

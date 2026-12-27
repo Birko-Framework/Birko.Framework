@@ -1,6 +1,6 @@
 ---
 area: settings-configuration-chain
-generated-at: c20f41cef9e14f925938c129bcaa7c4d978aa497
+generated-at: 0a7d461bab380a5622ef77de67e004c4fa15ca1f
 generated-on: 2026-12-15
 sources:
   - ../Birko.Configuration/Settings.cs
@@ -287,8 +287,9 @@ otherwise delegate to its base, as every other override in the family does.
 
 The system SHALL dispatch `LoadFrom(Settings)` virtually, and `TimescaleDBSettings`, `InfluxDB.Stores.Settings` and
 `ElasticSearch.Stores.Settings` SHALL each override it, so their own fields are copied whenever the copy is made through
-a `Birko.Configuration.Settings`-typed reference: `TimeColumn` and `ChunkTimeInterval`, `Token`, `Organization` and
-`RequestTimeout`, and `IndexSettings` respectively (the collection reference is copied).
+a `Birko.Configuration.Settings`-typed reference: `TimeColumn` and `ChunkTimeInterval`, `Token`, `Organization`,
+`RequestTimeout` and `RetryPolicy` (TASK-914: it was dropped), and `IndexSettings` respectively (the collection and policy
+references are copied).
 
 #### Scenario: TimescaleDB hypertable fields are copied through the base hook
 
