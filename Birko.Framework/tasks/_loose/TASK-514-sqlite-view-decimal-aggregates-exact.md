@@ -2,7 +2,7 @@
 id: TASK-514
 parent: null
 feature: null
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-10-04
@@ -37,16 +37,31 @@ through all four is its own unit of work.
 
 ## Acceptance criteria
 
-- [ ] A SQLite view with `[SumField]` / `[AvgField]` over a `decimal` column returns the exact sum / average
+- [x] A SQLite view with `[SumField]` / `[AvgField]` over a `decimal` column returns the exact sum / average
       (e.g. ten `0.1` → `1.0`, `1234567890123456.123456 + 1` exact), through every path above that can render it
-- [ ] Integer `SUM` / `AVG`, and every other provider, render unchanged (`SUM(col)`)
-- [ ] The provider choice has one producer (a connector hook beside `IncrementExpression`), not a per-path check
-- [ ] Each path proven by a test that fails with the hook removed
+- [x] Integer `SUM` / `AVG`, and every other provider, render unchanged (`SUM(col)`)
+- [x] The provider choice has one producer (a connector hook beside `IncrementExpression`), not a per-path check
+- [x] Each path proven by a test that fails with the hook removed
 
 ## Out of scope
 
 - `MIN` / `MAX` — already correct through the collation
 - `GROUP BY` / `HAVING` on decimal columns — the collation already groups `10.0` with `10.00`
+
+## Outcome (2026-12-27): already done by TASK-892, no code change
+
+TASK-892 threaded the provider's dialect into every view path and gave SQLite the decimal hooks this task asked for
+(`SqLiteValueFragmentDialect.Sum` → `birko_decimal_sum`, `Average` → `birko_decimal_avg`, `AggregateResult` → the decimal
+collation): one producer beside the other dialect hooks, not a per-path check. Measured on SQLite with TASK-892's tests:
+a view's decimal SUM and AVG are exact on the fly and persistent (`1234567890123.456789 + 0.000001 + 1` = exactly
+`1234567890124.456790`; the average `411522630041.48559666666666667`), and a view ordered by them orders by value.
+
+**Proof each path depends on the hooks (revert-and-split):** with `Sum` and `Average` reverted to the base form, 26 of
+215 SQLite tests failed: the view's `Sum decimal` and `Avg decimal` / `decimal?` / `int as decimal` / `long as decimal`
+on the fly and persistent, the ordered view's `Sum` / `Avg` both modes, and the store aggregate's `Sum Price` / `Avg
+Price` and its decimal ordering; the 189 others (integer SUM / AVG, every other provider's rendering) passed, so they
+are contract pins, not evidence. The migrations generator's DDL is pinned by
+`AggregateViewSqlGeneratorTests.GenerateCreateViewSql_keeps_both_aggregates_of_the_same_function`.
 
 ## Human test plan
 
