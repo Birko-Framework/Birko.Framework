@@ -63,3 +63,11 @@ MongoDB, Elasticsearch, Cosmos DB build. Spec `views-and-aggregation` respecced.
 N/A — fully covered by automated tests.
 
 ## Implementation plan
+
+## Correction (2026-12-27)
+
+CI on `f2744273` failed one Cosmos DB live test: `Task885AggregateLiveTests` still asserted the old message
+(`*'bogus' is not a positive interval*`). The pre-change grep listed the file, but its message assertion was missed; the
+spec scenario quoting the `'fortnightly'` refusal was missed the same way. Both now read the new text; Cosmos DB passes
+695/695 live. The same run's two EventBus failures (`DistributedEventBus*`) did not reproduce locally (147/147) and touch
+nothing this task changed.

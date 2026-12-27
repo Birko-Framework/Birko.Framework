@@ -2438,7 +2438,7 @@ Grouping SHALL NOT mutate the source entities.
 
 - **Given** `TimeBucketInterval == "fortnightly"`, or a `TimeColumn` that does not resolve to a property, or only one of `TimeBucketInterval` / `TimeColumn` set
 - **When** the helper runs
-- **Then** an `ArgumentException` is thrown — "Time bucket interval 'fortnightly' is not a positive interval.", the unresolved-property message, or "Time bucketing needs both TimeBucketInterval and TimeColumn." respectively. Bucketing used to be skipped silently with no `bucket_time` key in any row
+- **Then** an `ArgumentException` is thrown — "Time bucket interval 'fortnightly' could not be read as a positive interval." followed by the readable forms (TASK-913), the unresolved-property message, or "Time bucketing needs both TimeBucketInterval and TimeColumn." respectively. Bucketing used to be skipped silently with no `bucket_time` key in any row
 
 #### Scenario: An unresolvable group-by field is refused
 

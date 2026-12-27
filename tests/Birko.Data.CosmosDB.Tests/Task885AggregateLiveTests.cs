@@ -341,7 +341,7 @@ public class Task885AggregateLiveTests
                 (new() { TimeBucketInterval = "00:00:00.500", TimeColumn = "T", Aggregates = count }, typeof(NotSupportedException), "*not a whole number of seconds*"),
                 (new() { TimeBucketInterval = "1 hour", TimeColumn = "S", Aggregates = count }, typeof(NotSupportedException), "*time column 'S' is String; only a DateTime member*"),
                 (new() { TimeBucketInterval = "1 hour", TimeColumn = "Nope", Aggregates = count }, typeof(ArgumentException), "*'Nope' is not a property of AggRow*"),
-                (new() { TimeBucketInterval = "bogus", TimeColumn = "T", Aggregates = count }, typeof(ArgumentException), "*'bogus' is not a positive interval*"),
+                (new() { TimeBucketInterval = "bogus", TimeColumn = "T", Aggregates = count }, typeof(ArgumentException), "*'bogus' could not be read as a positive interval*"),
                 (new() { TimeBucketInterval = "1 hour", Aggregates = count }, typeof(ArgumentException), "*needs both*"),
                 (new() { TimeColumn = "T", Aggregates = count }, typeof(ArgumentException), "*needs both*"),
             };
