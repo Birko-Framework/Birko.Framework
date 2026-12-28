@@ -265,6 +265,9 @@ namespace Birko.Data.SQL.Stores
             using var _tx = EnterTransactionScope();
 
             var table = SQL.DataBase.LoadTable(typeof(T));
+            // TASK-1028 correction: checked with this store's own mapping; the by-name funnel below cannot tell which of two
+            // mappings of one table writes.
+            Connector.RequireUtcWritable(table);
             var (fields, values) = PropertyUpdateSqlTranslator.Translate(updates, Connector);
             var conditions = SQL.DataBase.ParseConditionExpression(filter as LambdaExpression);
             Connector.Update(table.Name, fields, values, conditions, true, allowAllRows);

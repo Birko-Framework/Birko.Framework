@@ -107,6 +107,31 @@ public class Task1028UtcWriteGuardLiveTests(ITestOutputHelper output)
         (await store.ReadAsync(guid))!.At.Should().Be(At);
     }
 
+    /// <summary>The same table mapped a second time without the [UtcField] (TASK-1027's shape), loaded first: a filtered
+    /// PropertyUpdate through the [UtcField] mapping is still refused (it reached only the by-name funnel, which skips a table
+    /// with two mappings), and the wall-clock mapping still writes.</summary>
+    [Fact]
+    public async Task A_filtered_update_through_the_UTC_mapping_is_refused_when_a_second_mapping_is_loaded()
+    {
+        if (!Live()) return;
+        var db = await Prepare("task1028twomaps", "Europe/Bratislava");
+        var wall = new AsyncPostgreSQLStore<WallRow>();
+        wall.SetSettings(Settings(db));
+        var guid = await wall.CreateAsync(new WallRow { At = new DateTime(2026, 10, 31, 1, 30, 0) });   // a wall clock: allowed
+
+        var store = new AsyncPostgreSQLStore<Row>();
+        store.SetSettings(Settings(db));
+        var update = async () => await store.UpdateAsync(x => x.Guid == guid, new Birko.Data.Stores.PropertyUpdate<Row>().Set(x => x.At, At));
+        (await update.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Contain("TIMESTAMPTZ");
+        (await StoredWallClock(db)).Should().Be(new DateTime(2026, 10, 31, 1, 30, 0), "nothing was written");
+    }
+
+    [Table(TableName)]
+    public class WallRow : AbstractModel
+    {
+        public DateTime At { get; set; }
+    }
+
     [Fact]
     public async Task On_a_UTC_session_the_write_into_a_wall_clock_column_is_stored_unshifted()
     {

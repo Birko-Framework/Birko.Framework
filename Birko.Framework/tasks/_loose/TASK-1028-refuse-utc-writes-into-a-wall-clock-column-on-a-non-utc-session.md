@@ -70,8 +70,13 @@ ALTER → written and read back as the instant; `Etc/UCT` + `TIMESTAMP` → stor
 PostgreSQL refusal disabled, the refusal test fails (no exception; the shifted row is written); the UTC test passes
 either way (a contract pin).
 
-**Not covered (recorded):** with two mappings of one table loaded, a write that reaches only a by-name funnel (a filtered
-`PropertyUpdate`, an expression update) is not checked, because the funnel cannot tell which mapping writes.
+**Not covered (recorded), then narrowed (correction, 2026-12-28, the user asked how this gap was handled):** with two
+mappings of one table loaded, a write that reaches only a by-name funnel is not checked, because the funnel cannot tell
+which mapping writes. The store's filtered `PropertyUpdate` was such a write although the store holds its own mapping;
+it now calls `RequireUtcWritable(table)` first (sync and async bulk stores), pinned by
+`A_filtered_update_through_the_UTC_mapping_is_refused_when_a_second_mapping_is_loaded` (fails with the call removed).
+Expression updates through the store already enter `Update(Table, …)`, which checks. What remains: a direct connector
+`Insert` / `Update` by table name with two mappings loaded (a migration test's shape).
 
 Suites live: PostgreSQL 2957, SQL Server 3010 (two timing tests failed once under load, passed alone), MySQL 2972,
 SqLite 3583, Data.SQL 1294, SQL.Views 4122. README (PostgreSQL) and spec schema-index-and-ddl updated.
