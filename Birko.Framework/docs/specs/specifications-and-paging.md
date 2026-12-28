@@ -1,6 +1,6 @@
 ---
 area: specifications-and-paging
-generated-at: c5a3b0f966dc0f0913ee5836a50a470ffd77385c
+generated-at: df7af87c0f6a0442548dd1099c538f19cf17db7b
 generated-on: 2026-10-16
 sources:
   - ../Birko.Data.Patterns/Paging/AsyncPagedRepositoryWrapper.cs
@@ -329,7 +329,8 @@ declared operators — into match-everything on a filter that also drives bulk `
 - **Given** a leaf rule with `Operator = Like` and `Value = "a%b"`
 - **When** `ToExpression()` is built
 - **Then** the leaf is `x.Name != null && RuleLikePattern.Matches(x.Name, "a%b")` (TASK-915), which runs as written in
-  memory and which a store translates (SQL) or refuses by name (MongoDB, Elasticsearch, RavenDB, Cosmos DB, measured);
+  memory and which a store translates (SQL; MongoDB `$regex`, Cosmos DB `RegexMatch` and Elasticsearch `regexp`, each over
+C#'s case classes through `Birko.Data.Text.LikePatternRegex`) or refuses by name (RavenDB), measured live;
   negated, a null name matches, as for the other string operators
 
 #### Scenario: An operator with no arm throws

@@ -3,7 +3,7 @@ id: TASK-915
 parent: null
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: in-progress
+status: done
 # blocked: <reason> — set by /tasks block, never by hand; status stays as it is; /tasks unblock removes it
 priority: P3
 # assignee — one of: agent (default), unassigned, human, or an installed agent type's name; ai is read as agent, never written
@@ -31,8 +31,8 @@ with escaping through TASK-869's exact form; MongoDB regex; ES wildcard; Cosmos 
 
 ## Acceptance criteria
 
-- [ ] Measure the candidate translations per store against the in-memory answer (rule 54).
-- [ ] Implement on every runner or keep refusing where a store cannot match; tests red before.
+- [x] Measure the candidate translations per store against the in-memory answer (rule 54).
+- [x] Implement on every runner or keep refusing where a store cannot match; tests red before.
 
 ## Out of scope
 
@@ -62,6 +62,30 @@ classes (as SQL does), Cosmos `RegexMatch`, Elasticsearch `regexp` on the keywor
 
 **Found on the way, filed as TASK-1159 (P1):** Elasticsearch and RavenDB answer `StartsWith` / `Contains` with
 `OrdinalIgnoreCase` case-sensitively (a simple rule `Like "b%"` read `b` but not `B`), a silent wrong answer older than this task.
+
+## Outcome (2026-12-28): phase 2 done, task complete
+
+**Phase 2:** the document stores answer an interior `%` exactly, or refuse by name.
+- `Birko.Data.Text.LikePatternRegex` (Birko.Data.Core, matched by name so Core does not reference Birko.Rules) builds the regex
+  from `OrdinalCaseClasses` (the case-class producer TASK-1159 moved down from SQL): case classes per literal character,
+  other characters escaped, any run for `%`, anchored unless the pattern starts / ends with `%`.
+- **MongoDB:** `RuleLikePattern.Matches` → `x != null && Regex.IsMatch(x, regex)` (`$regex`), in `MongoStringComparison.Checked`
+  at every filter funnel (stores, aggregates, views); PCRE `\A` / `\z`, `[\s\S]*`.
+- **Cosmos DB:** → the SDK's `RegexMatch(object, string)` in `CosmosFilterRewrite.Prepare`. Measured: its LINQ refuses
+  `Regex.IsMatch` (`DocumentQueryException`), so the shared rewrite takes a per-store match call.
+- **Elasticsearch:** → a `regexp` query on the keyword field (`.*`; Lucene anchors the whole term).
+- **RavenDB:** refuses by name (declared; no exact case-insensitive form).
+
+**Measured live:** `RuleStringOrderingContract.A_compiled_interior_like_rule_reads_what_CSharp_selects` with `b%a`, `%a%n%`,
+`A%E`, `b%%`, `%b% `, `a%b` against a value holding a newline, `%I%` against `ı`, `%a%a%a%`: MongoDB, Elasticsearch and Cosmos DB
+answer as C# (their refusal declarations removed, so the test now asserts equality); RavenDB refuses as declared.
+
+The Cosmos emulator had to be recreated (the user's approval): it answered every call "ResourceType PartitionKeyRange is
+unexpected" even after restarts.
+
+Suites live: Cosmos DB 728 (+ views 178), MongoDB 665 (+ views 51), Elasticsearch 858 (+ views 49), RavenDB 592, Rules 1441,
+InMemory 564, SqLite 3636, MongoDB consumers, and every StoreFactory-based suite's Cosmos cases (Workflow 16, OAuth 34,
+StoreFactory 2, Sync 7, Outbox 18, Grants 7). Specs specifications-and-paging and backend-store-implementations respecced.
 
 ## Human test plan
 

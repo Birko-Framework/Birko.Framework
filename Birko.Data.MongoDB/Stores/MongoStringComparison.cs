@@ -15,6 +15,8 @@ namespace Birko.Data.MongoDB.Stores
     {
         public static TExpression? Checked<TExpression>(TExpression? filter) where TExpression : Expression
         {
+            // TASK-915: a rule Like with an interior '%' (RuleLikePattern.Matches) as $regex over C#'s case classes (PCRE anchors).
+            filter = Birko.Data.Text.LikePatternRegex.Rewrite(filter, "\\A", "\\z", "[\\s\\S]*");
             if (filter != null) new Guard().Visit(filter);
             return filter;
         }

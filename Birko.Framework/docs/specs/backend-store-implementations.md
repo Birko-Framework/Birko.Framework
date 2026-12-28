@@ -1,6 +1,6 @@
 ---
 area: backend-store-implementations
-generated-at: 3222097c6e97225647e250c5c9436786dd3183b2
+generated-at: df7af87c0f6a0442548dd1099c538f19cf17db7b
 generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
@@ -839,6 +839,15 @@ delegates to), `Ordinal` as before, any other comparison refused; RavenDB refuse
 and aggregates included: the driver lower-cased ASCII only, so `"café"` missed `"CAFÉ"`), the driver itself refusing the other
 methods with a comparison; Cosmos DB answers them, except the static `string.Equals`, which its LINQ refuses.
 `StringExactContract.Contract_a_string_method_with_a_comparison_reads_what_CSharp_selects` asks it of every store.
+
+A rule `Like` with an interior `%` reaches a document store as `RuleLikePattern.Matches(column, "pattern")` (TASK-915). It
+SHALL be answered exactly or refused by name: `Birko.Data.Text.LikePatternRegex` builds one regex (C#'s case classes per
+literal character, other characters escaped, any run for `%`, anchored unless the pattern starts / ends with `%`); MongoDB
+runs it as `$regex` (`Regex.IsMatch`, rewritten in `MongoStringComparison.Checked` at every filter funnel), Cosmos DB as
+`RegexMatch` (`CosmosFilterRewrite.Prepare`; its LINQ refuses `Regex.IsMatch`, measured), both with `\A` / `\z` and
+`[\s\S]*`; Elasticsearch as a `regexp` on the keyword field (`.*`, Lucene anchoring the whole term); RavenDB refuses it.
+`RuleStringOrderingContract.A_compiled_interior_like_rule_reads_what_CSharp_selects` asks it (newlines, `ı` against `I`,
+repeated runs).
 
 #### Scenario: A char equality on Cosmos DB
 

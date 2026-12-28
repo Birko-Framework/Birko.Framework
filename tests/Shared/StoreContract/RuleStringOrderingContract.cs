@@ -30,7 +30,7 @@ public abstract class RuleStringOrderingContract<T> where T : AbstractModel, new
     protected abstract IAsyncBulkStore<T> NewAsyncStore();
 
     // Ordinal and the usual collations disagree on each: 'B' (66) < 'a' (97); "B " after "B"; U+0131 above ASCII.
-    private static readonly string?[] Codes = { "B", "Banana", "apple", "A", "b", null, "B ", "ı" };
+    private static readonly string?[] Codes = { "B", "Banana", "apple", "A", "b", null, "B ", "ı", "a\nB" };
 
     public static TheoryData<string> Shapes() => new()
     {
@@ -89,7 +89,7 @@ public abstract class RuleStringOrderingContract<T> where T : AbstractModel, new
     /// <summary>TASK-1159: a measured wrong answer to a case-insensitive string match (a simple Like); the reason, or null.</summary>
     protected virtual string? KnownCaseInsensitiveGap => null;
 
-    public static TheoryData<string> LikePatterns() => new() { "b%a", "%a%n%", "A%E", "b%%", "%b% " };
+    public static TheoryData<string> LikePatterns() => new() { "b%a", "%a%n%", "A%E", "b%%", "%b% ", "a%b", "%I%", "%a%a%a%" };
 
     /// <summary>
     /// TASK-915 (the user's decision, 2026-12-28): a compiled rule <c>Like</c> with an interior <c>%</c>

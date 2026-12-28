@@ -71,3 +71,8 @@ suite failed, so the emulator was broken. No Cosmos DB code changed here. Spec b
 ## Human test plan
 
 N/A — fully covered by automated tests.
+
+## Verification note (2026-12-28)
+
+The Cosmos DB cases left unverified above were run after the emulator was recreated (with TASK-915 phase 2): Workflow 16,
+OAuth 34, StoreFactory 2, Sync 7, Outbox 18, Grants 7, all passing; the direct Cosmos DB suite 728.

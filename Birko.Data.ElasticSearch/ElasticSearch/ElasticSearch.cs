@@ -716,6 +716,11 @@ namespace Birko.Data.ElasticSearch
                 "MultiMatch" =>
                     ParseMultiMatch(call, exprType, fieldPrefix, termsLimit),
 
+                // TASK-915: a rule Like with an interior '%' (RuleLikePattern.Matches) as a regexp over C#'s case classes; Lucene
+                // anchors the whole term and its '.' matches any character.
+                "Matches" when Birko.Data.Text.LikePatternRegex.IsPatternMatch(call) =>
+                    ParsePatternMatch(call, exprType, fieldPrefix, termsLimit),
+
                 // TASK-1159: string.Equals(column, value, comparison).
                 "Equals" when call.Method.DeclaringType == typeof(string) && call.Method.IsStatic && call.Arguments.Count == 3 =>
                     ParseStringEquals(call, exprType, fieldPrefix, termsLimit),
@@ -826,6 +831,17 @@ namespace Birko.Data.ElasticSearch
             }
             if (anyAfter) pattern.Append(".*");
             return new RegexpQuery { Field = field, Value = pattern.ToString() };
+        }
+
+        /// <summary>TASK-915: <c>RuleLikePattern.Matches(field, "pattern")</c> as a <c>regexp</c> on the keyword field.</summary>
+        private static QueryBase ParsePatternMatch(MethodCallExpression call, Type? exprType, string? fieldPrefix, int termsLimit)
+        {
+            var field = Parse(call.Arguments[0], exprType, fieldPrefix, termsLimit) as ITermQuery;
+            if (field?.Field == null || EvaluateExpression(call.Arguments[1]) is not string { Length: > 0 } pattern)
+                throw new NotSupportedException(
+                    "Cannot translate RuleLikePattern.Matches to an Elasticsearch query unless it matches a field against a constant, "
+                    + "non-empty pattern. Compare in memory.");
+            return new RegexpQuery { Field = field.Field, Value = Birko.Data.Text.LikePatternRegex.Build(pattern, "", "", ".*") };
         }
 
         /// <summary>TASK-1159: <c>string.Equals(column, value, comparison)</c>: a term query (Ordinal) or the case-class regexp.</summary>

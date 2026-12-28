@@ -66,6 +66,10 @@ public static partial class CosmosFilterRewrite
     /// <paramref name="filter"/> by reference when none applies.
     /// </summary>
     /// <exception cref="NotSupportedException">The filter holds a shape no Cosmos DB rendering answers as C# does.</exception>
+    /// <summary>TASK-915: the SDK's <c>RegexMatch(object, string)</c>, which its LINQ translates (it refuses Regex.IsMatch, measured).</summary>
+    private static readonly System.Reflection.MethodInfo RegexMatchMethod =
+        typeof(Microsoft.Azure.Cosmos.Linq.CosmosLinqExtensions).GetMethod("RegexMatch", new[] { typeof(object), typeof(string) })!;
+
     public static Expression<Func<T, bool>>? Prepare<T>(Expression<Func<T, bool>>? filter)
     {
         // TASK-233 (measured 2026-12-08): the SDK now translates an array's Contains by itself, but this rewrite stays.
@@ -73,6 +77,10 @@ public static partial class CosmosFilterRewrite
         // and TimeSpan passes below) recognise only Enumerable.Contains: without it, 8 live view tests were refused
         // ("A collection Contains in a Cosmos DB view filter must be ..."), and 8 live store tests failed as well.
         filter = Birko.Data.Expressions.SpanContains.Rewrite(filter);
+        // TASK-915: a rule Like with an interior '%' (RuleLikePattern.Matches) as RegexMatch over C#'s case classes (PCRE: \A / \z,
+        // since $ also matches before a final newline).
+        filter = Birko.Data.Text.LikePatternRegex.Rewrite(filter, "\\A", "\\z", "[\\s\\S]*",
+            (value, regex) => Expression.Call(RegexMatchMethod, Expression.Convert(value, typeof(object)), Expression.Constant(regex)));
         // TASK-1025: a char is stored as a one-character string, and C# compares chars as widened ints. Before, the stored
         // string was compared with the number (== 'h' matched nothing). An equality compares the characters again; an
         // ordering is refused, since a string order is not C#'s order by character code everywhere it must be.
