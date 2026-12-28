@@ -99,7 +99,7 @@ public class SqLiteDecimalStorageEndToEndTests : IDisposable
         var store = Store();
         foreach (var amount in amounts)
         {
-            await store.CreateAsync(new Ledger { Guid = Guid.NewGuid(), Name = amount.ToString(System.Globalization.CultureInfo.InvariantCulture), Amount = amount, Price = amount });
+            await store.CreateAsync(new Ledger { Guid = Guid.NewGuid(), Name = amount.ToString(System.Globalization.CultureInfo.InvariantCulture), Amount = amount, Price = Math.Abs(amount) < 10_000_000_000_000_000m ? amount : 0m });
         }
         return store;
     }
@@ -141,12 +141,16 @@ public class SqLiteDecimalStorageEndToEndTests : IDisposable
         var value = decimal.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
         var store = Store();
         var guid = Guid.NewGuid();
-        await store.CreateAsync(new Ledger { Guid = guid, Amount = value, Price = value, Optional = value });
+        // TASK-515 (rule 56): Price declares DECIMAL(22,6), which SQLite now applies as the servers do; it took any value.
+        var fits = Math.Abs(value) < 10_000_000_000_000_000m;
+        await store.CreateAsync(new Ledger { Guid = guid, Amount = value, Price = fits ? value : 0m, Optional = value });
 
         var row = (await store.ReadAsync(x => x.Guid == guid)).Single();
-        row.Amount.Should().Be(value);
-        row.Price.Should().Be(value);
+        row.Amount.Should().Be(value, "an undeclared decimal is lossless");
+        row.Price.Should().Be(fits ? Math.Round(value, 6, MidpointRounding.AwayFromZero) : 0m, "DECIMAL(22,6) rounds to six places");
         row.Optional.Should().Be(value);
+        if (!fits)
+            await store.Invoking(s => s.CreateAsync(new Ledger { Guid = Guid.NewGuid(), Price = value })).Should().ThrowAsync<OverflowException>();
     }
 
     [Fact]

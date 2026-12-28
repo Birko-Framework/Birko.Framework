@@ -25,7 +25,7 @@ namespace Birko.Data.SQL.Connectors
             RequireUsableTable(table); // TASK-891
             if (model != null)
             {
-                Insert(table, new[] { DataBase.Write(table.Fields.Select(f => f.Value), model) });
+                Insert(table, new[] { FitStoredValues(table.Fields.Values, DataBase.Write(table.Fields.Select(f => f.Value), model)) });
             }
         }
 
@@ -42,7 +42,7 @@ namespace Birko.Data.SQL.Connectors
             if (models != null && models.Any() && models.Any(x => x != null))
             {
                 var tableName = table.Name;
-                Insert(tableName, models.Where(x => x != null).Select(x => DataBase.Write(table.Fields.Select(f => f.Value), x)));
+                Insert(tableName, models.Where(x => x != null).Select(x => FitStoredValues(table.Fields.Values, DataBase.Write(table.Fields.Select(f => f.Value), x))));
             }
         }
 

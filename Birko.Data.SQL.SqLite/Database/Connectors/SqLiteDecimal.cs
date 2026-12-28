@@ -41,6 +41,7 @@ namespace Birko.Data.SQL.Connectors
         public const string RoundFunction = "birko_decimal_round";
         public const string ModuloFunction = "birko_decimal_mod";
         public const string AbsFunction = "birko_decimal_abs";
+        public const string FitFunction = "birko_decimal_fit";
 
         /// <summary>
         /// The text form Microsoft.Data.Sqlite binds a <c>decimal</c> parameter as (measured: <c>10.10m</c>
@@ -80,6 +81,10 @@ namespace Birko.Data.SQL.Connectors
                 (a, digits, awayFromZero) => a == null ? null : Format(Math.Round(ToDecimal(a), (int)digits,
                     awayFromZero != 0 ? MidpointRounding.AwayFromZero : MidpointRounding.ToEven)),
                 isDeterministic: true);
+            // TASK-515: a computed or incremented value fitted to the column's declared DECIMAL(p,s), as the servers store it.
+            connection.CreateFunction<object?, long, long, string?>(FitFunction,
+                (a, precision, scale) => a == null ? null : Format(Fit(ToDecimal(a), (int)precision, (int)scale, null)),
+                isDeterministic: true);
             connection.CreateAggregate<object?, (decimal Sum, long Count), string?>(SumAggregate,
                 (0m, 0L),
                 (acc, value) => value == null ? acc : (acc.Sum + ToDecimal(value), acc.Count + 1),
@@ -97,6 +102,32 @@ namespace Birko.Data.SQL.Connectors
         }
 
         public static string Format(decimal value) => value.ToString(TextFormat, CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// TASK-515 (the user's decision, 2026-12-28): <paramref name="value"/> as a <c>DECIMAL(precision, scale)</c> column on
+        /// the servers stores it: rounded to <paramref name="scale"/> places half away from zero, and refused when the rounded
+        /// magnitude reaches 10^(precision - scale). Measured on PostgreSQL 16, MySQL 8.4 and SQL Server 2022: 1.2345665 →
+        /// 1.234567, -1.2345665 → -1.234567, and 12345678901234567 in DECIMAL(22,6) refused ("numeric field overflow",
+        /// 1264, 8115). SQLite stored the full value and ignored the declaration. The one producer of the rule.
+        /// </summary>
+        /// <exception cref="OverflowException">The value does not fit the declared precision.</exception>
+        public static decimal Fit(decimal value, int precision, int scale, string? column)
+        {
+            var rounded = Math.Round(value, Math.Min(scale, 28), MidpointRounding.AwayFromZero);
+            var integerDigits = precision - scale;
+            if (integerDigits < 29 && Math.Abs(rounded) >= Pow10(integerDigits))
+                throw new OverflowException(
+                    $"{value.ToString(CultureInfo.InvariantCulture)} does not fit {(column == null ? "a" : $"column {column}, declared")} "
+                    + $"DECIMAL({precision},{scale}): at most {integerDigits} digit(s) before the decimal point. Nothing was written.");
+            return rounded;
+        }
+
+        private static decimal Pow10(int exponent)
+        {
+            var result = 1m;
+            for (var i = 0; i < exponent; i++) result *= 10m;
+            return result;
+        }
 
         /// <summary>
         /// <c>Math.Round(value, digits, mode)</c> through <see cref="RoundFunction"/>: the SQL a computed set (TASK-826) and a

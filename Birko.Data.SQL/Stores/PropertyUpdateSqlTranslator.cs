@@ -45,9 +45,10 @@ namespace Birko.Data.SQL.Stores
                 var parameter = Connectors.AbstractConnector.SetParameterName(column);
                 var expression = assignment.Match(
                     // Through the field's own conversion, exactly as an entity write (TASK-596).
-                    set => Bind(parameter, parameter, field.ToStoredValue(set.Value)),
-                    increment => Bind(connector.IncrementExpression(field, column, parameter), parameter, increment.Delta),
-                    computed => Render(computed.Value, typeof(T), connector, parameter, values));
+                    // TASK-515: each value as the provider stores it in the column (SQLite fits a declared decimal).
+                    set => Bind(parameter, parameter, connector.FitStoredValue(field, field.ToStoredValue(set.Value))),
+                    increment => Bind(connector.FitStoredExpression(field, connector.IncrementExpression(field, column, parameter)), parameter, increment.Delta),
+                    computed => connector.FitStoredExpression(field, Render(computed.Value, typeof(T), connector, parameter, values)));
                 fields.Add(i, column, expression);
                 i++;
             }

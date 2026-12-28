@@ -38,7 +38,7 @@ namespace Birko.Data.SQL.Connectors
             {
                 return -1;
             }
-            return Update(table.Name, table.GetSelectFields(), DataBase.Write(table.Fields.Select(f => f.Value), model), conditions);
+            return Update(table.Name, table.GetSelectFields(), FitStoredValues(table.Fields.Values, DataBase.Write(table.Fields.Select(f => f.Value), model)), conditions);
         }
 
         public void Update<T, P>(Type type, IDictionary<Expression<Func<T, P>>, object> expresions, LambdaExpression expr)
@@ -91,7 +91,7 @@ namespace Birko.Data.SQL.Connectors
                 var field = DataBase.GetField(kvp.Key);
                 DataBase.RequirePlainBooleanSetValue(kvp.Value); // TASK-1021
                 var fieldExpr = DataBase.ParseExpression(kvp.Value, values, false, null, FragmentDialect);
-                fields.Add(i, field.Name, fieldExpr ?? string.Empty);
+                fields.Add(i, field.Name, fieldExpr == null ? string.Empty : FitStoredExpression(field, fieldExpr));   // TASK-515
                 i++;
             }
             Update(tableName, fields, values, conditions, true);
@@ -106,7 +106,7 @@ namespace Birko.Data.SQL.Connectors
             {
                 var field = DataBase.GetField(kvp.Key);
                 fields.Add(i, field.Name);
-                values.Add(field.Name, kvp.Value);
+                values.Add(field.Name, FitStoredValue(field, kvp.Value)!);   // TASK-515
                 i++;
             }
             Update(tableName, fields, values, conditions);
@@ -117,7 +117,7 @@ namespace Birko.Data.SQL.Connectors
         public void Update(Tables.Table table, IDictionary<string, object> values, IEnumerable<Conditions.Condition>? conditions = null)
         {
             RequireUsableTable(table); // TASK-891
-            var (fields, resolved) = SetListFromValues(table, values);
+            var (fields, resolved) = SetListFromValues(table, values, this);
             Update(table.Name, fields, resolved, conditions);
         }
 
@@ -134,7 +134,7 @@ namespace Birko.Data.SQL.Connectors
         /// could not be bound at all (measured on SQLite).
         /// </para>
         /// </summary>
-        protected static (IDictionary<int, string> Fields, IDictionary<string, object> Values) SetListFromValues(Tables.Table table, IDictionary<string, object> values)
+        protected static (IDictionary<int, string> Fields, IDictionary<string, object> Values) SetListFromValues(Tables.Table table, IDictionary<string, object> values, AbstractConnectorBase connector)
         {
             if (values == null) throw new ArgumentNullException(nameof(values));
             var fields = new Dictionary<int, string>();
@@ -152,7 +152,7 @@ namespace Birko.Data.SQL.Connectors
                         $"Two keys of the update name the column '{column}' on table '{table.Name}' ('{kvp.Key}' is the second). "
                         + "Nothing was written.", nameof(values));
                 fields.Add(fields.Count, column);
-                resolved.Add(column, field.ToStoredValue(kvp.Value)!);
+                resolved.Add(column, connector.FitStoredValue(field, field.ToStoredValue(kvp.Value))!);   // TASK-515
             }
             return (fields, resolved);
         }

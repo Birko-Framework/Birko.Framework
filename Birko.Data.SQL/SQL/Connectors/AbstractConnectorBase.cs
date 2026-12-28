@@ -694,6 +694,28 @@ namespace Birko.Data.SQL.Connectors
         /// <remarks>
         /// TASK-513. SQLite overrides it for a <c>decimal</c> column, whose native <c>+</c> goes through a double.
         /// </remarks>
+        /// <summary>
+        /// TASK-515: <paramref name="stored"/> (a field's stored form, <see cref="Fields.AbstractField.ToStoredValue"/>) as this
+        /// provider stores it in <paramref name="field"/>'s column; unchanged where the server applies the column's declaration
+        /// itself. SQLite fits a declared decimal (<c>SqLiteDecimal.Fit</c>).
+        /// </summary>
+        public virtual object? FitStoredValue(Fields.AbstractField field, object? stored) => stored;
+
+        /// <summary>TASK-515: <paramref name="sql"/>, a value computed in SQL for <paramref name="field"/>'s column, as this provider
+        /// stores it; unchanged where the server applies the column's declaration itself.</summary>
+        public virtual string FitStoredExpression(Fields.AbstractField field, string sql) => sql;
+
+        /// <summary>TASK-515: <paramref name="values"/> (column name → stored value) through <see cref="FitStoredValue"/>.</summary>
+        internal Dictionary<string, object> FitStoredValues(IEnumerable<Fields.AbstractField> fields, Dictionary<string, object> values)
+        {
+            foreach (var field in fields)
+            {
+                if (field != null && values.TryGetValue(field.Name, out var value))
+                    values[field.Name] = FitStoredValue(field, value)!;
+            }
+            return values;
+        }
+
         public virtual string IncrementExpression(Fields.AbstractField field, string column, string parameter)
             => column + " + " + parameter;
 

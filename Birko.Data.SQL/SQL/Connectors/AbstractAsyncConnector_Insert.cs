@@ -28,7 +28,7 @@ namespace Birko.Data.SQL.Connectors
             RequireUsableTable(table); // TASK-891
             if (model != null)
             {
-                return InsertAsync(table, new[] { DataBase.Write(table.Fields.Select(f => f.Value), model) }, ct);
+                return InsertAsync(table, new[] { FitStoredValues(table.Fields.Values, DataBase.Write(table.Fields.Select(f => f.Value), model)) }, ct);
             }
             return Task.CompletedTask;
         }
@@ -46,7 +46,7 @@ namespace Birko.Data.SQL.Connectors
             if (models != null && models.Any() && models.Any(x => x != null))
             {
                 var tableName = table.Name;
-                return InsertAsync(tableName, models.Where(x => x != null).Select(x => DataBase.Write(table.Fields.Select(f => f.Value), x)), ct);
+                return InsertAsync(tableName, models.Where(x => x != null).Select(x => FitStoredValues(table.Fields.Values, DataBase.Write(table.Fields.Select(f => f.Value), x))), ct);
             }
             return Task.CompletedTask;
         }

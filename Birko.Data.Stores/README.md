@@ -91,7 +91,9 @@ is stored as a double, as for every write there.
 - **SQLite:** a `decimal` is `TEXT COLLATE BIRKO_DECIMAL` and increments through `birko_decimal_add`, so
   `10.10m + 0.20m` is exactly `10.30m` and an increment past `decimal.MaxValue` is refused (TASK-513; before it,
   `REAL`/`NUMERIC` stored a float and the counter drifted to `10.299999999999999m`). A declared precision / scale
-  is not enforced there — `1.2345678` stays `1.2345678` where `DECIMAL(22,6)` elsewhere rounds it (TASK-515). An
+  is applied as the servers apply it (TASK-515): `[ScaleField(6)]` stores `1.2345665` as `1.234567` (half away from
+  zero), and a value past the precision is refused with `OverflowException` (an increment or computed set past it fails
+  the statement); an undeclared `decimal` stays lossless, as on PostgreSQL. An
   integer that overflows becomes a `REAL` instead of raising, where the other providers and the fallback throw.
 - **MySQL / MSSql:** a `decimal` without declared precision is `DECIMAL(22,6)` (TASK-512; it was an integer column
   before) — declare `[PrecisionField]` / `[ScaleField]` where six decimal places are not enough.

@@ -405,6 +405,28 @@ namespace Birko.Data.SQL.Connectors
             return type != null && Conditions.SqlConversion.IsIntegral(type) ? SqLiteExactFunctions.CheckedIntegerCall(sum, type) : sum;
         }
 
+        /// <summary>
+        /// TASK-515 (the user's decision): a decimal column that declares a precision or a scale stores a value as the servers
+        /// store it, rounded half away from zero to the scale and refused past the precision (<see cref="SqLiteDecimal.Fit"/>).
+        /// The half not declared is the framework's default, as on the servers (<c>BoundedDecimalType</c>). An undeclared
+        /// decimal stays lossless, as on PostgreSQL.
+        /// </summary>
+        public override object? FitStoredValue(Fields.AbstractField field, object? stored)
+            => stored is decimal value && Declared(field) is { } declared
+                ? SqLiteDecimal.Fit(value, declared.Precision, declared.Scale, field.Name)
+                : stored;
+
+        /// <summary>TASK-515: a computed or incremented value of a declared decimal column, fitted in SQL by <see cref="SqLiteDecimal.FitFunction"/>.</summary>
+        public override string FitStoredExpression(Fields.AbstractField field, string sql)
+            => Declared(field) is { } declared
+                ? string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}({1}, {2}, {3})", SqLiteDecimal.FitFunction, sql, declared.Precision, declared.Scale)
+                : sql;
+
+        private static (int Precision, int Scale)? Declared(Fields.AbstractField field)
+            => field is Fields.DecimalField { Precision: not null } or Fields.DecimalField { Scale: not null }
+                ? (((Fields.DecimalField)field).Precision ?? DefaultDecimalPrecision, ((Fields.DecimalField)field).Scale ?? DefaultDecimalScale)
+                : null;
+
         /// <summary>TASK-856 — a decimal value fragment in a filter is computed and compared as the column is.</summary>
         protected override Conditions.SqlValueFragmentDialect FragmentDialect => SqLiteValueFragmentDialect.Instance;
 
@@ -558,7 +580,7 @@ namespace Birko.Data.SQL.Connectors
 
         private object? ConvertFieldValue(AbstractField field, object model)
         {
-            var value = JsonText.Unwrap(field.Write(model)); // TASK-1094: bound directly, not through CreateParameter
+            var value = JsonText.Unwrap(FitStoredValue(field, field.Write(model))); // TASK-1094: bound directly, not through CreateParameter; TASK-515: fitted
             if (value is Guid guid)
                 return guid.ToString();
             return value;
@@ -757,7 +779,7 @@ namespace Birko.Data.SQL.Connectors
                     {
                         foreach (var field in updateFields)
                         {
-                            AddParameter(command, "@SET_" + field.Name.Replace(".", ""), field.Write(model));
+                            AddParameter(command, "@SET_" + field.Name.Replace(".", ""), FitStoredValue(field, field.Write(model)));   // TASK-515
                         }
                         foreach (var field in primaryFields)
                         {
@@ -838,7 +860,7 @@ namespace Birko.Data.SQL.Connectors
                         ct.ThrowIfCancellationRequested();
                         foreach (var field in updateFields)
                         {
-                            AddParameter(command, "@SET_" + field.Name.Replace(".", ""), field.Write(model));
+                            AddParameter(command, "@SET_" + field.Name.Replace(".", ""), FitStoredValue(field, field.Write(model)));   // TASK-515
                         }
                         foreach (var field in primaryFields)
                         {

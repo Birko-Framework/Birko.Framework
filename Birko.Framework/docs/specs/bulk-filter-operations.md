@@ -1,6 +1,6 @@
 ---
 area: bulk-filter-operations
-generated-at: 203035a92e11eaf39aa0f11c1712caff559caef9
+generated-at: eba8604bf0db27692088a6093e8b2d8df8d75fad
 generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Core/Exceptions/WholeTableWriteException.cs
@@ -833,6 +833,13 @@ fragments and by the connector's own non-expression SET rendering.
   range-checked (next scenario)
 - **And** on the async store the fragment is rendered by the sync `Connector` even when the statement runs on
   the `AsyncConnector`
+- **And** when the column declares a precision or a scale, the fragment is wrapped in `birko_decimal_fit(…, p, s)`
+  (`FitStoredExpression`, TASK-515), as is a computed set's; a `Set` value and every entity write are fitted in C#
+  (`FitStoredValue`, `SqLiteDecimal.Fit`): rounded half away from zero to the scale, refused past the precision with
+  `OverflowException` (in SQL, the function's error fails the statement), the undeclared half taking the framework
+  default (22, 6), an undeclared decimal unchanged. Measured on PostgreSQL, MySQL and SQL Server: `1.2345665` →
+  `1.234567`, `-1.2345665` → `-1.234567`, `12345678901234567` in `DECIMAL(22,6)` refused; every other provider stores
+  through its server, which applies the declaration itself
 
 #### Scenario: A SQLite integer increment that leaves the property's range fails the statement
 

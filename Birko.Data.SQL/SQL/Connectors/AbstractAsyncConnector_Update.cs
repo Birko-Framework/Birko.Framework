@@ -40,7 +40,7 @@ namespace Birko.Data.SQL.Connectors
             {
                 return Task.FromResult(-1);
             }
-            return UpdateAsync(table.Name, table.GetSelectFields(), DataBase.Write(table.Fields.Select(f => f.Value), model), conditions, false, ct);
+            return UpdateAsync(table.Name, table.GetSelectFields(), FitStoredValues(table.Fields.Values, DataBase.Write(table.Fields.Select(f => f.Value), model)), conditions, false, ct);
         }
 
         public Task UpdateAsync<T, P>(Type type, IDictionary<Expression<Func<T, P>>, object> expresions, LambdaExpression expr, CancellationToken ct = default)
@@ -95,7 +95,7 @@ namespace Birko.Data.SQL.Connectors
                 var field = DataBase.GetField(kvp.Key);
                 DataBase.RequirePlainBooleanSetValue(kvp.Value); // TASK-1021
                 var fieldExpr = DataBase.ParseExpression(kvp.Value, values, false, null, FragmentDialect);
-                fields.Add(i, field.Name, fieldExpr ?? string.Empty);
+                fields.Add(i, field.Name, fieldExpr == null ? string.Empty : FitStoredExpression(field, fieldExpr));   // TASK-515
                 i++;
             }
             return UpdateAsync(tableName, fields, values, conditions, true, ct);
@@ -110,7 +110,7 @@ namespace Birko.Data.SQL.Connectors
             {
                 var field = DataBase.GetField(kvp.Key);
                 fields.Add(i, field.Name);
-                values.Add(field.Name, kvp.Value);
+                values.Add(field.Name, FitStoredValue(field, kvp.Value)!);   // TASK-515
                 i++;
             }
             return UpdateAsync(tableName, fields, values, conditions, false, ct);
@@ -121,7 +121,7 @@ namespace Birko.Data.SQL.Connectors
         public Task UpdateAsync(Tables.Table table, IDictionary<string, object> values, IEnumerable<Conditions.Condition>? conditions = null, CancellationToken ct = default)
         {
             RequireUsableTable(table); // TASK-891
-            var (fields, resolved) = SetListFromValues(table, values);
+            var (fields, resolved) = SetListFromValues(table, values, this);
             return UpdateAsync(table.Name, fields, resolved, conditions, false, ct);
         }
 
