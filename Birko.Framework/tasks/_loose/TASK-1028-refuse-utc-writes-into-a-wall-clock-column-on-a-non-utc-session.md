@@ -38,6 +38,8 @@ to that table with an exception naming the column and the `PlanRepair` statement
 
 Cost: one catalogue query per table at initialisation; measure it before deciding whether it is on by default.
 
+**Decided by the user (2026-12-28):** build it now (not deferred until a non-UTC deployment appears).
+
 ## Acceptance criteria
 
 - [ ] On a Europe/Bratislava session, a write to a `[UtcField]` column still `timestamp` is refused, naming the column

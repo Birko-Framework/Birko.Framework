@@ -26,6 +26,8 @@ cultures. The SQL stores order by the column's collation, the document servers b
 order for aggregates (ordinal); nothing settles it for entity reads. TASK-1145 added an overload taking a comparer, used
 only by the Elasticsearch grouped view.
 
+**Decided by the user (2026-12-28), with TASK-1158:** every store's sorted read follows C#'s order: strings ordinal, NULL first ascending, Guid as `Guid.CompareTo`. In-memory stores use an ordinal comparer; SQL adds the ordinal key, the NULL-first term and the Guid key; a store with no form refuses a string ORDER BY by name.
+
 ## Acceptance criteria
 
 - [ ] Decide (the user) what order a store read by a string promises across backends, and record it

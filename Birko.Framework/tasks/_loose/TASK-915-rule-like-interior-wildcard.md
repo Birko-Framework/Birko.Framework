@@ -27,6 +27,8 @@ memory matched nothing, SQL compared the literal text). Supporting it means: the
 compiled rule (`OrdinalIgnoreCase`, as the other string operators), and a translation every store accepts (SQL `LIKE`
 with escaping through TASK-869's exact form; MongoDB regex; ES wildcard; Cosmos `RegexMatch`/`LIKE`; others refuse).
 
+**Decided by the user (2026-12-28):** build it now: an interior `%` in a rule `Like` is supported on every runner (OrdinalIgnoreCase, as the other string operators); a store with no form refuses by name.
+
 ## Acceptance criteria
 
 - [ ] Measure the candidate translations per store against the in-memory answer (rule 54).

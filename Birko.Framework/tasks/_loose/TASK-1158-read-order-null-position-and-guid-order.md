@@ -33,6 +33,8 @@ page holds), not only aggregates and views:
 - **Guid and enums stored as text as ordering keys** (TASK-912's fourth item): whether a store that keeps them as text
   orders them as C# orders the value. Not measured.
 
+**Decided by the user (2026-12-28), with TASK-1150:** plain sorted reads follow C#'s order everywhere: strings ordinal, NULL first ascending, Guid as `Guid.CompareTo`; a store with no form refuses by name.
+
 ## Acceptance criteria
 
 - [ ] Measure each live (rule 54); decide with the user whether plain reads follow C#'s NULL-first order everywhere
