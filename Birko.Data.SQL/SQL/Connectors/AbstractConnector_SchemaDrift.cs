@@ -329,6 +329,62 @@ namespace Birko.Data.SQL.Connectors
             return drifts;
         }
 
+        /// <summary>TASK-1028: the table mappings whose <c>[UtcField]</c> columns were checked writable; only a pass is remembered.</summary>
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Tables.Table, object> _utcWritableTables = new();
+
+        /// <summary>
+        /// TASK-1028 (the user's decision, 2026-12-28): refuses a write through <paramref name="table"/> (the mapping that writes)
+        /// when this provider says one of its <c>[UtcField]</c> columns would store a shifted instant (<see cref="UtcWriteRefusal"/>).
+        /// Checked once per mapping and connector; only a pass is remembered, so applying the repair the refusal names takes effect
+        /// without a restart. Reads are not checked: they are correct. A second mapping of the same table without the
+        /// <c>[UtcField]</c> (a wall-clock model) writes wall clocks and passes.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">A <c>[UtcField]</c> column would store a shifted instant.</exception>
+        protected internal void RequireUtcWritable(Tables.Table? table)
+        {
+            if (table == null || _utcWritableTables.TryGetValue(table, out _)) return;
+            var utcFields = table.Fields.Values.OfType<Fields.UtcDateTimeField>().ToList();
+            if (utcFields.Count > 0 && UtcWriteRefusal(table, utcFields) is string refusal)
+                throw new InvalidOperationException(refusal);
+            _utcWritableTables.AddOrUpdate(table, true);
+        }
+
+        /// <summary>
+        /// TASK-1028: the guard for a write funnel that knows only the table's name: the one loaded mapping of that name, when
+        /// there is exactly one (the usual case). With several mappings the entry point that knows which one writes checks it.
+        /// </summary>
+        protected internal void RequireUtcWritable(string? tableName)
+        {
+            if (string.IsNullOrEmpty(tableName)) return;
+            var tables = DataBase.LoadedTablesNamed(tableName!).Take(2).ToList();
+            if (tables.Count == 1) RequireUtcWritable(tables[0]);
+        }
+
+        /// <summary>
+        /// TASK-1028: why a write of these <c>[UtcField]</c> columns of <paramref name="table"/> would store a shifted instant, or
+        /// null. Base: never (the provider stores the instant it is given). PostgreSQL answers for a column still
+        /// <c>timestamp</c> on a session whose time zone is not UTC.
+        /// </summary>
+        protected virtual string? UtcWriteRefusal(Tables.Table table, IReadOnlyList<Fields.UtcDateTimeField> utcFields) => null;
+
+        /// <summary>TASK-1028: the stored type of each column of <paramref name="tableName"/> (empty when it does not exist yet), in
+        /// <see cref="ConvertType"/>'s spelling; the drift check's catalogue read (rule 63).</summary>
+        protected Dictionary<string, string> StoredColumnTypes(string tableName)
+        {
+            var sql = StoredColumnsSql(tableName);
+            if (string.IsNullOrEmpty(sql)) return new Dictionary<string, string>(StoredColumnNameComparer);
+            return ReadStoredColumns(sql!).ToDictionary(c => c.Key, c => RenderStoredType(c.Value), StoredColumnNameComparer);
+        }
+
+        /// <summary>TASK-1028: the first column of the first row <paramref name="sql"/> answers, on a connection of this connector.</summary>
+        protected object? ReadScalar(string sql)
+        {
+            foreach (var row in RunReaderCommand(command => { command.CommandText = sql; }, reader => new List<object> { reader.IsDBNull(0) ? DBNull.Value : reader.GetValue(0) }))
+                foreach (var value in row)
+                    return value is DBNull ? null : value;
+            return null;
+        }
+
         private Dictionary<string, StoredColumn> ReadStoredColumns(string sql)
         {
             var result = new Dictionary<string, StoredColumn>(StoredColumnNameComparer);

@@ -34,6 +34,7 @@ namespace Birko.Data.SQL.Connectors
         public int Update(Tables.Table table, object model, IEnumerable<Conditions.Condition>? conditions = null)
         {
             RequireUsableTable(table); // TASK-891
+            RequireUtcWritable(table);   // TASK-1028
             if (model == null)
             {
                 return -1;
@@ -68,6 +69,7 @@ namespace Birko.Data.SQL.Connectors
             if (table != null)
             {
                 RequireUsableTable(table); // TASK-891
+                RequireUtcWritable(table);   // TASK-1028
                 Update(table.Name, expresions, conditions);
             }
         }
@@ -77,6 +79,7 @@ namespace Birko.Data.SQL.Connectors
             if (table != null)
             {
                 RequireUsableTable(table); // TASK-891
+                RequireUtcWritable(table);   // TASK-1028
                 Update(table.Name, expresions, conditions);
             }
         }
@@ -117,6 +120,7 @@ namespace Birko.Data.SQL.Connectors
         public void Update(Tables.Table table, IDictionary<string, object> values, IEnumerable<Conditions.Condition>? conditions = null)
         {
             RequireUsableTable(table); // TASK-891
+            RequireUtcWritable(table);   // TASK-1028
             var (fields, resolved) = SetListFromValues(table, values, this);
             Update(table.Name, fields, resolved, conditions);
         }
@@ -172,6 +176,7 @@ namespace Birko.Data.SQL.Connectors
         /// </remarks>
         public int Update(string tableName, IDictionary<int, string> fields, IDictionary<string, object> values, IEnumerable<Conditions.Condition>? conditions = null, bool isExpressionValues = false, bool allowAllRows = false)
         {
+            RequireUtcWritable(tableName);   // TASK-1028
             // TASK-891: a written or filtered column the provider rejects is refused by name, before anything runs.
             RequireUsableStatementColumns(new[] { tableName }, SetClauses.WrittenBy(fields, isExpressionValues), conditions);
             if (!HasUpdatePayload(fields, values, isExpressionValues))

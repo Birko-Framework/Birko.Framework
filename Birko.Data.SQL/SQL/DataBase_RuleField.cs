@@ -472,7 +472,11 @@ namespace Birko.Data.SQL
                 or Conditions.ConditionType.Less or Conditions.ConditionType.LessAndEqual;
 
         /// <summary>A loaded table whose name is <paramref name="name"/> (ordinal, ignoring case), or null.</summary>
-        private static Tables.Table? TryFindLoadedTable(string name)
+        /// <summary>TASK-1028: every loaded table (one per mapped type) whose name is <paramref name="name"/>.</summary>
+        internal static IEnumerable<Tables.Table> LoadedTablesNamed(string name)
+            => _tableCache.Values.Where(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+
+        internal static Tables.Table? TryFindLoadedTable(string name)
             => _tableCache.Values.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
 
         internal static void MarkRuleOrdinalText(Conditions.Condition condition, Type? entityType, string field)

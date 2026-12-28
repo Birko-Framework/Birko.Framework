@@ -313,6 +313,30 @@ namespace Birko.Data.SQL.Connectors
         }
 
         /// <summary>
+        /// TASK-1028 (the user's decision, 2026-12-28): a <c>[UtcField]</c> value is bound as <c>timestamptz</c>; written into a
+        /// column still <c>timestamp</c> (TASK-1027's type change not applied), PostgreSQL converts it through the session's time
+        /// zone, so on a non-UTC session the stored wall clock is shifted, with no error (measured, Europe/Bratislava: 00:30Z
+        /// stored as 01:30). Refused there, naming the column and the repair (<see cref="UtcInstantColumnSql"/>). "UTC" is asked
+        /// of the server, not matched by name: the session zone's offset is 0 in January and in July (so an alias such as
+        /// <c>Etc/UCT</c> passes and <c>Europe/London</c>, 0 only in winter, does not).
+        /// </summary>
+        protected override string? UtcWriteRefusal(Birko.Data.SQL.Tables.Table table, IReadOnlyList<Birko.Data.SQL.Fields.UtcDateTimeField> utcFields)
+        {
+            var stored = StoredColumnTypes(table.Name);
+            var wallClock = utcFields.Where(f => stored.TryGetValue(StoredColumnName(f.Name), out var type) && type == "TIMESTAMP").ToList();
+            if (wallClock.Count == 0) return null;
+            var offsets = ReadScalar("SELECT concat(EXTRACT(TIMEZONE FROM TIMESTAMPTZ '2026-01-15 12:00:00+00'), ',', "
+                + "EXTRACT(TIMEZONE FROM TIMESTAMPTZ '2026-07-15 12:00:00+00'), ',', current_setting('TimeZone'))") as string;
+            var parts = (offsets ?? string.Empty).Split(',');
+            if (parts.Length >= 2 && parts[0] == "0" && parts[1] == "0") return null;
+            var zone = parts.Length >= 3 ? parts[2] : "unknown";
+            var repairs = string.Join("; ", wallClock.Select(f => UtcInstantColumnSql(table.Name, StoredColumnName(f.Name), f, "TIMESTAMP")));
+            return $"Writes to \"{table.Name}\" are refused: [UtcField] column(s) {string.Join(", ", wallClock.Select(f => f.Name))} are still TIMESTAMP "
+                + $"and this session's time zone is {zone}, so PostgreSQL would store each instant shifted by the zone's offset. "
+                + $"Change the column type first (PlanRepair proposes it): {repairs}. Reads are unaffected.";
+        }
+
+        /// <summary>
         /// Canonicalises <c>format_type</c>'s spelling into <see cref="ConvertType"/>'s.
         /// </summary>
         /// <remarks>
@@ -633,6 +657,7 @@ namespace Birko.Data.SQL.Connectors
 
             // TASK-901: refuses a rejected column name before any SQL, as every typed overload (TASK-872); never null (rule 53).
             var table = LoadUsableTable(type);
+            RequireUtcWritable(table);   // TASK-1028
 
             var fields = table.Fields.Select(f => f.Value).Where(f => !f.IsAutoincrement).ToList();
             if (!fields.Any())
@@ -709,6 +734,7 @@ namespace Birko.Data.SQL.Connectors
 
             // TASK-901: refuses a rejected column name before any SQL, as every typed overload (TASK-872); never null (rule 53).
             var table = LoadUsableTable(type);
+            RequireUtcWritable(table);   // TASK-1028
 
             var fields = table.Fields.Select(f => f.Value).Where(f => !f.IsAutoincrement).ToList();
             if (!fields.Any())
@@ -770,6 +796,7 @@ namespace Birko.Data.SQL.Connectors
 
             // TASK-901: refuses a rejected column name before any SQL, as every typed overload (TASK-872); never null (rule 53).
             var table = LoadUsableTable(type);
+            RequireUtcWritable(table);   // TASK-1028
 
             // TASK-555: the ONE primary-key lookup (DataBase.GetPrimaryFields falls back to Guid when no
             // [PrimaryField] is declared — the common AbstractModel case). table.GetPrimaryFields() has no fallback,
@@ -847,6 +874,7 @@ namespace Birko.Data.SQL.Connectors
 
             // TASK-901: refuses a rejected column name before any SQL, as every typed overload (TASK-872); never null (rule 53).
             var table = LoadUsableTable(type);
+            RequireUtcWritable(table);   // TASK-1028
 
             // TASK-555: the ONE primary-key lookup (DataBase.GetPrimaryFields falls back to Guid when no
             // [PrimaryField] is declared — the common AbstractModel case). table.GetPrimaryFields() has no fallback,

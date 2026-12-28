@@ -26,6 +26,7 @@ namespace Birko.Data.SQL.Connectors
         public Task InsertAsync(Tables.Table table, object model, CancellationToken ct = default)
         {
             RequireUsableTable(table); // TASK-891
+            RequireUtcWritable(table);   // TASK-1028
             if (model != null)
             {
                 return InsertAsync(table, new[] { FitStoredValues(table.Fields.Values, DataBase.Write(table.Fields.Select(f => f.Value), model)) }, ct);
@@ -36,6 +37,7 @@ namespace Birko.Data.SQL.Connectors
         public Task InsertAsync(Tables.Table table, IDictionary<string, object> values, CancellationToken ct = default)
         {
             RequireUsableTable(table); // TASK-891
+            RequireUtcWritable(table);   // TASK-1028
             var tableName = table.Name;
             return InsertAsync(tableName, values, ct);
         }
@@ -43,6 +45,7 @@ namespace Birko.Data.SQL.Connectors
         public Task InsertAsync(Tables.Table table, IEnumerable<object> models, CancellationToken ct = default)
         {
             RequireUsableTable(table); // TASK-891
+            RequireUtcWritable(table);   // TASK-1028
             if (models != null && models.Any() && models.Any(x => x != null))
             {
                 var tableName = table.Name;
@@ -59,6 +62,7 @@ namespace Birko.Data.SQL.Connectors
         public Task InsertAsync(Tables.Table table, IEnumerable<IDictionary<string, object>> values, CancellationToken ct = default)
         {
             RequireUsableTable(table); // TASK-891
+            RequireUtcWritable(table);   // TASK-1028
             var tableName = table.Name;
             return InsertAsync(tableName, values, ct);
         }
@@ -69,6 +73,7 @@ namespace Birko.Data.SQL.Connectors
         /// </remarks>
         public async Task InsertAsync(string tableName, IEnumerable<IDictionary<string, object>> values, CancellationToken ct = default)
         {
+            RequireUtcWritable(tableName);   // TASK-1028
             if (values == null) return;
             // Materialize once: values is enumerated for the guard, the first-row schema, and the
             // per-row bind, and a one-shot/lazy source would otherwise be walked repeatedly.

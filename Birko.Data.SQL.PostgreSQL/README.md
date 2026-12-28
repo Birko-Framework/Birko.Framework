@@ -98,8 +98,11 @@ public class Reading : AbstractDatabaseLogModel
   are since then) leaves it `timestamp` until you change it. It reads correctly as UTC meanwhile, the drift check
   reports it, and `connector.PlanRepair(typeof(T))` gives the statement:
   `ALTER TABLE "T" ALTER COLUMN col TYPE TIMESTAMPTZ USING col AT TIME ZONE 'UTC'`. **Run it before writing** if the
-  server's time zone is not UTC: a write into the old `timestamp` column stores the session's wall clock, an hour off
-  in Europe/Bratislava.
+  server's time zone is not UTC: a write into the old `timestamp` column would store the session's wall clock, an hour
+  off in Europe/Bratislava. Since TASK-1028 such a write is **refused** with an `InvalidOperationException` naming the
+  column, the session's zone and that statement; reads stay allowed. The check runs once per table on the first write
+  (about 40 ms measured: one catalogue query and one time-zone query) and only a pass is remembered, so the write works as
+  soon as the ALTER has run. A session counts as UTC when its zone's offset is 0 in January and in July.
 
 ### Recommended: run the server with `timezone = 'UTC'`
 

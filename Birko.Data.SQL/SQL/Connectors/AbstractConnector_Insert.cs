@@ -23,6 +23,7 @@ namespace Birko.Data.SQL.Connectors
         public void Insert(Tables.Table table, object model)
         {
             RequireUsableTable(table); // TASK-891
+            RequireUtcWritable(table);   // TASK-1028
             if (model != null)
             {
                 Insert(table, new[] { FitStoredValues(table.Fields.Values, DataBase.Write(table.Fields.Select(f => f.Value), model)) });
@@ -32,6 +33,7 @@ namespace Birko.Data.SQL.Connectors
         public void Insert(Tables.Table table, IDictionary<string, object> values)
         {
             RequireUsableTable(table); // TASK-891
+            RequireUtcWritable(table);   // TASK-1028
             var tableName = table.Name;
             Insert(tableName, values);
         }
@@ -39,6 +41,7 @@ namespace Birko.Data.SQL.Connectors
         public void Insert(Tables.Table table, IEnumerable<object> models)
         {
             RequireUsableTable(table); // TASK-891
+            RequireUtcWritable(table);   // TASK-1028
             if (models != null && models.Any() && models.Any(x => x != null))
             {
                 var tableName = table.Name;
@@ -54,12 +57,14 @@ namespace Birko.Data.SQL.Connectors
         public void Insert(Tables.Table table, IEnumerable<IDictionary<string, object>> values)
         {
             RequireUsableTable(table); // TASK-891
+            RequireUtcWritable(table);   // TASK-1028
             var tableName = table.Name;
             Insert(tableName, values);
         }
 
         public void Insert(string tableName, IEnumerable<IDictionary<string, object>> values)
         {
+            RequireUtcWritable(tableName);   // TASK-1028
             if (values == null) return;
             // Materialize once: values is enumerated for the guard, the first-row schema, and the
             // per-row bind, and a one-shot/lazy source would otherwise be walked repeatedly.

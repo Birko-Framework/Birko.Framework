@@ -1,6 +1,6 @@
 ---
 area: schema-index-and-ddl
-generated-at: 0364a5d1fa3e0bc685345a3070dca14a8a39e77e
+generated-at: cd1bfc7a4fda1846007baae32eb5392c4a2986c4
 generated-on: 2026-12-23
 sources:
   - ../Birko.Data.CosmosDB/IndexManagement/CosmosDBIndexManager.cs
@@ -965,7 +965,10 @@ it does the fluent `IsUtc()` and a `[UtcTimestamps]` model's audit times.
 The system SHALL map property CLR types to field classes as: `bool`/`bool?` → `BooleanField` /
 `NullableBooleanField`; `DateTime`/`DateTime?` → `DateTimeField` / `NullableDateTimeField`, or — when the
 property carries `[UtcField]` — `UtcDateTimeField` / `NullableUtcDateTimeField` carrying
-`DbType.DateTimeOffset`; `TimeOnly`/`TimeOnly?` → `TimeOnlyField` / `NullableTimeOnlyField` carrying
+`DbType.DateTimeOffset` (on PostgreSQL a write to such a column still `TIMESTAMP` on a session whose time zone has a
+non-zero offset in January or July SHALL be refused, naming the column and the `PlanRepair` statement, checked once per
+table at its first write through `AbstractConnector.RequireUtcWritable` and remembered only when it passes, TASK-1028);
+`TimeOnly`/`TimeOnly?` → `TimeOnlyField` / `NullableTimeOnlyField` carrying
 `DbType.String` and a `TextLength` of 8 (TASK-268); `TimeSpan`/`TimeSpan?` → `TimeSpanField` /
 `NullableTimeSpanField` carrying `DbType.Int64`, stored as `Ticks` (TASK-150, the user's decision);
 `decimal`/`decimal?` → `DecimalField` / `NullableDecimalField` (carrying precision and scale);
