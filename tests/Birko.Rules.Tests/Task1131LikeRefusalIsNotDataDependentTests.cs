@@ -6,9 +6,10 @@ using Xunit;
 namespace Birko.Rules.Tests;
 
 /// <summary>
-/// TASK-1131: a Like with an interior '%' is refused whatever the data (RuleLikePattern's promise). The in-memory engine
-/// refused it only when evaluation reached the leaf, and a group stops at its first deciding child, so the same rule threw
-/// on some rows and not on others; the compiled rule always threw. Each case runs on a row that decides the group early.
+/// TASK-1131, inverted by TASK-915 (rule 56; the user's decision, 2026-12-28). TASK-1131 made a Like with an interior '%'
+/// refused whatever the data, because the in-memory engine refused it only when a group's evaluation reached the leaf. Since
+/// TASK-915 the pattern is supported: each case now pins that the in-memory engine and the compiled rule give one answer on a
+/// row that decides the group early, and on one that does not.
 /// </summary>
 public class Task1131LikeRefusalIsNotDataDependentTests
 {
@@ -18,47 +19,38 @@ public class Task1131LikeRefusalIsNotDataDependentTests
         public string Name { get; set; } = "";
     }
 
-    private static readonly Rule BadLike = new("Name", ComparisonOperator.Like, "a%b");
+    private static readonly Rule InteriorLike = new("Name", ComparisonOperator.Like, "a%b");
 
-    private static Action Evaluating(IRule rule, Row row) => () => new RuleEvaluator().Evaluate(rule, new ObjectRuleContext<Row>(row));
+    private static bool Memory(IRule rule, Row row) => new RuleEvaluator().Evaluate(rule, new ObjectRuleContext<Row>(row)).IsMatch;
 
-    [Fact]
-    public void An_AND_group_whose_first_child_fails_still_refuses_the_pattern()
+    private static bool Compiled(IRule rule, Row row) => RuleExpressionConverter.ToExpression<Row>(rule).Compile()(row);
+
+    private static readonly Row[] Rows =
     {
-        var group = new RuleGroup(LogicOperator.And, new Rule("Stock", ComparisonOperator.GreaterThan, 0), BadLike);
-        Evaluating(group, new Row { Stock = 0 }).Should().Throw<NotSupportedException>("the AND is decided by Stock, before the Like");
-        Evaluating(group, new Row { Stock = 5 }).Should().Throw<NotSupportedException>();
+        new() { Stock = 0, Name = "axb" }, new() { Stock = 5, Name = "axb" }, new() { Stock = 5, Name = "bxa" }, new() { Stock = 0, Name = "x" },
+    };
+
+    private static void Agree(IRule rule, params bool[] expected)
+    {
+        Rows.Select(r => Memory(rule, r)).Should().Equal(expected, "in memory");
+        Rows.Select(r => Compiled(rule, r)).Should().Equal(expected, "compiled");
     }
 
     [Fact]
-    public void An_OR_group_whose_first_child_matches_still_refuses_the_pattern()
-    {
-        var group = new RuleGroup(LogicOperator.Or, new Rule("Stock", ComparisonOperator.GreaterThan, 0), BadLike);
-        Evaluating(group, new Row { Stock = 5 }).Should().Throw<NotSupportedException>("the OR is decided by Stock, before the Like");
-    }
+    public void An_AND_group_whose_first_child_fails_answers_alike()
+        => Agree(new RuleGroup(LogicOperator.And, new Rule("Stock", ComparisonOperator.GreaterThan, 0), InteriorLike), false, true, false, false);
 
     [Fact]
-    public void A_nested_group_is_checked_too()
-    {
-        var group = new RuleGroup(LogicOperator.And, new Rule("Stock", ComparisonOperator.GreaterThan, 0),
-            new RuleGroup(LogicOperator.Or, new Rule("Name", ComparisonOperator.Equal, "x"), BadLike));
-        Evaluating(group, new Row { Stock = 0 }).Should().Throw<NotSupportedException>();
-    }
+    public void An_OR_group_whose_first_child_matches_answers_alike()
+        => Agree(new RuleGroup(LogicOperator.Or, new Rule("Stock", ComparisonOperator.GreaterThan, 0), InteriorLike), true, true, true, false);
 
     [Fact]
-    public void The_compiled_rule_agrees()
-    {
-        var group = new RuleGroup(LogicOperator.And, new Rule("Stock", ComparisonOperator.GreaterThan, 0), BadLike);
-        FluentActions.Invoking(() => RuleExpressionConverter.ToExpression<Row>(group)).Should().Throw<NotSupportedException>();
-    }
+    public void A_nested_group_answers_alike()
+        => Agree(new RuleGroup(LogicOperator.And, new Rule("Stock", ComparisonOperator.GreaterThan, 0),
+            new RuleGroup(LogicOperator.Or, new Rule("Name", ComparisonOperator.Equal, "x"), InteriorLike)), false, true, false, false);
 
     [Fact]
-    public void A_disabled_bad_Like_is_skipped_as_both_runners_skip_it()
-    {
-        var group = new RuleGroup(LogicOperator.And, new Rule("Stock", ComparisonOperator.GreaterThan, 0),
-            new Rule("Name", ComparisonOperator.Like, "a%b") { IsEnabled = false });
-        Evaluating(group, new Row { Stock = 5 }).Should().NotThrow();
-        new RuleEvaluator().Evaluate(group, new ObjectRuleContext<Row>(new Row { Stock = 5 })).IsMatch.Should().BeTrue();
-        FluentActions.Invoking(() => RuleExpressionConverter.ToExpression<Row>(group)).Should().NotThrow();
-    }
+    public void A_disabled_Like_is_skipped_as_both_runners_skip_it()
+        => Agree(new RuleGroup(LogicOperator.And, new Rule("Stock", ComparisonOperator.GreaterThan, 0),
+            new Rule("Name", ComparisonOperator.Like, "a%b") { IsEnabled = false }), false, true, true, false);
 }

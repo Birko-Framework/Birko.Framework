@@ -1,6 +1,6 @@
 ---
 area: specifications-and-paging
-generated-at: 77bb56937546918ef9454f9ca9e6f10879d4207b
+generated-at: c5a3b0f966dc0f0913ee5836a50a470ffd77385c
 generated-on: 2026-10-16
 sources:
   - ../Birko.Data.Patterns/Paging/AsyncPagedRepositoryWrapper.cs
@@ -324,12 +324,13 @@ declared operators — into match-everything on a filter that also drives bulk `
 - **When** the pattern is `"abc"`, `"abc%"`, `"%abc"` or `"%abc%"`
 - **Then** the leaf is an equality, `StartsWith`, `EndsWith` or `Contains` respectively
 
-#### Scenario: A wildcard with an interior `%` is unevaluable rather than approximated
+#### Scenario: A wildcard with an interior `%` compiles to RuleLikePattern.Matches
 
 - **Given** a leaf rule with `Operator = Like` and `Value = "a%b"`
 - **When** `ToExpression()` is built
-- **Then** the leaf is an unevaluable match-none, because no single string method expresses an interior
-  wildcard — and it stays match-none under negation rather than matching every row
+- **Then** the leaf is `x.Name != null && RuleLikePattern.Matches(x.Name, "a%b")` (TASK-915), which runs as written in
+  memory and which a store translates (SQL) or refuses by name (MongoDB, Elasticsearch, RavenDB, Cosmos DB, measured);
+  negated, a null name matches, as for the other string operators
 
 #### Scenario: An operator with no arm throws
 

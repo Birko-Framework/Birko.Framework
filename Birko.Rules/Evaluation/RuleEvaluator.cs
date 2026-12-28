@@ -10,31 +10,7 @@ public class RuleEvaluator : IRuleEvaluator
 {
     public RuleResult Evaluate(IRule rule, IRuleContext context)
     {
-        RefuseUnsupportedPatterns(rule);
         return Evaluate(rule, context, negate: false);
-    }
-
-    /// <summary>
-    /// TASK-1131: refuses, before anything is evaluated, every enabled Like leaf whose pattern no runner can express
-    /// (an interior <c>%</c>, <see cref="RuleLikePattern"/>), whatever the data. The leaf refused it only when reached, and a
-    /// group stops at its first deciding child, so <c>A AND Name Like "a%b"</c> threw only on rows where A held, while the
-    /// compiled rule (RuleExpressionConverter, which builds every child) always threw. Disabled rules are skipped, as both
-    /// runners skip them.
-    /// </summary>
-    private static void RefuseUnsupportedPatterns(IRule rule)
-    {
-        if (!rule.IsEnabled)
-            return;
-        switch (rule)
-        {
-            case Rule { Operator: ComparisonOperator.Like } leaf:
-                RuleLikePattern.Parse(leaf.Value, leaf.Field);
-                break;
-            case RuleGroup group:
-                foreach (var child in RuleExpressionConverter.Snapshot(group.Rules))
-                    RefuseUnsupportedPatterns(child);
-                break;
-        }
     }
 
     /// <param name="negate">
@@ -81,11 +57,6 @@ public class RuleEvaluator : IRuleEvaluator
     {
         // The leaf's own flag and an enclosing negated group's cancel out: NOT(NOT a) is a.
         var negated = rule.IsNegated != negate;
-
-        // TASK-882: a Like pattern with an interior '%' is refused by name on the rule alone, whatever the data, as the
-        // compiled rule and the SQL rule refuse it. It matched nothing here, where SQL matched the literal text.
-        if (rule.Operator == ComparisonOperator.Like)
-            RuleLikePattern.Parse(rule.Value, rule.Field);
 
         // TASK-144 (SH-M297): on a context whose fields are fixed by a type, a field it cannot reach (no such property, or
         // a null intermediate of a nested path) has no value at all. It matches nothing, negated or not, as the store

@@ -1026,6 +1026,11 @@ namespace Birko.Data.SQL
                             + "pattern from a column has no portable SQL form. Compare against a value instead.");
                     }
 
+                    // TASK-915: a rule Like with an interior '%' compiles to RuleLikePattern.Matches(column, "pattern").
+                    if (methodExpression.Method.DeclaringType == typeof(Birko.Rules.RuleLikePattern)
+                        && methodExpression.Method.Name == nameof(Birko.Rules.RuleLikePattern.Matches))
+                        return new[] { ParseRuleLikePattern(methodExpression, condition, exprType) };
+
                     // TASK-860: the parser's default for a call that reads the row is refusal, not pass-through.
                     if (ContainsParameter(methodExpression))
                         RequireTranslatableCall(methodExpression);

@@ -51,6 +51,7 @@ namespace Birko.Data.SQL.Connectors
             ConditionType.StartsWith => 1,
             ConditionType.EndsWith => 2,
             ConditionType.TextEqual => 3,
+            ConditionType.Pattern => 4,   // TASK-915
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A string match is Like, StartsWith, EndsWith or TextEqual."),
         };
 
@@ -63,6 +64,7 @@ namespace Birko.Data.SQL.Connectors
                 1 => value.StartsWith(term, comparison),
                 2 => value.EndsWith(term, comparison),
                 3 => string.Equals(value, term, comparison),
+                4 => Birko.Rules.RuleLikePattern.Parse(term, string.Empty) is { } pattern && pattern.IsMatch(value, comparison),   // TASK-915
                 _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown string match kind."),
             };
         }

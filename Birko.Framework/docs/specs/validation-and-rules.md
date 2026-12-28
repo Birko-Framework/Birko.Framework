@@ -1,6 +1,6 @@
 ---
 area: validation-and-rules
-generated-at: 77bb56937546918ef9454f9ca9e6f10879d4207b
+generated-at: c5a3b0f966dc0f0913ee5836a50a470ffd77385c
 generated-on: 2026-12-23
 sources:
   - ../Birko.Rules/Context/DictionaryRuleContext.cs
@@ -217,9 +217,7 @@ SH-M297).
 
 The system SHALL evaluate a leaf `Rule` by resolving `Field` from the context and applying
 `Operator` through `ComparisonHelper.Compare`, SHALL return `NoMatch` immediately for a disabled rule
-or for an unrecognised `IRule` implementation, SHALL refuse an enabled `Like` leaf whose pattern has an interior `%`
-with `NotSupportedException` (through `RuleLikePattern.Parse`, naming the field) before the context is consulted
-(TASK-882), SHALL return `NoMatch` — for every operator, negated or
+or for an unrecognised `IRule` implementation, SHALL return `NoMatch` — for every operator, negated or
 not — when the context has fixed fields (`IRuleContext.HasFixedFields`, default `false`) and cannot
 reach the field, SHALL otherwise evaluate `IsNull` / `IsNotNull` **without requiring the field to
 exist**, SHALL return `NoMatch` for every other operator when the field is absent, SHALL return `NoMatch`, negated or
@@ -282,11 +280,11 @@ resolved field value on the result as `ActualValue`.
 - **When** the rule is evaluated
 - **Then** `IsMatch` is `false`: the value has no form for the member's type (`RuleValueConverter.TryConvert` fails), so `CanEvaluate` reports no answer and the negation is not applied — as the compiled rule degrades the same leaf (TASK-882). `Amount NotEqual "abc"` used to match every row
 
-#### Scenario: An interior LIKE wildcard is refused before the context is read
+#### Scenario: An interior LIKE wildcard answers like any pattern
 
-- **Given** `new Rule("Name", ComparisonOperator.Like, "a%b")`, negated or not, and any context — including one with no `Name` field
+- **Given** `new Rule("Name", ComparisonOperator.Like, "a%b")` and a context with `Name = "AxxB"`, one with `Name = null` and one with no `Name` field
 - **When** `Evaluate` is called
-- **Then** a `NotSupportedException` naming `'Name'` and the interior `%` is thrown; the pattern itself is not in the message (TASK-882). It used to evaluate to `NoMatch`
+- **Then** the first matches and the others do not (TASK-915, the user's decision). TASK-882 refused it before the context was read
 
 ### Requirement: Group rule evaluation
 
@@ -297,9 +295,7 @@ list is empty or whose every child is disabled. It SHALL honour `RuleGroup.IsNeg
 to the leaves (De Morgan) — a negated AND evaluates as an OR of its children's negations, a negated OR as an
 AND — so a leaf whose answer could not be given is still never inverted, and a negated empty or all-disabled
 group is still `NoMatch` (SH-H045, [[TASK-320]]). It agrees with `RuleSpecification.ToExpression()` on group negation.
-Before evaluating any rule, `Evaluate` SHALL refuse every enabled `Like` leaf anywhere in the tree whose pattern has an
-interior `%` (`RuleLikePattern.Parse`, naming the field), so the short-circuit never decides whether the refusal happens
-(TASK-1131); disabled rules are skipped, as the compiled rule skips them.
+(TASK-1131's pre-pass refusing an interior-`%` `Like` anywhere in the tree was removed with the refusal, TASK-915.)
 
 #### Scenario: AND group with one failing child
 
@@ -307,12 +303,11 @@ interior `%` (`RuleLikePattern.Parse`, naming the field), so the short-circuit n
 - **When** `Evaluate` is called
 - **Then** the result is `NoMatch` for the group
 
-#### Scenario: An interior LIKE wildcard in a group is refused whatever the data
+#### Scenario: An interior LIKE wildcard in a group answers as the compiled rule does
 
 - **Given** `RuleGroup.And(new Rule("Stock", GreaterThan, 0), new Rule("Name", Like, "a%b"))` (or an OR, or the Like in a nested group)
-- **When** `Evaluate` is called on a row where `Stock` decides the group before the Like is reached
-- **Then** a `NotSupportedException` naming `'Name'` is thrown, as on every other row and as the compiled rule throws. It used
-  to throw only on rows where the group reached the Like (TASK-1131)
+- **When** `Evaluate` is called on rows where `Stock` decides the group before the Like and on rows where it does not
+- **Then** each row's answer equals the compiled rule's (TASK-915; TASK-1131 had made it refuse on every row)
 
 #### Scenario: Disabled child does not fail an AND group
 
@@ -521,11 +516,12 @@ produces match-all.
 For a string actual the system SHALL call the corresponding `string` method on `actual.ToString()` with
 `StringComparison.OrdinalIgnoreCase` (returning `false` whenever either side is `null`; `NotContains`
 returns `true` for a `null` actual and `false` for a `null` needle, which is no predicate — SH-M296,
-TASK-171), and SHALL implement `Like` as SQL-style `%` wildcard matching honoured **only at the ends**,
-through `RuleLikePattern`, the parser the translator reads it with (TASK-156, TASK-882): `%text%` → contains,
-`%text` → ends-with, `text%` → starts-with, no wildcard → case-insensitive equality, a lone `%` → any non-null
-value; a `null` or empty pattern matches nothing, a pattern with an interior `%` is refused with
-`NotSupportedException` by `RuleEvaluator` (see the leaf rule requirement), and `_` is a literal character.
+TASK-171), and SHALL implement `Like` as SQL-style `%` wildcard matching through `RuleLikePattern`, the parser the
+translator reads it with (TASK-156, TASK-882, TASK-915): `%` is any run wherever it stands (consecutive ones are one run),
+the literal runs must appear in order without overlap, anchored at the start unless the pattern starts with `%` and at the
+end unless it ends with one, compared `OrdinalIgnoreCase`: `%text%` → contains, `%text` → ends-with, `text%` → starts-with,
+no wildcard → case-insensitive equality, a lone `%` → any non-null value, `a%b` → starts with `a` and ends with `b`; a
+`null` or empty pattern matches nothing, and `_` is a literal character.
 
 This engine previously stringified any actual value, so `Code Contains "234"` matched an `int 12345`. That
 answer could not be reconciled with the expression path, which runs against a database where no portable
@@ -562,11 +558,11 @@ existing test depended on the stringified behaviour.
 - **When** the rule is evaluated against any non-null string value
 - **Then** it matches: the trimmed core is empty and every string contains it. It used to slice `pattern[1..^1]` on a one-character string and throw `ArgumentOutOfRangeException` (SH-M359)
 
-#### Scenario: Interior wildcard is refused
+#### Scenario: Interior wildcard matches any run
 
-- **Given** `new Rule("Name", ComparisonOperator.Like, "Ware%house")` and an actual value of `"Warehouse"` or of the literal `"Ware%house"`
-- **When** the rule is evaluated, negated or not
-- **Then** a `NotSupportedException` naming `'Name'` is thrown — no engine guesses at an interior `%` (SH-M362), and no runner answers it alone; it used to evaluate to a non-match (TASK-882)
+- **Given** `new Rule("Name", ComparisonOperator.Like, "Ware%house")` and an actual value of `"Warehouse"`, of the literal `"Ware%house"`, or of `"house Ware"`
+- **When** the rule is evaluated
+- **Then** the first two match and the third does not, in both engines alike (SH-M362; TASK-915 — TASK-882 refused it, and before that it was a non-match)
 
 #### Scenario: Null operand short-circuits
 
@@ -603,11 +599,11 @@ value and otherwise compare with `StringComparison.OrdinalIgnoreCase`: contains 
 - **When** the pattern is inspected
 - **Then** it is a prefix search for `"a"` (`AnySuffix`, `Core == "a"`) — the SQL rule used to read it as a prefix search for the literal `a%`
 
-#### Scenario: No pattern and a refused pattern
+#### Scenario: No pattern and a multi-segment pattern
 
-- **Given** a `null` or `""` value, and separately the value `"a%b"`
+- **Given** a `null` or `""` value, and separately the value `"a%%b"`
 - **When** `Parse` is called with field `"Name"`
-- **Then** the first returns `null`; the second throws `NotSupportedException` whose message names `'Name'` and an interior `'%'`, and does not contain `"a%b"`
+- **Then** the first returns `null`; the second returns segments `a`, `b` with `IsSimple` false (TASK-915; it was refused)
 
 ### Requirement: Comparison semantics — collection membership
 

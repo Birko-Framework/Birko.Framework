@@ -94,7 +94,7 @@ namespace Birko.Data.SQL.Connectors
             => comparison switch
             {
                 StringComparison.Ordinal => CollatedLike(operand, "utf8mb4_bin", bind(SqlStringMatch.LikePattern(kind, term))),
-                StringComparison.OrdinalIgnoreCase => $"REGEXP_LIKE({operand}, {bind(SqlStringMatch.RegexCaseClassPattern(kind, term, "\\A", "\\z"))}, 'c')",
+                StringComparison.OrdinalIgnoreCase => $"REGEXP_LIKE({operand}, {bind(SqlStringMatch.RegexCaseClassPattern(kind, term, "\\A", "\\z", "[\\s\\S]*"))}, 'c')",
                 _ => base.StringMatch(kind, operand, term, comparison, bind),
             };
 

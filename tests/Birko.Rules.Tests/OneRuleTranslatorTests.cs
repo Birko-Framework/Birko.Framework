@@ -56,13 +56,13 @@ public class OneRuleTranslatorTests
     }
 
     [Fact]
-    public void An_interior_wildcard_is_refused_by_name_rather_than_matching_nothing()
+    public void An_interior_wildcard_matches_any_run()
     {
-        // TASK-882 (rule 56, inverted): it matched nothing here while SQL matched the literal; every runner refuses it now.
-        var act = () => Converter(new Rule("Name", ComparisonOperator.Like, "W%t"));
-        act.Should().Throw<NotSupportedException>().WithMessage("*'Name'*interior*");
-        var negated = () => Converter(new Rule("Name", ComparisonOperator.Like, "W%t") { IsNegated = true });
-        negated.Should().Throw<NotSupportedException>();
+        // Inverted twice (rule 56): it matched nothing here, then TASK-882 refused it on every runner; TASK-915 (the user's
+        // decision) supports it: "W%t" is "W, any run, t", ignoring case.
+        Converter(new Rule("Name", ComparisonOperator.Like, "W%t")).Select(x => x.Name).Should().Equal("Widget");
+        Converter(new Rule("Name", ComparisonOperator.Like, "W%t") { IsNegated = true }).Select(x => x.Name)
+            .Should().Equal(new[] { "Gadget", null }, "negated, as the other string operators: a null name is no match, so its negation takes it (TASK-864)");
     }
 
     [Fact]

@@ -95,15 +95,12 @@ public class RuleSpecificationMatchAllTests
     }
 
     [Fact]
-    public void Like_with_an_interior_wildcard_is_refused_rather_than_guessing()
+    public void Like_with_an_interior_wildcard_answers_and_its_negation_is_the_rest()
     {
-        // "a%a" has no single string-method equivalent. TASK-882 (rule 56, inverted): it matched nothing in both
-        // polarities while the SQL rule matched the literal; every runner refuses it by name, so it never becomes
-        // match-all under negation either.
-        var plain = () => Matches(new Rule(nameof(Widget.Name), ComparisonOperator.Like, "a%a"));
-        plain.Should().Throw<NotSupportedException>();
-        var negated = () => Matches(new Rule(nameof(Widget.Name), ComparisonOperator.Like, "a%a") { IsNegated = true });
-        negated.Should().Throw<NotSupportedException>();
+        // Inverted twice (rule 56): it matched nothing, then TASK-882 refused it; TASK-915 (the user's decision) answers it.
+        // "a%a" is "a, any run, a": only "alpha"; negated it is every other widget, never match-all.
+        Matches(new Rule(nameof(Widget.Name), ComparisonOperator.Like, "a%a")).Should().Be(1);
+        Matches(new Rule(nameof(Widget.Name), ComparisonOperator.Like, "a%a") { IsNegated = true }).Should().Be(Sample().Count() - 1);
     }
 
     // ── SH-H043 / SH-H044 — a non-string member reaching Expression.Not ─────────────────────────

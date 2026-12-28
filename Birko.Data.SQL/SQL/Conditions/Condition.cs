@@ -24,6 +24,13 @@ namespace Birko.Data.SQL.Conditions
         /// provider's <see cref="SqlValueFragmentDialect.StringMatch"/>, never as <c>=</c>, which follows the collation.
         /// </summary>
         TextEqual,
+
+        /// <summary>
+        /// TASK-915: a rule <c>Like</c> pattern with more than one literal run (<c>a%b</c>), the term being the pattern as
+        /// written (<c>%</c> is any run, the rest literal), with <see cref="Condition.Comparison"/> set as for
+        /// <see cref="TextEqual"/>. Rendered by the provider's <see cref="SqlValueFragmentDialect.StringMatch"/>.
+        /// </summary>
+        Pattern,
     }
 
     /// <summary>TASK-859: a comparison operand that can be NULL, as its <c>IS NULL</c> test renders it.</summary>

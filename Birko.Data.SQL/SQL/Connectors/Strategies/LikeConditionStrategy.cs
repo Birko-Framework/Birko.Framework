@@ -13,7 +13,8 @@ namespace Birko.Data.SQL.Connectors.Strategies
             return type is Conditions.ConditionType.Like
                 or Conditions.ConditionType.StartsWith
                 or Conditions.ConditionType.EndsWith
-                or Conditions.ConditionType.TextEqual;
+                or Conditions.ConditionType.TextEqual
+                or Conditions.ConditionType.Pattern;   // TASK-915
         }
 
         public string BuildSql(Conditions.Condition condition, DbCommand command, SqlBuilderContext context)
@@ -26,8 +27,8 @@ namespace Birko.Data.SQL.Connectors.Strategies
 
             if (condition.Comparison is { } comparison)
                 return BuildComparison(condition, comparison, command, context);
-            if (condition.Type == Conditions.ConditionType.TextEqual)
-                throw new InvalidOperationException("A TextEqual condition carries the StringComparison it compares with.");
+            if (condition.Type is Conditions.ConditionType.TextEqual or Conditions.ConditionType.Pattern)
+                throw new InvalidOperationException($"A {condition.Type} condition carries the StringComparison it compares with.");
 
             var op = condition.IsNot ? " NOT LIKE " : " LIKE ";
             var valueExpression = BuildValueExpression(condition, command, context);

@@ -144,12 +144,6 @@ public static class RuleExpressionConverter
 
     private static Expression BuildLeafExpression(Rule rule, ParameterExpression param, bool negate)
     {
-        // TASK-1132: a Like pattern no runner can express (an interior '%') is refused before the field is resolved, as
-        // RuleEvaluator refuses it before evaluating (TASK-1131). An unknown field answered match-nothing first, so the same
-        // rule threw in memory and silently matched nothing here.
-        if (rule.Operator == ComparisonOperator.Like)
-            RuleLikePattern.Parse(rule.Value, rule.Field);
-
         var member = BuildMemberAccess(param, rule.Field);
         // An unresolved field is unevaluable: matches nothing, negated or not.
         if (member is null)
@@ -334,6 +328,14 @@ public static class RuleExpressionConverter
         var parsed = RuleLikePattern.Parse(value, field);
         if (member.Type != typeof(string) || parsed is not { } pattern)
             return Leaf.Unevaluable();
+
+        // TASK-915 (the user's decision): more than one literal run (an interior '%') compiles to RuleLikePattern.Matches,
+        // which runs as written in memory and which a store translates or refuses by name. Null-guarded as the others.
+        if (!pattern.IsSimple)
+            return Leaf.Predicate(Expression.AndAlso(
+                Expression.NotEqual(member, Expression.Constant(null, typeof(string))),
+                Expression.Call(typeof(RuleLikePattern).GetMethod(nameof(RuleLikePattern.Matches))!, member,
+                    Expression.Constant(pattern.Text, typeof(string)))));
 
         return (pattern.AnyPrefix, pattern.AnySuffix) switch
         {

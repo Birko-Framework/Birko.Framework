@@ -79,4 +79,53 @@ public abstract class RuleStringOrderingContract<T> where T : AbstractModel, new
         }
         (await read()).Should().Equal(expected, $"{shape}: C#'s string.CompareOrdinal, not the store's collation");
     }
+
+    /// <summary>TASK-915: a measured gap: the store has no exact form for an interior-'%' Like and refuses it by name; the reason, or null.</summary>
+    protected virtual string? RefusesInteriorLike => null;
+
+    /// <summary>TASK-915: the store refuses a case-insensitive string match (a simple Like) by name; the reason, or null.</summary>
+    protected virtual string? RefusesCaseInsensitiveMatch => null;
+
+    /// <summary>TASK-1159: a measured wrong answer to a case-insensitive string match (a simple Like); the reason, or null.</summary>
+    protected virtual string? KnownCaseInsensitiveGap => null;
+
+    public static TheoryData<string> LikePatterns() => new() { "b%a", "%a%n%", "A%E", "b%%", "%b% " };
+
+    /// <summary>
+    /// TASK-915 (the user's decision, 2026-12-28): a compiled rule <c>Like</c> with an interior <c>%</c>
+    /// (<c>RuleLikePattern.Matches</c>) reads exactly the rows C# selects (OrdinalIgnoreCase), or is refused by name where the
+    /// store declares it has no exact form (<see cref="RefusesInteriorLike"/>); never a silent other answer.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(LikePatterns))]
+    public async Task A_compiled_interior_like_rule_reads_what_CSharp_selects(string pattern)
+    {
+        if (!Ready()) return;
+        var store = NewAsyncStore();
+        var rows = Rows();
+        foreach (var row in rows) await store.CreateAsync(row);
+        Settle();
+        var filter = RuleExpressionConverter.ToExpression<T>(new Rule("Code", ComparisonOperator.Like, pattern));
+        var expected = As(rows.Where(filter.Compile()));
+
+        Func<Task<List<int>>> read = async () => As(await store.ReadAsync(filter));
+
+        var interior = pattern.Trim('%').Contains('%');
+        var refusal = interior ? RefusesInteriorLike : RefusesCaseInsensitiveMatch;
+        if (refusal is { } reason)
+        {
+            // Inverted (rule 56): refused by name (a NotSupportedException, or the provider's own query exception naming the
+            // method); the day the store answers, the declaration goes.
+            (await read.Should().ThrowAsync<Exception>(reason)).Which.Should().Match<Exception>(e => e is NotSupportedException
+                || e.Message.Contains("Matches") || e.Message.Contains("OrdinalIgnoreCase"));
+            return;
+        }
+        if (!interior && KnownCaseInsensitiveGap is { } gap)
+        {
+            // Inverted (rule 56): a measured wrong answer, filed as its own task; the day it is fixed this fails and the gap goes.
+            (await read()).Should().NotEqual(expected, gap);
+            return;
+        }
+        (await read()).Should().Equal(expected, $"Like {pattern}: C#'s OrdinalIgnoreCase match");
+    }
 }

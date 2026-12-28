@@ -6,9 +6,9 @@ using Xunit;
 namespace Birko.Rules.Tests;
 
 /// <summary>
-/// TASK-1132: a Like with an interior '%' on a field the model does not have is refused by both engines. The compiled rule
-/// answered match-nothing for the unknown field before parsing the pattern, while the in-memory engine refuses every bad
-/// pattern first (TASK-1131), so the same rule threw in memory and silently matched nothing as a store filter.
+/// TASK-1132, inverted by TASK-915 (rule 56; the user's decision). TASK-1132 made an interior-'%' Like on a field the model
+/// does not have refused by both engines. Since TASK-915 the pattern is supported, so such a rule is like any rule on an
+/// unknown field: it matches nothing, in memory and compiled.
 /// </summary>
 public class Task1132LikeRefusalOnUnknownFieldTests
 {
@@ -17,17 +17,15 @@ public class Task1132LikeRefusalOnUnknownFieldTests
         public string Name { get; set; } = "";
     }
 
-    private static readonly Rule BadLikeOnMissing = new("Missing", ComparisonOperator.Like, "a%b");
+    private static readonly Rule InteriorLikeOnMissing = new("Missing", ComparisonOperator.Like, "a%b");
 
     [Fact]
-    public void The_in_memory_engine_refuses_it()
-        => FluentActions.Invoking(() => new RuleEvaluator().Evaluate(BadLikeOnMissing, new ObjectRuleContext<Row>(new Row())))
-            .Should().Throw<NotSupportedException>();
+    public void The_in_memory_engine_matches_nothing()
+        => new RuleEvaluator().Evaluate(InteriorLikeOnMissing, new ObjectRuleContext<Row>(new Row { Name = "axb" })).IsMatch.Should().BeFalse();
 
     [Fact]
-    public void The_compiled_rule_refuses_it_too()
-        => FluentActions.Invoking(() => RuleExpressionConverter.ToExpression<Row>(BadLikeOnMissing))
-            .Should().Throw<NotSupportedException>();
+    public void The_compiled_rule_matches_nothing_too()
+        => RuleExpressionConverter.ToExpression<Row>(InteriorLikeOnMissing).Compile()(new Row { Name = "axb" }).Should().BeFalse();
 
     [Fact]
     public void A_good_pattern_on_an_unknown_field_still_matches_nothing()

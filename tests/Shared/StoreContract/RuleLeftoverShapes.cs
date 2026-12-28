@@ -103,6 +103,7 @@ public static class RuleLeftoverShapes
     private static readonly string?[] Names =
     {
         "abc", "ABC", "Abc", "aXb", "a%b", "axyb", "café", "CAFÉ", "cafe", "ı", "I", "i", null, "a_c", "abc ", "AB", "a%%",
+        "aba", "ABBA", "a\nb",
     };
 
     public static RuleLeftoverRow[] Rows() => Names.Select((name, i) => new RuleLeftoverRow
@@ -125,6 +126,18 @@ public static class RuleLeftoverShapes
     private static Rule Between(string field, object? lower, object? upper) => new(field, ComparisonOperator.Between, lower) { UpperValue = upper };
 
     private static bool OIC(string? a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// TASK-915's oracle, written apart from RuleLikePattern: the pattern as a regular expression over upper-invariant text
+    /// (C#'s OrdinalIgnoreCase compares char by char after ToUpperInvariant), '%' as any run, newlines included.
+    /// </summary>
+    private static bool LikeOracle(string? value, string pattern)
+    {
+        if (value == null) return false;
+        static string Up(string s) => string.Concat(s.Select(char.ToUpperInvariant));
+        var regex = "^" + string.Join(".*", pattern.Split('%').Select(part => System.Text.RegularExpressions.Regex.Escape(Up(part)))) + "$";
+        return System.Text.RegularExpressions.Regex.IsMatch(Up(value), regex, System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    }
 
     private const StringComparison Ci = StringComparison.OrdinalIgnoreCase;
 
@@ -156,10 +169,16 @@ public static class RuleLeftoverShapes
         ["Ref In [null,G1]"] = RuleLeftoverShape.Answer("1", () => R("Ref", ComparisonOperator.In, new object?[] { null, G1 }), x => (Guid?)x.Ref == NoGuid || x.Ref == G1),
 
         // ── 2. Like: an interior % has no form anywhere; the rest is OrdinalIgnoreCase, as Contains/StartsWith/EndsWith ──
-        ["Name Like a%b"] = RuleLeftoverShape.Refusal("2", () => R("Name", ComparisonOperator.Like, "a%b")),
-        ["Name Like %a%b%"] = RuleLeftoverShape.Refusal("2", () => R("Name", ComparisonOperator.Like, "%a%b%")),
-        ["Name Like a%b%"] = RuleLeftoverShape.Refusal("2", () => R("Name", ComparisonOperator.Like, "a%b%")),
-        ["Name Like %a%b"] = RuleLeftoverShape.Refusal("2", () => R("Name", ComparisonOperator.Like, "%a%b")),
+        // TASK-915 (the user's decision, 2026-12-28): an interior % is "any run" (newlines included), OrdinalIgnoreCase; it
+        // was refused by name on every runner (TASK-882).
+        ["Name Like a%b"] = RuleLeftoverShape.Answer("2", () => R("Name", ComparisonOperator.Like, "a%b"), x => LikeOracle(x.Name, "a%b")),
+        ["Name Like %a%b%"] = RuleLeftoverShape.Answer("2", () => R("Name", ComparisonOperator.Like, "%a%b%"), x => LikeOracle(x.Name, "%a%b%")),
+        ["Name Like a%b%"] = RuleLeftoverShape.Answer("2", () => R("Name", ComparisonOperator.Like, "a%b%"), x => LikeOracle(x.Name, "a%b%")),
+        ["Name Like %a%b"] = RuleLeftoverShape.Answer("2", () => R("Name", ComparisonOperator.Like, "%a%b"), x => LikeOracle(x.Name, "%a%b")),
+        ["Name Like ab%ba"] = RuleLeftoverShape.Answer("2", () => R("Name", ComparisonOperator.Like, "ab%ba"), x => LikeOracle(x.Name, "ab%ba")),
+        ["Name Like a%%b"] = RuleLeftoverShape.Answer("2", () => R("Name", ComparisonOperator.Like, "a%%b"), x => LikeOracle(x.Name, "a%%b")),
+        ["Name Like A%_%C"] = RuleLeftoverShape.Answer("2", () => R("Name", ComparisonOperator.Like, "A%_%C"), x => LikeOracle(x.Name, "A%_%C")),
+        ["Name Like %I%"] = RuleLeftoverShape.Answer("2", () => R("Name", ComparisonOperator.Like, "%I%"), x => LikeOracle(x.Name, "%I%")),
         ["Name Like ABC"] = RuleLeftoverShape.Answer("2", () => R("Name", ComparisonOperator.Like, "ABC"), x => OIC(x.Name, "ABC")),
         ["Name Like CAFÉ"] = RuleLeftoverShape.Answer("2", () => R("Name", ComparisonOperator.Like, "CAFÉ"), x => OIC(x.Name, "CAFÉ")),
         ["Name Like I"] = RuleLeftoverShape.Answer("2", () => R("Name", ComparisonOperator.Like, "I"), x => OIC(x.Name, "I")),

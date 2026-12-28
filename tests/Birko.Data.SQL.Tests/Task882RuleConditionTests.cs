@@ -65,12 +65,19 @@ public class Task882RuleConditionTests
     [Theory]
     [InlineData("a%b")]
     [InlineData("%a%b%")]
-    public void An_interior_wildcard_is_refused_by_name(string pattern)
+    public void An_interior_wildcard_is_a_pattern_condition(string pattern)
     {
-        Action typed = () => RuleConditionConverter.ToConditions<Row>(new Rule("Text", ComparisonOperator.Like, pattern)).ToList();
-        typed.Should().Throw<NotSupportedException>().WithMessage("*'Text'*interior*");
-        Action typeless = () => RuleConditionConverter.ToConditions(new Rule("Text", ComparisonOperator.Like, pattern)).ToList();
-        typeless.Should().Throw<NotSupportedException>();
+        // Inverted by TASK-915 (rule 56; the user's decision): it was refused by name; it is the provider's exact pattern match.
+        foreach (var condition in new[]
+        {
+            RuleConditionConverter.ToConditions<Row>(new Rule("Text", ComparisonOperator.Like, pattern)).Single(),
+            RuleConditionConverter.ToConditions(new Rule("Text", ComparisonOperator.Like, pattern)).Single(),
+        })
+        {
+            condition.Type.Should().Be(ConditionType.Pattern);
+            condition.Comparison.Should().Be(StringComparison.OrdinalIgnoreCase);
+            condition.Values!.Cast<object>().Should().Equal(pattern);
+        }
     }
 
     [Theory]

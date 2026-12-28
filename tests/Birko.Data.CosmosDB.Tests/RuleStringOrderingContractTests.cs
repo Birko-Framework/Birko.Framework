@@ -12,6 +12,7 @@ public sealed class CosmosRuleStringOrderingContractTests : RuleStringOrderingCo
     private readonly CosmosLive _live;
     public CosmosRuleStringOrderingContractTests(ITestOutputHelper output) => _live = new CosmosLive(output);
     protected override bool Ready() => _live.Ready();
+    protected override string? RefusesInteriorLike => "TASK-915: the Cosmos LINQ provider refuses RuleLikePattern.Matches (DocumentQueryException naming it, measured)";
     protected override IAsyncBulkStore<NullOrderingDoc> NewAsyncStore()
     {
         var (conn, db, settings) = _live.Next();

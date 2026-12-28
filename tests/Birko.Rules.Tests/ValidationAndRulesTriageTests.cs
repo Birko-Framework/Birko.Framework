@@ -54,18 +54,19 @@ public class ValidationAndRulesTriageTests
     }
 
     [Fact]
-    public void SH_M362_an_interior_wildcard_is_refused_by_both_engines_negated_or_not()
+    public void SH_M362_an_interior_wildcard_answers_alike_in_both_engines_negated_or_not()
     {
-        // TASK-882 (rule 56, inverted): both engines matched nothing here while SQL matched the literal A%B. No runner has
-        // one answer for it, so each refuses it by name; neither guesses, as SH-M362 asked.
-        var row = new Row { Name = "A%B" };
+        // Inverted twice (rule 56): both engines matched nothing, then TASK-882 refused it everywhere; TASK-915 (the user's
+        // decision) answers it, one answer in both engines, as SH-M362 asked.
         var rule = new Rule("Name", ComparisonOperator.Like, "A%B");
         var negated = new Rule("Name", ComparisonOperator.Like, "A%B") { IsNegated = true };
-
-        foreach (var r in new[] { rule, negated })
+        foreach (var (name, expected) in new[] { ("A%B", true), ("axxb", true), ("ba", false) })
         {
-            ((Action)(() => Match(r, row))).Should().Throw<NotSupportedException>().WithMessage("*'Name'*interior*");
-            ((Action)(() => Store(r, row))).Should().Throw<NotSupportedException>().WithMessage("*'Name'*interior*");
+            var row = new Row { Name = name };
+            Match(rule, row).Should().Be(expected, name);
+            Store(rule, row).Should().Be(expected, name);
+            Match(negated, row).Should().Be(!expected, name);
+            Store(negated, row).Should().Be(!expected, name);
         }
     }
 

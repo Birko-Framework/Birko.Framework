@@ -40,11 +40,15 @@ public class Task882RuleValueAndPatternTests
     [InlineData("a%b")]
     [InlineData("%a%b%")]
     [InlineData("a%%b")]
-    public void A_like_pattern_with_an_interior_wildcard_is_refused_by_field_never_by_value(string pattern)
+    public void A_like_pattern_with_an_interior_wildcard_parses_into_segments(string pattern)
     {
-        Action parse = () => RuleLikePattern.Parse(pattern, "Name");
-        parse.Should().Throw<NotSupportedException>().WithMessage("*'Name'*interior*")
-            .Which.Message.Should().NotContain(pattern, "a rule value is data and the message travels into logs");
+        // Inverted by TASK-915 (rule 56): it was refused by field; it parses now, consecutive '%' as one run.
+        var parsed = RuleLikePattern.Parse(pattern, "Name")!.Value;
+        parsed.Segments.Should().Equal("a", "b");
+        parsed.IsSimple.Should().BeFalse();
+        parsed.IsMatch("AxB").Should().BeTrue();
+        parsed.IsMatch("ab").Should().BeTrue();
+        parsed.IsMatch("ba").Should().BeFalse();
     }
 
     [Theory]

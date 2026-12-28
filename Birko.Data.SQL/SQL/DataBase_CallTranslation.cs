@@ -356,6 +356,34 @@ namespace Birko.Data.SQL
             return condition;
         }
 
+        /// <summary>
+        /// TASK-915 (the user's decision, 2026-12-28): <c>RuleLikePattern.Matches(column, "a%b")</c>, the compiled form of a rule
+        /// <c>Like</c> with more than one literal run, as a <see cref="ConditionType.Pattern"/> compared
+        /// <see cref="StringComparison.OrdinalIgnoreCase"/>: the provider's exact pattern match
+        /// (<see cref="SqlValueFragmentDialect.StringMatch"/>), as the rule converter renders the rule itself. A NULL column
+        /// does not match, as <c>Matches</c> answers. Anything but a column against a constant pattern is refused by name.
+        /// </summary>
+        private static Condition ParseRuleLikePattern(MethodCallExpression call, Condition condition, Type? exprType)
+        {
+            var column = call.Arguments[0];
+            if (UnwrapConvert(column) is not MemberExpression member || !TryResolveParameterColumn(member, exprType, out _)
+                || ContainsParameter(call.Arguments[1]) || EvaluateExpression(call.Arguments[1]) is not string { Length: > 0 })
+                throw new NotSupportedException(
+                    "Cannot translate RuleLikePattern.Matches to SQL unless it matches a column against a constant, non-empty "
+                    + "pattern. Compare in memory.");
+
+            condition.Type = ConditionType.Pattern;
+            condition.Comparison = StringComparison.OrdinalIgnoreCase;
+            ParseConditionExpression(call.Arguments[1], condition, exprType);
+            ParseConditionExpression(column, condition, exprType);
+            if (!string.IsNullOrEmpty(condition.Name) && OperandCanBeNull(column, exprType))
+            {
+                condition.NullableOperands = new[] { NullableOperandOf(condition) };
+                condition.NullOperandMatches = false;
+            }
+            return condition;
+        }
+
         /// <summary><c>ToLower()</c>, <c>ToUpper()</c> and their invariant forms on a string: <c>LOWER</c> / <c>UPPER</c>.</summary>
         private static bool IsCaseFold(MethodCallExpression call)
             => call.Object != null && call.Method.DeclaringType == typeof(string) && call.Arguments.Count == 0

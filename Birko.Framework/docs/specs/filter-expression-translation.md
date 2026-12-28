@@ -1,6 +1,6 @@
 ---
 area: filter-expression-translation
-generated-at: 77bb56937546918ef9454f9ca9e6f10879d4207b
+generated-at: c5a3b0f966dc0f0913ee5836a50a470ffd77385c
 generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
@@ -2458,8 +2458,13 @@ ordering against a null value SHALL be the empty `IN`, through `DataBase.Compare
 parser uses (TASK-864); an `In` / `NotIn` whose value is a `string` SHALL bind that string as ONE value (SH-M131);
 and a `Like` pattern SHALL be read by `RuleLikePattern.Parse`, the parser every rule runner uses: a `%` only at
 either end, `%v%` a substring match, `%v` a suffix, `v%` a prefix and anything else a `TextEqual`, the rest of the
-pattern literal (SH-M132, TASK-882). A `Like` with an interior `%` (`a%b`) SHALL raise `NotSupportedException`
-naming the field, never the pattern (TASK-882 — it ran here as the literal text). A null or empty `Like` pattern, a
+pattern literal (SH-M132, TASK-882). A `Like` with an interior `%` (`a%b`, more than one literal run) SHALL be a
+`ConditionType.Pattern` condition compared `OrdinalIgnoreCase` (TASK-915, the user's decision; TASK-882 refused it, and
+before that it ran as the literal text), rendered by the dialect's `StringMatch` through `SqlStringMatch`'s pattern forms:
+the literal runs in C#'s case classes joined by `%` (a `LIKE`) or by the engine's any-run (`.*` in PostgreSQL's ARE,
+`[\s\S]*` in ICU), anchored unless the pattern starts / ends with `%`; SQLite through `birko_string_match` kind 4. The
+parser translates `RuleLikePattern.Matches(column, "pattern")` (the compiled rule's form) into the same condition, a NULL
+column never matching. A null or empty `Like` pattern, a
 null `In` / `NotIn` set and a null needle for `Contains` / `NotContains` / `StartsWith` / `EndsWith` SHALL match
 nothing under any negation (TASK-156, SH-M296).
 
@@ -2704,12 +2709,13 @@ it without registering anything process-wide (TASK-151, rule 36). Rule-field res
 - **And** `Like "a%%"` is a prefix search for `a` and `Like "abc"` a `TextEqual`; before TASK-882 the SQL rule
   parsed the pattern itself and `a%%` searched for the literal prefix `a%`
 
-#### Scenario: A Like pattern with an interior wildcard is refused by name
+#### Scenario: A Like pattern with an interior wildcard is a pattern match
 
 - **Given** a rule `Like "a%b"` (or `"%a%b%"`)
 - **When** conditions are requested through either the type-aware or the type-less overload
-- **Then** `NotSupportedException` naming the field is raised. Before TASK-882 the SQL rule compared the literal
-  text `a%b` while the in-memory runners matched nothing
+- **Then** one `ConditionType.Pattern` condition with `Comparison = OrdinalIgnoreCase` and the pattern as its value is
+  returned, which every SQL provider answers as C# (TASK-915, measured on all four with newlines, `ı` / `I` and an
+  overlapping `ab%ba`). TASK-882 refused it; before that the SQL rule compared the literal text `a%b`
 
 #### Scenario: A rule's string operator ignores case ordinally
 

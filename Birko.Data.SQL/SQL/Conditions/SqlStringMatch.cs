@@ -29,6 +29,8 @@ namespace Birko.Data.SQL.Conditions
         /// </summary>
         public static string LikePattern(ConditionType kind, string term)
         {
+            if (kind == ConditionType.Pattern)
+                return Joined(term, "%", segment => SqlBuilderContext.EscapeLikePattern(segment), "", "");
             var escaped = SqlBuilderContext.EscapeLikePattern(term);
             return kind switch
             {
@@ -51,6 +53,8 @@ namespace Birko.Data.SQL.Conditions
         /// </exception>
         public static string LikeCaseClassPattern(ConditionType kind, string term)
         {
+            if (kind == ConditionType.Pattern)
+                return Joined(term, "%", segment => LikeCaseClassPattern(ConditionType.TextEqual, segment), "", "");
             if (kind is not (ConditionType.Like or ConditionType.StartsWith or ConditionType.EndsWith or ConditionType.TextEqual))
                 throw UnknownKind(kind);
             var sb = new StringBuilder(term.Length * 3 + 2);
@@ -91,8 +95,13 @@ namespace Birko.Data.SQL.Conditions
         /// The engine's end-of-string anchor (<c>$</c> in PostgreSQL, <c>\z</c> in ICU, whose <c>$</c> also matches before a
         /// final line terminator).
         /// </param>
-        public static string RegexCaseClassPattern(ConditionType kind, string term, string start, string end)
+        /// <param name="anyRun">TASK-915: the engine's "any run of characters, newlines included", for a
+        /// <see cref="ConditionType.Pattern"/> (<c>.*</c> in PostgreSQL's ARE, where <c>.</c> matches a newline; <c>[\s\S]*</c>
+        /// in ICU, where it does not).</param>
+        public static string RegexCaseClassPattern(ConditionType kind, string term, string start, string end, string anyRun = ".*")
         {
+            if (kind == ConditionType.Pattern)
+                return Joined(term, anyRun, segment => RegexCaseClassPattern(ConditionType.Like, segment, start, end), start, end);
             if (kind is not (ConditionType.Like or ConditionType.StartsWith or ConditionType.EndsWith or ConditionType.TextEqual))
                 throw UnknownKind(kind);
             // An empty pattern is an error in MySQL (measured); every string contains, starts and ends with the empty one.
@@ -165,6 +174,28 @@ namespace Birko.Data.SQL.Conditions
             }
             return classes;
         });
+
+        /// <summary>
+        /// TASK-915: a <see cref="ConditionType.Pattern"/> term (a rule Like pattern, <c>%</c> any run) as one engine pattern:
+        /// each literal run rendered by <paramref name="segment"/> (already exact for that engine), joined by
+        /// <paramref name="anyRun"/>, anchored at the start unless the pattern starts with <c>%</c> and at the end unless it ends
+        /// with one (<paramref name="start"/> / <paramref name="end"/>; empty for LIKE, which is anchored by construction).
+        /// </summary>
+        private static string Joined(string term, string anyRun, Func<string, string> segment, string start, string end)
+        {
+            var pattern = Birko.Rules.RuleLikePattern.Parse(term, string.Empty)
+                ?? throw new ArgumentException("A Pattern match needs a non-empty pattern.", nameof(term));
+            var sb = new StringBuilder();
+            sb.Append(pattern.AnyPrefix ? anyRun : start);
+            for (var i = 0; i < pattern.Segments.Count; i++)
+            {
+                if (i > 0) sb.Append(anyRun);
+                sb.Append(segment(pattern.Segments[i]));
+            }
+            if (pattern.Segments.Count == 0 && !pattern.AnyPrefix) sb.Append(anyRun);
+            sb.Append(pattern.AnySuffix ? (pattern.Segments.Count == 0 ? "" : anyRun) : end);
+            return sb.ToString();
+        }
 
         private static ArgumentOutOfRangeException UnknownKind(ConditionType kind)
             => new(nameof(kind), kind, "A string match is Like (Contains), StartsWith, EndsWith or TextEqual.");

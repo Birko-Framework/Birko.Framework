@@ -97,18 +97,16 @@ public class Task882RuleLeftoversTests
         run().Should().Equal(expected, $"{form} {shape}");
     }
 
-    /// <summary>The refusal depends on the rule alone: a row without the field, or no row, refuses it too.</summary>
+    /// <summary>Inverted by TASK-915 (rule 56): an interior wildcard was refused whatever the data; it answers now.</summary>
     [Fact]
-    public void An_interior_wildcard_is_refused_whatever_the_data()
+    public void An_interior_wildcard_answers_whatever_the_data()
     {
         var rule = new Rule("Name", ComparisonOperator.Like, "a%b");
         var evaluator = new RuleEvaluator();
 
-        Action missingField = () => evaluator.Evaluate(rule, DictionaryRuleContext.From(("Other", (object?)1)));
-        missingField.Should().Throw<NotSupportedException>().WithMessage("*'Name'*");
-        Action nullValue = () => evaluator.Evaluate(rule, DictionaryRuleContext.From(("Name", (object?)null)));
-        nullValue.Should().Throw<NotSupportedException>();
-        Action compile = () => RuleExpressionConverter.ToExpression<RuleLeftoverRow>(rule);
-        compile.Should().Throw<NotSupportedException>().WithMessage("*'Name'*");
+        evaluator.Evaluate(rule, DictionaryRuleContext.From(("Other", (object?)1))).IsMatch.Should().BeFalse("no such field");
+        evaluator.Evaluate(rule, DictionaryRuleContext.From(("Name", (object?)null))).IsMatch.Should().BeFalse("a null never matches");
+        evaluator.Evaluate(rule, DictionaryRuleContext.From(("Name", (object?)"AxxB"))).IsMatch.Should().BeTrue();
+        RuleExpressionConverter.ToExpression<RuleLeftoverRow>(rule).Compile()(new RuleLeftoverRow { Name = "AxxB" }).Should().BeTrue();
     }
 }

@@ -235,6 +235,9 @@ public static class RuleConditionConverter
             var parsed = RuleLikePattern.Parse(rule.Value, rule.Field);
             if (parsed is not { } pattern || !DataBase.RuleColumnHoldsText(column))
                 return null;
+            // TASK-915 (the user's decision): more than one literal run is the provider's exact pattern match.
+            if (!pattern.IsSimple)
+                return IgnoringCase(name, pattern.Text, ConditionType.Pattern, isNegated, nullable);
             var likeType = (pattern.AnyPrefix, pattern.AnySuffix) switch
             {
                 (true, true) => ConditionType.Like,
