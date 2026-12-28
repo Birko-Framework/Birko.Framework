@@ -1,6 +1,6 @@
 ---
 area: store-crud-contract
-generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-at: b34a1d2505ad1ea97a5670203485d4dfb29b6d35
 generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Core/Exceptions/EntityNotFoundException.cs
@@ -698,7 +698,8 @@ otherwise `_items.Values.Count(filter.Compile())`.
 
 The system SHALL implement the bulk `ReadCore(filter, orderBy, limit, offset)` /
 `ReadCoreAsync(filter, orderBy, limit, offset, ct)` as: optional `Where` on the compiled predicate, then
-`OrderByHelper.ApplyTo(result, orderBy)`, then `Skip(offset)` when supplied, then `Take(limit)` when
+`OrderByHelper.ApplyTo(result, orderBy)` (strings ordinal, NULL first, through `AggregateMath.ValueComparer(Ordinal)`;
+it used the culture's order, TASK-1150), then `Skip(offset)` when supplied, then `Take(limit)` when
 supplied, then `Select(Snapshot).ToList()` so the result is materialized, as detached copies, before return.
 
 #### Scenario: Paging request

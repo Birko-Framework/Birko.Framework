@@ -3,7 +3,7 @@ id: TASK-1158
 parent: null
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: done
 # blocked: <reason> — set by /tasks block, never by hand; status stays as it is; /tasks unblock removes it
 priority: P3
 # assignee — one of: agent (default), unassigned, human, or an installed agent type's name; ai is read as agent, never written
@@ -37,13 +37,17 @@ page holds), not only aggregates and views:
 
 ## Acceptance criteria
 
-- [ ] Measure each live (rule 54); decide with the user whether plain reads follow C#'s NULL-first order everywhere
+- [x] Measure each live (rule 54); decide with the user whether plain reads follow C#'s NULL-first order everywhere
       (a behaviour change for PostgreSQL readers that page).
-- [ ] Fix or refuse by name; tests red before.
+- [x] Fix or refuse by name; tests red before.
 
 ## Out of scope
 
 - Aggregate and view ordering by nullable keys (TASK-912, done).
+
+## Outcome (2026-12-28)
+
+Done with TASK-1150 (one decision, one change); see its Outcome. Guid and enum text keys: measured by the same contract case (Guid on all twelve stores; SQL Server fixed). Enums are stored as their integer on every store, so no text-ordering case exists.
 
 ## Human test plan
 

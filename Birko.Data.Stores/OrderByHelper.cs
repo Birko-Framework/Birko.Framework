@@ -47,8 +47,13 @@ namespace Birko.Data.Stores
         /// Applies ordering to an <see cref="IEnumerable{T}"/> using compiled expression delegates.
         /// Suitable for in-memory collections (JSON, XML, etc.).
         /// </summary>
+        /// <remarks>
+        /// TASK-1150 (the user's decision, 2026-12-28): in C#'s order, strings ordinal (<see cref="AggregateMath.ValueComparer"/>),
+        /// NULL first ascending. It used the default comparer, the current culture's order, so the in-memory, JSON, XML and
+        /// InfluxDB stores put <c>"apple"</c> before <c>"Banana"</c> and a page held other rows on another machine.
+        /// </remarks>
         public static IEnumerable<T> ApplyTo<T>(IEnumerable<T> source, OrderBy<T>? orderBy)
-            => ApplyTo(source, orderBy, null);
+            => ApplyTo(source, orderBy, AggregateMath.ValueComparer(StringComparison.Ordinal));
 
         /// <summary>
         /// Applies ordering to an <see cref="IEnumerable{T}"/>, comparing keys with <paramref name="comparer"/>

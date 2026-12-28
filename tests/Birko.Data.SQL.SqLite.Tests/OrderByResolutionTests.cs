@@ -155,7 +155,8 @@ public class OrderByResolutionTests : IDisposable
         connector.Select(typeof(ORow), (LambdaExpression?)null,
             OrderBy<ORow>.By(x => x.Label).ToDictionary(), null, null).ToList();
 
-        _executed.Should().ContainSingle(t => t.Contains("ORDER BY label_col ASC"));
+        // TASK-1150: a string key is ordered through SQLite's Ordinal collation, still by its column name.
+        _executed.Should().ContainSingle(t => t.Contains("ORDER BY (label_col) COLLATE birko_ordinal ASC"));
         _executed.Should().NotContain(t => t.Contains("ORDER BY Label"));
     }
 

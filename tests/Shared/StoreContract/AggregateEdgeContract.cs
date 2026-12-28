@@ -288,4 +288,84 @@ public abstract class AggregateEdgeContract<T> where T : AbstractModel, new()
     }
 
     private static string Render(object? value) => value == null ? "NULL" : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture)!;
+
+    // ---------------------------------------------------------------- TASK-1150 / TASK-1158: a sorted read's order
+
+    /// <summary>
+    /// TASK-1150 / TASK-1158 rows: strings C#'s ordinal order and the usual collations disagree on ('B' 66 below 'a' 97, a
+    /// trailing space, U+0131 above ASCII, null), nullable scores, and Guids whose C# order (first group first) and SQL
+    /// Server's (last group first) disagree.
+    /// </summary>
+    private static readonly (string? Code, int? Score, string Guid)[] OrderRows =
+    {
+        ("apple", 5, "00000000-0000-0000-0000-0000000000ff"),
+        ("Banana", null, "ffffffff-0000-0000-0000-000000000001"),
+        ("\u00e9clair", 3, "11111111-0000-0000-0000-000000000080"),
+        ("Zebra", null, "22222222-0000-0000-0000-000000000002"),
+        ("a", 7, "aaaaaaaa-0000-0000-0000-000000000003"),
+        (null, 1, "33333333-0000-0000-0000-000000000040"),
+        ("B ", null, "44444444-0000-0000-0000-000000000004"),
+    };
+
+    public static IEnumerable<object[]> ReadOrders
+        => from order in new[] { "Code asc", "Code desc", "Score asc", "Score desc", "Guid asc", "Guid desc", "Code asc page" }
+           select new object[] { order };
+
+    /// <summary>
+    /// TASK-1150 / TASK-1158 (the user's decision, 2026-12-28): a sorted read returns its rows in C#'s order: strings ordinal,
+    /// NULL first ascending (last descending), a Guid as <see cref="Guid.CompareTo(Guid)"/>; or the store refuses the order by
+    /// name (<see cref="RefusesReadOrder"/>). The in-memory stores ordered strings by the machine's culture, the SQL providers
+    /// by the column's collation, PostgreSQL put NULL last, SQL Server ordered a Guid by its last group.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ReadOrders))]
+    public async Task Contract_A_sorted_read_returns_rows_in_CSharp_order(string order)
+    {
+        if (!Ready()) return;
+        var store = NewAsyncStore();
+        var rows = OrderRows.Select((r, i) =>
+        {
+            var row = new T();
+            typeof(T).GetProperty("Code")!.SetValue(row, r.Code);
+            typeof(T).GetProperty("N")!.SetValue(row, i);
+            typeof(T).GetProperty("Score")!.SetValue(row, r.Score);
+            row.Guid = Guid.Parse(r.Guid);
+            return row;
+        }).ToList();
+        foreach (var row in rows) await store.CreateAsync(row);
+        Settle();
+
+        var desc = order.Contains("desc", StringComparison.Ordinal);
+        var key = order.Split(' ')[0];
+        var orderBy = key == "Score"
+            ? OrderBy<T>.ByName("Score", desc).ThenByName("N")
+            : OrderBy<T>.ByName(key, desc);
+        int? limit = order.EndsWith("page", StringComparison.Ordinal) ? 3 : null;
+        int? offset = limit == null ? null : 2;
+
+        static int N(T row) => (int)typeof(T).GetProperty("N")!.GetValue(row)!;
+        IEnumerable<T> sorted = key switch
+        {
+            "Code" => desc ? rows.OrderByDescending(r => (string?)typeof(T).GetProperty("Code")!.GetValue(r), StringComparer.Ordinal)
+                           : rows.OrderBy(r => (string?)typeof(T).GetProperty("Code")!.GetValue(r), StringComparer.Ordinal),
+            "Score" => (desc ? rows.OrderByDescending(r => (int?)typeof(T).GetProperty("Score")!.GetValue(r))
+                             : rows.OrderBy(r => (int?)typeof(T).GetProperty("Score")!.GetValue(r))).ThenBy(N),
+            _ => desc ? rows.OrderByDescending(r => r.Guid) : rows.OrderBy(r => r.Guid),
+        };
+        var expected = string.Join(",", sorted.Skip(offset ?? 0).Take(limit ?? int.MaxValue).Select(N));
+
+        string got;
+        try { got = string.Join(",", (await store.ReadAsync(null, orderBy, limit, offset)).Select(N)); }
+        catch (NotSupportedException ex) { got = "refused: " + ex.Message; }
+
+        if (RefusesReadOrder(key) is { } reason)
+        {
+            got.Should().StartWith("refused", reason);   // inverted (rule 56): the day it answers, the declaration goes
+            return;
+        }
+        got.Should().Be(expected, $"{order}: C#'s order");
+    }
+
+    /// <summary>A measured gap: this store cannot order by <paramref name="key"/> as C# does and refuses it by name; the reason, or null.</summary>
+    protected virtual string? RefusesReadOrder(string key) => null;
 }

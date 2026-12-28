@@ -401,6 +401,14 @@ public class RavenDBStore<T>
                     var field = orderBy.Fields[i];
                     var param = Expression.Parameter(typeof(T), "x");
                     var property = Expression.Property(param, field.PropertyName);
+                    // TASK-1150 (the user's decision): a read orders as C# does or refuses. RavenDB orders strings case-folded
+                    // (measured: "a apple B Banana Zebra" where C#'s ordinal gives "B Banana Zebra a apple") and its query has no
+                    // ordinal sort, so a string key is refused by name.
+                    var keyType = Nullable.GetUnderlyingType(property.Type) ?? property.Type;
+                    if (keyType == typeof(string) || keyType == typeof(char))
+                        throw new NotSupportedException(
+                            $"RavenDB cannot order '{field.PropertyName}' as C# does: it sorts strings case-insensitively, and a sorted read "
+                            + "follows C#'s ordinal order (TASK-1150). Order by another property, or sort the rows in memory.");
                     var lambda = Expression.Lambda(property, param);
 
                     var methodName = i == 0

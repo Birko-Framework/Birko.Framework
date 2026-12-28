@@ -104,7 +104,7 @@ namespace Birko.Data.SQL.Connectors
             // TASK-110 (SH-H003 / SH-M022): the last layer that still has column metadata — the overload
             // below takes bare table-name strings. Every read funnels through here, so resolving here is
             // what makes the ORDER BY clause unreachable from caller-supplied text.
-            orderFields = DataBase.ResolveOrderFields(tables, orderFields);
+            orderFields = ExactOrderFields(tables, orderFields);   // TASK-1150 / TASK-1158: resolved, then in C#'s order
 
             foreach (var item in Select(tables.Where(x => x != null).Select(x => x.Name), fields, transformFunction != null ? (reader) => transformFunction(fields, reader) : null, conditions, orderFields, limit, offset))
             {

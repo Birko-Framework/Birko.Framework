@@ -200,6 +200,9 @@ namespace Birko.Data.SQL.Conditions
         /// TASK-916: <paramref name="left"/> <paramref name="op"/> <paramref name="right"/> between two Guids in C#'s order: both
         /// sides through <see cref="GuidOrderKey"/> where this provider has one, else as written.
         /// </summary>
+        /// <summary>TASK-1158: the ORDER BY key of a Guid <paramref name="operand"/> in C#'s order: <see cref="GuidOrderKey"/>, or the operand.</summary>
+        public string GuidOrderTerm(string operand) => GuidOrderKey(operand) ?? operand;
+
         public string GuidOrdering(string left, string op, string right)
             => GuidOrderKey(left) is { } key ? $"{key}{op}{GuidOrderKey(right)}" : $"{left}{op}{right}";
 

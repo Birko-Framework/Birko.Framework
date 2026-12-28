@@ -103,7 +103,7 @@ namespace Birko.Data.SQL.Connectors
 
             // TASK-110 (SH-H003 / SH-M022): resolve here, the last layer holding column metadata — see the
             // sync twin in AbstractConnector_Select.cs for why this is the single resolution point.
-            orderFields = DataBase.ResolveOrderFields(tables, orderFields);
+            orderFields = ExactOrderFields(tables, orderFields);   // TASK-1150 / TASK-1158: resolved, then in C#'s order
 
             await foreach (var item in SelectAsync(tables.Where(x => x != null).Select(x => x.Name), fields, transformFunction != null ? async (reader) => await transformFunction(fields, reader) : null, conditions, orderFields, limit, offset, ct))
             {

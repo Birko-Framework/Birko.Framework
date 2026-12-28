@@ -1,6 +1,6 @@
 ---
 area: bulk-filter-operations
-generated-at: eba8604bf0db27692088a6093e8b2d8df8d75fad
+generated-at: b34a1d2505ad1ea97a5670203485d4dfb29b6d35
 generated-on: 2026-12-23
 sources:
   - ../Birko.Data.Core/Exceptions/WholeTableWriteException.cs
@@ -253,6 +253,16 @@ optional filter, optional `OrderBy<T>`, optional limit and optional offset, plus
 `OrderBy<T>` carries **CLR property names** — `By`/`ThenBy` read `member.Member.Name`, and `ByName`
 accepts an arbitrary caller string — and the SQL `ORDER BY` clause is built by interpolating those keys
 into `CommandText` (`AbstractConnectorBase.CreateSelectCommand`), unparameterised.
+
+Every resolved key SHALL then be rendered in C#'s order (`AbstractConnectorBase.ExactOrderFields`, TASK-1150 /
+TASK-1158, the user's decision): a string or char key through the dialect's `OrdinalOrderTerms` (Ordinal, NULL first), a
+Guid through `GuidOrderTerm` (SQL Server: the "D" text under a binary collation, since a uniqueidentifier orders by its last
+group), any other key that can be NULL with the NULL-first term (`NullFirstOrderTerms`); measured before, SQL Server, MySQL,
+PostgreSQL and TimescaleDB ordered strings by the column's collation, PostgreSQL put NULL last and SQL Server ordered a Guid
+by its last group. Of the other stores, the in-memory, JSON, XML and InfluxDB reads compare with
+`AggregateMath.ValueComparer(Ordinal)` (they used the culture's order), Elasticsearch puts a missing value first ascending,
+MongoDB and Cosmos DB already ordered as C#, and RavenDB refuses a string key by name (it sorts case-folded with no ordinal
+sort); `AggregateEdgeContract.Contract_A_sorted_read_returns_rows_in_CSharp_order` asks it of all twelve.
 
 The system SHALL therefore resolve every sort key through the selected tables' field metadata before it
 reaches the clause (`DataBase.ResolveOrderFields`, invoked from the `Select(IEnumerable<Tables.Table>, …)`

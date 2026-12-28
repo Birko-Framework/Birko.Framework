@@ -716,6 +716,40 @@ namespace Birko.Data.SQL.Connectors
             return values;
         }
 
+        /// <summary>
+        /// TASK-1150 / TASK-1158 (the user's decision, 2026-12-28): the ORDER BY of a read in C#'s order. Each key is resolved
+        /// (<see cref="DataBase.ResolveOrderFields"/>, the identifier guard) and rendered by its field: a string or char through
+        /// the provider's Ordinal key (<c>OrdinalOrderTerms</c>, NULL first), a Guid through <c>GuidOrderTerm</c> (SQL Server
+        /// orders a uniqueidentifier by its last group), any other key that can be NULL with the NULL-first term
+        /// (<c>NullFirstOrderTerms</c>; PostgreSQL put NULL last). Measured before: SQL Server, MySQL, PostgreSQL and TimescaleDB
+        /// ordered strings by the column's collation, PostgreSQL put NULL last, SQL Server ordered a Guid by its last group.
+        /// </summary>
+        internal IDictionary<string, bool>? ExactOrderFields(IEnumerable<Tables.Table> tables, IDictionary<string, bool>? orderFields)
+        {
+            if (orderFields == null || orderFields.Count == 0) return orderFields;
+            var tableList = tables.Where(t => t != null).ToList();
+            var dialect = FragmentDialect;
+            var result = new Dictionary<string, bool>();
+            foreach (var kvp in orderFields)
+            {
+                var name = DataBase.ResolveOrderFields(tableList, new Dictionary<string, bool> { [kvp.Key] = kvp.Value })!.Keys.Single();
+                var field = DataBase.FindFieldIn(tableList, kvp.Key);
+                var type = field?.Property?.PropertyType;
+                var underlying = type == null ? null : Nullable.GetUnderlyingType(type) ?? type;
+                IEnumerable<string> terms;
+                if (underlying == typeof(string) || underlying == typeof(char))
+                    terms = dialect.OrdinalOrderTerms(name, $"ORDER BY key '{kvp.Key}'");
+                else if (underlying == typeof(Guid))
+                    terms = type != underlying ? dialect.NullFirstOrderTerms(dialect.GuidOrderTerm(name), name) : new[] { dialect.GuidOrderTerm(name) };
+                else if (type != null && (!type.IsValueType || type != underlying))
+                    terms = dialect.NullFirstOrderTerms(name, name);
+                else
+                    terms = new[] { name };
+                foreach (var term in terms) result[term] = kvp.Value;
+            }
+            return result;
+        }
+
         public virtual string IncrementExpression(Fields.AbstractField field, string column, string parameter)
             => column + " + " + parameter;
 

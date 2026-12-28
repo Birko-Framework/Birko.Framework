@@ -1056,7 +1056,10 @@ namespace Birko.Data.ElasticSearch
                 sorts.Add(new FieldSort
                 {
                     Field = ExactFieldName(member, member.PropertyType, null),
-                    Order = field.Descending ? SortOrder.Descending : SortOrder.Ascending
+                    Order = field.Descending ? SortOrder.Descending : SortOrder.Ascending,
+                    // TASK-1158 (the user's decision): a missing value (null) sorts where C# puts it, first ascending and last
+                    // descending; Elasticsearch puts it last either way (measured).
+                    Missing = field.Descending ? "_last" : "_first",
                 });
             }
             return sorts;
