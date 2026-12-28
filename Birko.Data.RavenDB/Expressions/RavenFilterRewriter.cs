@@ -130,6 +130,7 @@ public static class RavenFilterRewriter
 
         private static Expression? TryRewrite(MethodCallExpression node)
         {
+            RefuseIgnoringCase(node);
             if (node.Method.Name != "Contains") return null;
 
             // A string Contains is a substring test, not set membership.
@@ -167,6 +168,28 @@ public static class RavenFilterRewriter
                 InMethod!.MakeGenericMethod(element),
                 value,
                 collection.Type == sequence ? collection : Expression.Convert(collection, sequence));
+        }
+
+        /// <summary>
+        /// TASK-1159 (measured): a string method with <see cref="StringComparison.OrdinalIgnoreCase"/> (or a culture's comparison)
+        /// is refused by name. Every query runs exact (TASK-1054, <c>exact: true</c>), so the RavenDB client dropped the comparison
+        /// and answered case-sensitively: <c>StartsWith("ab", OrdinalIgnoreCase)</c> read <c>abc</c> but not <c>ABC</c>. RavenDB's
+        /// own case-insensitive matching folds by its analyzer, not by C#'s case classes, so there is no exact form to use.
+        /// <see cref="StringComparison.Ordinal"/> is the exact query already and passes.
+        /// </summary>
+        private static void RefuseIgnoringCase(MethodCallExpression node)
+        {
+            if (node.Method.DeclaringType != typeof(string)) return;
+            foreach (var argument in node.Arguments)
+            {
+                if (argument.Type != typeof(StringComparison) || ReferencesParameter(argument)) continue;
+                var comparison = (StringComparison)Expression.Lambda(argument).Compile().DynamicInvoke()!;
+                if (comparison == StringComparison.Ordinal) continue;
+                throw new NotSupportedException(
+                    $"Cannot translate String.{node.Method.Name} with StringComparison.{comparison} to a RavenDB query: RavenDB has no "
+                    + "match that ignores case as C# does (its queries run exact, TASK-1054, and its own case folding is its analyzer's). "
+                    + "Use StringComparison.Ordinal, or compare in memory.");
+            }
         }
 
         /// <summary>

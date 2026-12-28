@@ -14,6 +14,8 @@ public sealed class MongoStringExactContractTests : StringExactContract, IDispos
     public MongoStringExactContractTests(ITestOutputHelper output) => _live = new MongoLive(output);
 
     protected override bool Ready() => _live.Ready();
+    /// <summary>TASK-1159 (measured live): the driver refuses StartsWith/Contains/EndsWith with any comparison; string.Equals ignoring case answered wrongly for non-ASCII and is refused by MongoStringComparison.</summary>
+    protected override string? RefusesStringMethod(string method, StringComparison comparison) => "MongoDB refuses StringComparison arguments by name (TASK-1159: string.Equals ignoring case folded ASCII only)";
 
     protected override IAsyncBulkStore<StringExactRow> NewStore()
     {

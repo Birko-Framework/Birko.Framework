@@ -125,55 +125,12 @@ namespace Birko.Data.SQL.Conditions
         }
 
         /// <summary>
-        /// The characters of <paramref name="term"/> (a surrogate pair as one), each with its C# <c>OrdinalIgnoreCase</c>
-        /// variants when it has any besides itself, else null.
+        /// The characters of <paramref name="term"/>, each with its C# <c>OrdinalIgnoreCase</c> variants when it has any besides
+        /// itself, else null. TASK-1159: the producer moved to <see cref="Birko.Data.Text.OrdinalCaseClasses"/>, so a store that
+        /// does not depend on SQL (Elasticsearch) expands a term into the same classes.
         /// </summary>
         public static IEnumerable<(string Text, IReadOnlyList<string>? Variants)> Elements(string term)
-        {
-            var classes = CaseClasses.Value;
-            for (var i = 0; i < term.Length; i++)
-            {
-                string text;
-                if (char.IsHighSurrogate(term[i]) && i + 1 < term.Length && char.IsLowSurrogate(term[i + 1]))
-                {
-                    text = term.Substring(i, 2);
-                    i++;
-                }
-                else
-                    text = term[i].ToString();
-                var codePoint = text.Length == 2 || !char.IsSurrogate(text[0]) ? char.ConvertToUtf32(text, 0) : -1;
-                yield return (text, codePoint >= 0 && classes.TryGetValue(codePoint, out var variants) ? variants : null);
-            }
-        }
-
-        /// <summary>
-        /// Every code point with an <c>OrdinalIgnoreCase</c> twin, mapped to its whole class. C#'s comparison folds a
-        /// character to its invariant upper case only where that is a simple, single-character mapping it accepts (it keeps
-        /// <c>ı</c> and <c>ſ</c> apart from <c>I</c> and <c>S</c>, measured), so a character's class key is its invariant upper
-        /// case when the comparison calls the two equal, else the character itself. Planes 0 and 1 hold every cased
-        /// character Unicode has; built once, on first use.
-        /// </summary>
-        private static readonly Lazy<Dictionary<int, IReadOnlyList<string>>> CaseClasses = new(() =>
-        {
-            var byKey = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-            for (var codePoint = 0; codePoint <= 0x1FFFF; codePoint++)
-            {
-                if (codePoint is >= 0xD800 and <= 0xDFFF) continue;
-                var text = char.ConvertFromUtf32(codePoint);
-                var upper = text.ToUpperInvariant();
-                var key = string.Equals(text, upper, StringComparison.OrdinalIgnoreCase) ? upper : text;
-                if (!byKey.TryGetValue(key, out var members)) byKey[key] = members = new List<string>(2);
-                members.Add(text);
-            }
-            var classes = new Dictionary<int, IReadOnlyList<string>>();
-            foreach (var members in byKey.Values)
-            {
-                if (members.Count < 2) continue;
-                var frozen = members.AsReadOnly();
-                foreach (var member in members) classes[char.ConvertToUtf32(member, 0)] = frozen;
-            }
-            return classes;
-        });
+            => Birko.Data.Text.OrdinalCaseClasses.Elements(term);
 
         /// <summary>
         /// TASK-915: a <see cref="ConditionType.Pattern"/> term (a rule Like pattern, <c>%</c> any run) as one engine pattern:

@@ -1,6 +1,6 @@
 ---
 area: backend-store-implementations
-generated-at: 267cff00579a2246852c86f9c9a8f060c0faef0e
+generated-at: 3222097c6e97225647e250c5c9436786dd3183b2
 generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
@@ -829,6 +829,16 @@ read in `RavenDBStore` and `AsyncRavenDBStore`, and `RavenDBIndexManager`'s inde
 through `RavenFilterRewriter.Apply`, the one place a RavenDB query takes a filter, which runs every filter with exact
 matching (TASK-1054; before, only a filter that read a `char`, TASK-1025; the rule is in filter-expression-translation,
 § *RavenDB compares a string exactly*).
+
+A string method with an explicit comparison (TASK-1159, measured live on every store) SHALL answer as C# or be refused by
+name: Elasticsearch renders `OrdinalIgnoreCase` `StartsWith` / `EndsWith` / `Contains` / static `string.Equals` as a `regexp`
+on the keyword field over C#'s case classes (`Birko.Data.Text.OrdinalCaseClasses`, the producer SQL's `SqlStringMatch` now
+delegates to), `Ordinal` as before, any other comparison refused; RavenDB refuses any comparison but `Ordinal`
+(`RavenFilterRewriter`: its exact queries dropped the comparison and answered case-sensitively); MongoDB refuses
+`string.Equals` with any comparison but `Ordinal` before the driver (`MongoStringComparison`, at every filter funnel, views
+and aggregates included: the driver lower-cased ASCII only, so `"café"` missed `"CAFÉ"`), the driver itself refusing the other
+methods with a comparison; Cosmos DB answers them, except the static `string.Equals`, which its LINQ refuses.
+`StringExactContract.Contract_a_string_method_with_a_comparison_reads_what_CSharp_selects` asks it of every store.
 
 #### Scenario: A char equality on Cosmos DB
 

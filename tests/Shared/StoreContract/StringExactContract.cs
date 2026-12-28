@@ -114,4 +114,54 @@ public abstract class StringExactContract
         Labels(await store.ReadAsync(x => x.Hits == 1, null, null, null)).Should().Equal(new[] { "lower" },
             "a write must never reach a row C# would not match");
     }
+
+    // ---------------------------------------------------------------- TASK-1159: string methods with a comparison
+
+    /// <summary>
+    /// TASK-1159: a measured gap: this store has no exact form for a string method with <paramref name="comparison"/> and
+    /// refuses it by name; the reason, or null.
+    /// </summary>
+    protected virtual string? RefusesStringMethod(string method, StringComparison comparison) => null;
+
+    private static readonly IReadOnlyDictionary<string, (StringComparison Comparison, Expression<Func<StringExactRow, bool>> Filter)> MethodFilters =
+        new Dictionary<string, (StringComparison, Expression<Func<StringExactRow, bool>>)>
+        {
+            ["StartsWith(\"ab\", Ordinal)"] = (StringComparison.Ordinal, x => x.Code.StartsWith("ab", StringComparison.Ordinal)),
+            ["StartsWith(\"ab\", OrdinalIgnoreCase)"] = (StringComparison.OrdinalIgnoreCase, x => x.Code.StartsWith("ab", StringComparison.OrdinalIgnoreCase)),
+            ["Contains(\"BC\", Ordinal)"] = (StringComparison.Ordinal, x => x.Code.Contains("BC", StringComparison.Ordinal)),
+            ["Contains(\"BC\", OrdinalIgnoreCase)"] = (StringComparison.OrdinalIgnoreCase, x => x.Code.Contains("BC", StringComparison.OrdinalIgnoreCase)),
+            ["EndsWith(\"FÉ\", Ordinal)"] = (StringComparison.Ordinal, x => x.Code.EndsWith("FÉ", StringComparison.Ordinal)),
+            ["EndsWith(\"FÉ\", OrdinalIgnoreCase)"] = (StringComparison.OrdinalIgnoreCase, x => x.Code.EndsWith("FÉ", StringComparison.OrdinalIgnoreCase)),
+            ["Equals(Code, \"abc\", OrdinalIgnoreCase)"] = (StringComparison.OrdinalIgnoreCase, x => string.Equals(x.Code, "abc", StringComparison.OrdinalIgnoreCase)),
+            ["Equals(Code, \"café\", OrdinalIgnoreCase)"] = (StringComparison.OrdinalIgnoreCase, x => string.Equals(x.Code, "café", StringComparison.OrdinalIgnoreCase)),
+            ["StartsWith(\"CAF\u00c9\", OrdinalIgnoreCase)"] = (StringComparison.OrdinalIgnoreCase, x => x.Code.StartsWith("CAFÉ", StringComparison.OrdinalIgnoreCase)),
+            ["!StartsWith(\"ab\", OrdinalIgnoreCase)"] = (StringComparison.OrdinalIgnoreCase, x => !x.Code.StartsWith("ab", StringComparison.OrdinalIgnoreCase)),
+        };
+
+    public static IEnumerable<object[]> MethodFilterNames() => MethodFilters.Keys.Select(k => new object[] { k });
+
+    /// <summary>
+    /// TASK-1159 (measured): a string method with an explicit <see cref="StringComparison.Ordinal"/> or
+    /// <see cref="StringComparison.OrdinalIgnoreCase"/> reads what C# selects, or is refused by name where the store declares
+    /// it (<see cref="RefusesStringMethod"/>); never a different answer. Elasticsearch and RavenDB answered
+    /// <c>OrdinalIgnoreCase</c> case-sensitively (found by TASK-915).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(MethodFilterNames))]
+    public async Task Contract_a_string_method_with_a_comparison_reads_what_CSharp_selects(string name)
+    {
+        if (!Ready()) return;
+        var (store, seed) = await Seeded();
+        var (comparison, filter) = MethodFilters[name];
+        Func<Task<List<string>>> read = async () => Labels(await store.ReadAsync(filter, null, null, null));
+
+        var method = name.TrimStart('!').Split('(')[0];
+        if (RefusesStringMethod(method, comparison) is { } reason)
+        {
+            // Inverted (rule 56): refused by name (a NotSupportedException, or the provider's query exception naming the method).
+            (await read.Should().ThrowAsync<Exception>(reason)).Which.Should().Match<Exception>(e => e is NotSupportedException || e.Message.Contains(method));
+            return;
+        }
+        (await read()).Should().Equal(Labels(seed.Where(filter.Compile())), name);
+    }
 }

@@ -14,6 +14,10 @@ public sealed class RavenStringExactContractTests : StringExactContract, IDispos
     public RavenStringExactContractTests(ITestOutputHelper output) => _live = new RavenLive(output);
 
     protected override bool Ready() => _live.Ready();
+    /// <summary>TASK-1159 (measured live): OrdinalIgnoreCase is refused by name (it was answered case-sensitively); a string Contains has no RavenDB form either.</summary>
+    protected override string? RefusesStringMethod(string method, StringComparison comparison)
+        => comparison == StringComparison.OrdinalIgnoreCase ? "RavenDB has no exact OrdinalIgnoreCase match"
+         : method == "Contains" ? "the RavenDB client cannot translate a string Contains" : null;
 
     protected override IAsyncBulkStore<StringExactRow> NewStore() => _live.Track((url, db) => new AsyncRavenDBStore<StringExactRow>(url, db));
 

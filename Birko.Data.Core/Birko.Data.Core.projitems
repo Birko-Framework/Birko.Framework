@@ -13,6 +13,7 @@
     <!-- Exceptions -->
     <Compile Include="$(MSBuildThisFileDirectory)Exceptions\StoreException.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Models\StorageName.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Text\OrdinalCaseClasses.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Exceptions\EntityNotFoundException.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Exceptions\WholeTableWriteException.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Exceptions\StoreConcurrencyException.cs" />

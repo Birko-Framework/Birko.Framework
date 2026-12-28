@@ -13,7 +13,7 @@ public sealed class RavenRuleStringOrderingContractTests : RuleStringOrderingCon
     public RavenRuleStringOrderingContractTests(ITestOutputHelper output) => _live = new RavenLive(output);
     protected override bool Ready() => _live.Ready();
     protected override string? RefusesInteriorLike => "TASK-915: no RavenDB translation of RuleLikePattern.Matches yet; refused by name";
-    protected override string? KnownCaseInsensitiveGap => "TASK-1159 (measured): StartsWith/Contains with OrdinalIgnoreCase is answered case-sensitively";
+    protected override string? RefusesCaseInsensitiveMatch => "TASK-1159: RavenDB has no exact OrdinalIgnoreCase match; refused by name (it answered case-sensitively)";
     /// <summary>TASK-916 (measured live, 2026-12-27): no Ordinal string ordering here; it matched nothing silently before.</summary>
     protected override string? RefusesOrdinalStringOrdering => "the RavenDB LINQ provider cannot translate string.CompareOrdinal; refused by name";
     protected override IAsyncBulkStore<NullOrderingDoc> NewAsyncStore() => _live.Track((url, db) => new AsyncRavenDBStore<NullOrderingDoc>(url, db));

@@ -14,6 +14,8 @@ public sealed class CosmosStringExactContractTests : StringExactContract, IDispo
     public CosmosStringExactContractTests(ITestOutputHelper output) => _live = new CosmosLive(output);
 
     protected override bool Ready() => _live.Ready();
+    /// <summary>TASK-1159 (measured live): the Cosmos LINQ provider refuses the static string.Equals (DocumentQueryException naming it).</summary>
+    protected override string? RefusesStringMethod(string method, StringComparison comparison) => method == "Equals" ? "Cosmos LINQ: Method 'Equals' is not supported" : null;
 
     protected override IAsyncBulkStore<StringExactRow> NewStore()
     {

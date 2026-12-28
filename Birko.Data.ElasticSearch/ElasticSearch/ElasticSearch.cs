@@ -716,6 +716,10 @@ namespace Birko.Data.ElasticSearch
                 "MultiMatch" =>
                     ParseMultiMatch(call, exprType, fieldPrefix, termsLimit),
 
+                // TASK-1159: string.Equals(column, value, comparison).
+                "Equals" when call.Method.DeclaringType == typeof(string) && call.Method.IsStatic && call.Arguments.Count == 3 =>
+                    ParseStringEquals(call, exprType, fieldPrefix, termsLimit),
+
                 "Any" =>
                     ParseAny(call, exprType, fieldPrefix, termsLimit),
 
@@ -771,6 +775,73 @@ namespace Birko.Data.ElasticSearch
                 .Replace("*", "\\*")
                 .Replace("?", "\\?");
 
+        /// <summary>
+        /// TASK-1159: whether a string method's explicit comparison is <see cref="StringComparison.OrdinalIgnoreCase"/>. The
+        /// comparison was ignored, so <c>StartsWith("b", OrdinalIgnoreCase)</c> matched only <c>b</c> (measured: a prefix or
+        /// wildcard query on the keyword field is exact). No argument and <see cref="StringComparison.Ordinal"/> keep the exact
+        /// query; any other comparison (a culture's) has no form here and is refused by name.
+        /// </summary>
+        private static bool IgnoresCase(MethodCallExpression call)
+        {
+            var argument = call.Arguments.FirstOrDefault(a => a.Type == typeof(StringComparison));
+            if (argument == null) return false;
+            var comparison = (StringComparison)EvaluateExpression(argument)!;
+            return comparison switch
+            {
+                StringComparison.Ordinal => false,
+                StringComparison.OrdinalIgnoreCase => true,
+                _ => throw new NotSupportedException(
+                    $"Cannot translate String.{call.Method.Name} with StringComparison.{comparison} to an Elasticsearch query: only "
+                    + "Ordinal and OrdinalIgnoreCase match exactly what C# matches. Compare in memory."),
+            };
+        }
+
+        /// <summary>
+        /// TASK-1159: a <c>regexp</c> query on <paramref name="field"/> (the keyword field) matching what C#'s
+        /// <c>OrdinalIgnoreCase</c> matches: each character of <paramref name="term"/> as the bracket class of its C# case variants
+        /// (<see cref="Birko.Data.Text.OrdinalCaseClasses"/>, the producer SQL uses), every other character backslash-escaped,
+        /// <c>.*</c> before / after as the method needs (Lucene's regexp is anchored to the whole term, and its <c>.</c> matches
+        /// any character). Exact by construction, as TASK-869's SQL form; Elasticsearch's own case folding is not C#'s.
+        /// </summary>
+        private static QueryBase CaseClassRegexp(Field field, string term, bool anyBefore, bool anyAfter)
+        {
+            static string Escape(string text)
+            {
+                var sb = new System.Text.StringBuilder();
+                foreach (var c in text)
+                {
+                    if (!char.IsLetterOrDigit(c) && !char.IsSurrogate(c)) sb.Append('\\');
+                    sb.Append(c);
+                }
+                return sb.ToString();
+            }
+            var pattern = new System.Text.StringBuilder();
+            if (anyBefore) pattern.Append(".*");
+            foreach (var (text, variants) in Birko.Data.Text.OrdinalCaseClasses.Elements(term))
+            {
+                if (variants == null) { pattern.Append(Escape(text)); continue; }
+                pattern.Append('[');
+                foreach (var variant in variants) pattern.Append(Escape(variant));
+                pattern.Append(']');
+            }
+            if (anyAfter) pattern.Append(".*");
+            return new RegexpQuery { Field = field, Value = pattern.ToString() };
+        }
+
+        /// <summary>TASK-1159: <c>string.Equals(column, value, comparison)</c>: a term query (Ordinal) or the case-class regexp.</summary>
+        private static QueryBase? ParseStringEquals(MethodCallExpression call, Type? exprType, string? fieldPrefix, int termsLimit)
+        {
+            var field = Parse(call.Arguments[0], exprType, fieldPrefix, termsLimit) as ITermQuery;
+            var value = Parse(call.Arguments[1], exprType, fieldPrefix, termsLimit) as ITermQuery;
+            if (field?.Field == null || value?.Value is not string text)
+                throw new NotSupportedException(
+                    "Cannot translate String.Equals with a StringComparison to an Elasticsearch query unless it compares a field with a "
+                    + "string value. Compare in memory.");
+            return IgnoresCase(call)
+                ? CaseClassRegexp(field.Field, text, anyBefore: false, anyAfter: false)
+                : new TermQuery { Field = field.Field, Value = text };
+        }
+
         private static QueryBase? ParseStartsWith(MethodCallExpression call, Type? exprType, string? fieldPrefix, int termsLimit)
         {
             var swField = Parse(call.Object, exprType, fieldPrefix, termsLimit) as ITermQuery;
@@ -779,6 +850,7 @@ namespace Birko.Data.ElasticSearch
             if (swField?.Field == null || swVal?.Value == null)
                 return null;
 
+            if (IgnoresCase(call)) return CaseClassRegexp(swField.Field, (string)swVal.Value, anyBefore: false, anyAfter: true);   // TASK-1159
             return new PrefixQuery { Field = swField.Field, Value = swVal.Value };
         }
 
@@ -789,6 +861,7 @@ namespace Birko.Data.ElasticSearch
 
             if (ewField?.Field == null || ewVal?.Value == null)
                 return null;
+            if (IgnoresCase(call)) return CaseClassRegexp(ewField.Field, (string)ewVal.Value, anyBefore: true, anyAfter: false);   // TASK-1159
 
             // "ends with x" has no dedicated ES query; a leading-wildcard match is the equivalent of SQL LIKE '%x'.
             // TASK-308: escaped on the same terms as Contains — § Conventions' "guard the whole verb family
@@ -808,6 +881,7 @@ namespace Birko.Data.ElasticSearch
 
                 if (cField?.Field == null || cVal?.Value == null)
                     return null;
+                if (IgnoresCase(call)) return CaseClassRegexp(cField.Field, (string)cVal.Value, anyBefore: true, anyAfter: true);   // TASK-1159
 
                 // SH-H028 / TASK-308: this used to be
                 // `new QueryStringQuery { DefaultField = ..., Query = (string)cVal.Value }`, i.e. the
