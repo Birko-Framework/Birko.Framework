@@ -302,6 +302,29 @@ namespace Birko.Data.EventSourcing.Stores
         }
 
         /// <summary>
+        /// TASK-1163 (FEATURE-025 D13): restores record <paramref name="aggregateId"/> to its state at <paramref name="toVersion"/>
+        /// by writing that state as a new update, inside a cause named "restore" whose parameters name the version: the history
+        /// gains a change and loses nothing. Nothing is written when the record already has that state. Fields left out of
+        /// events or masked were never recorded: they keep their current value (inside a list: their default), and the result
+        /// lists them. A deleted record, or a version at which it did not exist, is refused.
+        /// </summary>
+        public virtual RestoreResult Restore(Guid aggregateId, long toVersion)
+        {
+            var current = _innerStore.Read(aggregateId) ?? throw new Data.Exceptions.EntityNotFoundException(typeof(T), aggregateId);
+            var target = Rebuild(aggregateId, toVersion)
+                ?? throw new InvalidOperationException($"{typeof(T).Name} {aggregateId} did not exist at version {toVersion}: there is nothing to restore. (TASK-1163)");
+            _fields.CopyFields(current, target);
+            var notRestored = _fields.Ignored.Concat(_fields.Masked).OrderBy(p => p, StringComparer.Ordinal).ToList();
+            if (_differ.Compute(current, target, _fields).IsEmpty)
+                return new RestoreResult { Changed = false, FromVersion = toVersion, NotRestored = notRestored };
+            using (EventCauseScope.Begin("restore", new Dictionary<string, string?> { ["version"] = toVersion.ToString(System.Globalization.CultureInfo.InvariantCulture) }))
+            {
+                Update(target, null);
+            }
+            return new RestoreResult { Changed = true, FromVersion = toVersion, NotRestored = notRestored };
+        }
+
+        /// <summary>
         /// Gets the event history for an aggregate.
         /// </summary>
         /// <param name="aggregateId">The aggregate ID.</param>

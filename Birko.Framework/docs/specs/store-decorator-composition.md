@@ -1,6 +1,6 @@
 ---
 area: store-decorator-composition
-generated-at: 3637afcc075fd37774be41c05d556e88dadc8d9b
+generated-at: 7a877261525d80ce669539ad2e49a13871dc6dff
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Composition/StoreWrapperBuilder.cs
@@ -18,6 +18,7 @@ sources:
   - ../Birko.Data.EventSourcing/Stores/EventSourcingStoreExtensions.cs
   - ../Birko.Data.EventSourcing/Stores/EventSourcingStoreWrapper.cs
   - ../Birko.Data.EventSourcing/Stores/EventStoreFactoryExtensions.cs
+  - ../Birko.Data.EventSourcing/Stores/RestoreResult.cs
   - ../Birko.Data.Patterns/Concurrency/AsyncVersionedStoreWrapper.cs
   - ../Birko.Data.Patterns/Concurrency/ConcurrentUpdateException.cs
   - ../Birko.Data.Patterns/Concurrency/IVersioned.cs
@@ -1209,6 +1210,26 @@ before it, SHALL be refused by name. In change mode an update whose new version 
 - **Given** change mode with a snapshot every 3 versions, and an entity updated six times
 - **When** it is rebuilt from the events from version 6 alone, and from all of them
 - **Then** both give the state the store holds, and the payloads read full, diff, snapshot, diff, diff, snapshot, diff
+
+### Requirement: A record is restored to an earlier version as a new change
+
+The wrappers' `Restore` / `RestoreAsync(id, toVersion)` SHALL write the record's state at `toVersion` (rebuilt as above) as an
+ordinary update inside a cause named `restore` whose parameters carry `version`, so the history gains one event and loses
+none. Fields left out of events or masked SHALL keep their current value (inside a list: their default), and the
+`RestoreResult.NotRestored` list SHALL name them. When the record already has that state nothing SHALL be written
+(`Changed` false). A record that is not in the store SHALL be refused with `EntityNotFoundException`, and a version at which
+it did not exist with `InvalidOperationException`.
+
+#### Scenario: Restoring an older version
+- **Given** a record at version 3 in full or diff mode
+- **When** `RestoreAsync(id, 1)` runs
+- **Then** the stored record has version 1's values except its ignored and masked fields, and version 4 is a `restore` event
+  whose cause records version 1
+
+#### Scenario: Restoring the current state
+- **Given** a record at version 2
+- **When** `RestoreAsync(id, 2)` runs
+- **Then** `Changed` is false and no event is appended
 
 ### Requirement: A wrapped store's update events hold the whole entity or only what changed
 

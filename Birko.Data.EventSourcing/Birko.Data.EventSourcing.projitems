@@ -26,6 +26,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Stores\AsyncEventSourcingBulkStoreWrapper.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Stores\EventSourcingStoreExtensions.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Stores\EventSourcingOptions.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Stores\RestoreResult.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Models\EventRecord.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Stores\AbstractAsyncEventStore.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Stores\AsyncStoreEventStore.cs" />

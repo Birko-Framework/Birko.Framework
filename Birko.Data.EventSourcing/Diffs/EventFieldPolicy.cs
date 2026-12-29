@@ -110,6 +110,33 @@ namespace Birko.Data.EventSourcing.Diffs
             return copy;
         }
 
+        /// <summary>
+        /// TASK-1163: copies the ignored and masked fields of <paramref name="source"/> onto <paramref name="target"/>, where
+        /// that is unambiguous: a field on the entity or in a nested object. A field inside a list cannot be matched to the
+        /// right item, so it is left as <paramref name="target"/> has it; those paths are returned.
+        /// </summary>
+        public IReadOnlyList<string> CopyFields(object source, object target)
+        {
+            var notCopied = new List<string>();
+            foreach (var path in _ignored.Concat(_masked))
+                if (!Copy(source, target, path.Split('.'), 0)) notCopied.Add(path);
+            return notCopied;
+        }
+
+        private static bool Copy(object? source, object? target, string[] path, int at)
+        {
+            if (source == null || target == null) return true; // nothing there on one side: nothing to carry
+            if (source is IEnumerable and not string || target is IEnumerable and not string) return false;
+            var property = target.GetType().GetProperty(path[at], BindingFlags.Public | BindingFlags.Instance);
+            if (property == null || !property.CanRead) return true;
+            if (at == path.Length - 1)
+            {
+                if (property.CanWrite) property.SetValue(target, property.GetValue(source));
+                return true;
+            }
+            return Copy(property.GetValue(source), property.GetValue(target), path, at + 1);
+        }
+
         private static void Clear(object? target, string[] path, int at)
         {
             if (target == null) return;

@@ -189,6 +189,11 @@ var store = new AsyncEventSourcingBulkStoreWrapper<IAsyncBulkStore<Company>, Com
 histories alike, starting at the latest full state, so a store with `SnapshotEvery = 100` applies at most 99 diffs.
 `ReplayAsync` stays the aggregate's own `LoadFromEvents`.
 
+`await store.RestoreAsync(id, toVersion)` (or `Restore`) puts a record back to an earlier version by writing that state as
+a new update under a cause named `restore`: the history gains a change and loses none. Ignored and masked fields were never
+recorded, so they keep their current values and `RestoreResult.NotRestored` names them; nothing is written when the record
+already has that state.
+
 ### Why it happened: the cause
 
 ```csharp
