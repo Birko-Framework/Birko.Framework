@@ -1,6 +1,6 @@
 ---
 area: store-decorator-composition
-generated-at: 6bb7c5bac784146a5ffac79c7e9893c1e9cfb60b
+generated-at: 029bd400a25817fca7d9054b58d60f312bb3e4ed
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Composition/StoreWrapperBuilder.cs
@@ -1165,6 +1165,21 @@ framework serializer: values arriving in the serializer's own form are converted
   an array)
 - **When** each diff is serialized, read back and applied to the old state
 - **Then** the result equals the new state
+
+### Requirement: Writes inside a named cause carry it
+
+`EventCauseScope.Begin(name, parameters, context)` SHALL open a cause around a block of writes (TASK-1086, FEATURE-025 D8,
+D11), refusing an empty name. Every event a wrapper writes inside it (create, full, diff or snapshot update, delete; sync and
+async) SHALL have the cause's name as its type and metadata holding the payload kind, the operation and the cause; outside
+every scope events SHALL be unchanged. The cause SHALL flow across awaits and into work started inside the scope; scopes
+nest, the innermost wins, and disposing one restores the cause around it. Parallel flows keep their own causes.
+
+#### Scenario: An import batch names its events
+
+- **Given** `using (EventCauseScope.Begin("RPO import", { batch: 42 }, { file: rpo.csv }))` around an update and a delete
+- **When** the history is read
+- **Then** both events have the type `RPO import`, their metadata holds `updated` / `deleted` and the cause's parameters and
+  context, and a rebuild still sees the delete
 
 ### Requirement: An entity is rebuilt from its events, from the latest full state
 

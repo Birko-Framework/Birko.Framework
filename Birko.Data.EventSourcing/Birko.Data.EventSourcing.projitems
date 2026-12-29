@@ -16,6 +16,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Events\IEvent.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Events\DomainEvent.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Events\EventMetadata.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Events\EventCauseScope.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Events\EventStoreConcurrencyException.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Events\IEventStore.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Models\IEventSourced.cs" />

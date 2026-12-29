@@ -84,15 +84,15 @@ namespace Birko.Data.EventSourcing.Stores
             if (version % _snapshotEvery == 0)
             {
                 // TASK-1085 (D2): a full copy, so a rebuild starts here and applies fewer than _snapshotEvery diffs.
-                return new DomainEvent(after.Guid!.Value, version, "Updated", _serializer.Serialize(_fields.Redact(after, _serializer)), _currentUser?.Invoke(), _clock)
+                return EventCauseScope.Stamp(new DomainEvent(after.Guid!.Value, version, "Updated", _serializer.Serialize(_fields.Redact(after, _serializer)), _currentUser?.Invoke(), _clock)
                 {
                     Metadata = EventMetadata.Write(new EventMetadata { Payload = EventPayloadKind.Snapshot, Operation = EventOperation.Updated }),
-                };
+                }, EventPayloadKind.Snapshot, EventOperation.Updated);
             }
-            return new DomainEvent(after.Guid!.Value, version, "Updated", _serializer.Serialize(diff), _currentUser?.Invoke(), _clock)
+            return EventCauseScope.Stamp(new DomainEvent(after.Guid!.Value, version, "Updated", _serializer.Serialize(diff), _currentUser?.Invoke(), _clock)
             {
                 Metadata = EventMetadata.Write(new EventMetadata { Payload = EventPayloadKind.Diff, Operation = EventOperation.Updated }),
-            };
+            }, EventPayloadKind.Diff, EventOperation.Updated);
         }
 
 
@@ -109,7 +109,9 @@ namespace Birko.Data.EventSourcing.Stores
         {
             item.Version = version;
             // TASK-1083: written from a copy with the ignored and masked fields at their default.
-            return new DomainEvent(item.Guid!.Value, version, eventType, _serializer.Serialize(_fields.Redact(item, _serializer)), _currentUser?.Invoke(), _clock);
+            var @event = new DomainEvent(item.Guid!.Value, version, eventType, _serializer.Serialize(_fields.Redact(item, _serializer)), _currentUser?.Invoke(), _clock);
+            // TASK-1086 (D11): inside a cause the event is named after it; outside, unchanged.
+            return EventMetadata.OperationOf(eventType) is EventOperation operation ? EventCauseScope.Stamp(@event, EventPayloadKind.Full, operation) : @event;
         }
 
         /// <summary>

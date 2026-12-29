@@ -26,6 +26,8 @@ Events/
   IEvent.cs                — domain event contract
   DomainEvent.cs           — default IEvent implementation
   EventMetadata.cs         — the one Metadata shape (payload full/diff/snapshot, operation, cause) + its reader/writer (TASK-1082)
+  EventCauseScope.cs       — using (EventCauseScope.Begin("RPO import", parameters, context)) { ... }: every event inside is
+                             named after the cause and carries it (TASK-1086, D8, D11); AsyncLocal, innermost wins
   IEventStore.cs           — IEventStore + IAsyncEventStore (append + read by aggregate/version/time)
 Models/
   IEventSourced.cs         — IEventSourced contract + EventSourcedAggregate base class

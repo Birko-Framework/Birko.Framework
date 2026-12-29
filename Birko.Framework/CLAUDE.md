@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Event sourcing: a named cause around a block of writes (2026-12-29)
+[[TASK-1086]] (EPIC-024, FEATURE-025 D8, D11). `using (EventCauseScope.Begin("RPO import", parameters, context))`: every event
+written inside is named after the cause and carries it, with the operation in metadata; across awaits, innermost wins;
+outside a scope events are unchanged.
 ### Event sourcing: rebuild from diffs, with a snapshot every N updates (2026-12-29)
 [[TASK-1085]] (EPIC-024, FEATURE-025 D2). `RebuildAsync(id, toVersion)` rebuilds full, change-mode and mixed streams from the
 latest full state; in change mode every `SnapshotEvery`-th version (100) is a full snapshot. `Replay` is unchanged.
