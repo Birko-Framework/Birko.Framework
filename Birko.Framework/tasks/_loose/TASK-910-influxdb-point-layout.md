@@ -42,9 +42,32 @@ than reading everything.
 
 **Decided by the user (2026-12-29):** measure first, then decide. Measure the current layout against the candidates (the Guid as a field with declared low-cardinality tags; a declared timestamp property) for reads, by-id update / delete and aggregates at 10k / 100k points, and bring the numbers with a migration plan for Symbio's Affiliate.Import before changing anything.
 
+## Measurement (2026-12-29, live InfluxDB 2 in Docker, `Task910InfluxLayoutMeasureTests`)
+
+Both layouts written and queried through the raw client with the same Flux. **Current** = the store's `ModelToPoint`
+(the id a tag, so one series per entity; every other property a field; write-time timestamp). **Candidate** = the id a
+field, `Kind` (10 values) a tag, the entity's own timestamp. One fresh bucket per case; times in ms.
+
+| points | layout | write | read all | read by id | sum by Kind | update by id | delete by id |
+|---|---|---|---|---|---|---|---|
+| 10k | candidate | 384 | 314 | 92 | 13 | 107 | 20 |
+| 10k | current | 520 | 4,541 | 10 | 4,288 | 16 | 40 |
+| 100k | candidate | 1,462 | 2,438 | 717 | 19 | 722 | 21 |
+| 100k | current | 2,452 | 38,538 | 8 | 50,509 | 18 | 554 |
+| 1M | candidate | 11,230 | 14,661 | 8,006 | 34 | 8,077 | 16 |
+| 1M | current | 24,984 | 450,985 | 33 | 635,105 | 535 | 2,216 |
+
+- Reading everything and aggregating cost the current layout 15–30× and 1,500–18,000× more; both grow with the number
+  of series, which is the number of entities.
+- The candidate loses on one entity by id (read, update): with the id a field, finding it scans every point (8 s at
+  1M). Delete by id is fast once the point's timestamp and tags are known (a delete predicate accepts only tags and time).
+- **The candidate's hazard, measured:** two entities with the same tag values and the same timestamp are ONE point; the
+  second overwrote the first (`Candidate_entities_sharing_tags_and_timestamp_collide`). A layout without the id tag must
+  guarantee distinct timestamps within a tag set, or lose rows silently.
+
 ## Acceptance criteria
 
-- [ ] Measure the current layout's cost (reads, updates/deletes by id, aggregates; 10k/100k/1M points) and the
+- [x] Measure the current layout's cost (reads, updates/deletes by id, aggregates; 10k/100k/1M points) and the
       candidate layouts' (rule 54).
 - [ ] The user decides the layout and the migration path for existing data (Symbio.Affiliate).
 - [ ] Implement with tests red before; re-measure native Flux aggregation and record the decision.
