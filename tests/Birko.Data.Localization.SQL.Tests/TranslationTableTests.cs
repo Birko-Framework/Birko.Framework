@@ -1240,16 +1240,16 @@ public abstract class TranslationTableTests<DB> : IDisposable where DB : Abstrac
         public Task<T?> ReadAsync(Guid guid, CancellationToken ct = default) => _inner.ReadAsync(guid, ct);
         public Task<IEnumerable<T>> ReadAsync(CancellationToken ct = default) => _inner.ReadAsync(ct);
         public Task<long> CountAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default) => _inner.CountAsync(filter, ct);
-        public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default) => _inner.CreateAsync(data, processDelegate, ct);
+        public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default) => _inner.CreateAsync(data, storeDelegate, ct);
         public Task CreateAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default) => _inner.CreateAsync(data, storeDelegate, ct);
-        public Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default) => _inner.UpdateAsync(data, processDelegate, ct);
+        public Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default) => _inner.UpdateAsync(data, storeDelegate, ct);
         public Task UpdateAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default) => _inner.UpdateAsync(data, storeDelegate, ct);
         public Task DeleteAsync(T data, CancellationToken ct = default) => _inner.DeleteAsync(data, ct);
         public Task UpdateAsync(Expression<Func<T, bool>> filter, Action<T> updateAction, CancellationToken ct = default) => _inner.UpdateAsync(filter, updateAction, ct);
         public Task UpdateAsync(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates, CancellationToken ct = default) => _inner.UpdateAsync(filter, updates, ct);
         public Task DeleteAsync(IEnumerable<T> data, CancellationToken ct = default) => _inner.DeleteAsync(data, ct);
         public Task DeleteAsync(Expression<Func<T, bool>> filter, CancellationToken ct = default) => _inner.DeleteAsync(filter, ct);
-        public Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default) => _inner.SaveAsync(data, processDelegate, ct);
+        public Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default) => _inner.SaveAsync(data, storeDelegate, ct);
         public Task InitAsync(CancellationToken ct = default) => _inner.InitAsync(ct);
         public Task DestroyAsync(CancellationToken ct = default) => _inner.DestroyAsync(ct);
         public T CreateInstance() => _inner.CreateInstance();
@@ -1289,16 +1289,16 @@ public abstract class TranslationTableTests<DB> : IDisposable where DB : Abstrac
         public Task<T?> ReadAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default) => ((IAsyncReadStore<T>)_inner).ReadAsync(filter, ct);
         public Task<IEnumerable<T>> ReadAsync(CancellationToken ct = default) => _inner.ReadAsync(ct);
         public Task<long> CountAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default) => _inner.CountAsync(filter, ct);
-        public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default) => Fail ? throw new InvalidOperationException("injected translation write failure") : _inner.CreateAsync(data, processDelegate, ct);
+        public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default) => Fail ? throw new InvalidOperationException("injected translation write failure") : _inner.CreateAsync(data, storeDelegate, ct);
         public Task CreateAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default) => Write(() => _inner.CreateAsync(data, storeDelegate, ct));
-        public Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default) => Write(() => _inner.UpdateAsync(data, processDelegate, ct));
+        public Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default) => Write(() => _inner.UpdateAsync(data, storeDelegate, ct));
         public Task UpdateAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default) => Write(() => _inner.UpdateAsync(data, storeDelegate, ct));
         public Task DeleteAsync(T data, CancellationToken ct = default) => Write(() => _inner.DeleteAsync(data, ct));
         public Task UpdateAsync(Expression<Func<T, bool>> filter, Action<T> updateAction, CancellationToken ct = default) => Write(() => _inner.UpdateAsync(filter, updateAction, ct));
         public Task UpdateAsync(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates, CancellationToken ct = default) => Write(() => _inner.UpdateAsync(filter, updates, ct));
         public Task DeleteAsync(IEnumerable<T> data, CancellationToken ct = default) => Write(() => _inner.DeleteAsync(data, ct));
         public Task DeleteAsync(Expression<Func<T, bool>> filter, CancellationToken ct = default) => Write(() => _inner.DeleteAsync(filter, ct));
-        public Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default) => _inner.SaveAsync(data, processDelegate, ct);
+        public Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default) => _inner.SaveAsync(data, storeDelegate, ct);
         public Task InitAsync(CancellationToken ct = default) => _inner.InitAsync(ct);
         public Task DestroyAsync(CancellationToken ct = default) => _inner.DestroyAsync(ct);
         public T CreateInstance() => _inner.CreateInstance();
@@ -1383,16 +1383,16 @@ public abstract class TranslationTableTests<DB> : IDisposable where DB : Abstrac
         public Task<T?> ReadAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default) => ((IAsyncReadStore<T>)_inner).ReadAsync(filter, ct);
         public Task<IEnumerable<T>> ReadAsync(CancellationToken ct = default) => _inner.ReadAsync(ct);
         public Task<long> CountAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default) => _inner.CountAsync(filter, ct);
-        public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default) { Creates++; return _inner.CreateAsync(data, processDelegate, ct); }
+        public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default) { Creates++; return _inner.CreateAsync(data, storeDelegate, ct); }
         public Task CreateAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default) { Creates++; return _inner.CreateAsync(data, storeDelegate, ct); }
-        public Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default) { Updates++; return _inner.UpdateAsync(data, processDelegate, ct); }
+        public Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default) { Updates++; return _inner.UpdateAsync(data, storeDelegate, ct); }
         public Task UpdateAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default) { Updates++; return _inner.UpdateAsync(data, storeDelegate, ct); }
         public Task DeleteAsync(T data, CancellationToken ct = default) { Deletes++; return _inner.DeleteAsync(data, ct); }
         public Task UpdateAsync(Expression<Func<T, bool>> filter, Action<T> updateAction, CancellationToken ct = default) => _inner.UpdateAsync(filter, updateAction, ct);
         public Task UpdateAsync(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates, CancellationToken ct = default) => _inner.UpdateAsync(filter, updates, ct);
         public Task DeleteAsync(IEnumerable<T> data, CancellationToken ct = default) { Deletes++; return _inner.DeleteAsync(data, ct); }
         public Task DeleteAsync(Expression<Func<T, bool>> filter, CancellationToken ct = default) { Deletes++; return _inner.DeleteAsync(filter, ct); }
-        public Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default) => _inner.SaveAsync(data, processDelegate, ct);
+        public Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default) => _inner.SaveAsync(data, storeDelegate, ct);
         public Task InitAsync(CancellationToken ct = default) => _inner.InitAsync(ct);
         public Task DestroyAsync(CancellationToken ct = default) => _inner.DestroyAsync(ct);
         public T CreateInstance() => _inner.CreateInstance();

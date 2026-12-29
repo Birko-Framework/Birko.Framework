@@ -55,10 +55,10 @@ public class Task158TransitionRaceTests : IDisposable
             await base.UpdateAsync(filter, updates, ct);
         }
 
-        public override async Task UpdateAsync(JobDescriptorModel data, StoreDataDelegate<JobDescriptorModel>? processDelegate = null, CancellationToken ct = default)
+        public override async Task UpdateAsync(JobDescriptorModel data, StoreDataDelegate<JobDescriptorModel>? storeDelegate = null, CancellationToken ct = default)
         {
             await FireOnce();
-            await base.UpdateAsync(data, processDelegate, ct);
+            await base.UpdateAsync(data, storeDelegate, ct);
         }
     }
 

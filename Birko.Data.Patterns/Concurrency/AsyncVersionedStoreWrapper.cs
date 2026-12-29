@@ -32,16 +32,16 @@ public class AsyncVersionedStoreWrapper<T> : IAsyncStore<T>, IStoreWrapper
     public Task<T?> ReadAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default) => _inner.ReadAsync(filter, ct);
     public Task DeleteAsync(T data, CancellationToken ct = default) => _inner.DeleteAsync(data, ct);
 
-    public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         data.Version = 1;
-        return _inner.CreateAsync(data, processDelegate, ct);
+        return _inner.CreateAsync(data, storeDelegate, ct);
     }
 
     // NOTE: best-effort optimistic concurrency. This is a read-check-write at the wrapper level and is
     // NOT atomic — it narrows, but does not close, the race. True optimistic locking requires the inner
     // store to include the expected version in its update predicate (WHERE Version = @v / $match).
-    public async Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public async Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         var existing = await _inner.ReadAsync(data.Guid ?? Guid.Empty, ct);
         // CR-M125: a missing row is a conflict (not a silent pass) — previously a null read skipped the
@@ -63,7 +63,7 @@ public class AsyncVersionedStoreWrapper<T> : IAsyncStore<T>, IStoreWrapper
         data.Version++;
         try
         {
-            await _inner.UpdateAsync(data, processDelegate, ct);
+            await _inner.UpdateAsync(data, storeDelegate, ct);
         }
         catch
         {
@@ -72,10 +72,10 @@ public class AsyncVersionedStoreWrapper<T> : IAsyncStore<T>, IStoreWrapper
         }
     }
 
-    public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         // TASK-555: the create-or-update decision has one producer; an unstored Guid is created, not lost.
-        return await StoreSave.SaveAsync(data, processDelegate, CreateAsync, UpdateAsync, ct);
+        return await StoreSave.SaveAsync(data, storeDelegate, CreateAsync, UpdateAsync, ct);
     }
 
     public object? GetInnerStore() => _inner;

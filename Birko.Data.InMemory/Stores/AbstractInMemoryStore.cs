@@ -98,7 +98,8 @@ namespace Birko.Data.InMemory.Stores
         protected override T? ReadCore(Expression<Func<T, bool>>? filter = null)
         {
             var predicate = filter?.Compile();
-            var found = _items.Values.FirstOrDefault(x => predicate?.Invoke(x) ?? true);
+            // SH-L296: over the live entries; Values copies every value before the first is seen.
+            var found = _items.Select(entry => entry.Value).FirstOrDefault(x => predicate?.Invoke(x) ?? true);
             return found == null ? null : Snapshot(found);
         }
 

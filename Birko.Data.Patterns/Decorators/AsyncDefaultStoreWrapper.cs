@@ -76,8 +76,8 @@ public class AsyncDefaultStoreWrapper<TStore, T> : IAsyncBulkStore<T>, IStoreWra
         return defaultItems.LastOrDefault();
     }
 
-    public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
-        => PromoteAsync(data, () => _innerStore.CreateAsync(data, processDelegate, ct), ct);
+    public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        => PromoteAsync(data, () => _innerStore.CreateAsync(data, storeDelegate, ct), ct);
 
     public async Task CreateAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
@@ -105,8 +105,8 @@ public class AsyncDefaultStoreWrapper<TStore, T> : IAsyncBulkStore<T>, IStoreWra
         }
     }
 
-    public Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
-        => PromoteAsync(data, async () => { await _innerStore.UpdateAsync(data, processDelegate, ct); return data.Guid ?? Guid.Empty; }, ct);
+    public Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        => PromoteAsync(data, async () => { await _innerStore.UpdateAsync(data, storeDelegate, ct); return data.Guid ?? Guid.Empty; }, ct);
 
     public async Task UpdateAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
@@ -201,10 +201,10 @@ public class AsyncDefaultStoreWrapper<TStore, T> : IAsyncBulkStore<T>, IStoreWra
     public Task DeleteAsync(IEnumerable<T> data, CancellationToken ct = default) => _innerStore.DeleteAsync(data, ct);
     public Task DeleteAsync(Expression<Func<T, bool>> filter, CancellationToken ct = default) => _innerStore.DeleteAsync(filter, ct);
 
-    public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         // TASK-555: the create-or-update decision has one producer; an unstored Guid is created, not lost.
-        return await PromoteAsync(data, () => StoreSave.SaveAsync(data, processDelegate, _innerStore.CreateAsync, _innerStore.UpdateAsync, ct), ct);
+        return await PromoteAsync(data, () => StoreSave.SaveAsync(data, storeDelegate, _innerStore.CreateAsync, _innerStore.UpdateAsync, ct), ct);
     }
 
     public Task InitAsync(CancellationToken ct = default) => _innerStore.InitAsync(ct);

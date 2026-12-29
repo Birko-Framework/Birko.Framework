@@ -57,7 +57,7 @@ namespace Birko.Data.Tests.Stores
                 if (DestroyThrows != null) throw DestroyThrows;
             }
 
-            protected override Guid CreateCore(Item data, StoreDataDelegate<Item>? processDelegate = null)
+            protected override Guid CreateCore(Item data, StoreDataDelegate<Item>? storeDelegate = null)
             {
                 data.Guid = Guid.NewGuid();
                 Data[data.Guid.Value] = data;
@@ -68,7 +68,7 @@ namespace Birko.Data.Tests.Stores
                 => filter == null ? Data.Values.FirstOrDefault() : Data.Values.FirstOrDefault(filter.Compile());
 
             protected override long CountCore(Expression<Func<Item, bool>>? filter = null) => Data.Count;
-            protected override void UpdateCore(Item data, StoreDataDelegate<Item>? processDelegate = null) { }
+            protected override void UpdateCore(Item data, StoreDataDelegate<Item>? storeDelegate = null) { }
             protected override void DeleteCore(Item data) { }
             public override Item CreateInstance() => new();
         }
@@ -97,7 +97,7 @@ namespace Birko.Data.Tests.Stores
                 return DestroyThrows != null ? Task.FromException(DestroyThrows) : Task.CompletedTask;
             }
 
-            protected override Task<Guid> CreateCoreAsync(Item data, StoreDataDelegate<Item>? processDelegate = null, CancellationToken ct = default)
+            protected override Task<Guid> CreateCoreAsync(Item data, StoreDataDelegate<Item>? storeDelegate = null, CancellationToken ct = default)
             {
                 data.Guid = Guid.NewGuid();
                 Data[data.Guid.Value] = data;
@@ -110,7 +110,7 @@ namespace Birko.Data.Tests.Stores
             protected override Task<long> CountCoreAsync(Expression<Func<Item, bool>>? filter = null, CancellationToken ct = default)
                 => Task.FromResult((long)Data.Count);
 
-            protected override Task UpdateCoreAsync(Item data, StoreDataDelegate<Item>? processDelegate = null, CancellationToken ct = default) => Task.CompletedTask;
+            protected override Task UpdateCoreAsync(Item data, StoreDataDelegate<Item>? storeDelegate = null, CancellationToken ct = default) => Task.CompletedTask;
             protected override Task DeleteCoreAsync(Item data, CancellationToken ct = default) => Task.CompletedTask;
             public override Item CreateInstance() => new();
         }

@@ -66,7 +66,7 @@ namespace Birko.Data.Repositories
         }
 
         /// <inheritdoc />
-        public virtual void Create(IEnumerable<TViewModel> data, ProcessDataDelegate<TModel>? processDelegate = null)
+        public virtual void Create(IEnumerable<TViewModel> data, ProcessDataDelegate<TModel>? storeDelegate = null)
         {
             if (data == null) return; // SH-M216 (TASK-162): as the async twins do
             if (Store is not IBulkStore<TModel>)
@@ -80,13 +80,13 @@ namespace Birko.Data.Repositories
                 // Capture the delegate's return value (ProcessDataDelegate is a transform); the bulk
                 // path previously invoked it for side effects only and discarded a returned/wrapped
                 // instance, unlike the single-item path (CR-H110).
-                item = processDelegate?.Invoke(item) ?? item;
+                item = storeDelegate?.Invoke(item) ?? item;
                 return item;
             }));
         }
 
         /// <inheritdoc />
-        public virtual void Update(IEnumerable<TViewModel> data, ProcessDataDelegate<TModel>? processDelegate = null)
+        public virtual void Update(IEnumerable<TViewModel> data, ProcessDataDelegate<TModel>? storeDelegate = null)
         {
             if (data == null) return; // SH-M216 (TASK-162): as the async twins do
             if (Store is not IBulkStore<TModel>)
@@ -101,7 +101,7 @@ namespace Birko.Data.Repositories
             var items = data.Select(x =>
             {
                 TModel item = LoadModelInstanceForUpdate(x, out var stored);
-                item = processDelegate?.Invoke(item) ?? item;  // honor the transform result (CR-H110)
+                item = storeDelegate?.Invoke(item) ?? item;  // honor the transform result (CR-H110)
                 return (item, unchanged: IsUnchanged(item, stored));
             }).Where(x => !x.unchanged).Select(x => x.item).ToList();
             if (items.Count > 0) (Store as IBulkStore<TModel>)?.Update(items);

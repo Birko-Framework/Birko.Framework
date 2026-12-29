@@ -280,13 +280,13 @@ namespace Birko.Data.SQL.Stores
 
         #region Core CRUD Operations - Single Item
 
-        protected override async Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+        protected override async Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             if (Connector == null) return Guid.Empty;
             using var _tx = EnterTransactionScope();
 
             data.EnsureGuid();
-            data = StoreDelegates.Apply(processDelegate, data);
+            data = StoreDelegates.Apply(storeDelegate, data);
 
             try
             {
@@ -336,7 +336,7 @@ namespace Birko.Data.SQL.Stores
         /// </summary>
         protected override bool IsDuplicateKeyException(Exception ex) => DuplicateCreate.IsDuplicate(Connector, ex);
 
-        protected override async Task UpdateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+        protected override async Task UpdateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             if (Connector == null) return;
             using var _tx = EnterTransactionScope();
@@ -348,7 +348,7 @@ namespace Birko.Data.SQL.Stores
                 conditions.Add(SQL.DataBase.CreateCondition(field, data));
             }
 
-            data = StoreDelegates.Apply(processDelegate, data);
+            data = StoreDelegates.Apply(storeDelegate, data);
 
             var matched = AsyncConnector != null
                 ? await AsyncConnector.UpdateAsync(data, conditions, ct)

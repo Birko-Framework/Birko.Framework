@@ -100,18 +100,18 @@ public abstract class FactoryModelStore<T> : IAsyncStore<T> where T : AbstractMo
         return await ((IAsyncReadStore<T>)Store).ReadAsync(filter, ct).ConfigureAwait(false);
     }
 
-    public async Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public async Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         await IndexedAsync(ct).ConfigureAwait(false);
-        var guid = await Store.CreateAsync(data, processDelegate, ct).ConfigureAwait(false);
+        var guid = await Store.CreateAsync(data, storeDelegate, ct).ConfigureAwait(false);
         await MadeVisibleAsync(ct).ConfigureAwait(false);
         return guid;
     }
 
-    public async Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public async Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         await IndexedAsync(ct).ConfigureAwait(false);
-        await Store.UpdateAsync(data, processDelegate, ct).ConfigureAwait(false);
+        await Store.UpdateAsync(data, storeDelegate, ct).ConfigureAwait(false);
         await MadeVisibleAsync(ct).ConfigureAwait(false);
     }
 
@@ -122,10 +122,10 @@ public abstract class FactoryModelStore<T> : IAsyncStore<T> where T : AbstractMo
         await MadeVisibleAsync(ct).ConfigureAwait(false);
     }
 
-    public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         await IndexedAsync(ct).ConfigureAwait(false);
-        var guid = await Store.SaveAsync(data, processDelegate, ct).ConfigureAwait(false);
+        var guid = await Store.SaveAsync(data, storeDelegate, ct).ConfigureAwait(false);
         await MadeVisibleAsync(ct).ConfigureAwait(false);
         return guid;
     }
@@ -209,11 +209,11 @@ public abstract class FactoryMappedStore<TModel, TEntity> : IAsyncStore<TModel>
     }
 
     /// <summary>Creates the entity under <paramref name="data"/>'s Guid (a new one when it has none) and sets it on <paramref name="data"/>.</summary>
-    public async Task<Guid> CreateAsync(TModel data, StoreDataDelegate<TModel>? processDelegate = null, CancellationToken ct = default)
+    public async Task<Guid> CreateAsync(TModel data, StoreDataDelegate<TModel>? storeDelegate = null, CancellationToken ct = default)
     {
         if (data == null) throw new ArgumentNullException(nameof(data));
         await IndexedAsync(ct).ConfigureAwait(false);
-        data = StoreDelegates.Apply(processDelegate, data);
+        data = StoreDelegates.Apply(storeDelegate, data);
         var entity = new TEntity { Guid = data.Guid is { } g && g != Guid.Empty ? g : Guid.NewGuid() };
         ToEntity(data, entity);
         var guid = await Entities.CreateAsync(entity, ct: ct).ConfigureAwait(false);
@@ -223,11 +223,11 @@ public abstract class FactoryMappedStore<TModel, TEntity> : IAsyncStore<TModel>
     }
 
     /// <summary>Updates the stored entity with <paramref name="data"/>'s Guid; <see cref="EntityNotFoundException"/> when none is stored.</summary>
-    public async Task UpdateAsync(TModel data, StoreDataDelegate<TModel>? processDelegate = null, CancellationToken ct = default)
+    public async Task UpdateAsync(TModel data, StoreDataDelegate<TModel>? storeDelegate = null, CancellationToken ct = default)
     {
         if (data == null) throw new ArgumentNullException(nameof(data));
         await IndexedAsync(ct).ConfigureAwait(false);
-        data = StoreDelegates.Apply(processDelegate, data);
+        data = StoreDelegates.Apply(storeDelegate, data);
         var existing = data.Guid is { } guid ? await Entities.ReadAsync(guid, ct).ConfigureAwait(false) : null;
         if (existing == null) throw new EntityNotFoundException(typeof(TModel), data.Guid);
         ToEntity(data, existing);
@@ -246,11 +246,11 @@ public abstract class FactoryMappedStore<TModel, TEntity> : IAsyncStore<TModel>
     }
 
     /// <summary>Creates the model, or updates the stored one with the same Guid.</summary>
-    public async Task<Guid> SaveAsync(TModel data, StoreDataDelegate<TModel>? processDelegate = null, CancellationToken ct = default)
+    public async Task<Guid> SaveAsync(TModel data, StoreDataDelegate<TModel>? storeDelegate = null, CancellationToken ct = default)
     {
         if (data == null) throw new ArgumentNullException(nameof(data));
         await IndexedAsync(ct).ConfigureAwait(false);
-        data = StoreDelegates.Apply(processDelegate, data);
+        data = StoreDelegates.Apply(storeDelegate, data);
         if (data.Guid is { } guid && guid != Guid.Empty && await Entities.ReadAsync(guid, ct).ConfigureAwait(false) != null)
         {
             await UpdateAsync(data, ct: ct).ConfigureAwait(false);

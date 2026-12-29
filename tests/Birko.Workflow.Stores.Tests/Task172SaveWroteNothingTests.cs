@@ -16,7 +16,7 @@ public class Task172SaveWroteNothingTests
 {
     private sealed class WritesNothing<T> : AsyncInMemoryStore<T> where T : AbstractModel
     {
-        protected override Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+        protected override Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
             => Task.FromResult(Guid.Empty);
     }
 

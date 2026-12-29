@@ -141,9 +141,9 @@ public abstract class TranslationRaceContract
         public async Task<IEnumerable<EntityTranslationModel>> ReadAsync(CancellationToken ct = default) => Visible(await _inner.ReadAsync(ct)).ToList();
         public async Task<long> CountAsync(Expression<Func<EntityTranslationModel, bool>>? filter = null, CancellationToken ct = default)
             => Visible(await _inner.ReadAsync(filter, null, null, null, ct)).LongCount();
-        public async Task<Guid> CreateAsync(EntityTranslationModel data, StoreDataDelegate<EntityTranslationModel>? processDelegate = null, CancellationToken ct = default)
+        public async Task<Guid> CreateAsync(EntityTranslationModel data, StoreDataDelegate<EntityTranslationModel>? storeDelegate = null, CancellationToken ct = default)
         {
-            var guid = await _inner.CreateAsync(data, processDelegate, ct);
+            var guid = await _inner.CreateAsync(data, storeDelegate, ct);
             _mine.Add(guid);
             return guid;
         }
@@ -153,14 +153,14 @@ public abstract class TranslationRaceContract
             await _inner.CreateAsync(items, storeDelegate, ct);
             foreach (var item in items) _mine.Add(item.Guid!.Value);
         }
-        public Task UpdateAsync(EntityTranslationModel data, StoreDataDelegate<EntityTranslationModel>? processDelegate = null, CancellationToken ct = default) => _inner.UpdateAsync(data, processDelegate, ct);
+        public Task UpdateAsync(EntityTranslationModel data, StoreDataDelegate<EntityTranslationModel>? storeDelegate = null, CancellationToken ct = default) => _inner.UpdateAsync(data, storeDelegate, ct);
         public Task UpdateAsync(IEnumerable<EntityTranslationModel> data, StoreDataDelegate<EntityTranslationModel>? storeDelegate = null, CancellationToken ct = default) => _inner.UpdateAsync(data, storeDelegate, ct);
         public Task DeleteAsync(EntityTranslationModel data, CancellationToken ct = default) => _inner.DeleteAsync(data, ct);
         public Task UpdateAsync(Expression<Func<EntityTranslationModel, bool>> filter, Action<EntityTranslationModel> updateAction, CancellationToken ct = default) => _inner.UpdateAsync(filter, updateAction, ct);
         public Task UpdateAsync(Expression<Func<EntityTranslationModel, bool>> filter, PropertyUpdate<EntityTranslationModel> updates, CancellationToken ct = default) => _inner.UpdateAsync(filter, updates, ct);
         public Task DeleteAsync(IEnumerable<EntityTranslationModel> data, CancellationToken ct = default) => _inner.DeleteAsync(data, ct);
         public Task DeleteAsync(Expression<Func<EntityTranslationModel, bool>> filter, CancellationToken ct = default) => _inner.DeleteAsync(filter, ct);
-        public Task<Guid> SaveAsync(EntityTranslationModel data, StoreDataDelegate<EntityTranslationModel>? processDelegate = null, CancellationToken ct = default) => _inner.SaveAsync(data, processDelegate, ct);
+        public Task<Guid> SaveAsync(EntityTranslationModel data, StoreDataDelegate<EntityTranslationModel>? storeDelegate = null, CancellationToken ct = default) => _inner.SaveAsync(data, storeDelegate, ct);
         public Task InitAsync(CancellationToken ct = default) => _inner.InitAsync(ct);
         public Task DestroyAsync(CancellationToken ct = default) => _inner.DestroyAsync(ct);
         public EntityTranslationModel CreateInstance() => _inner.CreateInstance();
@@ -205,16 +205,16 @@ public abstract class TranslationRaceContract
         public Task<EntityTranslationModel?> ReadAsync(Expression<Func<EntityTranslationModel, bool>>? filter = null, CancellationToken ct = default) => ((IAsyncReadStore<EntityTranslationModel>)_inner).ReadAsync(filter, ct);
         public Task<IEnumerable<EntityTranslationModel>> ReadAsync(CancellationToken ct = default) => _inner.ReadAsync(ct);
         public Task<long> CountAsync(Expression<Func<EntityTranslationModel, bool>>? filter = null, CancellationToken ct = default) => _inner.CountAsync(filter, ct);
-        public Task<Guid> CreateAsync(EntityTranslationModel data, StoreDataDelegate<EntityTranslationModel>? processDelegate = null, CancellationToken ct = default) => _inner.CreateAsync(data, processDelegate, ct);
+        public Task<Guid> CreateAsync(EntityTranslationModel data, StoreDataDelegate<EntityTranslationModel>? storeDelegate = null, CancellationToken ct = default) => _inner.CreateAsync(data, storeDelegate, ct);
         public Task CreateAsync(IEnumerable<EntityTranslationModel> data, StoreDataDelegate<EntityTranslationModel>? storeDelegate = null, CancellationToken ct = default) => _inner.CreateAsync(data, storeDelegate, ct);
-        public Task UpdateAsync(EntityTranslationModel data, StoreDataDelegate<EntityTranslationModel>? processDelegate = null, CancellationToken ct = default) => _inner.UpdateAsync(data, processDelegate, ct);
+        public Task UpdateAsync(EntityTranslationModel data, StoreDataDelegate<EntityTranslationModel>? storeDelegate = null, CancellationToken ct = default) => _inner.UpdateAsync(data, storeDelegate, ct);
         public Task UpdateAsync(IEnumerable<EntityTranslationModel> data, StoreDataDelegate<EntityTranslationModel>? storeDelegate = null, CancellationToken ct = default) => _inner.UpdateAsync(data, storeDelegate, ct);
         public Task DeleteAsync(EntityTranslationModel data, CancellationToken ct = default) => _inner.DeleteAsync(data, ct);
         public Task UpdateAsync(Expression<Func<EntityTranslationModel, bool>> filter, Action<EntityTranslationModel> updateAction, CancellationToken ct = default) => _inner.UpdateAsync(filter, updateAction, ct);
         public Task UpdateAsync(Expression<Func<EntityTranslationModel, bool>> filter, PropertyUpdate<EntityTranslationModel> updates, CancellationToken ct = default) => _inner.UpdateAsync(filter, updates, ct);
         public Task DeleteAsync(IEnumerable<EntityTranslationModel> data, CancellationToken ct = default) => _inner.DeleteAsync(data, ct);
         public Task DeleteAsync(Expression<Func<EntityTranslationModel, bool>> filter, CancellationToken ct = default) => _inner.DeleteAsync(filter, ct);
-        public Task<Guid> SaveAsync(EntityTranslationModel data, StoreDataDelegate<EntityTranslationModel>? processDelegate = null, CancellationToken ct = default) => _inner.SaveAsync(data, processDelegate, ct);
+        public Task<Guid> SaveAsync(EntityTranslationModel data, StoreDataDelegate<EntityTranslationModel>? storeDelegate = null, CancellationToken ct = default) => _inner.SaveAsync(data, storeDelegate, ct);
         public Task InitAsync(CancellationToken ct = default) => _inner.InitAsync(ct);
         public Task DestroyAsync(CancellationToken ct = default) => _inner.DestroyAsync(ct);
         public EntityTranslationModel CreateInstance() => _inner.CreateInstance();

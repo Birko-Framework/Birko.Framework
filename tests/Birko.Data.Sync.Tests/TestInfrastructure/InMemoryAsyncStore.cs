@@ -30,14 +30,14 @@ public abstract class InMemoryAsyncStore<T> : AbstractAsyncBulkStore<T>
         return Task.CompletedTask;
     }
 
-    protected override Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    protected override Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         if (data == null)
         {
             return Task.FromResult(Guid.Empty);
         }
         data.Guid ??= Guid.NewGuid();
-        processDelegate?.Invoke(data);
+        storeDelegate?.Invoke(data);
         _items[data.Guid.Value] = data;
         return Task.FromResult(data.Guid.Value);
     }
@@ -48,11 +48,11 @@ public abstract class InMemoryAsyncStore<T> : AbstractAsyncBulkStore<T>
         return Task.FromResult(_items.Values.FirstOrDefault(x => predicate?.Invoke(x) ?? true));
     }
 
-    protected override Task UpdateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    protected override Task UpdateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         if (data?.Guid != null && _items.ContainsKey(data.Guid.Value))
         {
-            processDelegate?.Invoke(data);
+            storeDelegate?.Invoke(data);
             _items[data.Guid.Value] = data;
         }
         return Task.CompletedTask;

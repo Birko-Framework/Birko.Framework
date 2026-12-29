@@ -35,7 +35,7 @@ public class InMemoryCosmosStore<T> : AsyncCosmosDBStore<T> where T : AbstractMo
         }
     }
 
-    protected override Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    protected override Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         if (data.Guid == null || data.Guid == Guid.Empty) data.Guid = Guid.NewGuid();
         _items[data.Guid.Value] = data;
@@ -63,7 +63,7 @@ public class InMemoryCosmosStore<T> : AsyncCosmosDBStore<T> where T : AbstractMo
         return Task.FromResult(q.ToList().AsEnumerable());
     }
 
-    protected override Task UpdateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    protected override Task UpdateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         if (data.Guid.HasValue) _items[data.Guid.Value] = data;
         return Task.CompletedTask;

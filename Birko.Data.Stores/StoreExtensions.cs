@@ -55,8 +55,7 @@ namespace Birko.Data.Stores
                 return null;
             }
 
-            var unwrapped = GetUnwrappedStore((object)store);
-            return unwrapped as TStore;
+            return FindLayer<TStore>(store);
         }
 
         /// <summary>
@@ -94,8 +93,7 @@ namespace Birko.Data.Stores
                 return null;
             }
 
-            var unwrapped = GetUnwrappedStore((object)store);
-            return unwrapped as TStore;
+            return FindLayer<TStore>(store);
         }
 
         /// <summary>
@@ -167,8 +165,29 @@ namespace Birko.Data.Stores
         /// </remarks>
         private static bool IsOrWraps<TStore>(object store)
             where TStore : class
+            => FindLayer<TStore>(store) != null;
+
+        /// <summary>
+        /// SH-L285: the outermost layer of the chain that is a <typeparamref name="TStore"/>: the store itself, a decorator
+        /// beneath it, or the innermost store. <c>GetUnwrappedStore&lt;T, TStore&gt;</c> and <c>IsStoreOfType</c> both answer
+        /// from it, so they agree; before, the first looked only at the innermost store and the second also at the outer one,
+        /// and neither found a decorator in the middle. For a backend type the innermost store is the only match, as before.
+        /// </summary>
+        private static TStore? FindLayer<TStore>(object store)
+            where TStore : class
         {
-            return store is TStore || GetUnwrappedStore(store) is TStore;
+            var seen = new System.Collections.Generic.HashSet<object>(ReferenceEqualityComparer.Instance);
+            object? current = store;
+            while (current != null && seen.Add(current))
+            {
+                if (current is TStore found) return found;
+                current = (current as IStoreWrapper)?.GetInnerStore();
+            }
+            if (current != null)
+            {
+                throw new InvalidOperationException($"The store wrapper chain from {store.GetType().Name} leads back to {current.GetType().Name}.");
+            }
+            return null;
         }
     }
 }

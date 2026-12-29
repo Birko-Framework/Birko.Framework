@@ -34,12 +34,12 @@ public class AsyncTenantStoreWrapper<TStore, T> : IAsyncStore<T>, IStoreWrapper<
     /// <summary>
     /// Create a new item (automatically sets TenantGuid if available)
     /// </summary>
-    public async Task<Guid> CreateAsync(T item, StoreDataDelegate<T>? processDelegate = null, CancellationToken cancellationToken = default)
+    public async Task<Guid> CreateAsync(T item, StoreDataDelegate<T>? storeDelegate = null, CancellationToken cancellationToken = default)
     {
         // SH-L313 (TASK-185): a null item is refused as every store refuses it (TASK-714), not with an NRE in the stamping.
         ArgumentNullException.ThrowIfNull(item);
         SetTenantGuidIfNeeded(item);
-        return await _innerStore.CreateAsync(item, processDelegate, cancellationToken);
+        return await _innerStore.CreateAsync(item, storeDelegate, cancellationToken);
     }
 
     /// <summary>
@@ -63,12 +63,12 @@ public class AsyncTenantStoreWrapper<TStore, T> : IAsyncStore<T>, IStoreWrapper<
     /// <summary>
     /// Update an item (only if it belongs to the current tenant)
     /// </summary>
-    public async Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public async Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         var stored = await ReadStoredItemsAsync(AsTargets(data), ct);
         EnsureWriteAuthorized("update", data, stored);
         PreserveStoredTenant(data, stored);
-        await _innerStore.UpdateAsync(data, processDelegate, ct);
+        await _innerStore.UpdateAsync(data, storeDelegate, ct);
     }
 
     /// <summary>
@@ -81,10 +81,10 @@ public class AsyncTenantStoreWrapper<TStore, T> : IAsyncStore<T>, IStoreWrapper<
         await _innerStore.DeleteAsync(item, cancellationToken);
     }
 
-    public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken cancellationToken = default)
+    public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken cancellationToken = default)
     {
         // TASK-555: the create-or-update decision has one producer; an unstored Guid is created, not lost.
-        return await StoreSave.SaveAsync(data, processDelegate, CreateAsync, UpdateAsync, cancellationToken);
+        return await StoreSave.SaveAsync(data, storeDelegate, CreateAsync, UpdateAsync, cancellationToken);
     }
 
     public async Task InitAsync(CancellationToken cancellationToken = default)

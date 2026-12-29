@@ -111,9 +111,9 @@ public class AsyncSyncKnowledgeStore : IAsyncSyncKnowledgeItemStore<SyncKnowledg
         int? limit = null, int? offset = null, CancellationToken ct = default)
         => _store.ReadAsync(filter, orderBy, limit, offset, ct);
 
-    public async Task<Guid> CreateAsync(SyncKnowledgeItem data, StoreDataDelegate<SyncKnowledgeItem>? processDelegate = null, CancellationToken ct = default)
+    public async Task<Guid> CreateAsync(SyncKnowledgeItem data, StoreDataDelegate<SyncKnowledgeItem>? storeDelegate = null, CancellationToken ct = default)
     {
-        var id = await _store.CreateAsync(data, processDelegate, ct).ConfigureAwait(false);
+        var id = await _store.CreateAsync(data, storeDelegate, ct).ConfigureAwait(false);
         await RefreshAsync(ct).ConfigureAwait(false);
         return id;
     }
@@ -124,9 +124,9 @@ public class AsyncSyncKnowledgeStore : IAsyncSyncKnowledgeItemStore<SyncKnowledg
         await RefreshAsync(ct).ConfigureAwait(false);
     }
 
-    public async Task UpdateAsync(SyncKnowledgeItem data, StoreDataDelegate<SyncKnowledgeItem>? processDelegate = null, CancellationToken ct = default)
+    public async Task UpdateAsync(SyncKnowledgeItem data, StoreDataDelegate<SyncKnowledgeItem>? storeDelegate = null, CancellationToken ct = default)
     {
-        await _store.UpdateAsync(data, processDelegate, ct).ConfigureAwait(false);
+        await _store.UpdateAsync(data, storeDelegate, ct).ConfigureAwait(false);
         await RefreshAsync(ct).ConfigureAwait(false);
     }
 
@@ -166,9 +166,9 @@ public class AsyncSyncKnowledgeStore : IAsyncSyncKnowledgeItemStore<SyncKnowledg
         await RefreshAsync(ct).ConfigureAwait(false);
     }
 
-    public async Task<Guid> SaveAsync(SyncKnowledgeItem data, StoreDataDelegate<SyncKnowledgeItem>? processDelegate = null, CancellationToken ct = default)
+    public async Task<Guid> SaveAsync(SyncKnowledgeItem data, StoreDataDelegate<SyncKnowledgeItem>? storeDelegate = null, CancellationToken ct = default)
     {
-        var id = await _store.SaveAsync(data, processDelegate, ct).ConfigureAwait(false);
+        var id = await _store.SaveAsync(data, storeDelegate, ct).ConfigureAwait(false);
         await RefreshAsync(ct).ConfigureAwait(false);
         return id;
     }

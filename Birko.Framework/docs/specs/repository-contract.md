@@ -1,6 +1,6 @@
 ---
 area: repository-contract
-generated-at: 0ae93d706a5e875fc996ee84ea3aad6858507171
+generated-at: 54addc355543669d12f992ac9f285501cea174c3
 generated-on: 2026-12-23
 amended-on: 2026-11-06
 amended-by: "TASK-453/454 by hand, to match the code: the ViewModel change tracker and ReadMode removed, the unchanged-save skip, the hidden-row refusal. Not a regen."
@@ -694,7 +694,7 @@ before the `data == null` early return — and SHALL keep `Destroy` /
 ### Requirement: ProcessDataDelegate is a transform whose result is honoured on every path
 
 The system SHALL define `ProcessDataDelegate<TModel>` as `TModel (TModel data)` and SHALL apply it as
-`item = processDelegate?.Invoke(item) ?? item` **before** the model is handed to the store, on both the
+`item = storeDelegate?.Invoke(item) ?? item` **before** the model is handed to the store, on both the
 bulk and the single-item paths. It SHALL NOT be applied inside the `StoreDataDelegate<TModel>` given to
 `Store.Create`/`Store.Update`, because no backend reads that delegate's return value, so a replacement
 instance produced there would be discarded and the pre-transform model persisted.
@@ -702,20 +702,20 @@ instance produced there would be discarded and the pre-transform model persisted
 #### Scenario: A wrapping delegate result is adopted on the bulk path
 
 - **Given** a `ProcessDataDelegate<TModel>` that returns a different model instance than it is given
-- **When** `Create(IEnumerable<TViewModel> data, processDelegate)` runs
+- **When** `Create(IEnumerable<TViewModel> data, storeDelegate)` runs
 - **Then** the returned instance is the one enumerated into `IBulkStore<TModel>.Create`, not the
   original projection
 
 #### Scenario: A delegate returning null falls back to the original
 
 - **Given** a `ProcessDataDelegate<TModel>` returning `null`
-- **When** `item = processDelegate?.Invoke(item) ?? item` executes
+- **When** `item = storeDelegate?.Invoke(item) ?? item` executes
 - **Then** the pre-delegate `item` is used
 
 #### Scenario: A single-item replacement instance reaches storage
 
 - **Given** a `ProcessDataDelegate<TModel>` returning a different model instance, passed to the
-  single-item `Create(vm, processDelegate)` or `Update(vm, processDelegate)`
+  single-item `Create(vm, storeDelegate)` or `Update(vm, storeDelegate)`
 - **When** the call runs
 - **Then** the replacement instance is what the store persists, because the transform is applied before
   the store is called rather than inside a delegate whose return value is discarded
@@ -730,12 +730,12 @@ instance produced there would be discarded and the pre-transform model persisted
 
 #### Scenario: An empty key is replaced before the transform runs
 
-- **Given** a single-item `Create(vm, processDelegate)` / `CreateAsync(vm, processDelegate, ct)` whose
+- **Given** a single-item `Create(vm, storeDelegate)` / `CreateAsync(vm, storeDelegate, ct)` whose
   `MapToModel` leaves the model's `Guid` as `null` or `Guid.Empty`
 - **When** the call runs
 - **Then** `item.EnsureGuid()` assigns a new `Guid` before the transform and the store call, so
   `Guid.Empty` is never persisted as a key; a non-empty `Guid` assigned by `MapToModel` is kept unchanged.
-  The bulk `Create(IEnumerable<TViewModel>, processDelegate)` path does not call `EnsureGuid`, so a bulk
+  The bulk `Create(IEnumerable<TViewModel>, storeDelegate)` path does not call `EnsureGuid`, so a bulk
   transform runs before any key is assigned
 
 #### Scenario: The async bulk path takes a store delegate instead

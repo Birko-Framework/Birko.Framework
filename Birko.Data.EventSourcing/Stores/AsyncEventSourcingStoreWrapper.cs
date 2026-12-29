@@ -117,9 +117,9 @@ namespace Birko.Data.EventSourcing.Stores
         /// <summary>
         /// Creates a new item and records a Created event.
         /// </summary>
-        public virtual async Task<Guid> CreateAsync(T item, StoreDataDelegate<T>? processDelegate = null, CancellationToken cancellationToken = default)
+        public virtual async Task<Guid> CreateAsync(T item, StoreDataDelegate<T>? storeDelegate = null, CancellationToken cancellationToken = default)
         {
-            item = StoreDelegates.Apply(processDelegate, item);
+            item = StoreDelegates.Apply(storeDelegate, item);
 
             // Assign the Guid up front so the event AggregateId, version lookup, and inner-store
             // row all key off the SAME id (CR-C06); the throwaway Guid.NewGuid() was never written
@@ -167,14 +167,14 @@ namespace Birko.Data.EventSourcing.Stores
         /// <summary>
         /// Updates an item and records an Updated event.
         /// </summary>
-        public virtual async Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken cancellationToken = default)
+        public virtual async Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken cancellationToken = default)
         {
             if (data == null || data.Guid == null)
             {
                 return;
             }
 
-            data = StoreDelegates.Apply(processDelegate, data);
+            data = StoreDelegates.Apply(storeDelegate, data);
 
             // TASK-1084 (D3): change mode reads the stored entity first, the only reliable source of the old values.
             var before = _updates == UpdatePayload.Diff ? await _innerStore.ReadAsync(data.Guid.Value, cancellationToken) : null;
@@ -224,10 +224,10 @@ namespace Birko.Data.EventSourcing.Stores
         /// <summary>
         /// Saves an item (create or update).
         /// </summary>
-        public virtual async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken cancellationToken = default)
+        public virtual async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken cancellationToken = default)
         {
             // TASK-555: the create-or-update decision has one producer; an unstored Guid is created, not lost.
-            return await StoreSave.SaveAsync(data, processDelegate, CreateAsync, UpdateAsync, cancellationToken);
+            return await StoreSave.SaveAsync(data, storeDelegate, CreateAsync, UpdateAsync, cancellationToken);
         }
 
         /// <summary>

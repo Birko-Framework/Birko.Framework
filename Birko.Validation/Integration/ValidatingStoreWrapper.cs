@@ -26,24 +26,24 @@ public class ValidatingStoreWrapper<TStore, T> : IStore<T>, IStoreWrapper<T>
     public T? Read(Expression<Func<T, bool>>? filter = null) => _innerStore.Read(filter);
     public long Count(Expression<Func<T, bool>>? filter = null) => _innerStore.Count(filter);
 
-    public Guid Create(T data, StoreDataDelegate<T>? processDelegate = null)
+    public Guid Create(T data, StoreDataDelegate<T>? storeDelegate = null)
     {
         ValidateAndThrow(data);
-        return _innerStore.Create(data, processDelegate);
+        return _innerStore.Create(data, storeDelegate);
     }
 
-    public void Update(T data, StoreDataDelegate<T>? processDelegate = null)
+    public void Update(T data, StoreDataDelegate<T>? storeDelegate = null)
     {
         ValidateAndThrow(data);
-        _innerStore.Update(data, processDelegate);
+        _innerStore.Update(data, storeDelegate);
     }
 
     public void Delete(T data) => _innerStore.Delete(data);
 
-    public Guid Save(T data, StoreDataDelegate<T>? processDelegate = null)
+    public Guid Save(T data, StoreDataDelegate<T>? storeDelegate = null)
     {
         ValidateAndThrow(data);
-        return _innerStore.Save(data, processDelegate);
+        return _innerStore.Save(data, storeDelegate);
     }
 
     public void Init() => _innerStore.Init();

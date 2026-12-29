@@ -224,12 +224,12 @@ public class AsyncCosmosDBStore<T>
         return false;
     }
 
-    protected override async Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    protected override async Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         if (_container == null || data == null) return Guid.Empty;
 
         data.EnsureGuid();
-        data = StoreDelegates.Apply(processDelegate, data);
+        data = StoreDelegates.Apply(storeDelegate, data);
 
         if (TransactionContext != null)
         {
@@ -364,7 +364,7 @@ public class AsyncCosmosDBStore<T>
     #endregion
 
     /// <inheritdoc />
-    protected override async Task UpdateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    protected override async Task UpdateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         if (_container == null || data == null) return;
         if (data.Guid == null || data.Guid == Guid.Empty)
@@ -372,7 +372,7 @@ public class AsyncCosmosDBStore<T>
             throw new EntityNotFoundException(typeof(T), data.Guid);
         }
 
-        data = StoreDelegates.Apply(processDelegate, data);
+        data = StoreDelegates.Apply(storeDelegate, data);
 
         if (TransactionContext != null)
         {
@@ -581,7 +581,7 @@ public class AsyncCosmosDBStore<T>
     #region Utility Methods
 
     /// <inheritdoc />
-    public override async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public override async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         // TASK-555: this overrides the PUBLIC wrapper, so it must run the lazy-init + cancellation gate itself (the slip
         // CR-H077 fixed in the RavenDB store). Without it a SaveAsync as the first call on a store found no container,
@@ -592,7 +592,7 @@ public class AsyncCosmosDBStore<T>
         // TASK-719: the Guid first, as CreateAsync does, so the delegate sees the entity's identity; it ran on a Guid-less
         // entity (measured).
         data.EnsureGuid();
-        data = StoreDelegates.Apply(processDelegate, data);
+        data = StoreDelegates.Apply(storeDelegate, data);
 
         if (TransactionContext != null)
         {

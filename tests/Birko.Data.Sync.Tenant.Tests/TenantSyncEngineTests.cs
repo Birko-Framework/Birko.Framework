@@ -36,8 +36,8 @@ public class TenantSyncEngineTests
     /// <summary>Refuses a single-item create of an item named "bad" (the engine's create path), so one item fails.</summary>
     private sealed class FailingStore : AsyncInMemoryStore<TenantItem>
     {
-        protected override Task<Guid> CreateCoreAsync(TenantItem data, StoreDataDelegate<TenantItem>? processDelegate = null, CancellationToken ct = default)
-            => data.Name == "bad" ? throw new InvalidOperationException("refused") : base.CreateCoreAsync(data, processDelegate, ct);
+        protected override Task<Guid> CreateCoreAsync(TenantItem data, StoreDataDelegate<TenantItem>? storeDelegate = null, CancellationToken ct = default)
+            => data.Name == "bad" ? throw new InvalidOperationException("refused") : base.CreateCoreAsync(data, storeDelegate, ct);
     }
 
     /// <summary>Answers every read with each row twice: a store holding a duplicate Guid.</summary>

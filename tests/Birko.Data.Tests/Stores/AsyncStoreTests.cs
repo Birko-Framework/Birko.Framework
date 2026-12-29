@@ -45,21 +45,21 @@ namespace Birko.Data.Tests.Stores
                 return Task.FromResult(count);
             }
 
-            protected override Task<Guid> CreateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? processDelegate = null, CancellationToken ct = default)
+            protected override Task<Guid> CreateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default)
             {
                 if (data == null) return Task.FromResult(Guid.Empty);
 
                 data.Guid = Guid.NewGuid();
-                processDelegate?.Invoke(data);
+                storeDelegate?.Invoke(data);
                 _data[data.Guid.Value] = data;
                 return Task.FromResult(data.Guid.Value);
             }
 
-            protected override Task UpdateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? processDelegate = null, CancellationToken ct = default)
+            protected override Task UpdateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default)
             {
                 if (data?.Guid != null && _data.ContainsKey(data.Guid.Value))
                 {
-                    processDelegate?.Invoke(data);
+                    storeDelegate?.Invoke(data);
                     _data[data.Guid.Value] = data;
                 }
                 return Task.CompletedTask;

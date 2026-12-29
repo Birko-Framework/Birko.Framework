@@ -159,10 +159,10 @@ public class AsyncInstrumentedStoreWrapperTests : IDisposable
         public Task<long> CountAsync(Expression<Func<TestModel, bool>>? filter = null, CancellationToken ct = default) { LastOperation = "CountAsync"; return Task.FromResult(CountResult); }
         public Task<TestModel?> ReadAsync(Guid guid, CancellationToken ct = default) { LastOperation = "ReadAsync"; return Task.FromResult(ReadResult); }
         public Task<TestModel?> ReadAsync(Expression<Func<TestModel, bool>>? filter = null, CancellationToken ct = default) { LastOperation = "ReadAsync"; return Task.FromResult(ReadResult); }
-        public Task<Guid> CreateAsync(TestModel data, StoreDataDelegate<TestModel>? processDelegate = null, CancellationToken ct = default) { LastOperation = "CreateAsync"; return Task.FromResult(CreateResult); }
-        public Task UpdateAsync(TestModel data, StoreDataDelegate<TestModel>? processDelegate = null, CancellationToken ct = default) { LastOperation = "UpdateAsync"; return Task.CompletedTask; }
+        public Task<Guid> CreateAsync(TestModel data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default) { LastOperation = "CreateAsync"; return Task.FromResult(CreateResult); }
+        public Task UpdateAsync(TestModel data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default) { LastOperation = "UpdateAsync"; return Task.CompletedTask; }
         public Task DeleteAsync(TestModel data, CancellationToken ct = default) { LastOperation = "DeleteAsync"; return Task.CompletedTask; }
-        public Task<Guid> SaveAsync(TestModel data, StoreDataDelegate<TestModel>? processDelegate = null, CancellationToken ct = default) { LastOperation = "SaveAsync"; return Task.FromResult(SaveResult); }
+        public Task<Guid> SaveAsync(TestModel data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default) { LastOperation = "SaveAsync"; return Task.FromResult(SaveResult); }
     }
 
     #endregion

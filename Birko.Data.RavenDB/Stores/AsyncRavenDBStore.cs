@@ -192,7 +192,7 @@ public class AsyncRavenDBStore<T>
     private string IdOf(Guid guid) => RavenDocumentId.For(_documentStore!, typeof(T), guid);
 
     /// <inheritdoc />
-    protected override async Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    protected override async Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         if (_documentStore == null || data == null)
         {
@@ -200,7 +200,7 @@ public class AsyncRavenDBStore<T>
         }
 
         data.EnsureGuid();
-        data = StoreDelegates.Apply(processDelegate, data);
+        data = StoreDelegates.Apply(storeDelegate, data);
 
         // TASK-567: an empty change vector means "this id must not exist yet", so an id already stored is a
         // ConcurrencyException at SaveChanges instead of the silent overwrite Store does without one.
@@ -293,7 +293,7 @@ public class AsyncRavenDBStore<T>
     }
 
     /// <inheritdoc />
-    protected override async Task UpdateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    protected override async Task UpdateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         if (_documentStore == null || data == null)
         {
@@ -306,7 +306,7 @@ public class AsyncRavenDBStore<T>
             throw new EntityNotFoundException(typeof(T), data.Guid);
         }
 
-        data = StoreDelegates.Apply(processDelegate, data);
+        data = StoreDelegates.Apply(storeDelegate, data);
 
         if (Session != null)
         {
@@ -491,7 +491,7 @@ public class AsyncRavenDBStore<T>
     #region Utility Methods
 
     /// <inheritdoc />
-    public override async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public override async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         // This overrides the PUBLIC wrapper, so it has to run the lazy-init + cancellation gate itself —
         // the same slip CR-H077 fixed for ReadAsync(Guid) in this class. Without it a Save as the first
@@ -507,7 +507,7 @@ public class AsyncRavenDBStore<T>
         // TASK-719: the Guid first, as CreateAsync does, so the delegate sees the entity's identity; it ran on a Guid-less
         // entity (measured).
         data.EnsureGuid();
-        data = StoreDelegates.Apply(processDelegate, data);
+        data = StoreDelegates.Apply(storeDelegate, data);
 
         if (Session != null)
         {

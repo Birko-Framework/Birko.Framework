@@ -43,8 +43,8 @@ namespace Birko.Data.Repositories
         /// Creates multiple entities based on the view models.
         /// </summary>
         /// <param name="data">The view models containing the data to create.</param>
-        /// <param name="processDelegate">Optional delegate to process each data model before creation.</param>
-        void Create(IEnumerable<T> data, ProcessDataDelegate<TModel>? processDelegate = null);
+        /// <param name="storeDelegate">Optional delegate to process each data model before creation.</param>
+        void Create(IEnumerable<T> data, ProcessDataDelegate<TModel>? storeDelegate = null);
     }
 
     #endregion
@@ -64,8 +64,8 @@ namespace Birko.Data.Repositories
         /// Updates multiple entities based on the view models.
         /// </summary>
         /// <param name="data">The view models containing the updated data.</param>
-        /// <param name="processDelegate">Optional delegate to process each data model before update.</param>
-        void Update(IEnumerable<T> data, ProcessDataDelegate<TModel>? processDelegate = null);
+        /// <param name="storeDelegate">Optional delegate to process each data model before update.</param>
+        void Update(IEnumerable<T> data, ProcessDataDelegate<TModel>? storeDelegate = null);
 
         /// <summary>
         /// Updates all entities matching the filter by applying the specified action.

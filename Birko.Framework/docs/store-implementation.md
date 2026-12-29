@@ -29,13 +29,13 @@ public interface IStore<T> where T : AbstractModel
 ```csharp
 public interface IAsyncStore<T> where T : AbstractModel
 {
-    Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default);
+    Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default);
     Task<T?> ReadAsync(Guid guid, CancellationToken ct = default);
     Task<T?> ReadAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default);
-    Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default);
+    Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default);
     Task DeleteAsync(T data, CancellationToken ct = default);
     Task<long> CountAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default);
-    Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default);
+    Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default);
     T CreateInstance();
     Task InitAsync(CancellationToken ct = default);
     Task DestroyAsync(CancellationToken ct = default);
@@ -189,10 +189,10 @@ public class MyCustomAsyncStore<T> : AbstractAsyncStore<T> where T : AbstractMod
         // Remove the backing storage; DestroyAsync() resets the init latch afterwards
     }
 
-    protected override async Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null,
+    protected override async Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null,
                                                    CancellationToken ct = default)
     {
-        processDelegate?.Invoke(data);
+        storeDelegate?.Invoke(data);
         data.Id ??= Guid.NewGuid();
         // Async persist
         return data.Id.Value;
@@ -204,10 +204,10 @@ public class MyCustomAsyncStore<T> : AbstractAsyncStore<T> where T : AbstractMod
         // Async read with filter
     }
 
-    protected override async Task UpdateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null,
+    protected override async Task UpdateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null,
                                             CancellationToken ct = default)
     {
-        processDelegate?.Invoke(data);
+        storeDelegate?.Invoke(data);
         // Async update
     }
 

@@ -1,6 +1,6 @@
 ---
 area: store-crud-contract
-generated-at: fb3521307a75afbda9a5e4ecc86a0c01ecce4161
+generated-at: 54addc355543669d12f992ac9f285501cea174c3
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Core/Exceptions/EntityNotFoundException.cs
@@ -159,8 +159,8 @@ stores therefore never have to repeat the initialization call.
 - **Given** several threads calling CRUD methods on the same uninitialized `AbstractStore<T>`
 - **When** they race
 - **Then** double-checked locking over a private `object _initLock` (a `SemaphoreSlim(1,1)` in the async base)
-  guarantees `InitCore()` / `InitCoreAsync(ct)` executes once; `_initialized` is a plain non-volatile `bool`
-  read outside the lock on the fast path
+  guarantees `InitCore()` / `InitCoreAsync(ct)` executes once; `_initialized` is a `volatile bool` read outside
+  the lock on the fast path, so that read sees `InitCore()`'s writes (SH-L297)
 
 #### Scenario: A CRUD call made from inside InitCore passes through
 
@@ -374,11 +374,10 @@ The store delegate runs once on the upsert path. MongoDB, RavenDB and CosmosDB `
 - **Then** the delegate runs (MongoDB skipped it on the update branch) and the lazy initialization runs first
   (CosmosDB returned `Guid.Empty` and wrote nothing) — both found by the contract, fixed by TASK-555
 
-### Requirement: CreateInstance constructs the entity type reflectively with a fallback attempt
+### Requirement: CreateInstance constructs the entity type through its parameterless constructor
 
-The system SHALL implement `CreateInstance()` in both abstract bases as `Activator.CreateInstance<T>()`,
-catching `MissingMethodException` and then attempting
-`(T)Activator.CreateInstance(typeof(T), Array.Empty<object>())!`.
+The system SHALL implement `CreateInstance()` in both abstract bases as `Activator.CreateInstance<T>()`, with no
+fallback: the catch that repeated the same parameterless-constructor lookup was removed (SH-L283).
 
 #### Scenario: Entity type has a public parameterless constructor
 
@@ -390,9 +389,7 @@ catching `MissingMethodException` and then attempting
 
 - **Given** `T` exposes only a constructor taking arguments
 - **When** `CreateInstance()` is called
-- **Then** the first call throws `MissingMethodException`, the catch block issues an equivalent
-  zero-argument `Activator.CreateInstance` call, and that call fails the same way — so
-  `MissingMethodException` propagates to the caller and the fallback changes nothing
+- **Then** `Activator.CreateInstance<T>()` throws `MissingMethodException`, which propagates to the caller
 
 ### Requirement: Destroy permanently deletes stored data and is documented as such
 
@@ -487,13 +484,13 @@ persist the original, so a delegate in the functional style was silently ignored
   before it is persisted; a copy that sets another non-empty `Guid` is refused with `InvalidOperationException`
   (TASK-714), and nothing is written
 
-#### Scenario: Delegate parameter name differs between sync and async
+#### Scenario: One delegate parameter name across sync and async
 
 - **Given** a caller using named arguments
-- **When** it writes `storeDelegate:` for `Create` and reuses the same name for `CreateAsync`
-- **Then** the async call does not compile — `IAsyncCreateStore<T>.CreateAsync`, `UpdateAsync`, `SaveAsync`
-  and the corresponding `*CoreAsync` members name the parameter `processDelegate`, while the sync members and
-  `AbstractAsyncInMemoryStore.CreateCoreAsync(IEnumerable<T>, …)` name it `storeDelegate`
+- **When** it writes `storeDelegate:` for `Create` and reuses the same name for `CreateAsync`, `UpdateAsync`,
+  `SaveAsync` or a bulk member
+- **Then** every call compiles: all of them, sync and async, single and bulk, name the parameter `storeDelegate`
+  (SH-L289; the async single-entity members used to name it `processDelegate`)
 
 ### Requirement: The in-memory store backs the entity set with a concurrent dictionary keyed by Guid
 
@@ -843,9 +840,10 @@ query, ct)`.
 ### Requirement: The async in-memory store mirrors the sync store and completes synchronously
 
 The system SHALL implement every `*CoreAsync` member of `AbstractAsyncInMemoryStore<T>` with the same body as
-its synchronous counterpart, returning `Task.FromResult(...)` or `Task.CompletedTask`, and SHALL NOT check
-the cancellation token inside those bodies — cancellation is observed only by the
-`EnsureInitializedAsync(ct)` call the public wrapper makes.
+its synchronous counterpart, returning `Task.FromResult(...)` or `Task.CompletedTask`. Cancellation SHALL be
+observed by the `EnsureInitializedAsync(ct)` call the public wrapper makes and, in the bulk create, update and delete
+bodies, before anything is written: a bulk create checks the token while it filters the batch and runs the store
+delegates, so a create cancelled in that phase stores nothing; bulk update and delete check it on entry (SH-L295).
 
 #### Scenario: Async write on a cancelled token
 
@@ -853,6 +851,12 @@ the cancellation token inside those bodies — cancellation is observed only by 
 - **When** `CreateAsync(entity, null, cancelledToken)` is awaited
 - **Then** the operation still throws, because `EnsureInitializedAsync` checks the token unconditionally
   before `CreateCoreAsync` is reached
+
+#### Scenario: A bulk create cancelled while its delegates run
+
+- **Given** a bulk `CreateAsync` whose store delegate cancels the token on the first item
+- **When** it is awaited
+- **Then** `OperationCanceledException` is thrown and the store is still empty
 
 #### Scenario: No thread is yielded
 
@@ -908,6 +912,26 @@ with the factory's settings applied), so every caller of a type shares that type
 - **When** `StoreFactory.Create("InMemory", "Path=data", p => p.AddInMemory())` runs
 - **Then** `ArgumentException` says the `InMemory` backend takes no connection string
 
+### Requirement: A wrapper chain is searched from the outside in for the layer asked for
+
+`GetUnwrappedStore<T, TStore>()` (on `IStore<T>` and `IAsyncStore<T>`, which the bulk interfaces extend) SHALL return the
+outermost layer of the chain that is a `TStore`: the store itself, a decorator beneath it, or the innermost store, and
+`IsStoreOfType<T, TStore>()` SHALL answer whether such a layer exists, so the two always agree (SH-L285). A backend type
+still resolves to the innermost store. A chain that leads back to a layer already visited SHALL be refused with
+`InvalidOperationException` ("leads back"), by both, and by the untyped `GetUnwrappedStore()`.
+
+#### Scenario: A decorator in the middle of a chain
+
+- **Given** an outer decorator over a `MiddleWrapper` over an in-memory store
+- **When** `GetUnwrappedStore<T, MiddleWrapper>()` and `IsStoreOfType<T, MiddleWrapper>()` are called on the outer one
+- **Then** the first returns the middle decorator and the second answers true
+
+#### Scenario: A bulk store unwraps with no cast
+
+- **Given** a variable of type `IBulkStore<T>`
+- **When** `GetUnwrappedStore<T, TStore>()` is called on it
+- **Then** the `IStore<T>` overload binds, because `IBulkStore<T>` extends `IStore<T>`
+
 ### Requirement: StoreLocator caches one store instance per settings identity and store type
 
 The system SHALL maintain a process-wide cache keyed first by `settings?.GetId() ?? string.Empty` and then by
@@ -916,7 +940,10 @@ return the cached instance on subsequent calls, reading it **inside** the lock (
 and checked at run time: a type implementing neither `IBaseStore` nor `IAsyncBaseStore` is refused with
 `ArgumentException`, and an async store is served like a sync one (SH-M304 — the old `where TStore : IBaseStore`
 excluded the whole async family). `GetStore<TStore>()` SHALL delegate to `GetStore<TStore, ISettings>(default!)`,
-which resolves to the empty-string identity bucket.
+which resolves to the empty-string identity bucket; settings whose `GetId()` is empty SHALL be refused with
+`ArgumentException` (SH-L281), since they would share that bucket and never be applied. `Evict<TStore>(settings)` SHALL
+remove and return the cached store (null when none), and `Clear()` SHALL forget every entry; neither SHALL call
+`Destroy`, which deletes stored data (SH-L282).
 
 #### Scenario: Two lookups with the same settings
 
@@ -977,9 +1004,14 @@ when the identity string is non-empty and the new instance is assignable to `ISe
 #### Scenario: Settings whose identity is the empty string
 
 - **Given** a settings instance whose `GetId()` returns `string.Empty`
-- **When** `GetStore` constructs the store
-- **Then** the `!string.IsNullOrEmpty(id)` guard fails and `SetSettings` is skipped, so the store is returned
-  unconfigured
+- **When** `GetStore` is called with it
+- **Then** `ArgumentException` ("GetId() is empty") is thrown and nothing is constructed or cached (SH-L281)
+
+#### Scenario: A cached store is evicted
+
+- **Given** a store cached for settings `s` that holds an entity
+- **When** `Evict<TStore>(s)` runs and `GetStore` is called again with `s`
+- **Then** the evicted store is returned by `Evict` with its entity still stored, and `GetStore` builds a new instance
 
 #### Scenario: A fresh settings instance with the same values
 

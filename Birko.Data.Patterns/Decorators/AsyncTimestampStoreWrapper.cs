@@ -29,31 +29,31 @@ public class AsyncTimestampStoreWrapper<TStore, T> : IAsyncStore<T>, IStoreWrapp
     public Task<T?> ReadAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default) => _innerStore.ReadAsync(filter, ct);
     public Task<long> CountAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default) => _innerStore.CountAsync(filter, ct);
 
-    public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         var now = _clock.UtcNow;
         data.CreatedAt = now;
         data.UpdatedAt = now;
         data.PrevUpdatedAt = null;
-        return _innerStore.CreateAsync(data, processDelegate, ct);
+        return _innerStore.CreateAsync(data, storeDelegate, ct);
     }
 
-    public Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         if (!AuditSuppression.IsActive) // TASK-677
         {
             data.PrevUpdatedAt = data.UpdatedAt;
             data.UpdatedAt = _clock.UtcNow;
         }
-        return _innerStore.UpdateAsync(data, processDelegate, ct);
+        return _innerStore.UpdateAsync(data, storeDelegate, ct);
     }
 
     public Task DeleteAsync(T data, CancellationToken ct = default) => _innerStore.DeleteAsync(data, ct);
 
-    public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         // TASK-555: the create-or-update decision has one producer; an unstored Guid is created, not lost.
-        return await StoreSave.SaveAsync(data, processDelegate, CreateAsync, UpdateAsync, ct);
+        return await StoreSave.SaveAsync(data, storeDelegate, CreateAsync, UpdateAsync, ct);
     }
 
     public Task InitAsync(CancellationToken ct = default) => _innerStore.InitAsync(ct);

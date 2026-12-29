@@ -260,7 +260,7 @@ namespace Birko.Data.Repositories
         }
 
         /// <inheritdoc />
-        public virtual async Task<Guid> CreateAsync(TViewModel data, ProcessDataDelegate<TModel>? processDelegate = null, CancellationToken ct = default)
+        public virtual async Task<Guid> CreateAsync(TViewModel data, ProcessDataDelegate<TModel>? storeDelegate = null, CancellationToken ct = default)
         {
             if (Store == null) throw NoStore();
             if (data == null) return Guid.Empty;
@@ -276,14 +276,14 @@ namespace Birko.Data.Repositories
             // out would have silently taken that away, so the key is assigned here first; every store keeps a
             // pre-assigned Guid (TASK-556 made that true of the SQL and RavenDB bulk paths too).
             item.EnsureGuid();
-            item = processDelegate?.Invoke(item) ?? item;
+            item = storeDelegate?.Invoke(item) ?? item;
             var guid = await Store.CreateAsync(item, null, ct);
             data.LoadFrom(item);
             return guid;
         }
 
         /// <inheritdoc />
-        public virtual async Task UpdateAsync(TViewModel data, ProcessDataDelegate<TModel>? processDelegate = null, CancellationToken ct = default)
+        public virtual async Task UpdateAsync(TViewModel data, ProcessDataDelegate<TModel>? storeDelegate = null, CancellationToken ct = default)
         {
             if (Store == null) throw NoStore();
             if (data == null) return;
@@ -292,7 +292,7 @@ namespace Birko.Data.Repositories
             var merged = await LoadModelInstanceForUpdateAsync(data, ct).ConfigureAwait(false);
             TModel item = merged.Item;
             // SH-H035: honour the transform's result (see CreateAsync).
-            item = processDelegate?.Invoke(item) ?? item;
+            item = storeDelegate?.Invoke(item) ?? item;
 
             // TASK-453 (the user's decision): a save that changes nothing does not reach the store, judged against the
             // row just read (see IsUnchanged).

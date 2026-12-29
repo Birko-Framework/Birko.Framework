@@ -127,8 +127,8 @@ each rule's opening statement so you can tell whether one applies; open that fil
 the counter-examples and the measurements. They are not optional: every one exists because the defect
 it describes shipped, and several because it shipped twice.
 
-- All stores implement: `IStore`, `IAsyncStore`, `IBulkStore`, `IAsyncBulkStore`
-- All repositories implement: `IRepository`, `IAsyncRepository`, `IBulkRepository`, `IAsyncBulkRepository`
+- A backend ships a sync store (`IStore` / `IBulkStore`) and an async store (`IAsyncStore` / `IAsyncBulkStore`) as **separate classes**: the two hierarchies share no root, and no store implements both (SH-L299)
+- Likewise a backend's repositories: `IRepository` / `IBulkRepository` and `IAsyncRepository` / `IAsyncBulkRepository`
 - Bulk stores support filter-based Update/Delete: `Update(filter, PropertyUpdate<T>)`, `Update(filter, Action<T>)`, `Delete(filter)`
 - Use `PropertyUpdate<T>` for native platform operations (SQL SET, MongoDB $set/$inc, ES UpdateByQuery); use `Action<T>` for complex mutations. A counter is `Increment` / `Decrement`, never a read-modify-write `Action<T>`
 - New platform stores should override `Update(filter, PropertyUpdate<T>)` and `Delete(filter)` for native performance — translating every `PropertyAssignment` through `Match(set, increment)`: an increment is `col = col + delta`, never a Set of the delta. A kind that must not be mishandled is a closed hierarchy reached through `Match`, not an enum beside a shared `Value` (TASK-498)
@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Store contract: locator eviction, layer lookup, one delegate name (2026-12-29)
+[[TASK-182]] (19 low findings). `StoreLocator` refuses settings with an empty id and gains `Evict` / `Clear` (never Destroy);
+`GetUnwrappedStore<T, TStore>` finds a decorator mid-chain, as `IsStoreOfType` does. Async members' `processDelegate` is now
+`storeDelegate`, as everywhere else (named-argument callers: rename).
 ### Event sourcing: restore a version, undo a cause (2026-12-29)
 [[TASK-1163]]–[[TASK-1166]] (FEATURE-025 D13). `RestoreAsync(id, version)`; `UndoCauseAsync(cause)` reverts its updates,
 creates and deletes under its own cause; what changed since is a conflict, left alone. Cause runs have ids.

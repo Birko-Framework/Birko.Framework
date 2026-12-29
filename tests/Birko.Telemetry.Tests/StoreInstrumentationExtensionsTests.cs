@@ -98,10 +98,10 @@ public class StoreInstrumentationExtensionsTests
         public Task<long> CountAsync(Expression<Func<TestModel, bool>>? filter = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<TestModel?> ReadAsync(Guid guid, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<TestModel?> ReadAsync(Expression<Func<TestModel, bool>>? filter = null, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<Guid> CreateAsync(TestModel data, StoreDataDelegate<TestModel>? processDelegate = null, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task UpdateAsync(TestModel data, StoreDataDelegate<TestModel>? processDelegate = null, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<Guid> CreateAsync(TestModel data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task UpdateAsync(TestModel data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task DeleteAsync(TestModel data, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<Guid> SaveAsync(TestModel data, StoreDataDelegate<TestModel>? processDelegate = null, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<Guid> SaveAsync(TestModel data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IEnumerable<TestModel>> ReadAsync(CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IEnumerable<TestModel>> ReadAsync(Expression<Func<TestModel, bool>>? filter = null, OrderBy<TestModel>? orderBy = null, int? limit = null, int? offset = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task CreateAsync(IEnumerable<TestModel> data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default) => throw new NotImplementedException();

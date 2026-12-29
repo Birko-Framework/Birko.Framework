@@ -41,10 +41,10 @@ public class InMemoryRavenStore<T> : AsyncRavenDBStore<T> where T : AbstractMode
     public override Task<T?> ReadAsync(Guid guid, CancellationToken ct = default)
         => Task.FromResult(_items.TryGetValue(guid, out var v) ? v : null);
 
-    protected override Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    protected override Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         if (data.Guid == null || data.Guid == Guid.Empty) data.Guid = Guid.NewGuid();
-        processDelegate?.Invoke(data);
+        storeDelegate?.Invoke(data);
         _items[data.Guid.Value] = data;
         return Task.FromResult(data.Guid.Value);
     }
@@ -70,9 +70,9 @@ public class InMemoryRavenStore<T> : AsyncRavenDBStore<T> where T : AbstractMode
         return Task.FromResult(q.ToList().AsEnumerable());
     }
 
-    protected override Task UpdateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    protected override Task UpdateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
-        processDelegate?.Invoke(data);
+        storeDelegate?.Invoke(data);
         if (data.Guid.HasValue) _items[data.Guid.Value] = data;
         return Task.CompletedTask;
     }

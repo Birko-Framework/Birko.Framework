@@ -52,14 +52,14 @@ public sealed class GatedStore<DB, T> : AsyncDataBaseBulkStore<DB, T> where DB :
     private int _arrivals;
     private readonly CountdownEvent _gate = new(2);
 
-    public override async Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public override async Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         if (Interlocked.Increment(ref _arrivals) <= 2)
         {
             _gate.Signal();
             _gate.Wait(TimeSpan.FromSeconds(10));
         }
-        return await base.CreateAsync(data, processDelegate, ct);
+        return await base.CreateAsync(data, storeDelegate, ct);
     }
 }
 

@@ -32,12 +32,12 @@ public class TenantStoreWrapper<TStore, T> : IStore<T>, IStoreWrapper<T>
     /// <summary>
     /// Create a new item (automatically sets TenantGuid if available)
     /// </summary>
-    public Guid Create(T item, StoreDataDelegate<T>? processDelegate = null)
+    public Guid Create(T item, StoreDataDelegate<T>? storeDelegate = null)
     {
         // SH-L313 (TASK-185): a null item is refused as every store refuses it (TASK-714), not with an NRE in the stamping.
         ArgumentNullException.ThrowIfNull(item);
         SetTenantGuidIfNeeded(item);
-        return _innerStore.Create(item, processDelegate);
+        return _innerStore.Create(item, storeDelegate);
     }
 
     /// <summary>
@@ -66,12 +66,12 @@ public class TenantStoreWrapper<TStore, T> : IStore<T>, IStoreWrapper<T>
     /// <summary>
     /// Update an item (only if it belongs to the current tenant)
     /// </summary>
-    public void Update(T data, StoreDataDelegate<T>? processDelegate = null)
+    public void Update(T data, StoreDataDelegate<T>? storeDelegate = null)
     {
         var stored = ReadStoredItems(AsTargets(data));
         EnsureWriteAuthorized("update", data, stored);
         PreserveStoredTenant(data, stored);
-        _innerStore.Update(data, processDelegate);
+        _innerStore.Update(data, storeDelegate);
     }
 
     /// <summary>
@@ -83,10 +83,10 @@ public class TenantStoreWrapper<TStore, T> : IStore<T>, IStoreWrapper<T>
         _innerStore.Delete(item);
     }
 
-    public Guid Save(T data, StoreDataDelegate<T>? processDelegate = null)
+    public Guid Save(T data, StoreDataDelegate<T>? storeDelegate = null)
     {
         // TASK-555: the create-or-update decision has one producer; an unstored Guid is created, not lost.
-        return StoreSave.Save(data, processDelegate, Create, Update);
+        return StoreSave.Save(data, storeDelegate, Create, Update);
     }
 
     public void Init()

@@ -216,17 +216,17 @@ namespace Birko.Data.SQL.Stores
         #region Write Operations with Cache Invalidation
 
         /// <inheritdoc />
-        protected override async Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+        protected override async Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             var result = Guid.Empty;
-            await WriteThenInvalidateAsync(async () => result = await base.CreateCoreAsync(data, processDelegate, ct));
+            await WriteThenInvalidateAsync(async () => result = await base.CreateCoreAsync(data, storeDelegate, ct));
             return result;
         }
 
         /// <inheritdoc />
-        protected override async Task UpdateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+        protected override async Task UpdateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
-            await WriteThenInvalidateAsync(() => base.UpdateCoreAsync(data, processDelegate, ct));
+            await WriteThenInvalidateAsync(() => base.UpdateCoreAsync(data, storeDelegate, ct));
         }
 
         /// <inheritdoc />

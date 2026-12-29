@@ -44,17 +44,17 @@ public class AsyncInstrumentedStoreWrapper<TStore, T> : IAsyncStore<T>, IStoreWr
     public Task<T?> ReadAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default)
         => StoreInstrumentation.ExecuteAsync(_storeType, _entityType, "Read", false, () => _innerStore.ReadAsync(filter, ct));
 
-    public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
-        => StoreInstrumentation.ExecuteAsync(_storeType, _entityType, "Create", false, () => _innerStore.CreateAsync(data, processDelegate, ct));
+    public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        => StoreInstrumentation.ExecuteAsync(_storeType, _entityType, "Create", false, () => _innerStore.CreateAsync(data, storeDelegate, ct));
 
-    public Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
-        => StoreInstrumentation.ExecuteAsync(_storeType, _entityType, "Update", false, () => _innerStore.UpdateAsync(data, processDelegate, ct));
+    public Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        => StoreInstrumentation.ExecuteAsync(_storeType, _entityType, "Update", false, () => _innerStore.UpdateAsync(data, storeDelegate, ct));
 
     public Task DeleteAsync(T data, CancellationToken ct = default)
         => StoreInstrumentation.ExecuteAsync(_storeType, _entityType, "Delete", false, () => _innerStore.DeleteAsync(data, ct));
 
-    public Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
-        => StoreInstrumentation.ExecuteAsync(_storeType, _entityType, "Save", false, () => _innerStore.SaveAsync(data, processDelegate, ct));
+    public Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        => StoreInstrumentation.ExecuteAsync(_storeType, _entityType, "Save", false, () => _innerStore.SaveAsync(data, storeDelegate, ct));
 
     object? IStoreWrapper.GetInnerStore() => _innerStore;
     public TInner? GetInnerStoreAs<TInner>() where TInner : class => _innerStore as TInner;

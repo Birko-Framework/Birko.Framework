@@ -85,7 +85,7 @@ namespace Birko.Data.InMemory.Stores
         #region Core CRUD Operations - Single Item
 
         /// <inheritdoc />
-        protected override Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+        protected override Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             if (data == null)
             {
@@ -93,7 +93,7 @@ namespace Birko.Data.InMemory.Stores
             }
             data.EnsureGuid();
             RequireNewKeys(new[] { data });
-            data = StoreDelegates.Apply(processDelegate, data);
+            data = StoreDelegates.Apply(storeDelegate, data);
             AddNew(data);
             return Task.FromResult(data.Guid.Value);
         }
@@ -102,7 +102,8 @@ namespace Birko.Data.InMemory.Stores
         protected override Task<T?> ReadCoreAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default)
         {
             var predicate = filter?.Compile();
-            var found = _items.Values.FirstOrDefault(x => predicate?.Invoke(x) ?? true);
+            // SH-L296: over the live entries; Values copies every value before the first is seen.
+            var found = _items.Select(entry => entry.Value).FirstOrDefault(x => predicate?.Invoke(x) ?? true);
             return Task.FromResult(found == null ? null : Snapshot(found));
         }
 
@@ -120,7 +121,7 @@ namespace Birko.Data.InMemory.Stores
         }
 
         /// <inheritdoc />
-        protected override Task UpdateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+        protected override Task UpdateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             if (data == null)
             {
@@ -131,7 +132,7 @@ namespace Birko.Data.InMemory.Stores
             {
                 throw new EntityNotFoundException(typeof(T), data.Guid);
             }
-            data = StoreDelegates.Apply(processDelegate, data);
+            data = StoreDelegates.Apply(storeDelegate, data);
             if (!ReplaceExisting(data))
             {
                 throw new EntityNotFoundException(typeof(T), data.Guid);
@@ -235,11 +236,14 @@ namespace Birko.Data.InMemory.Stores
         /// <inheritdoc />
         protected override Task CreateCoreAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
+            // SH-L295: cancellation is observed while the batch is prepared, before anything is stored, so a cancelled
+            // create stores nothing (it was read only by the initialization gate, before the work started).
+            ct.ThrowIfCancellationRequested();
             if (data == null)
             {
                 return Task.CompletedTask;
             }
-            var items = data.Where(x => x != null).ToList();
+            var items = data.Where(x => { ct.ThrowIfCancellationRequested(); return x != null; }).ToList();
             // TASK-714: the keys are checked before any Guid is assigned (an item without one cannot collide), so a refused
             // batch leaves the caller's entities as they were; every delegate runs before anything is stored, so a refusal
             // stores nothing (it used to store the items before it). A delegate keeps the key (StoreDelegates.Apply).
@@ -250,6 +254,7 @@ namespace Birko.Data.InMemory.Stores
             }
             for (var itemIndex = 0; itemIndex < items.Count; itemIndex++)
             {
+                ct.ThrowIfCancellationRequested();
                 items[itemIndex] = StoreDelegates.Apply(storeDelegate, items[itemIndex]); // the list is what gets persisted
             }
             foreach (var item in items)
@@ -262,6 +267,7 @@ namespace Birko.Data.InMemory.Stores
         /// <inheritdoc />
         protected override Task UpdateCoreAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
+            ct.ThrowIfCancellationRequested(); // SH-L295
             if (data == null)
             {
                 return Task.CompletedTask;
@@ -292,6 +298,7 @@ namespace Birko.Data.InMemory.Stores
         /// <inheritdoc />
         protected override Task DeleteCoreAsync(IEnumerable<T> data, CancellationToken ct = default)
         {
+            ct.ThrowIfCancellationRequested(); // SH-L295
             if (data == null)
             {
                 return Task.CompletedTask;
@@ -368,7 +375,7 @@ namespace Birko.Data.InMemory.Stores
             CancellationToken ct = default)
         {
             await EnsureInitializedAsync(ct).ConfigureAwait(false);
-            return await AggregateHelper.LinqAggregateAsync(_items.Values, query, ct);
+            return await AggregateHelper.LinqAggregateAsync(_items.Values, query, ct).ConfigureAwait(false);
         }
 
         #endregion

@@ -281,7 +281,7 @@ namespace Birko.Data.Repositories
         }
 
         /// <inheritdoc />
-        public virtual Guid Create(TViewModel data, ProcessDataDelegate<TModel>? processDelegate = null)
+        public virtual Guid Create(TViewModel data, ProcessDataDelegate<TModel>? storeDelegate = null)
         {
             if (Store == null) throw NoStore();
             if (data == null) return Guid.Empty;
@@ -297,14 +297,14 @@ namespace Birko.Data.Repositories
             // out would have silently taken that away, so the key is assigned here first; every store keeps a
             // pre-assigned Guid (TASK-556 made that true of the SQL and RavenDB bulk paths too).
             item.EnsureGuid();
-            item = processDelegate?.Invoke(item) ?? item;
+            item = storeDelegate?.Invoke(item) ?? item;
             var guid = Store.Create(item);
             data.LoadFrom(item);
             return guid;
         }
 
         /// <inheritdoc />
-        public virtual void Update(TViewModel data, ProcessDataDelegate<TModel>? processDelegate = null)
+        public virtual void Update(TViewModel data, ProcessDataDelegate<TModel>? storeDelegate = null)
         {
             if (Store == null) throw NoStore();
             if (data == null) return;
@@ -312,7 +312,7 @@ namespace Birko.Data.Repositories
             // SH-H034: map onto a detached copy of the STORED row, never onto a fresh instance.
             TModel item = LoadModelInstanceForUpdate(data, out var stored);
             // SH-H035: honour the transform's result (see Create).
-            item = processDelegate?.Invoke(item) ?? item;
+            item = storeDelegate?.Invoke(item) ?? item;
 
             // TASK-453 (the user's decision): a save that changes nothing does not reach the store, judged against the
             // row just read. Its audit stamp, UpdatedAt bump, domain event and version check go with it, in writing.

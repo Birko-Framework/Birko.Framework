@@ -14,7 +14,8 @@ namespace Birko.Data.Stores
     public abstract class AbstractAsyncStore<T> : IAsyncStore<T>
         where T : Models.AbstractModel
     {
-        private bool _initialized;
+        // SH-L297: volatile, so the unlocked fast-path read has acquire semantics and sees InitCore's writes.
+        private volatile bool _initialized;
         private readonly SemaphoreSlim _initLock = new(1, 1);
         // True for the call flow running THIS store's InitCoreAsync (TASK-163, SH-M316). A CRUD call awaited
         // from InitCoreAsync re-enters EnsureInitializedAsync on that flow; it must pass straight through.
@@ -168,7 +169,7 @@ namespace Birko.Data.Stores
         #region Core CRUD Operations - Single Item
 
         /// <inheritdoc />
-        public virtual async Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+        public virtual async Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             // TASK-714: a null create answered Guid.Empty on some providers (a write reported that did not happen) and threw
             // NullReferenceException on their sync twins.
@@ -176,7 +177,7 @@ namespace Birko.Data.Stores
             await EnsureInitializedAsync(ct).ConfigureAwait(false);
             try
             {
-                return await CreateCoreAsync(data, processDelegate, ct).ConfigureAwait(false);
+                return await CreateCoreAsync(data, storeDelegate, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not Birko.Data.Exceptions.StoreUniqueViolationException && IsDuplicateKeyException(ex))
             {
@@ -195,7 +196,7 @@ namespace Birko.Data.Stores
         /// <summary>
         /// Core create implementation. Override in concrete stores.
         /// </summary>
-        protected abstract Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default);
+        protected abstract Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default);
 
         /// <inheritdoc />
         public virtual Task<T?> ReadAsync(Guid guid, CancellationToken ct = default)
@@ -218,13 +219,13 @@ namespace Birko.Data.Stores
         protected abstract Task<T?> ReadCoreAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default);
 
         /// <inheritdoc />
-        public virtual async Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+        public virtual async Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             ArgumentNullException.ThrowIfNull(data);   // TASK-714
             await EnsureInitializedAsync(ct).ConfigureAwait(false);
             try
             {
-                await UpdateCoreAsync(data, processDelegate, ct).ConfigureAwait(false);
+                await UpdateCoreAsync(data, storeDelegate, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not Birko.Data.Exceptions.StoreUniqueViolationException && IsDuplicateKeyException(ex))
             {
@@ -236,7 +237,7 @@ namespace Birko.Data.Stores
         /// <summary>
         /// Core update implementation. Override in concrete stores.
         /// </summary>
-        protected abstract Task UpdateCoreAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default);
+        protected abstract Task UpdateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default);
 
         /// <inheritdoc />
         public virtual async Task DeleteAsync(T data, CancellationToken ct = default)
@@ -272,21 +273,14 @@ namespace Birko.Data.Stores
 
         /// <inheritdoc />
         /// <remarks>An entity whose Guid is not stored is created under that Guid (TASK-555) — see <see cref="StoreSave"/>.</remarks>
-        public virtual Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
-            => StoreSave.SaveAsync(data, processDelegate, CreateAsync, UpdateAsync, ct);
+        public virtual Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+            => StoreSave.SaveAsync(data, storeDelegate, CreateAsync, UpdateAsync, ct);
 
         /// <inheritdoc />
         public virtual T CreateInstance()
-        {
-            try
-            {
-                return Activator.CreateInstance<T>();
-            }
-            catch (MissingMethodException)
-            {
-                return (T)Activator.CreateInstance(typeof(T), Array.Empty<object>())!;
-            }
-        }
+            // SH-L283: a catch of MissingMethodException used to repeat the same parameterless-constructor lookup, which
+            // fails the same way; the first failure now surfaces as it is.
+            => Activator.CreateInstance<T>();
 
         #endregion
     }

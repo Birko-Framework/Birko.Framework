@@ -89,10 +89,10 @@ namespace Birko.Data.Tests.Stores
             protected override Task InitCoreAsync(CancellationToken ct = default) => Task.CompletedTask;
             protected override Task DestroyCoreAsync(CancellationToken ct = default) { _data.Clear(); return Task.CompletedTask; }
 
-            protected override Task<Guid> CreateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? processDelegate = null, CancellationToken ct = default)
+            protected override Task<Guid> CreateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default)
             {
                 data.Guid ??= Guid.NewGuid();
-                processDelegate?.Invoke(data);
+                storeDelegate?.Invoke(data);
                 _data[data.Guid.Value] = data;
                 return Task.FromResult(data.Guid.Value);
             }
@@ -103,11 +103,11 @@ namespace Birko.Data.Tests.Stores
             protected override Task<IEnumerable<TestModel>> ReadCoreAsync(Expression<Func<TestModel, bool>>? filter = null, OrderBy<TestModel>? orderBy = null, int? limit = null, int? offset = null, CancellationToken ct = default)
                 => Task.FromResult<IEnumerable<TestModel>>(Filtered(filter).ToList());
 
-            protected override Task UpdateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? processDelegate = null, CancellationToken ct = default)
+            protected override Task UpdateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default)
             {
                 if (data.Guid != null && _data.ContainsKey(data.Guid.Value))
                 {
-                    processDelegate?.Invoke(data);
+                    storeDelegate?.Invoke(data);
                     _data[data.Guid.Value] = data;
                 }
                 return Task.CompletedTask;

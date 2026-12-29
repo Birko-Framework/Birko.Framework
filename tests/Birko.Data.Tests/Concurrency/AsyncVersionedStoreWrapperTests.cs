@@ -39,14 +39,14 @@ public class AsyncVersionedStoreWrapperTests
         protected override Task<TestModel?> ReadCoreAsync(Expression<Func<TestModel, bool>>? filter = null, CancellationToken ct = default)
             => Task.FromResult(filter == null ? _data.Values.FirstOrDefault() : _data.Values.AsQueryable().FirstOrDefault(filter));
 
-        protected override Task<Guid> CreateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? processDelegate = null, CancellationToken ct = default)
+        protected override Task<Guid> CreateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default)
         {
             data.Guid ??= Guid.NewGuid();
             _data[data.Guid.Value] = data;
             return Task.FromResult(data.Guid.Value);
         }
 
-        protected override Task UpdateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? processDelegate = null, CancellationToken ct = default)
+        protected override Task UpdateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default)
         {
             if (data.Guid.HasValue) _data[data.Guid.Value] = data;
             return Task.CompletedTask;

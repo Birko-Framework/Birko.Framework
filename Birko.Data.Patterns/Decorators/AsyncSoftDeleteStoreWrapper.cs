@@ -41,18 +41,18 @@ public class AsyncSoftDeleteStoreWrapper<TStore, T> : IAsyncStore<T>, IStoreWrap
         return _innerStore.CountAsync(SoftDeleteFilter.CombineWithNotDeleted(filter), ct);
     }
 
-    public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         data.DeletedAt = null;
-        return _innerStore.CreateAsync(data, processDelegate, ct);
+        return _innerStore.CreateAsync(data, storeDelegate, ct);
     }
 
-    public async Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public async Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         // SH-M331 (TASK-159): a soft-deleted row is not found, as reads do not see it; updating it would resurrect it.
         if (data.Guid != null && (await _innerStore.ReadAsync(data.Guid.Value, ct))?.DeletedAt != null)
             throw new Birko.Data.Exceptions.EntityNotFoundException(typeof(T), data.Guid);
-        await _innerStore.UpdateAsync(data, processDelegate, ct);
+        await _innerStore.UpdateAsync(data, storeDelegate, ct);
     }
 
     /// <summary>
@@ -68,13 +68,13 @@ public class AsyncSoftDeleteStoreWrapper<TStore, T> : IAsyncStore<T>, IStoreWrap
         await _innerStore.UpdateAsync(SoftDeleteFilter.ToWrite(data, stored, _clock.UtcNow), ct: ct);
     }
 
-    public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         // TASK-649: a soft-deleted entity is refused, not created again under its Guid; RestoreAsync brings it back.
         if (data?.Guid is Guid guid && guid != Guid.Empty && (await _innerStore.ReadAsync(guid, ct))?.DeletedAt != null)
             throw new EntitySoftDeletedException(typeof(T), guid);
         // TASK-555: the create-or-update decision has one producer; an unstored Guid is created, not lost.
-        return await StoreSave.SaveAsync(data, processDelegate, CreateAsync, UpdateAsync, ct);
+        return await StoreSave.SaveAsync(data, storeDelegate, CreateAsync, UpdateAsync, ct);
     }
 
     /// <summary>

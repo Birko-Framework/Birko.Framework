@@ -62,9 +62,9 @@ public class AsyncPagedRepositoryWrapperTests
         public override Task<IEnumerable<TestModel>> ReadAsync(CancellationToken ct = default) => ReadAsync(null, null, null, null, ct);
         public override Task<TestModel?> ReadAsync(Guid guid, CancellationToken ct = default) => Task.FromResult(_data.FirstOrDefault(x => x.Guid == guid));
         protected override Task<TestModel?> ReadCoreAsync(Expression<Func<TestModel, bool>>? filter = null, CancellationToken ct = default) => Task.FromResult(filter == null ? _data.FirstOrDefault() : _data.AsQueryable().FirstOrDefault(filter));
-        protected override Task<Guid> CreateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? processDelegate = null, CancellationToken ct = default) { _data.Add(data); return Task.FromResult(data.Guid ?? Guid.Empty); }
+        protected override Task<Guid> CreateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default) { _data.Add(data); return Task.FromResult(data.Guid ?? Guid.Empty); }
         protected override Task CreateCoreAsync(IEnumerable<TestModel> data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default) { _data.AddRange(data); return Task.CompletedTask; }
-        protected override Task UpdateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? processDelegate = null, CancellationToken ct = default) => Task.CompletedTask;
+        protected override Task UpdateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default) => Task.CompletedTask;
         protected override Task UpdateCoreAsync(IEnumerable<TestModel> data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default) => Task.CompletedTask;
         protected override Task DeleteCoreAsync(TestModel data, CancellationToken ct = default) { _data.Remove(data); return Task.CompletedTask; }
         protected override Task DeleteCoreAsync(IEnumerable<TestModel> data, CancellationToken ct = default) { foreach (var d in data) _data.Remove(d); return Task.CompletedTask; }

@@ -95,10 +95,10 @@ public class InMemoryAsyncBulkStore<T> : IAsyncBulkStore<T> where T : AbstractMo
         return Task.FromResult((long)items.Count());
     }
 
-    public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         CreateCalls++;
-        if (processDelegate != null) data = processDelegate(data);
+        if (storeDelegate != null) data = storeDelegate(data);
         BeforeCreate?.Invoke(data);
         var guid = data.Guid ?? Guid.NewGuid();
         if (AssignsGuidOnCreate) data.Guid = guid;
@@ -120,10 +120,10 @@ public class InMemoryAsyncBulkStore<T> : IAsyncBulkStore<T> where T : AbstractMo
         return Task.CompletedTask;
     }
 
-    public Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         UpdateCalls++;
-        if (processDelegate != null) data = processDelegate(data);
+        if (storeDelegate != null) data = storeDelegate(data);
         BeforeUpdate?.Invoke(data);
         if (data.Guid.HasValue) _data[data.Guid.Value] = data;
         return Task.CompletedTask;
@@ -201,10 +201,10 @@ public class InMemoryAsyncBulkStore<T> : IAsyncBulkStore<T> where T : AbstractMo
         return Task.CompletedTask;
     }
 
-    public Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
-        if (data.Guid == null || data.Guid == Guid.Empty) return CreateAsync(data, processDelegate, ct);
-        return UpdateAsync(data, processDelegate, ct).ContinueWith(_ => data.Guid!.Value);
+        if (data.Guid == null || data.Guid == Guid.Empty) return CreateAsync(data, storeDelegate, ct);
+        return UpdateAsync(data, storeDelegate, ct).ContinueWith(_ => data.Guid!.Value);
     }
 
     public Task InitAsync(CancellationToken ct = default)

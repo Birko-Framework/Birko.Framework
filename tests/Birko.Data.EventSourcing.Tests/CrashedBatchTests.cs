@@ -35,10 +35,10 @@ internal sealed class CrashingInMemoryStore : AsyncInMemoryStore<EventRecord>
         throw new IOException("the process died");
     }
 
-    protected override Task<Guid> CreateCoreAsync(EventRecord data, StoreDataDelegate<EventRecord>? processDelegate = null, CancellationToken ct = default)
+    protected override Task<Guid> CreateCoreAsync(EventRecord data, StoreDataDelegate<EventRecord>? storeDelegate = null, CancellationToken ct = default)
     {
         Gate(true);
-        return base.CreateCoreAsync(data, processDelegate, ct);
+        return base.CreateCoreAsync(data, storeDelegate, ct);
     }
 
     protected override Task DeleteCoreAsync(EventRecord data, CancellationToken ct = default)
@@ -92,7 +92,7 @@ internal sealed class StallingInMemoryStore : AsyncInMemoryStore<EventRecord>
         _release = release;
     }
 
-    protected override async Task<Guid> CreateCoreAsync(EventRecord data, StoreDataDelegate<EventRecord>? processDelegate = null, CancellationToken ct = default)
+    protected override async Task<Guid> CreateCoreAsync(EventRecord data, StoreDataDelegate<EventRecord>? storeDelegate = null, CancellationToken ct = default)
     {
         if (_release != null && _createsLeft-- == 0)
         {
@@ -101,7 +101,7 @@ internal sealed class StallingInMemoryStore : AsyncInMemoryStore<EventRecord>
             Stalled.TrySetResult();
             await release.Task;
         }
-        return await base.CreateCoreAsync(data, processDelegate, ct);
+        return await base.CreateCoreAsync(data, storeDelegate, ct);
     }
 }
 
@@ -198,10 +198,10 @@ internal sealed class CountingInMemoryStore : AsyncInMemoryStore<EventRecord>
 
     public CountingInMemoryStore() => SetSettings(new Settings("t1000", "t1000"));
 
-    protected override Task<Guid> CreateCoreAsync(EventRecord data, StoreDataDelegate<EventRecord>? processDelegate = null, CancellationToken ct = default)
+    protected override Task<Guid> CreateCoreAsync(EventRecord data, StoreDataDelegate<EventRecord>? storeDelegate = null, CancellationToken ct = default)
     {
         Creates++;
-        return base.CreateCoreAsync(data, processDelegate, ct);
+        return base.CreateCoreAsync(data, storeDelegate, ct);
     }
 
     public override Task<IEnumerable<EventRecord>> ReadAsync(System.Linq.Expressions.Expression<Func<EventRecord, bool>>? filter = null, OrderBy<EventRecord>? orderBy = null, int? limit = null, int? offset = null, CancellationToken ct = default)

@@ -12,7 +12,8 @@ namespace Birko.Data.Stores
     public abstract class AbstractStore<T> : IStore<T>
          where T : Models.AbstractModel
     {
-        private bool _initialized;
+        // SH-L297: volatile, so the unlocked fast-path read has acquire semantics and sees InitCore's writes.
+        private volatile bool _initialized;
         private readonly object _initLock = new();
         // True for the call flow running THIS store's InitCore (TASK-163, SH-M316). A CRUD call made from
         // InitCore (seeding defaults through Create) re-enters EnsureInitialized on that flow; it must pass
@@ -265,16 +266,9 @@ namespace Birko.Data.Stores
         /// </summary>
         /// <returns>A new instance of type T.</returns>
         public virtual T CreateInstance()
-        {
-            try
-            {
-                return Activator.CreateInstance<T>();
-            }
-            catch (MissingMethodException)
-            {
-                return (T)Activator.CreateInstance(typeof(T), Array.Empty<object>())!;
-            }
-        }
+            // SH-L283: a catch of MissingMethodException used to repeat the same parameterless-constructor lookup, which
+            // fails the same way; the first failure now surfaces as it is.
+            => Activator.CreateInstance<T>();
 
         #endregion
     }

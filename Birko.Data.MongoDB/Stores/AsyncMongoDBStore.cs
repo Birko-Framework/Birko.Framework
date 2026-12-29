@@ -206,7 +206,7 @@ namespace Birko.Data.MongoDB.Stores
             return false;
         }
 
-        protected override async Task<Guid> CreateCoreAsync(T data, Data.Stores.StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+        protected override async Task<Guid> CreateCoreAsync(T data, Data.Stores.StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             if (Collection == null || data == null)
             {
@@ -214,7 +214,7 @@ namespace Birko.Data.MongoDB.Stores
             }
 
             data.EnsureGuid();
-            data = StoreDelegates.Apply(processDelegate, data);
+            data = StoreDelegates.Apply(storeDelegate, data);
 
             if (Session != null)
                 await Collection.InsertOneAsync(Session, data, null, ct);
@@ -225,7 +225,7 @@ namespace Birko.Data.MongoDB.Stores
         }
 
         /// <inheritdoc />
-        protected override async Task UpdateCoreAsync(T data, Data.Stores.StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+        protected override async Task UpdateCoreAsync(T data, Data.Stores.StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             if (Collection == null || data == null)
             {
@@ -236,7 +236,7 @@ namespace Birko.Data.MongoDB.Stores
                 throw new EntityNotFoundException(typeof(T), data.Guid);
             }
 
-            data = StoreDelegates.Apply(processDelegate, data);
+            data = StoreDelegates.Apply(storeDelegate, data);
 
             if (!await ReplaceExistingAsync(data, ct))
             {
@@ -311,7 +311,7 @@ namespace Birko.Data.MongoDB.Stores
         }
 
         /// <inheritdoc />
-        public override async Task<Guid> SaveAsync(T data, Data.Stores.StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+        public override async Task<Guid> SaveAsync(T data, Data.Stores.StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             await EnsureInitializedAsync(ct);   // TASK-812: the gate first, so an unconfigured store refuses
             if (Collection == null || data == null)
@@ -321,7 +321,7 @@ namespace Birko.Data.MongoDB.Stores
 
             if (data.Guid == null || data.Guid == Guid.Empty)
             {
-                await CreateAsync(data, processDelegate, ct);
+                await CreateAsync(data, storeDelegate, ct);
                 return data.Guid ?? Guid.Empty;
             }
             else
@@ -331,7 +331,7 @@ namespace Birko.Data.MongoDB.Stores
                 await EnsureInitializedAsync(ct);
                 // TASK-555: the delegate ran on the create branch but was skipped here — a Save that updated never
                 // applied it. The native upsert already stores an unstored Guid (SH-M309 does not apply).
-                data = StoreDelegates.Apply(processDelegate, data);
+                data = StoreDelegates.Apply(storeDelegate, data);
 
                 var filter = new ModelByGuid<T>(data.Guid.Value).Filter();
                 try

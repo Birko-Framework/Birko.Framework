@@ -115,9 +115,9 @@ namespace Birko.Data.EventSourcing.Stores
         /// <summary>
         /// Creates a new item and records a Created event.
         /// </summary>
-        public virtual Guid Create(T item, StoreDataDelegate<T>? processDelegate = null)
+        public virtual Guid Create(T item, StoreDataDelegate<T>? storeDelegate = null)
         {
-            item = StoreDelegates.Apply(processDelegate, item);
+            item = StoreDelegates.Apply(storeDelegate, item);
 
             // Assign the Guid up front so the event AggregateId, the version lookup, and the
             // inner-store row all key off the SAME id (CR-C05). Previously the event used a
@@ -165,14 +165,14 @@ namespace Birko.Data.EventSourcing.Stores
         /// <summary>
         /// Updates an item and records an Updated event.
         /// </summary>
-        public virtual void Update(T data, StoreDataDelegate<T>? processDelegate = null)
+        public virtual void Update(T data, StoreDataDelegate<T>? storeDelegate = null)
         {
             if (data == null || data.Guid == null)
             {
                 return;
             }
 
-            data = StoreDelegates.Apply(processDelegate, data);
+            data = StoreDelegates.Apply(storeDelegate, data);
 
             // TASK-1084 (D3): change mode reads the stored entity first, the only reliable source of the old values.
             var before = _updates == UpdatePayload.Diff ? _innerStore.Read(data.Guid.Value) : null;
@@ -222,10 +222,10 @@ namespace Birko.Data.EventSourcing.Stores
         /// <summary>
         /// Saves an item (create or update).
         /// </summary>
-        public virtual Guid Save(T data, StoreDataDelegate<T>? processDelegate = null)
+        public virtual Guid Save(T data, StoreDataDelegate<T>? storeDelegate = null)
         {
             // TASK-555: the create-or-update decision has one producer; an unstored Guid is created, not lost.
-            return StoreSave.Save(data, processDelegate, Create, Update);
+            return StoreSave.Save(data, storeDelegate, Create, Update);
         }
 
         /// <summary>

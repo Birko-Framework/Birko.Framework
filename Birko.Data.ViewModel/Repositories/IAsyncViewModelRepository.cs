@@ -62,9 +62,9 @@ namespace Birko.Data.Repositories
         /// Asynchronously creates a new entity based on the view model.
         /// </summary>
         /// <param name="data">The view model containing the data to create.</param>
-        /// <param name="processDelegate">Optional delegate to process the data model before creation.</param>
+        /// <param name="storeDelegate">Optional delegate to process the data model before creation.</param>
         /// <param name="ct">A cancellation token to cancel the operation.</param>
-        Task<Guid> CreateAsync(TViewModel data, ProcessDataDelegate<TModel>? processDelegate = null, CancellationToken ct = default);
+        Task<Guid> CreateAsync(TViewModel data, ProcessDataDelegate<TModel>? storeDelegate = null, CancellationToken ct = default);
     }
 
     #endregion
@@ -84,9 +84,9 @@ namespace Birko.Data.Repositories
         /// Asynchronously updates an existing entity based on the view model.
         /// </summary>
         /// <param name="data">The view model containing the updated data.</param>
-        /// <param name="processDelegate">Optional delegate to process the data model before update.</param>
+        /// <param name="storeDelegate">Optional delegate to process the data model before update.</param>
         /// <param name="ct">A cancellation token to cancel the operation.</param>
-        Task UpdateAsync(TViewModel data, ProcessDataDelegate<TModel>? processDelegate = null, CancellationToken ct = default);
+        Task UpdateAsync(TViewModel data, ProcessDataDelegate<TModel>? storeDelegate = null, CancellationToken ct = default);
     }
 
     #endregion

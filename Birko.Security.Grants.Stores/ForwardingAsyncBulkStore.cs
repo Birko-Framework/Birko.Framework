@@ -45,9 +45,9 @@ public abstract class ForwardingAsyncBulkStore<T> : IAsyncBulkStore<T>, IStoreWr
         int? offset = null, CancellationToken ct = default)
         => Inner.ReadAsync(filter, orderBy, limit, offset, ct);
 
-    public virtual async Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public virtual async Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
-        var id = await Inner.CreateAsync(data, processDelegate, ct).ConfigureAwait(false);
+        var id = await Inner.CreateAsync(data, storeDelegate, ct).ConfigureAwait(false);
         await RefreshAsync(ct).ConfigureAwait(false);
         return id;
     }
@@ -58,9 +58,9 @@ public abstract class ForwardingAsyncBulkStore<T> : IAsyncBulkStore<T>, IStoreWr
         await RefreshAsync(ct).ConfigureAwait(false);
     }
 
-    public virtual async Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public virtual async Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
-        await Inner.UpdateAsync(data, processDelegate, ct).ConfigureAwait(false);
+        await Inner.UpdateAsync(data, storeDelegate, ct).ConfigureAwait(false);
         await RefreshAsync(ct).ConfigureAwait(false);
     }
 
@@ -100,9 +100,9 @@ public abstract class ForwardingAsyncBulkStore<T> : IAsyncBulkStore<T>, IStoreWr
         await RefreshAsync(ct).ConfigureAwait(false);
     }
 
-    public virtual async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public virtual async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
-        var id = await Inner.SaveAsync(data, processDelegate, ct).ConfigureAwait(false);
+        var id = await Inner.SaveAsync(data, storeDelegate, ct).ConfigureAwait(false);
         await RefreshAsync(ct).ConfigureAwait(false);
         return id;
     }

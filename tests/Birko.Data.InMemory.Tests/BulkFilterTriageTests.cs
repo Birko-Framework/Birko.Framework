@@ -42,10 +42,10 @@ public class BulkFilterTriageTests
     {
         public int Writes { get; private set; }
 
-        protected override Task UpdateCoreAsync(Item data, StoreDataDelegate<Item>? processDelegate = null, System.Threading.CancellationToken ct = default)
+        protected override Task UpdateCoreAsync(Item data, StoreDataDelegate<Item>? storeDelegate = null, System.Threading.CancellationToken ct = default)
         {
             Writes++;
-            return base.UpdateCoreAsync(data, processDelegate, ct);
+            return base.UpdateCoreAsync(data, storeDelegate, ct);
         }
     }
 

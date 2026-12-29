@@ -28,24 +28,24 @@ public class AsyncValidatingStoreWrapper<TStore, T> : IAsyncStore<T>, IStoreWrap
     public Task<T?> ReadAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default) => _innerStore.ReadAsync(filter, ct);
     public Task<long> CountAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default) => _innerStore.CountAsync(filter, ct);
 
-    public async Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public async Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         await ValidateAndThrowAsync(data, ct);
-        return await _innerStore.CreateAsync(data, processDelegate, ct);
+        return await _innerStore.CreateAsync(data, storeDelegate, ct);
     }
 
-    public async Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public async Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         await ValidateAndThrowAsync(data, ct);
-        await _innerStore.UpdateAsync(data, processDelegate, ct);
+        await _innerStore.UpdateAsync(data, storeDelegate, ct);
     }
 
     public Task DeleteAsync(T data, CancellationToken ct = default) => _innerStore.DeleteAsync(data, ct);
 
-    public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         await ValidateAndThrowAsync(data, ct);
-        return await _innerStore.SaveAsync(data, processDelegate, ct);
+        return await _innerStore.SaveAsync(data, storeDelegate, ct);
     }
 
     public Task InitAsync(CancellationToken ct = default) => _innerStore.InitAsync(ct);

@@ -98,10 +98,10 @@ namespace Birko.Data.Stores
         /// Asynchronously creates a new entity in the store.
         /// </summary>
         /// <param name="data">The entity to create.</param>
-        /// <param name="processDelegate">Optional delegate to process the entity before creation.</param>
+        /// <param name="storeDelegate">Optional delegate to process the entity before creation.</param>
         /// <param name="ct">A cancellation token to cancel the operation.</param>
         /// <returns>The unique identifier of the created entity.</returns>
-        Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default);
+        Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default);
     }
 
     #endregion
@@ -119,9 +119,9 @@ namespace Birko.Data.Stores
         /// Asynchronously updates an existing entity in the store.
         /// </summary>
         /// <param name="data">The entity with updated values.</param>
-        /// <param name="processDelegate">Optional delegate to process the entity before update.</param>
+        /// <param name="storeDelegate">Optional delegate to process the entity before update.</param>
         /// <param name="ct">A cancellation token to cancel the operation.</param>
-        Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default);
+        Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default);
     }
 
     #endregion
@@ -165,10 +165,10 @@ namespace Birko.Data.Stores
         /// Asynchronously saves an entity (creates or updates based on whether it has a GUID).
         /// </summary>
         /// <param name="data">The entity to save.</param>
-        /// <param name="processDelegate">Optional delegate to process the entity before saving.</param>
+        /// <param name="storeDelegate">Optional delegate to process the entity before saving.</param>
         /// <param name="ct">A cancellation token to cancel the operation.</param>
         /// <returns>The unique identifier of the saved entity.</returns>
-        Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default);
+        Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default);
 
         /// <summary>
         /// Creates a new instance of the entity type.

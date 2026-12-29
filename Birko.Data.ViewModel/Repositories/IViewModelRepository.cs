@@ -57,8 +57,8 @@ namespace Birko.Data.Repositories
         /// Creates a new entity based on the view model.
         /// </summary>
         /// <param name="data">The view model containing the data to create.</param>
-        /// <param name="processDelegate">Optional delegate to process the data model before creation.</param>
-        Guid Create(T data, ProcessDataDelegate<TModel>? processDelegate = null);
+        /// <param name="storeDelegate">Optional delegate to process the data model before creation.</param>
+        Guid Create(T data, ProcessDataDelegate<TModel>? storeDelegate = null);
     }
 
     #endregion
@@ -78,8 +78,8 @@ namespace Birko.Data.Repositories
         /// Updates an existing entity based on the view model.
         /// </summary>
         /// <param name="data">The view model containing the updated data.</param>
-        /// <param name="processDelegate">Optional delegate to process the data model before update.</param>
-        void Update(T data, ProcessDataDelegate<TModel>? processDelegate = null);
+        /// <param name="storeDelegate">Optional delegate to process the data model before update.</param>
+        void Update(T data, ProcessDataDelegate<TModel>? storeDelegate = null);
     }
 
     #endregion

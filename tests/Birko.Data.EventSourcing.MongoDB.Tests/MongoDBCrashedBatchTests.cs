@@ -27,10 +27,10 @@ internal sealed class CrashingMongoDBStore : AsyncMongoDBStore<EventRecord>
         throw new IOException("the process died");
     }
 
-    protected override Task<Guid> CreateCoreAsync(EventRecord data, StoreDataDelegate<EventRecord>? processDelegate = null, CancellationToken ct = default)
+    protected override Task<Guid> CreateCoreAsync(EventRecord data, StoreDataDelegate<EventRecord>? storeDelegate = null, CancellationToken ct = default)
     {
         Gate(true);
-        return base.CreateCoreAsync(data, processDelegate, ct);
+        return base.CreateCoreAsync(data, storeDelegate, ct);
     }
 
     protected override Task DeleteCoreAsync(EventRecord data, CancellationToken ct = default)

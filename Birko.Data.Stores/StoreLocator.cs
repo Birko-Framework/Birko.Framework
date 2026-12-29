@@ -57,6 +57,13 @@ namespace Birko.Data.Stores
             }
 
             var id = settings?.GetId() ?? string.Empty;
+            // SH-L281: settings whose id is empty were never applied, and their store shared the no-settings bucket.
+            if (settings != null && string.IsNullOrEmpty(id))
+            {
+                throw new ArgumentException(
+                    $"{settings.GetType().Name}.GetId() is empty, so StoreLocator cannot key or configure a store by it. " +
+                    "Give the settings an id, or call GetStore<TStore>() for a store that needs none.", nameof(settings));
+            }
             lock (_lockObject)
             {
                 _stores ??= new Dictionary<string, IDictionary<Type, Entry>>();
@@ -88,6 +95,38 @@ namespace Birko.Data.Stores
                 }
                 byType.Add(type, new Entry(store, string.IsNullOrEmpty(id) ? null : settings));
                 return (TStore)store;
+            }
+        }
+
+        /// <summary>
+        /// SH-L282: removes the cached <typeparamref name="TStore"/> for <paramref name="settings"/> (null: the store
+        /// cached without settings) and returns it, or null when none is cached. The store is only forgotten, never
+        /// destroyed: <c>Destroy</c> deletes the stored data, which evicting a cache entry must not do.
+        /// </summary>
+        public static TStore? Evict<TStore>(ISettings? settings = null) where TStore : class
+        {
+            var id = settings?.GetId() ?? string.Empty;
+            lock (_lockObject)
+            {
+                if (_stores == null || !_stores.TryGetValue(id, out var byType) || !byType.TryGetValue(typeof(TStore), out var entry))
+                {
+                    return null;
+                }
+                byType.Remove(typeof(TStore));
+                if (byType.Count == 0)
+                {
+                    _stores.Remove(id);
+                }
+                return (TStore)entry.Store;
+            }
+        }
+
+        /// <summary>SH-L282: forgets every cached store; none is destroyed (see <see cref="Evict{TStore}"/>).</summary>
+        public static void Clear()
+        {
+            lock (_lockObject)
+            {
+                _stores = null;
             }
         }
 

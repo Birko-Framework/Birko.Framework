@@ -29,14 +29,14 @@ public class Task647SyncEngineTests
             UpdatedAt = DateTime.SpecifyKind(new DateTime(data.UpdatedAt.Ticks - data.UpdatedAt.Ticks % TimeSpan.TicksPerMillisecond), DateTimeKind.Unspecified),
         };
 
-        protected override Task<Guid> CreateCoreAsync(TestSyncModel data, StoreDataDelegate<TestSyncModel>? processDelegate = null, CancellationToken ct = default)
+        protected override Task<Guid> CreateCoreAsync(TestSyncModel data, StoreDataDelegate<TestSyncModel>? storeDelegate = null, CancellationToken ct = default)
         {
             data.Guid ??= Guid.NewGuid();
             _items[data.Guid.Value] = Stored(data);
             return Task.FromResult(data.Guid.Value);
         }
 
-        protected override Task UpdateCoreAsync(TestSyncModel data, StoreDataDelegate<TestSyncModel>? processDelegate = null, CancellationToken ct = default)
+        protected override Task UpdateCoreAsync(TestSyncModel data, StoreDataDelegate<TestSyncModel>? storeDelegate = null, CancellationToken ct = default)
         {
             if (data?.Guid != null && _items.ContainsKey(data.Guid.Value))
                 _items[data.Guid.Value] = Stored(data);
@@ -46,7 +46,7 @@ public class Task647SyncEngineTests
 
     private sealed class FailingCreateStore : TestAsyncBulkStore
     {
-        protected override Task<Guid> CreateCoreAsync(TestSyncModel data, StoreDataDelegate<TestSyncModel>? processDelegate = null, CancellationToken ct = default)
+        protected override Task<Guid> CreateCoreAsync(TestSyncModel data, StoreDataDelegate<TestSyncModel>? storeDelegate = null, CancellationToken ct = default)
             => throw new InvalidOperationException("create refused");
     }
 

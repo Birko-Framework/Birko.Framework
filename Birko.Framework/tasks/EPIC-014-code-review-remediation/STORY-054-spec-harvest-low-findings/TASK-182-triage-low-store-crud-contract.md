@@ -3,7 +3,7 @@ id: TASK-182
 parent: STORY-054
 feature: FEATURE-014
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P2
 assignee: ai
 created: 2026-08-09
@@ -47,18 +47,18 @@ what the code *does*, defects included, which is exactly what let it find them. 
 
 ## Acceptance criteria
 
-- [ ] All 19 findings are marked **confirmed**, **confirmed-narrower**, or **refuted** against the code,
+- [x] All 19 findings are marked **confirmed**, **confirmed-narrower**, or **refuted** against the code,
       with the verdict and its evidence (`file:line` + the mechanism, not just the rule) written back into
       `SPEC-HARVEST-FINDINGS-2026-07-30.md`. Every `Verdict:` line names the specific code it traced
-- [ ] Confirmed findings are fixed with a regression test, or explicitly waived with a recorded reason.
+- [x] Confirmed findings are fixed with a regression test, or explicitly waived with a recorded reason.
       Findings sharing a root cause are fixed **together**, not one edit each
-- [ ] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers, and
+- [x] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers, and
       name any test that passes either way as a contract pin rather than as evidence
-- [ ] Any behavioural fix is followed by `/specs regen store-crud-contract`, with the spec diff reviewed as the change's
+- [x] Any behavioural fix is followed by `/specs regen store-crud-contract`, with the spec diff reviewed as the change's
       evidence
-- [ ] A confirmed finding too large for this task is spawned via `/tasks spawn` — never left as a ticked box
+- [x] A confirmed finding too large for this task is spawned via `/tasks spawn` — never left as a ticked box
       with the work undone
-- [ ] [[STORY-054]]'s **Progress** line and `finding-count` reflect this area's closed count
+- [x] [[STORY-054]]'s **Progress** line and `finding-count` reflect this area's closed count
 
 ## ⚠ Two of these findings were independently re-reported (added 2026-09-08 by [[TASK-195]])
 
@@ -87,6 +87,48 @@ model rather than on the code, and `volatile` costs nothing here.
   finding here — only a test a confirmed fix needs.
 - Per-sub-repo spec trees, which would make this area's staleness measurable from its own repo — that's
   [[TASK-131]].
+
+## Outcome (2026-12-29)
+
+All 19 findings have verdicts, with evidence, in SPEC-HARVEST-FINDINGS-2026-07-30.md: 12 confirmed, 4 waived, 3 refuted.
+
+**Fixed here.**
+- **SH-L281.** `StoreLocator` refuses settings whose `GetId()` is empty. Before, they were never applied, and their store
+  shared the no-settings bucket.
+- **SH-L282.** `StoreLocator.Evict<TStore>(settings)` and `Clear()` forget cached stores and never call `Destroy`, which
+  deletes data.
+- **SH-L283.** `CreateInstance`'s catch, which repeated the same lookup, is removed.
+- **SH-L285.** `GetUnwrappedStore<T,TStore>` and `IsStoreOfType` both answer from one outside-in layer walk, so they agree
+  and find a decorator in the middle of a chain. The cycle guard is kept.
+- **SH-L288.** The missing `ConfigureAwait(false)` is added.
+- **SH-L289.** `processDelegate` is renamed to `storeDelegate` in 64 files. Measured first: no named-argument caller
+  exists in the framework or the consumers.
+- **SH-L295.** Cancellation is observed in the async in-memory bulk paths before anything is written.
+- **SH-L296.** The single-entity read enumerates live entries instead of copying all values.
+- **SH-L297.** `_initialized` is volatile.
+- **SH-L299.** The root CLAUDE.md "all four interfaces" claim is corrected.
+- **SH-L294.** The `null!` nit is fixed.
+
+**Already fixed by earlier tasks:** SH-L284 (TASK-714), SH-L287 (TASK-555).
+**Refuted:** SH-L286 (the bulk interfaces extend the single-entity ones; a compiling test shows it), SH-L290 (null is
+refused since TASK-714), SH-L294 (StoreException is thrown and derived from now).
+**Waived with reasons:** SH-L291 and SH-L292 (the in-memory store reads no settings; TASK-499's contract tests guard the
+real backends), SH-L293 (the covariant branch it named is gone; dropping `T` would break every implementer for no defect),
+SH-L298 (a SemaphoreSlim never asked for its wait handle holds nothing to dispose).
+
+**Proof.** `Task182StoreCrudLowFindingsTests`, 8 tests. Each fix broken in turn fails exactly its own test:
+- L281: 1 of 8, `Settings_whose_id_is_empty_are_refused_rather_than_silently_unapplied`;
+- L282: 1 of 8, `Evict_forgets_a_cached_store_without_destroying_it`;
+- L285: 1 of 8, `A_decorator_in_the_middle_of_a_chain_is_found_and_both_helpers_agree`;
+- L295: 1 of 8, `A_cancelled_bulk_create_stores_nothing`.
+
+Contract pins: `Cancelled_bulk_update_and_delete_write_nothing` (the base bulk path also checks the token),
+`A_chain_that_leads_back_to_itself_is_refused_by_both_helpers`, `A_bulk_store_unwraps_through_the_single_entity_overload`
+and `Clear_forgets_every_cached_store`. L283, L288, L296 and L297 are fixed by inspection: no test can observe them.
+Solution build green; all 126 test projects that import a changed project pass (live suites skip without their servers).
+
+Respecced `store-crud-contract` (empty-id refusal, Evict / Clear, the layer walk as a new requirement, CreateInstance, the
+delegate name, cancellation, `volatile`) and `repository-contract` (the delegate name). STORY-054: 172 of 391 closed.
 
 ## Human test plan
 

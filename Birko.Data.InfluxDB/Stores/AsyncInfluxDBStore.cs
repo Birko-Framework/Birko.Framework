@@ -218,7 +218,7 @@ namespace Birko.Data.InfluxDB.Stores
         }
 
         /// <inheritdoc />
-        protected override async Task<Guid> CreateCoreAsync(T data, Data.Stores.StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+        protected override async Task<Guid> CreateCoreAsync(T data, Data.Stores.StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             if (Client == null || _settings == null || data == null)
             {
@@ -226,7 +226,7 @@ namespace Birko.Data.InfluxDB.Stores
             }
 
             data.EnsureGuid();
-            data = StoreDelegates.Apply(processDelegate, data);
+            data = StoreDelegates.Apply(storeDelegate, data);
 
             try
             {
@@ -252,14 +252,14 @@ namespace Birko.Data.InfluxDB.Stores
         /// and time, so a write reports no matched count, and detecting the miss would cost a query on every write (the
         /// contract forbids a pre-read). The write is applied, never lost, so <c>Save</c>'s upsert holds here too.
         /// </remarks>
-        protected override async Task UpdateCoreAsync(T data, Data.Stores.StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+        protected override async Task UpdateCoreAsync(T data, Data.Stores.StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             if (Client == null || _settings == null || data == null || data.Guid == null || data.Guid == Guid.Empty)
             {
                 return;
             }
 
-            data = StoreDelegates.Apply(processDelegate, data);
+            data = StoreDelegates.Apply(storeDelegate, data);
 
             try
             {
@@ -306,7 +306,7 @@ namespace Birko.Data.InfluxDB.Stores
         }
 
         /// <inheritdoc />
-        public override async Task<Guid> SaveAsync(T data, Data.Stores.StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+        public override async Task<Guid> SaveAsync(T data, Data.Stores.StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
             if (Client == null || _settings == null || data == null)
             {
@@ -315,7 +315,7 @@ namespace Birko.Data.InfluxDB.Stores
 
             if (data.Guid == null || data.Guid == Guid.Empty)
             {
-                await CreateAsync(data, processDelegate, ct);
+                await CreateAsync(data, storeDelegate, ct);
             }
             else
             {
@@ -323,7 +323,7 @@ namespace Birko.Data.InfluxDB.Stores
                 // update observes EnsureInitializedAsync + ExecuteWithRetryAsync. The old inline
                 // WritePointAsync skipped both — a Save-update on a not-yet-initialized store could
                 // target a missing bucket and lost the transient-failure retry every other path has.
-                await UpdateAsync(data, processDelegate, ct);
+                await UpdateAsync(data, storeDelegate, ct);
             }
 
             return data.Guid ?? Guid.Empty;

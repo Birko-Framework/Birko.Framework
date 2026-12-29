@@ -42,14 +42,14 @@ public class AsyncTimestampStoreWrapperTests
         protected override Task<long> CountCoreAsync(Expression<Func<TestModel, bool>>? filter = null, CancellationToken ct = default) =>
             Task.FromResult((long)_data.Count);
 
-        protected override Task<Guid> CreateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? processDelegate = null, CancellationToken ct = default)
+        protected override Task<Guid> CreateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default)
         {
             data.Guid ??= Guid.NewGuid();
             _data[data.Guid.Value] = data;
             return Task.FromResult(data.Guid.Value);
         }
 
-        protected override Task UpdateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? processDelegate = null, CancellationToken ct = default)
+        protected override Task UpdateCoreAsync(TestModel data, StoreDataDelegate<TestModel>? storeDelegate = null, CancellationToken ct = default)
         {
             if (data.Guid.HasValue) _data[data.Guid.Value] = data;
             return Task.CompletedTask;

@@ -6567,11 +6567,15 @@ Rule.Field is a settable non-nullable string, so a deserialized rule missing "fi
 
 `if (!string.IsNullOrEmpty(id) && ... is ISettingsStore<ISettings> s)` — an ISettings whose GetId() returns string.Empty gets its store constructed and cached permanently with NO settings applied and no error. That identity is also the `string.Empty` bucket the parameterless overload uses (line 17 passes `default!`, so `settings?.GetId() ?? string.Empty`), so GetStore<MyStore>() and GetStore<MyStore,TSettings>(emptyIdSettings) share one instance.
 
+**Verdict: CONFIRMED — fixed by [[TASK-182]] (2026-12-29).** `StoreLocator.cs` skipped `SetSettings` when `GetId()` was empty and keyed the store under the same `string.Empty` bucket the no-settings overload uses. Settings with an empty id are now refused with `ArgumentException` naming the type. `Task182StoreCrudLowFindingsTests`: 1 red with the check removed.
+
 #### SH-L282 — StoreLocator's static cache has no eviction or Destroy, unlike RepositoryLocator
 
 `../Birko.Data.Stores/StoreLocator.cs:11`
 
 `private static IDictionary<string, IDictionary<Type, object>>? _stores` is written by GetStore and never read for removal — no Destroy/Remove/Clear member exists. Cached stores and any connection or client they hold live for the process lifetime and nothing calls their Destroy(). The sibling RepositoryLocator does expose Destroy<TRepository>(), so the two locators diverge. A full-tree grep for `StoreLocator.` also finds no call site in the framework at all.
+
+**Verdict: CONFIRMED — fixed by [[TASK-182]] (2026-12-29).** No member removed an entry. Added `StoreLocator.Evict<TStore>(settings)` (returns the forgotten store) and `Clear()`; neither calls `Destroy`, because `Destroy` deletes data (SH-H046), unlike `RepositoryLocator.Destroy`, whose name says so. 1 red with the removal skipped; `Clear` is tested in a non-parallel collection (rule 61).
 
 #### SH-L283 — CreateInstance's MissingMethodException fallback repeats the call that just failed
 
@@ -6579,11 +6583,15 @@ Rule.Field is a settable non-nullable string, so a deserialized rule missing "fi
 
 `Activator.CreateInstance<T>()` and `Activator.CreateInstance(typeof(T), Array.Empty<object>())` both resolve a public parameterless constructor, so when the first throws MissingMethodException the catch block re-issues the same request and throws again. The catch buys nothing and obscures the failure origin. Same code at AbstractAsyncStore.cs:173-176.
 
+**Verdict: CONFIRMED — fixed by [[TASK-182]] (2026-12-29).** `AbstractStore.CreateInstance` / `AbstractAsyncStore.CreateInstance` caught `MissingMethodException` and repeated the same parameterless-constructor lookup. The catch is removed; the first failure surfaces unchanged (same exception type, so no caller's filter changes). Fixed by inspection: the outcome is identical either way, so no test can tell the two apart.
+
 #### SH-L284 — GetUnwrappedStore has no cycle guard and can loop forever
 
 `../Birko.Data.Stores/StoreExtensions.cs:24`  ·  _restates a first-pass finding_
 
 `while (current is IStoreWrapper wrapper) { var inner = wrapper.GetInnerStore(); if (inner == null) break; current = inner; }` terminates only on a null inner store. A wrapper whose GetInnerStore() returns itself, or two wrappers referencing each other (a mis-wired StoreWrapperBuilder chain), spins indefinitely — no visited-set, no iteration cap — hanging the caller instead of throwing.
+
+**Verdict: CONFIRMED — already fixed by [[TASK-714]].** `StoreExtensions.GetUnwrappedStore` keeps a reference-equality visited set and throws `InvalidOperationException` ("leads back") on a cycle. TASK-182's new layer walk keeps the guard (`A_chain_that_leads_back_to_itself_is_refused_by_both_helpers`).
 
 #### SH-L285 — GetUnwrappedStore<T,TStore> cannot find a matching intermediate decorator
 
@@ -6591,11 +6599,15 @@ Rule.Field is a settable non-nullable string, so a deserialized rule missing "fi
 
 The typed overload walks unconditionally to the innermost store and only then applies `as TStore`, so asking for a middle layer (e.g. SoftDeleteStoreWrapper<T> beneath a tenant wrapper) returns null. IsStoreOfType<T,TStore> on the same chain can answer true via its direct-type / IStoreWrapper<T> branches, so the two helpers give contradictory answers for the same (store, TStore) pair.
 
+**Verdict: CONFIRMED — fixed by [[TASK-182]] (2026-12-29).** `GetUnwrappedStore<T,TStore>` cast only the innermost store, `IsStoreOfType` also tested the outer one (TASK-163's `IsOrWraps`), and neither saw a middle decorator. Both now answer from `FindLayer<TStore>`, the outermost layer that is a `TStore`; a backend type still resolves to the innermost store. 1 red with the walk restricted to the innermost store.
+
 #### SH-L286 — No GetUnwrappedStore overload exists for bulk stores, though IsStoreOfType has all four
 
 `../Birko.Data.Stores/StoreExtensions.cs:43`
 
 GetUnwrappedStore<T,TStore> is declared only for IStore<T>? (43) and IAsyncStore<T>? (96), while IsStoreOfType covers IStore<T>?, IAsyncStore<T>?, IBulkStore<T>? (149) and IAsyncBulkStore<T>? (182). A caller holding an IBulkStore<T> — the interface the whole bulk hierarchy exposes — can test the chain but cannot unwrap it without first casting to IStore<T>. Asymmetric public surface for one capability.
+
+**Verdict: REFUTED.** `IBulkStore<T> : IStore<T>` (`IBulkStore.cs:144`) and `IAsyncBulkStore<T> : IAsyncStore<T>` (`IAsyncBulkStore.cs:154`), so the `IStore<T>` / `IAsyncStore<T>` extension overloads bind on a bulk-store variable with no cast. `A_bulk_store_unwraps_through_the_single_entity_overload` compiles and passes.
 
 #### SH-L287 — SaveAsync omits ConfigureAwait(false) on both awaits while every other await in the file has it
 
@@ -6603,11 +6615,15 @@ GetUnwrappedStore<T,TStore> is declared only for IStore<T>? (43) and IAsyncStore
 
 `return await CreateAsync(data, processDelegate, ct);` (157) and `await UpdateAsync(data, processDelegate, ct);` (161) are the only two awaits in AbstractAsyncStore without ConfigureAwait(false) — lines 39, 43, 74, 75, 94, 95, 106, 107, 118, 119, 134, 135 all use it. In library code under a synchronization context SaveAsync resumes on the captured context, the classic sync-over-async deadlock and throughput hazard.
 
+**Verdict: CONFIRMED — already fixed by [[TASK-555]].** `SaveAsync` now delegates to `StoreSave.SaveAsync`, whose three awaits (`StoreSave.cs:68/75/80`) carry `ConfigureAwait(false)`.
+
 #### SH-L288 — AggregateAsync omits ConfigureAwait(false) on the helper await one line after using it
 
 `../Birko.Data.InMemory/Stores/AbstractAsyncInMemoryStore.cs:229`
 
 Line 228 is `await EnsureInitializedAsync(ct).ConfigureAwait(false);` and line 229 is `return await AggregateHelper.LinqAggregateAsync(_items.Values, query, ct);` with no ConfigureAwait — inconsistent within a single method body and the only such await in the file. Same hazard as AbstractAsyncStore.SaveAsync.
+
+**Verdict: CONFIRMED — fixed by [[TASK-182]] (2026-12-29).** `AbstractAsyncInMemoryStore.AggregateAsync` awaited `LinqAggregateAsync` without `ConfigureAwait(false)`; added. By inspection: a missing `ConfigureAwait` cannot be observed without a synchronization context.
 
 #### SH-L289 — The write delegate parameter is named processDelegate on async single-entity members, storeDelegate elsewhere
 
@@ -6615,11 +6631,15 @@ Line 228 is `await EnsureInitializedAsync(ct).ConfigureAwait(false);` and line 2
 
 IAsyncCreateStore.CreateAsync (94), IAsyncUpdateStore.UpdateAsync (114) and IAsyncStore.SaveAsync (161) name it `processDelegate`; every sync member (IStore.cs:113/132/182) and the async BULK members (AbstractAsyncInMemoryStore.cs:160/176, AbstractAsyncBulkStore.cs:34/46/87/99) name it `storeDelegate`. Named-argument call sites therefore do not port between the sync and async halves, nor between the single-entity and bulk halves of the same async store.
 
+**Verdict: CONFIRMED — fixed by [[TASK-182]] (2026-12-29).** The async single-entity members named the delegate `processDelegate`, every other member `storeDelegate`. Renamed to `storeDelegate` in all 64 files (interfaces, bases, every backend and decorator, the view-model repositories, tests). Measured first: no call site in the framework or the consumers passes it by name, so nothing breaks; an implementation elsewhere that keeps the old name still compiles. Solution build green.
+
 #### SH-L290 — Null-tolerant entity parameters across the contract are not annotated nullable, forcing CS8625 on callers
 
 `../Birko.Data.Stores/IStore.cs:113`
 
 `Create(T data, ...)`, `Update(T data, ...)`, `Delete(T data)` (IStore.cs:113/132/150) plus the async twins declare `T data` non-nullable, yet null is accepted and meaningfully handled everywhere: AbstractStore.Save checks `data == null` (135), AbstractInMemoryStore.CreateCore returns Guid.Empty for null (57), UpdateCore/DeleteCore use `data?.Guid` (90/100), bulk cores filter `x != null` (156/171/185). Under the project's no-nullable-warnings rule a caller passing a possibly-null entity gets CS8604/CS8625 against a callee that handles it.
+
+**Verdict: REFUTED (stale).** The claim rests on null being accepted. Since [[TASK-714]], `Create` / `Update` / `Delete` refuse null with `ArgumentNullException.ThrowIfNull(data)` (`AbstractStore.cs:158`, `:204`, and the async twins), so the non-nullable `T data` annotation is now the contract.
 
 #### SH-L291 — InMemoryStore's _settings is plumbed through two constructors and two setters and never read
 
@@ -6627,11 +6647,15 @@ IAsyncCreateStore.CreateAsync (94), IAsyncUpdateStore.UpdateAsync (114) and IAsy
 
 `protected Settings? _settings` is assigned by the (Settings) constructor (34), SetSettings(Settings) (43) and indirectly SetSettings(ISettings) (60), and is never read in InMemoryStore, AbstractInMemoryStore or the async twins. Dead configuration by design (the class doc says so), but it means the ISettingsStore contract these types advertise — the one StoreLocator uses to configure a fresh store — is satisfied by a write-only field, so nothing can distinguish a configured store from an unconfigured one. Same in AsyncInMemoryStore.cs:19.
 
+**Verdict: CONFIRMED — waived ([[TASK-182]]).** `InMemoryStore._settings` is written and never read: the in-memory store has nothing to configure, and its class documentation says so. It implements `ISettingsStore` only so `StoreLocator` can construct it like any store. That real backends do use their settings is pinned by [[TASK-499]]'s `StoreLocatorSettingsContractTests` (CosmosDB, Elasticsearch, InfluxDB), which is where a write-only settings field would be a defect.
+
 #### SH-L292 — SetSettings(ISettings) silently drops any ISettings that is not a Birko.Configuration.Settings
 
 `../Birko.Data.InMemory/Stores/InMemoryStore.cs:56`
 
 `if (settings is Settings concrete) { SetSettings(concrete); }` with no else — a custom ISettings implementation is discarded with no exception and no signal. The remark documents this as harmless for InMemory, but ISettingsStore<ISettings> is the ONLY path StoreLocator uses to configure a newly constructed store (StoreLocator.cs:38-41), so any store copying this shape inherits a silent misconfiguration. Same at AsyncInMemoryStore.cs:56.
+
+**Verdict: CONFIRMED-NARROWER — waived ([[TASK-182]]).** `InMemoryStore.SetSettings(ISettings)` ignores a non-`Settings` value, which is harmless for a store that reads no settings (SH-L291). The feared copy into a real backend is what [[TASK-499]]'s contract tests catch: they fail when `GetStore` leaves a backend unconfigured.
 
 #### SH-L293 — IStoreWrapper<out T>'s type parameter is unused, so the covariant test matches wrappers over unrelated types
 
@@ -6639,11 +6663,15 @@ IAsyncCreateStore.CreateAsync (94), IAsyncUpdateStore.UpdateAsync (114) and IAsy
 
 IStoreWrapper<out T> declares only `TStore? GetInnerStoreAs<TStore>()`, which does not mention T — the parameter constrains nothing and is a bare marker. Because it is declared `out`, a wrapper implementing IStoreWrapper<DerivedInvoice> also satisfies `store is IStoreWrapper<Invoice>` in StoreExtensions.cs:79/132/165/198, so the branch that short-circuits the chain walk fires for a wrapper over a different entity type. Either use T in a signature or drop the generic interface.
 
+**Verdict: CONFIRMED-NARROWER — waived ([[TASK-182]]).** `T` in `IStoreWrapper<out T>` is still unused, but the hazard named, the covariant `is IStoreWrapper<T>` branch in `IsStoreOfType`, no longer exists: TASK-163 replaced it with `IsOrWraps`, and TASK-182 with `FindLayer`, neither of which tests `IStoreWrapper<T>`. No production code matches on it (grep). Dropping the parameter would break every decorator and consumer that implements it, for no defect.
+
 #### SH-L294 — StoreException is declared but thrown, caught and referenced nowhere in the framework
 
 `../Birko.Data.Core/Exceptions/StoreException.cs:9`
 
 A full-tree grep for `StoreException` finds only its own declaration, the projitems entry, README/CLAUDE prose and the spec files — no throw site, no catch, no consumer. Meanwhile the contract answers every invalid input with a sentinel: null data -> Guid.Empty, unknown key -> silent no-op, null store -> false. The type meant to surface store failures is dead while the failures it exists for are unreportable. Also `StoreException(string message) : this(message, null!)` applies `!` to an argument whose parameter is already `Exception?`.
+
+**Verdict: REFUTED (stale), with the nit fixed.** `StoreException` is now thrown and derived from: `EntityNotFoundException` and `StoreConcurrencyException` derive from it, the in-memory create throws it for a repeated key (TASK-163), CosmosDB throws `StoreException.UniqueViolation`. The `this(message, null!)` nit is fixed to `null` ([[TASK-182]]).
 
 #### SH-L295 — In-memory *CoreAsync bodies ignore the cancellation token entirely
 
@@ -6651,11 +6679,15 @@ A full-tree grep for `StoreException` finds only its own declaration, the projit
 
 CreateCoreAsync(IEnumerable<T>,...) (160), UpdateCoreAsync(IEnumerable<T>,...) (176), DeleteCoreAsync(IEnumerable<T>,...) (191) and ReadCoreAsync (130) accept `ct` and never read it — cancellation is observed only by the EnsureInitializedAsync gate, i.e. before the work starts. A bulk create over a large sequence (or one backed by a lazy/expensive enumerator) cannot be cancelled once entered, and the unused parameter makes the store look cancellable when it is not.
 
+**Verdict: CONFIRMED — fixed by [[TASK-182]] (2026-12-29).** The async in-memory bulk create / update / delete read `ct` nowhere. Create now observes it while the batch is prepared (filtering and delegates), before anything is stored, so a cancelled create stores nothing; update and delete check it on entry. 1 red (`A_cancelled_bulk_create_stores_nothing`) with the checks removed; the update / delete test passes either way, because the base bulk path also checks the token, so it is a contract pin.
+
 #### SH-L296 — Single-item ReadCore snapshots the entire dictionary to find one match
 
 `../Birko.Data.InMemory/Stores/AbstractInMemoryStore.cs:71`
 
 `_items.Values.FirstOrDefault(...)` — ConcurrentDictionary<K,V>.Values materializes a fresh List of every value before FirstOrDefault sees the first element, so a single-entity read allocates O(n) even when the first candidate matches. Same at AbstractAsyncInMemoryStore.cs:75, and in CountCore (117) / the bulk ReadCore (128) where the copy is at least proportionate. `_items.Where(...)` over the live enumerator, as the Delete(filter) override at line 198 already does, avoids it.
+
+**Verdict: CONFIRMED — fixed by [[TASK-182]] (2026-12-29).** The single-entity `ReadCore` / `ReadCoreAsync` used `_items.Values.FirstOrDefault`, and `ConcurrentDictionary.Values` copies every value first. It now enumerates the live entries (`_items.Select(e => e.Value)`). By inspection: an allocation difference, not a behaviour.
 
 #### SH-L297 — _initialized is a non-volatile bool read outside the lock in both abstract bases
 
@@ -6663,17 +6695,23 @@ CreateCoreAsync(IEnumerable<T>,...) (160), UpdateCoreAsync(IEnumerable<T>,...) (
 
 Classic double-checked-locking hazard: the fast-path read (AbstractStore.cs:26, AbstractAsyncStore.cs:38) has no acquire barrier — no volatile, Interlocked, MemoryBarrier or Lazy<T> anywhere. Under the ECMA-335 memory model a reader may observe true before InitCore()'s side effects are visible, or the JIT may cache the field. Correctness rests on the stronger de-facto CLR/x86 model rather than on the code. (Also reported under store-lazy-initialization, which shares these files.)
 
+**Verdict: CONFIRMED — fixed by [[TASK-182]] (2026-12-29).** `_initialized` is now `volatile` in both bases, so the unlocked fast-path read has acquire semantics. By inspection: a memory-model weakness that x86 and the CLR's de-facto model do not exhibit, so no test can show it.
+
 #### SH-L298 — SemaphoreSlim _initLock is never disposed and the async bases implement no dispose contract
 
 `../Birko.Data.Stores/AbstractAsyncStore.cs:18`
 
 A SemaphoreSlim is allocated per instance, yet neither AbstractAsyncStore<T> nor AbstractAsyncBulkStore<T> implements IDisposable/IAsyncDisposable, and DestroyAsync is abstract with no base behaviour. Per-request store instantiation leaves undisposed semaphores for finalization. Low impact because the wait handle is lazily allocated and uncontended after init, but it is an unowned disposable on a base every async store inherits. (Also reported under store-lazy-initialization.)
 
+**Verdict: CONFIRMED-NARROWER — waived ([[TASK-182]]).** A `SemaphoreSlim` allocates a kernel wait handle only when `AvailableWaitHandle` is read, which nothing does. An undisposed one holds no unmanaged resource and needs no finalization, so making every async store disposable to dispose it would add a dispose contract for nothing.
+
 #### SH-L299 — CLAUDE.md claims every store implements all four store interfaces; the code has two disjoint hierarchies
 
 `../Birko.Data.Stores/AbstractAsyncStore.cs:14`
 
 CLAUDE.md § Conventions states "All stores implement: IStore, IAsyncStore, IBulkStore, IAsyncBulkStore". In code AbstractStore<T> : IStore<T> and AbstractBulkStore<T> : IBulkStore<T> are sync-only; AbstractAsyncStore<T> and AbstractAsyncBulkStore<T> are async-only, with no shared root and no type here implementing both (InMemoryStore is sync-only, AsyncInMemoryStore async-only). The divergence has teeth: it is why StoreLocator's IBaseStore constraint excludes the async half and why StoreExtensions needs four near-identical IsStoreOfType overloads.
+
+**Verdict: CONFIRMED — fixed by [[TASK-182]] (2026-12-29).** The root CLAUDE.md § Conventions line said every store implements all four interfaces. It now says a backend ships a sync and an async store as separate classes, with no shared root, and likewise for repositories.
 
 ### area: store-decorator-composition
 

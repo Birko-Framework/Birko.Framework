@@ -122,21 +122,21 @@ public class AsyncLocalizedBulkStoreWrapper<TStore, T, TTranslation> : IAsyncBul
         return await LocalizedChunkedReads.CountAsync(_innerStore, await RewriteFilterAsync(filter, ct), ct);
     }
 
-    public async Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public async Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         if (!IsNonDefaultCulture())
         {
-            return await CreateWithTranslationsAsync(data, processDelegate, ct);
+            return await CreateWithTranslationsAsync(data, storeDelegate, ct);
         }
         var guid = Guid.Empty;
-        await _boundary.RunAsync(async c => guid = await CreateWithTranslationsAsync(data, processDelegate, c), ct);
+        await _boundary.RunAsync(async c => guid = await CreateWithTranslationsAsync(data, storeDelegate, c), ct);
         return guid;
     }
 
-    private async Task<Guid> CreateWithTranslationsAsync(T data, StoreDataDelegate<T>? processDelegate, CancellationToken ct)
+    private async Task<Guid> CreateWithTranslationsAsync(T data, StoreDataDelegate<T>? storeDelegate, CancellationToken ct)
     {
         LocalizedEntityFields.RequireValidDeclarations(new[] { data });
-        var guid = await _innerStore.CreateAsync(data, processDelegate, ct);
+        var guid = await _innerStore.CreateAsync(data, storeDelegate, ct);
         // SH-M076: keyed by the GUID the store returned — it need not have written it onto the entity.
         await SaveTranslationsAsync(guid, LocalizedTranslationRows.ValuesOf(data), ct);
         return guid;
@@ -162,17 +162,17 @@ public class AsyncLocalizedBulkStoreWrapper<TStore, T, TTranslation> : IAsyncBul
     }
 
     /// <inheritdoc cref="LocalizedStoreWrapper{TStore,T,TTranslation}.Update(T, StoreDataDelegate{T}?)" />
-    public Task UpdateAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         => IsNonDefaultCulture()
-            ? _boundary.RunAsync(c => UpdateWithTranslationsAsync(data, processDelegate, c), ct)
-            : UpdateWithTranslationsAsync(data, processDelegate, ct);
+            ? _boundary.RunAsync(c => UpdateWithTranslationsAsync(data, storeDelegate, c), ct)
+            : UpdateWithTranslationsAsync(data, storeDelegate, ct);
 
-    private async Task UpdateWithTranslationsAsync(T data, StoreDataDelegate<T>? processDelegate, CancellationToken ct)
+    private async Task UpdateWithTranslationsAsync(T data, StoreDataDelegate<T>? storeDelegate, CancellationToken ct)
     {
         LocalizedEntityFields.RequireValidDeclarations(new[] { data });
         if (!IsNonDefaultCulture())
         {
-            await _innerStore.UpdateAsync(data, processDelegate, ct);
+            await _innerStore.UpdateAsync(data, storeDelegate, ct);
             await SaveTranslationsAsync(data, ct);
             return;
         }
@@ -184,7 +184,7 @@ public class AsyncLocalizedBulkStoreWrapper<TStore, T, TTranslation> : IAsyncBul
         // caller's object with its values swapped and swapped back. A store may keep the reference it
         // is given, so restoring the caller's text afterwards would write it straight through into the
         // store, reinstating the very defect this is fixing.
-        await _innerStore.UpdateAsync(WithBaseValues(data, baseValues), processDelegate, ct);
+        await _innerStore.UpdateAsync(WithBaseValues(data, baseValues), storeDelegate, ct);
         await SaveTranslationsAsync(data, ct);
     }
 
@@ -399,10 +399,10 @@ public class AsyncLocalizedBulkStoreWrapper<TStore, T, TTranslation> : IAsyncBul
         await DeleteTranslationsAsync(items, ct);
     }
 
-    public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? processDelegate = null, CancellationToken ct = default)
+    public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         // TASK-555: the create-or-update decision has one producer; an unstored Guid is created, not lost.
-        return await StoreSave.SaveAsync(data, processDelegate, CreateAsync, UpdateAsync, ct);
+        return await StoreSave.SaveAsync(data, storeDelegate, CreateAsync, UpdateAsync, ct);
     }
 
     public async Task InitAsync(CancellationToken ct = default)
