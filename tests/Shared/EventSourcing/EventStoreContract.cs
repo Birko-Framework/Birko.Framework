@@ -56,6 +56,34 @@ public abstract class EventStoreContract
         r.OccurredAt.ToUniversalTime().Should().BeCloseTo(second.OccurredAt, TimeSpan.FromSeconds(1));
     }
 
+    /// <summary>
+    /// TASK-1082 (FEATURE-025 D7, D11): the event metadata shape survives the store, and an event stored with none reads as
+    /// a full entity whose operation is its type, as every event written before FEATURE-025 does.
+    /// </summary>
+    [Fact]
+    public async Task Event_metadata_round_trips_and_an_event_without_it_reads_as_a_full_entity()
+    {
+        var store = await NewStoreAsync();
+        var a = Guid.NewGuid();
+        var written = new EventMetadata
+        {
+            Payload = EventPayloadKind.Diff,
+            Operation = EventOperation.Updated,
+            Cause = new EventCause { Name = "RPO import", Parameters = { ["batch"] = "42" }, Context = { ["file"] = "rpo-2026-12-29.csv" } },
+        };
+        await store.AppendAsync(new DomainEvent(a, 1, "Created", "{}"));
+        await store.AppendAsync(new DomainEvent(a, 2, "RPO import", "{}") { Metadata = EventMetadata.Write(written) });
+
+        var read = (await (await NewStoreAsync()).ReadAsync(a)).ToList();
+        var legacy = EventMetadata.Read(read[0]);
+        (legacy.Payload, legacy.Operation, legacy.Cause).Should().Be((EventPayloadKind.Full, EventOperation.Created, (EventCause?)null));
+        var caused = EventMetadata.Read(read[1]);
+        (caused.Payload, caused.Operation).Should().Be((EventPayloadKind.Diff, EventOperation.Updated));
+        caused.Cause!.Name.Should().Be("RPO import");
+        caused.Cause.Parameters.Should().Equal(new Dictionary<string, string?> { ["batch"] = "42" });
+        caused.Cause.Context.Should().Equal(new Dictionary<string, string?> { ["file"] = "rpo-2026-12-29.csv" });
+    }
+
     [Fact]
     public async Task Version_ranges_the_current_version_and_reads_from_a_time()
     {

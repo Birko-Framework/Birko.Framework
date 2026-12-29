@@ -21,6 +21,7 @@ Diffs/
 Events/
   IEvent.cs                — domain event contract
   DomainEvent.cs           — default IEvent implementation
+  EventMetadata.cs         — the one Metadata shape (payload full/diff/snapshot, operation, cause) + its reader/writer (TASK-1082)
   IEventStore.cs           — IEventStore + IAsyncEventStore (append + read by aggregate/version/time)
 Models/
   IEventSourced.cs         — IEventSourced contract + EventSourcedAggregate base class

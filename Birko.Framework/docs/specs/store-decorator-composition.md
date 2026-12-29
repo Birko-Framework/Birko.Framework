@@ -1,6 +1,6 @@
 ---
 area: store-decorator-composition
-generated-at: a7ce0a9a4ff1a821fb9b906c0050daf7897235a9
+generated-at: 6979e3f1c455c7a7919e237527bb7203e93f462d
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Composition/StoreWrapperBuilder.cs
@@ -1165,6 +1165,25 @@ framework serializer: values arriving in the serializer's own form are converted
   an array)
 - **When** each diff is serialized, read back and applied to the old state
 - **Then** the result equals the new state
+
+### Requirement: An event's metadata has one shape, one writer and one reader
+
+`EventMetadata.Write` SHALL store an event's metadata as one JSON shape (TASK-1082, FEATURE-025 D7, D11), fixed with
+System.Text.Json and independent of the serializer used for event data: `payload` (`full` / `diff` / `snapshot`),
+`operation` (`created` / `updated` / `deleted`) and an optional `cause` (`name`, `parameters`, `context`, text values),
+camelCase, nulls left out. `EventMetadata.Read` SHALL read that shape, ignoring fields it does not know; an event whose
+metadata is null, empty or blank SHALL read as a full entity whose operation is its event type (`Created` / `Updated` /
+`Deleted`, else none), as every event written before FEATURE-025; any other metadata SHALL be refused with
+`FormatException` naming the event, since what its data holds cannot be known. The shape SHALL survive every event store
+(the shared event-store contract). The store wrappers do not write it yet (TASK-1084, TASK-1086).
+
+#### Scenario: Old and new events read on one history
+
+- **Given** an aggregate with a `Created` event stored without metadata and a later event stored with a diff payload, an
+  `updated` operation and a cause
+- **When** the history is read back from the store
+- **Then** the first reads as full / created with no cause, the second as diff / updated with its cause's name, parameters
+  and context
 
 ### Requirement: Event recording on single-entity writes
 

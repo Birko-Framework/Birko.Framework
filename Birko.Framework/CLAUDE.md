@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Event sourcing: one event metadata shape (2026-12-29)
+[[TASK-1082]] (EPIC-024, FEATURE-025 D7, D11). `EventMetadata.Write` / `Read`: payload (full, diff, snapshot), operation and
+an optional cause, as fixed JSON; an event with no metadata reads as a full entity whose operation is its type; foreign
+metadata is refused by name. Wrappers write it from TASK-1084 / TASK-1086.
 ### Event sourcing: a deep, identity-matched entity diff (2026-12-29)
 [[TASK-1081]], the first of EPIC-024 (FEATURE-025 D6, D4). `EntityDiffer.Compute(before, after)` / `Apply(state, diff)`:
 nested fields by path, list items by `Guid` or `[DiffKey]` (added, removed, changed, reordered), plain lists as sets,
