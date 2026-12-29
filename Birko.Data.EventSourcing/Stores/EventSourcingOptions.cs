@@ -33,5 +33,11 @@ namespace Birko.Data.EventSourcing.Stores
         /// events stay full; delete events are unchanged.
         /// </summary>
         public UpdatePayload Updates { get; init; } = UpdatePayload.Full;
+
+        /// <summary>
+        /// TASK-1085 (D2): in change mode, an update whose new version is a multiple of this is written as a full snapshot
+        /// instead of a diff, so rebuilding applies fewer than this many diffs. 100 by default; at least 1.
+        /// </summary>
+        public int SnapshotEvery { get; init; } = 100;
     }
 }

@@ -1,6 +1,6 @@
 ---
 area: store-decorator-composition
-generated-at: f91cee534d15a35935a458830e2f7cf6a100ca62
+generated-at: 6bb7c5bac784146a5ffac79c7e9893c1e9cfb60b
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Composition/StoreWrapperBuilder.cs
@@ -1165,6 +1165,22 @@ framework serializer: values arriving in the serializer's own form are converted
   an array)
 - **When** each diff is serialized, read back and applied to the old state
 - **Then** the result equals the new state
+
+### Requirement: An entity is rebuilt from its events, from the latest full state
+
+`EntityRebuilder.Rebuild<T>(events, toVersion)` and the wrappers' `Rebuild` / `RebuildAsync(id, toVersion)` SHALL rebuild
+an entity from the events a wrapper wrote (TASK-1085, FEATURE-025 D2): in version order up to `toVersion`, a full or
+snapshot event replaces the state, a diff is applied, a delete clears it; the work starts at the latest full state. The
+result SHALL be null when the entity did not exist at that version. A stream starting with a diff, or a diff with no state
+before it, SHALL be refused by name. In change mode an update whose new version is a multiple of
+`EventSourcingOptions.SnapshotEvery` (100 by default, at least 1) SHALL be written as a full snapshot instead of a diff.
+`Replay` stays the aggregate's own `LoadFromEvents`. Ignored and masked fields rebuild at their default.
+
+#### Scenario: Rebuilding from the latest snapshot
+
+- **Given** change mode with a snapshot every 3 versions, and an entity updated six times
+- **When** it is rebuilt from the events from version 6 alone, and from all of them
+- **Then** both give the state the store holds, and the payloads read full, diff, snapshot, diff, diff, snapshot, diff
 
 ### Requirement: A wrapped store's update events hold the whole entity or only what changed
 

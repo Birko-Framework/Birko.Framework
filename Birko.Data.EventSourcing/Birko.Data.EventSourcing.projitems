@@ -12,6 +12,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Diffs\EntityDiff.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Diffs\EntityDiffer.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Diffs\EventFieldPolicy.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Diffs\EntityRebuilder.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Events\IEvent.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Events\DomainEvent.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Events\EventMetadata.cs" />

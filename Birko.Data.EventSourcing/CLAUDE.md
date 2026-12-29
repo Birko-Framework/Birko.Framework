@@ -18,6 +18,8 @@ This project ships **interfaces, wrappers, and an aggregate base class only** �
 Diffs/
   EntityDiff.cs            — EntityDiff / FieldChange / FieldChangeKind, [DiffKey], [DiffOrdered] (TASK-1081)
   EntityDiffer.cs          — Compute(before, after[, policy]) / Apply(state, diff): the deep, identity-matched diff (FEATURE-025 D6)
+  EntityRebuilder.cs       — Rebuild<T>(events, toVersion): full / snapshot replaces, diff applies, delete clears (TASK-1085);
+                             the wrappers' Rebuild / RebuildAsync; Replay stays the aggregate's LoadFromEvents
   EventFieldPolicy.cs      — [EventIgnore] / [EventMask] + EventFieldPolicy (TASK-1083, D9): fields left out of events or
                              recorded only as changed; Redact for full/snapshot payloads, RedactValue for whole diff values
 Events/

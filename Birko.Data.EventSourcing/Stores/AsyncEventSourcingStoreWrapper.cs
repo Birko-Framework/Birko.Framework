@@ -50,11 +50,17 @@ namespace Birko.Data.EventSourcing.Stores
             // TASK-1083: resolved here, so a listed path that names no property is refused where the store is wrapped.
             _fields = Diffs.EventFieldPolicy.For(typeof(T), options?.Ignore, options?.Mask);
             _updates = options?.Updates ?? UpdatePayload.Full;
+            _snapshotEvery = options?.SnapshotEvery ?? 100;
+            if (_snapshotEvery < 1)
+                throw new ArgumentOutOfRangeException(nameof(options), _snapshotEvery, "SnapshotEvery must be at least 1. (TASK-1085)");
             _differ = new Diffs.EntityDiffer(_serializer);
         }
 
         /// <summary>TASK-1084 (D1): what this store's update events hold.</summary>
         protected readonly UpdatePayload _updates;
+
+        /// <summary>TASK-1085 (D2): every this many versions an update is written as a full snapshot in change mode.</summary>
+        protected readonly int _snapshotEvery;
 
         /// <summary>TASK-1084: the diff engine of change mode, over this wrapper's serializer.</summary>
         protected readonly Diffs.EntityDiffer _differ;
@@ -75,6 +81,14 @@ namespace Birko.Data.EventSourcing.Stores
             var diff = _differ.Compute(before, after, _fields);
             if (diff.IsEmpty) return null;
             after.Version = version;
+            if (version % _snapshotEvery == 0)
+            {
+                // TASK-1085 (D2): a full copy, so a rebuild starts here and applies fewer than _snapshotEvery diffs.
+                return new DomainEvent(after.Guid!.Value, version, "Updated", _serializer.Serialize(_fields.Redact(after, _serializer)), _currentUser?.Invoke(), _clock)
+                {
+                    Metadata = EventMetadata.Write(new EventMetadata { Payload = EventPayloadKind.Snapshot, Operation = EventOperation.Updated }),
+                };
+            }
             return new DomainEvent(after.Guid!.Value, version, "Updated", _serializer.Serialize(diff), _currentUser?.Invoke(), _clock)
             {
                 Metadata = EventMetadata.Write(new EventMetadata { Payload = EventPayloadKind.Diff, Operation = EventOperation.Updated }),
@@ -276,6 +290,20 @@ namespace Birko.Data.EventSourcing.Stores
             }
 
             return instance;
+        }
+
+        /// <summary>
+        /// TASK-1085 (D2): the entity rebuilt from the events this wrapper wrote, full, change-mode or mixed
+        /// (<see cref="Diffs.EntityRebuilder"/>), as of <paramref name="toVersion"/> (the latest when null); null when it did
+        /// not exist then. Ignored and masked fields come back at their default. <see cref="ReplayAsync"/> stays the
+        /// aggregate's own <c>LoadFromEvents</c>.
+        /// </summary>
+        public virtual async Task<T?> RebuildAsync(Guid aggregateId, long? toVersion = null, CancellationToken cancellationToken = default)
+        {
+            var events = toVersion is long version
+                ? await _eventStore.ReadUpToVersionAsync(aggregateId, version, cancellationToken)
+                : await _eventStore.ReadAsync(aggregateId, cancellationToken);
+            return new Diffs.EntityRebuilder(_serializer).Rebuild<T>(events, toVersion);
         }
 
         /// <summary>
