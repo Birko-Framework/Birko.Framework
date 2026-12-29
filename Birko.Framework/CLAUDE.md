@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A SQL store creates an async stream of entities in chunks (2026-12-29)
+[[TASK-1153]], asked by FinStat. `AsyncDataBaseBulkStore.CreateAsync(IAsyncEnumerable<T>)` streams through
+`AbstractConnector.BulkInsertAsync(Type, IAsyncEnumerable<object>)`: chunks of 5000 through each provider's native bulk
+insert (COPY, multi-row INSERT, SqlBulkCopy), one transaction, never retried; nothing is held whole.
 ### A server view averages a decimal exactly; an integral average sums as C# does (2026-12-29)
 [[TASK-898]] (the user's decision). On PostgreSQL, MySQL and SQL Server a view's decimal AVG is one `"sum|count"` column the
 view reader divides in C# decimal; it was refused. An integral AVG (views and store aggregates) is the exact `long`
@@ -372,23 +376,6 @@ version cannot overwrite a stored row; an existing SQL table needs `EnsureColumn
 [[TASK-1094]], asked by the FinStat session (the user's decisions). `JSONB` (PostgreSQL, bound as jsonb), `JSON` (MySQL),
 `TEXT` (SQLite), `NVARCHAR(MAX)` + `CHECK (ISJSON(col) = 1)` (SQL Server). A string is stored as text, any other type
 serialized (camelCase). It holds an object or array only; not a key, unique or indexed; filters cannot compare it.
-### Workflows run to completion: actions Raise the next trigger — breaking (2026-12-16)
-[[TASK-172]], the medium `workflow-state-machine` findings (the user's decisions). `IWorkflowEngine.Raise` queues a
-trigger that runs after the current transition, results in `TransitionResult.FollowUps`; `FireAsync` from inside a
-transition is refused. Fires on one instance take turns (optional `LockWaitTimeout`); the first
-passing guard fires; a cancel is undone; a throwing subscriber is recorded; duplicate states fail `Build`.
-### Settings identities include what changes the target; base-typed copies keep provider fields (2026-12-15)
-[[TASK-164]], the medium `settings-configuration-chain` findings. `GetId` now includes the Elastic index mapping, the
-Cosmos partition key path, the Mongo auth database, replica set and TLS, and the Redis key prefix and raw connection string
-(hashed), so two such configurations get two cached stores. Redis, Timescale, Influx and Elastic copy their own fields
-through `LoadFrom(Settings)`; the SQL connectors keep a `SqlSettings`'s timeouts; `LoadFrom` stays a copy (the user's decision).
-### The six serializers answer null, empty, encoding and async alike (2026-12-15)
-[[TASK-167]], the medium `serialization` findings (the user's decisions). A null graph is written in its format's null
-form (Protobuf refuses); text is UTF-8 without a BOM, read strictly; Newtonsoft and
-YAML refuse an empty payload (a 0-byte JSON store file fails to load with them, as with the default System.Text.Json);
-Newtonsoft writes nulls; async members throw only a null argument at the call. MessagePack defaults to `UntrustedData`
-(nesting capped at 500) except for custom-key collections; new `ISerializer.StringContentType` (`…+base64`) is the
-message-queue header.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

@@ -1,7 +1,7 @@
 ---
 area: schema-index-and-ddl
-generated-at: cd1bfc7a4fda1846007baae32eb5392c4a2986c4
-generated-on: 2026-12-23
+generated-at: fb3521307a75afbda9a5e4ecc86a0c01ecce4161
+generated-on: 2026-12-29
 sources:
   - ../Birko.Data.CosmosDB/IndexManagement/CosmosDBIndexManager.cs
   - ../Birko.Data.ElasticSearch/IndexManagement/ElasticSearchIndexManagerAdapter.cs

@@ -4,6 +4,35 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-16 — Workflows run to completion: actions Raise the next trigger — breaking
+
+[[TASK-172]], the medium `workflow-state-machine` findings (the user's decisions). `IWorkflowEngine.Raise` queues a
+trigger that runs after the current transition, results in `TransitionResult.FollowUps`; `FireAsync` from inside a
+transition is refused. Fires on one instance take turns (optional `LockWaitTimeout`); the first
+passing guard fires; a cancel is undone; a throwing subscriber is recorded; duplicate states fail `Build`.
+
+---
+
+## 2026-12-15 — Settings identities include what changes the target; base-typed copies keep provider fields
+
+[[TASK-164]], the medium `settings-configuration-chain` findings. `GetId` now includes the Elastic index mapping, the
+Cosmos partition key path, the Mongo auth database, replica set and TLS, and the Redis key prefix and raw connection string
+(hashed), so two such configurations get two cached stores. Redis, Timescale, Influx and Elastic copy their own fields
+through `LoadFrom(Settings)`; the SQL connectors keep a `SqlSettings`'s timeouts; `LoadFrom` stays a copy (the user's decision).
+
+---
+
+## 2026-12-15 — The six serializers answer null, empty, encoding and async alike
+
+[[TASK-167]], the medium `serialization` findings (the user's decisions). A null graph is written in its format's null
+form (Protobuf refuses); text is UTF-8 without a BOM, read strictly; Newtonsoft and
+YAML refuse an empty payload (a 0-byte JSON store file fails to load with them, as with the default System.Text.Json);
+Newtonsoft writes nulls; async members throw only a null argument at the call. MessagePack defaults to `UntrustedData`
+(nesting capped at 500) except for custom-key collections; new `ISerializer.StringContentType` (`…+base64`) is the
+message-queue header.
+
+---
+
 ## 2026-12-14 — Tags are ITenant with unique indexes; ITenant moved to Birko.Data.Core
 
 [[TASK-166]], the medium `entity-tagging` findings (the user's decisions). `Tag` / `EntityTag` implement `ITenant`

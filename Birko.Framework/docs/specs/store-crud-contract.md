@@ -1,7 +1,7 @@
 ---
 area: store-crud-contract
-generated-at: b34a1d2505ad1ea97a5670203485d4dfb29b6d35
-generated-on: 2026-12-23
+generated-at: fb3521307a75afbda9a5e4ecc86a0c01ecce4161
+generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Core/Exceptions/EntityNotFoundException.cs
   - ../Birko.Data.Core/Exceptions/StoreConcurrencyException.cs

@@ -721,6 +721,10 @@ namespace Birko.Data.SQL.Connectors
             }, retryWhenOwned: false);
         }
 
+        /// <summary>TASK-1153: a chunk of a streamed bulk insert goes through this provider's native bulk path.</summary>
+        protected override Task BulkInsertChunkAsync(Type type, IReadOnlyList<object> models, CancellationToken ct)
+            => BulkInsertAsync(type, models, ct);
+
         public async Task BulkInsertAsync(Type type, IEnumerable<object> models, CancellationToken ct = default)
         {
             if (models == null || !models.Any())

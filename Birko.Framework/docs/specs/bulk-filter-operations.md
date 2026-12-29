@@ -1,7 +1,7 @@
 ---
 area: bulk-filter-operations
-generated-at: b34a1d2505ad1ea97a5670203485d4dfb29b6d35
-generated-on: 2026-12-23
+generated-at: fb3521307a75afbda9a5e4ecc86a0c01ecce4161
+generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Core/Exceptions/WholeTableWriteException.cs
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
@@ -1940,6 +1940,33 @@ TASK-632).
 - **When** `Update(filter, Action<T>)` is called
 - **Then** initialisation happens inside the nested `Read(filter, …)` call — the method itself contains
   no `EnsureInitialized()`
+
+### Requirement: A SQL store creates the entities of an async stream in bounded chunks, in one transaction
+
+`AsyncDataBaseBulkStore<DB,T>.CreateAsync(IAsyncEnumerable<T>, storeDelegate, ct)` SHALL create the entities of an
+asynchronous stream without holding them all (TASK-1153, asked by FinStat). It SHALL initialise lazily, run its seam
+`CreateCoreAsync(IAsyncEnumerable<T>, …)` inside the store's boundary (`AtomicallyAsync`, so the caller's unit of work or
+one transaction of its own), and prepare each entity as it streams past as the collection overload does: a null is
+skipped, a null or empty `Guid` gets a new one, the store delegate is applied. A duplicate key SHALL be the shared
+duplicate-create refusal. The seam SHALL stream through `AbstractConnector.BulkInsertAsync(Type, IAsyncEnumerable<object>,
+ct)`, which reads the stream in chunks of `BulkInsertStreamChunkSize` (5000) and writes each through
+`BulkInsertChunkAsync`: the provider's native bulk insert on SQLite, PostgreSQL (COPY), MySQL (multi-row INSERT) and SQL
+Server (SqlBulkCopy), row-by-row inserts otherwise. Every chunk SHALL be written in one transaction (the ambient one, else
+`RunAtomicallyAsync`), nothing SHALL be retried (a stream is read once, rule 66), and an empty stream SHALL open nothing.
+
+#### Scenario: A stream is written as it arrives
+
+- **Given** a stream of 12,345 entities (one null among them, some with a `Guid` set) and a store delegate, on each of
+  SQLite, PostgreSQL, MySQL and SQL Server
+- **When** `CreateAsync(stream, storeDelegate)` runs
+- **Then** the first chunk's write statements have run before the stream produces its 6000th entity, and every non-null
+  entity is stored once, with the delegate applied and a caller's `Guid` kept
+
+#### Scenario: A stream that fails part-way leaves nothing written
+
+- **Given** a stream that throws at its 7000th entity, after a chunk was written
+- **When** `CreateAsync(stream)` runs
+- **Then** the exception propagates and no row is stored: the written chunk is rolled back with the rest
 
 ### Requirement: Async bulk reads select their execution path from the available connector
 

@@ -713,6 +713,13 @@ Properties decorated with `[IgnoreField]` (or `[NotMapped]`) are skipped by `Abs
 scope (so per-item writes and native bulk inserts join it), commit at the end and roll back on any failure; inside a
 boundary they join it. A collection update's `EntityNotFoundException` (TASK-555: the stored items ARE written) commits.
 
+### A streamed bulk create (TASK-1153)
+`AsyncDataBaseBulkStore.CreateAsync(IAsyncEnumerable<T>, storeDelegate, ct)` creates the entities of an async stream
+without holding them all: `AbstractConnector.BulkInsertAsync(Type, IAsyncEnumerable<object>, ct)` reads it in chunks of
+`BulkInsertStreamChunkSize` (5000) and writes each through `BulkInsertChunkAsync`, the provider's native bulk insert
+(COPY, multi-row INSERT, SqlBulkCopy; row by row on a connector without one). One transaction for all chunks (the
+ambient one, else `RunAtomicallyAsync`); never retried, since a stream is read once; an empty stream opens nothing.
+
 ### A store with no connector refuses (TASK-170)
 `DataBaseStore.InitCore` / `AsyncDataBaseStore.InitCoreAsync` throw `InvalidOperationException` when `SetSettings` was
 never called. Every public operation passes through lazy init first, so a misconfigured store fails on first use

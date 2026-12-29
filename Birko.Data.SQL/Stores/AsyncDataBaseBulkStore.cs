@@ -156,6 +156,54 @@ namespace Birko.Data.SQL.Stores
             }
         }
 
+        /// <summary>
+        /// TASK-1153 (asked by FinStat): creates the entities of an asynchronous stream without holding them all, through
+        /// the provider's native bulk path in chunks (<see cref="Connectors.AbstractConnector.BulkInsertAsync(Type, IAsyncEnumerable{object}, CancellationToken)"/>).
+        /// Each entity is prepared as it streams past, as the collection overload prepares it: a null is skipped, a null or
+        /// empty <c>Guid</c> gets a new one, and <paramref name="storeDelegate"/> is applied. All of it is one transaction
+        /// (the store's boundary, or the caller's unit of work): a failure part-way leaves nothing written. Not retried,
+        /// since a stream is read once.
+        /// </summary>
+        public async Task CreateAsync(
+            IAsyncEnumerable<T> data,
+            StoreDataDelegate<T>? storeDelegate = null,
+            CancellationToken ct = default)
+        {
+            await EnsureInitializedAsync(ct).ConfigureAwait(false);
+            try
+            {
+                await AtomicallyAsync(() => CreateCoreAsync(data, storeDelegate, ct), ct);
+            }
+            catch (Exception ex) when (DuplicateCreate.IsDuplicate(Connector, ex))
+            {
+                throw DuplicateCreate.Refusal(typeof(T), ex); // TASK-567, as the collection overload
+            }
+        }
+
+        /// <summary>TASK-1153: the streamed bulk create's seam. The default streams through the connector's bulk insert.</summary>
+        protected virtual async Task CreateCoreAsync(
+            IAsyncEnumerable<T> data,
+            StoreDataDelegate<T>? storeDelegate,
+            CancellationToken ct)
+        {
+            if (Connector == null || data == null) return;
+            using var _tx = EnterTransactionScope();
+            await Connector.BulkInsertAsync(typeof(T), PreparedRows(data, storeDelegate, ct), ct).ConfigureAwait(false);
+        }
+
+        private static async IAsyncEnumerable<object> PreparedRows(
+            IAsyncEnumerable<T> data,
+            StoreDataDelegate<T>? storeDelegate,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+        {
+            await foreach (var item in data.WithCancellation(ct).ConfigureAwait(false))
+            {
+                if (item == null) continue; // TASK-714, as the collection overload
+                item.EnsureGuid();
+                yield return StoreDelegates.Apply(storeDelegate, item);
+            }
+        }
+
         /// <inheritdoc />
         public async Task UpdateAsync(
             IEnumerable<T> data,

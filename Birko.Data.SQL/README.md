@@ -85,6 +85,15 @@ Standard `System.ComponentModel.DataAnnotations` attributes are recognized along
 - `[DatabaseGenerated(Identity)]` - Auto-increment (same as `[IncrementField]`)
 - `[NotMapped]` - Exclude from mapping (same as `[IgnoreField]`)
 
+### Streaming a large import (TASK-1153)
+
+`CreateAsync` on an async SQL store also takes an `IAsyncEnumerable<T>`. Rows are written in chunks of 5000 through the
+provider's native bulk insert as they arrive, all in one transaction, so a large import never has to be held in memory:
+
+```csharp
+await store.CreateAsync(ReadRecordsAsync(file, ct), ct: ct);   // IAsyncEnumerable<Record>
+```
+
 ### Settings
 
 Uses `SqlSettings` (extends `RemoteSettings`) with `CommandTimeout`, `ConnectionTimeout`, and abstract `GetConnectionString()` overridden by each provider:

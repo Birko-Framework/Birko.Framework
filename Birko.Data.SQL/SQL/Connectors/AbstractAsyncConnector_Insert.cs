@@ -9,6 +9,16 @@ namespace Birko.Data.SQL.Connectors
 {
     public abstract partial class AbstractAsyncConnector
     {
+        /// <summary>TASK-1153: the row-by-row default for a streamed bulk insert's chunk, asynchronously.</summary>
+        protected override async Task BulkInsertChunkAsync(Type type, IReadOnlyList<object> models, CancellationToken ct)
+        {
+            foreach (var model in models)
+            {
+                ct.ThrowIfCancellationRequested();
+                await InsertAsync(type, model, ct).ConfigureAwait(false);
+            }
+        }
+
         public Task InsertAsync(object model, CancellationToken ct = default)
         {
             if (model != null)

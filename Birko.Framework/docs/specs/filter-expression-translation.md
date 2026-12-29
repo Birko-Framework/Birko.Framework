@@ -1,6 +1,6 @@
 ---
 area: filter-expression-translation
-generated-at: 8849101dec280932b894b646263b820ab564615d
+generated-at: fb3521307a75afbda9a5e4ecc86a0c01ecce4161
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
