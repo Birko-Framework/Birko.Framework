@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Event sourcing: change mode in the store wrappers (2026-12-29)
+[[TASK-1084]] (EPIC-024, FEATURE-025 D1, D3, D10). `EventSourcingOptions { Updates = UpdatePayload.Diff }`: every update path
+(single, collection, filter + Action / PropertyUpdate, sync and async) reads or copies the old state and appends a diff; no
+change, no event and no version move. The default stays full, byte for byte.
 ### Event sourcing: fields left out of events or masked (2026-12-29)
 [[TASK-1083]] (EPIC-024, FEATURE-025 D9). `[EventIgnore]` / `[EventMask]`, or `EventSourcingOptions { Ignore, Mask }` where
 the store is wrapped: an ignored field never reaches an event, a masked one only as changed. Full payloads are written from

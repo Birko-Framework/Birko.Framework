@@ -37,7 +37,9 @@ Stores/
   EventSourcingBulkStoreWrapper.cs       — sync IBulkStore<T> wrapper (extends sync wrapper)
   AsyncEventSourcingBulkStoreWrapper.cs  — async IAsyncBulkStore<T> wrapper
   EventSourcingStoreExtensions.cs        — .WithEventSourcing(...) extension methods (all take EventSourcingOptions)
-  EventSourcingOptions.cs                — Ignore / Mask path lists for a model that cannot be annotated (TASK-1083)
+  EventSourcingOptions.cs                — Ignore / Mask path lists (TASK-1083); Updates = Full (default) | Diff (TASK-1084):
+                                           in Diff an update reads the stored entity first and appends an EntityDiff with
+                                           diff metadata, none when nothing changed (version kept, entity still saved)
   EventSourcingRepositoryExtensions.cs   — EXCLUDED from compilation (depends on Birko.Data.ViewModel);
                                            consumers needing event-sourced ViewModel repos include it explicitly
 ```

@@ -1,6 +1,6 @@
 ---
 area: store-decorator-composition
-generated-at: ded3d80ed6d05c20a2dffd656184b901176736e0
+generated-at: f91cee534d15a35935a458830e2f7cf6a100ca62
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Composition/StoreWrapperBuilder.cs
@@ -1165,6 +1165,23 @@ framework serializer: values arriving in the serializer's own form are converted
   an array)
 - **When** each diff is serialized, read back and applied to the old state
 - **Then** the result equals the new state
+
+### Requirement: A wrapped store's update events hold the whole entity or only what changed
+
+`EventSourcingOptions.Updates` SHALL choose what an update event holds (TASK-1084, FEATURE-025 D1, D3, D10):
+`UpdatePayload.Full`, the default, writes every event byte for byte as before (no metadata); `UpdatePayload.Diff` writes
+the `EntityDiff` of the stored state and the new one, under the field policy, with `diff` / `updated` metadata. In diff
+mode a single and a collection update SHALL read each stored entity first, and a filter-based update (`Action<T>` and
+`PropertyUpdate<T>`) SHALL copy each row before changing it; an update whose stored entity is missing SHALL be refused with
+`EntityNotFoundException` before any event is appended. An update whose diff is empty SHALL append no event and leave the
+entity's version where it was, the store write still happening. Create events stay full and delete events unchanged; a
+second writer of a version is still refused by the event store. The same holds on the sync and async wrappers.
+
+#### Scenario: A re-import of unchanged data adds nothing
+
+- **Given** a store wrapped in diff mode, holding an entity at version 1
+- **When** the entity is updated with only an ignored field changed
+- **Then** no event is appended, the event version stays 1, and the store holds the new value
 
 ### Requirement: A field can be left out of every event or recorded only as changed
 

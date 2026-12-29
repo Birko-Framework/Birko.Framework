@@ -49,7 +49,38 @@ namespace Birko.Data.EventSourcing.Stores
             _clock = clock ?? new SystemDateTimeProvider();
             // TASK-1083: resolved here, so a listed path that names no property is refused where the store is wrapped.
             _fields = Diffs.EventFieldPolicy.For(typeof(T), options?.Ignore, options?.Mask);
+            _updates = options?.Updates ?? UpdatePayload.Full;
+            _differ = new Diffs.EntityDiffer(_serializer);
         }
+
+        /// <summary>TASK-1084 (D1): what this store's update events hold.</summary>
+        protected readonly UpdatePayload _updates;
+
+        /// <summary>TASK-1084: the diff engine of change mode, over this wrapper's serializer.</summary>
+        protected readonly Diffs.EntityDiffer _differ;
+
+        /// <summary>TASK-1084 (D3): a copy of an entity, for the "before" of a change made to a row in place.</summary>
+        protected T Copy(T item) => (T)_serializer.Deserialize(_serializer.Serialize(item), typeof(T))!;
+
+        /// <summary>
+        /// TASK-1084 (D1, D3, D10): the one producer of an update event. Full mode: <see cref="NewEvent"/>, byte for byte as
+        /// before. Change mode: the diff of <paramref name="before"/> (the stored entity) and <paramref name="after"/> under
+        /// the field policy, with diff metadata; null when nothing changed, so no event is appended and the version does not
+        /// move. A missing <paramref name="before"/> is refused: a diff against nothing would record a change that is not one.
+        /// </summary>
+        protected DomainEvent? UpdateEvent(T? before, T after, long version)
+        {
+            if (_updates == UpdatePayload.Full) return NewEvent(after, "Updated", version);
+            if (before == null) throw new Data.Exceptions.EntityNotFoundException(typeof(T), after.Guid);
+            var diff = _differ.Compute(before, after, _fields);
+            if (diff.IsEmpty) return null;
+            after.Version = version;
+            return new DomainEvent(after.Guid!.Value, version, "Updated", _serializer.Serialize(diff), _currentUser?.Invoke(), _clock)
+            {
+                Metadata = EventMetadata.Write(new EventMetadata { Payload = EventPayloadKind.Diff, Operation = EventOperation.Updated }),
+            };
+        }
+
 
         /// <summary>TASK-1083 (D9): the fields left out of this store's events, and those recorded only as changed.</summary>
         protected readonly Diffs.EventFieldPolicy _fields;
@@ -129,17 +160,20 @@ namespace Birko.Data.EventSourcing.Stores
 
             data = StoreDelegates.Apply(processDelegate, data);
 
+            // TASK-1084 (D3): change mode reads the stored entity first, the only reliable source of the old values.
+            var before = _updates == UpdatePayload.Diff ? await _innerStore.ReadAsync(data.Guid.Value, cancellationToken) : null;
+
             // Get current version
             var currentVersion = await _eventStore.GetVersionAsync(data.Guid.Value, cancellationToken);
 
             // Generate new version
             var newVersion = currentVersion + 1;
 
-            // Create the event
-            var @event = NewEvent(data, "Updated", newVersion);
+            // Create the event: none when change mode finds nothing changed (D10); the entity is still saved
+            var @event = UpdateEvent(before, data, newVersion);
 
             // Append event first
-            await _eventStore.AppendAsync(@event, cancellationToken);
+            if (@event != null) await _eventStore.AppendAsync(@event, cancellationToken);
 
             // Then persist to the inner store
             await _innerStore.UpdateAsync(data, null, cancellationToken);

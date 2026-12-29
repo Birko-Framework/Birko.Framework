@@ -63,6 +63,7 @@ public abstract class EventStoreContract
     [Fact]
     public async Task Event_metadata_round_trips_and_an_event_without_it_reads_as_a_full_entity()
     {
+        if (!Ready()) return;
         var store = await NewStoreAsync();
         var a = Guid.NewGuid();
         var written = new EventMetadata
@@ -82,6 +83,40 @@ public abstract class EventStoreContract
         caused.Cause!.Name.Should().Be("RPO import");
         caused.Cause.Parameters.Should().Equal(new Dictionary<string, string?> { ["batch"] = "42" });
         caused.Cause.Context.Should().Equal(new Dictionary<string, string?> { ["file"] = "rpo-2026-12-29.csv" });
+    }
+
+    /// <summary>
+    /// TASK-1084 (FEATURE-025 D1): a diff event (an <c>EntityDiff</c> as data, diff metadata) survives the store, and applying
+    /// it to the full event before it gives the new state.
+    /// </summary>
+    [Fact]
+    public async Task A_diff_event_round_trips_and_applies()
+    {
+        if (!Ready()) return;
+        var json = new Birko.Serialization.Json.SystemJsonSerializer();
+        var differ = new Birko.Data.EventSourcing.Diffs.EntityDiffer(json);
+        var a = Guid.NewGuid();
+        var before = new DiffSubject { Name = "old", Tags = new List<string> { "x" } };
+        var after = new DiffSubject { Name = "new", Tags = new List<string> { "x", "y" } };
+        var diff = differ.Compute(before, after);
+        var store = await NewStoreAsync();
+        await store.AppendAsync(new DomainEvent(a, 1, "Created", json.Serialize(before)));
+        await store.AppendAsync(new DomainEvent(a, 2, "Updated", json.Serialize(diff))
+        {
+            Metadata = EventMetadata.Write(new EventMetadata { Payload = EventPayloadKind.Diff, Operation = EventOperation.Updated }),
+        });
+
+        var read = (await (await NewStoreAsync()).ReadAsync(a)).ToList();
+        EventMetadata.Read(read[1]).Payload.Should().Be(EventPayloadKind.Diff);
+        var state = differ.Apply(json.Deserialize<DiffSubject>(read[0].EventData)!,
+            json.Deserialize<Birko.Data.EventSourcing.Diffs.EntityDiff>(read[1].EventData)!);
+        (state.Name, string.Join(",", state.Tags)).Should().Be(("new", "x,y"));
+    }
+
+    public sealed class DiffSubject
+    {
+        public string? Name { get; set; }
+        public List<string> Tags { get; set; } = new();
     }
 
     [Fact]

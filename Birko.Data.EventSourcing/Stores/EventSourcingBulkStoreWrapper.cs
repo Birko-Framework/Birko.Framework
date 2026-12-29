@@ -105,14 +105,18 @@ namespace Birko.Data.EventSourcing.Stores
                 }
 
                 item = StoreDelegates.Apply(storeDelegate, item);
+                // A delegate that returns an item naming no row is refused before any event is appended (as above).
+                if (item?.Guid == null) throw new Data.Exceptions.EntityNotFoundException(typeof(T), (Guid?)null);
                 items[itemIndex] = item; // the list is what gets persisted
 
+                // TASK-1084 (D3): change mode reads each stored entity first.
+                var before = _updates == UpdatePayload.Diff ? _innerStore.Read(item.Guid.Value) : null;
                 var currentVersion = _eventStore.GetVersion(item.Guid.Value);
                 var newVersion = currentVersion + 1;
 
-                var @event = NewEvent(item, "Updated", newVersion);
+                var @event = UpdateEvent(before, item, newVersion);
 
-                events.Add(@event);
+                if (@event != null) events.Add(@event); // D10: nothing changed, no event
             }
 
             // Append all events first
@@ -180,14 +184,16 @@ namespace Birko.Data.EventSourcing.Stores
             {
                 if (item?.Guid == null) continue;
 
+                // TASK-1084 (D3): the row is changed in place, so change mode copies it first.
+                var before = _updates == UpdatePayload.Diff ? Copy(item) : null;
                 updateAction(item);
 
                 var currentVersion = _eventStore.GetVersion(item.Guid.Value);
                 var newVersion = currentVersion + 1;
 
-                var @event = NewEvent(item, "Updated", newVersion);
+                var @event = UpdateEvent(before, item, newVersion);
 
-                events.Add(@event);
+                if (@event != null) events.Add(@event); // D10: nothing changed, no event
             }
 
             _eventStore.AppendRange(events);
