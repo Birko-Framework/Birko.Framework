@@ -15,6 +15,9 @@ This project ships **interfaces, wrappers, and an aggregate base class only** �
 ## Layout
 
 ```
+Diffs/
+  EntityDiff.cs            — EntityDiff / FieldChange / FieldChangeKind, [DiffKey], [DiffOrdered] (TASK-1081)
+  EntityDiffer.cs          — Compute(before, after) / Apply(state, diff): the deep, identity-matched diff (FEATURE-025 D6)
 Events/
   IEvent.cs                — domain event contract
   DomainEvent.cs           — default IEvent implementation

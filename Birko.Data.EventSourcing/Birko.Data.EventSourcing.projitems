@@ -9,6 +9,8 @@
     <Import_RootNamespace>Birko.Data.EventSourcing</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Diffs\EntityDiff.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Diffs\EntityDiffer.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Events\IEvent.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Events\DomainEvent.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Events\EventStoreConcurrencyException.cs" />

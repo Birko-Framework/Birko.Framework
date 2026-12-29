@@ -1,7 +1,7 @@
 ---
 area: store-decorator-composition
-generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
-generated-on: 2026-12-23
+generated-at: a7ce0a9a4ff1a821fb9b906c0050daf7897235a9
+generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Composition/StoreWrapperBuilder.cs
   - ../Birko.Data.EventSourcing/Events/DomainEvent.cs
@@ -1137,6 +1137,34 @@ update that missed and the create that follows it.
 - **Given** an entity with `IsDefault = true` and a null `Guid`
 - **When** `AsyncDefaultStoreWrapper.SaveAsync(data)` is called
 - **Then** `UnsetOtherDefaultsAsync(data.Guid)` runs and then `_innerStore.CreateAsync` is called directly, so the decorator's own `CreateAsync` (and its second probe) is not re-entered
+
+### Requirement: A deep diff between two entity states, and applying it
+
+`EntityDiffer.Compute(before, after)` SHALL list each changed field with its old and new value (TASK-1081, FEATURE-025
+D6, D4), each `FieldChange` carrying a path (property names; `[key]` for a list item matched by identity) and a kind. A
+nested object SHALL be followed field by field, and set whole when it appears or disappears. A list of items with an
+identity (a `[DiffKey]` property, else a `Guid`) SHALL be matched by it: `ItemAdded` (with its index), `ItemRemoved`,
+field changes under `[key]`, and `ItemsReordered` when the kept items changed order. A list of plain values SHALL be a
+set: `ValueAdded` / `ValueRemoved`, a reorder alone being no change; marked `[DiffOrdered]`, a list of objects without
+a complete distinct identity, a list of lists and a dictionary SHALL be set whole. `Version`, `CreatedAt`, `UpdatedAt`
+and `PrevUpdatedAt` SHALL never count, at any depth; nothing real changed SHALL be an empty diff.
+`EntityDiffer.Apply(state, diff)` SHALL apply a diff to a copy (removals, reorder, then additions at their index), so
+`Apply(before, Compute(before, after))` equals `after`, a plain-value list up to its order. The diff SHALL survive the
+framework serializer: values arriving in the serializer's own form are converted to the member's type through it.
+
+#### Scenario: An inserted item is one addition
+
+- **Given** officers A, B, C with Guids, and a new officer inserted first, B removed and C's role changed
+- **When** the two states are diffed
+- **Then** the diff is `Officers ItemRemoved`, `Officers ItemAdded` (index 0) and `Officers[C].Role Set`, not every later
+  item changed
+
+#### Scenario: Apply reproduces the new state
+
+- **Given** 500 generated pairs of states (scalars, nested objects, keyed, plain, ordered and unkeyed lists, a dictionary,
+  an array)
+- **When** each diff is serialized, read back and applied to the old state
+- **Then** the result equals the new state
 
 ### Requirement: Event recording on single-entity writes
 

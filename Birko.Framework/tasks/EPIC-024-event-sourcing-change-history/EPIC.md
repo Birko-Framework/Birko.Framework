@@ -1,7 +1,7 @@
 ---
 id: EPIC-024
 # status — one of: planned, in-progress, done, cancelled
-status: planned
+status: in-progress
 created: 2026-12-12
 owner: ai
 affects: [Birko.Data.EventSourcing, Birko.CQRS, Birko.EventBus.EventSourcing]

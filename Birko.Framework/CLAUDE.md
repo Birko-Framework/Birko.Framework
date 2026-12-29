@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Event sourcing: a deep, identity-matched entity diff (2026-12-29)
+[[TASK-1081]], the first of EPIC-024 (FEATURE-025 D6, D4). `EntityDiffer.Compute(before, after)` / `Apply(state, diff)`:
+nested fields by path, list items by `Guid` or `[DiffKey]` (added, removed, changed, reordered), plain lists as sets,
+`[DiffOrdered]` and unkeyed lists whole; bookkeeping fields never count. Not wired into the wrappers yet (TASK-1084).
 ### A desktop toast can carry an action (Undo), as the web's b-toast (2026-12-29)
 [[TASK-1152]] (FEATURE-015 D20, for Latent). `IDialogService.Notify(message, NotifyAction)`: the button runs once and closes
 the toast; 10 s, paused on hover or keyboard focus. A default interface member: older implementations compile, and refuse
