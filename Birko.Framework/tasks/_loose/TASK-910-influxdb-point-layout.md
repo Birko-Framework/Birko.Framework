@@ -40,6 +40,8 @@ the tag (Flux delete predicates accept only tags and time); migration or dual-re
 Native Flux aggregation (TASK-908) is only worth re-measuring after this change: with few series it may become faster
 than reading everything.
 
+**Decided by the user (2026-12-29):** measure first, then decide. Measure the current layout against the candidates (the Guid as a field with declared low-cardinality tags; a declared timestamp property) for reads, by-id update / delete and aggregates at 10k / 100k points, and bring the numbers with a migration plan for Symbio's Affiliate.Import before changing anything.
+
 ## Acceptance criteria
 
 - [ ] Measure the current layout's cost (reads, updates/deletes by id, aggregates; 10k/100k/1M points) and the

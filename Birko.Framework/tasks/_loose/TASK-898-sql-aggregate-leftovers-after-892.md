@@ -30,6 +30,8 @@ Found by TASK-892 (2026-11-10):
   integral AVG whose sum exceeds 2^53 is summed as double; ordering by a store decimal AVG on servers uses the
   server's scale; TimescaleDB time buckets not measured.
 
+**Decided by the user (2026-12-29):** build the exact decimal AVG in server views (PostgreSQL, MySQL, SQL Server), as the store aggregate does since TASK-892: a view column backed by SUM and COUNT, divided in C# decimal, through the view reader, the persistent DDL and the view ORDER BY.
+
 ## Acceptance criteria
 
 - [ ] Reproduce each (rule 54).
