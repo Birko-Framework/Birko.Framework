@@ -1,7 +1,7 @@
 ---
 area: security-and-authorization
-generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
-generated-on: 2026-12-23
+generated-at: 10f5f01e9cc2402b00cc4b7c3d0666e473223824
+generated-on: 2026-12-29
 sources:
   - ../Birko.Communication.AspNetCore/OwnedCrud/OwnedCrudResults.cs
   - ../Birko.Communication.AspNetCore/OwnedCrud/OwnerAccess.cs
@@ -1772,6 +1772,37 @@ expiry (defaulting to 3600 seconds when the response omits it), guarding the ref
 - **Given** a list response whose `id` is a relative or malformed URI
 - **When** `ListSecretsAsync()` is called
 - **Then** that entry is skipped (name resolves to null) instead of a `UriFormatException` escaping
+
+### Requirement: A desktop application keeps secrets in the operating system's per-user store
+
+`DesktopSecretProvider.ForCurrentUser(appName)` SHALL return the current user's secret store for one application, its keys
+stored under `"{appName}/"` (TASK-1156, asked by Latent; the user's decisions: Credential Manager on Windows, Linux and
+macOS as follow-ups TASK-1161 / TASK-1162). On Windows it SHALL be a `WindowsCredentialSecretProvider`: each secret a
+generic credential in Credential Manager, persisted per user on this machine. It SHALL answer as the in-memory provider:
+a missing key reads null and deletes as nothing, the list is the keys under a path in ordinal order, `IsHierarchical` is
+false. Keys SHALL ignore case, each stored under one lower-cased target name (Credential Manager's own matching of names
+differing only in case was measured inconsistent), with the key as last written returned by the list. A value over 2560
+bytes of UTF-8 SHALL be refused, never truncated. On any other platform `ForCurrentUser` SHALL refuse with
+`PlatformNotSupportedException` naming the platform, never falling back to a file or to memory.
+
+#### Scenario: A secret round-trips through Credential Manager
+
+- **Given** Windows and `ForCurrentUser("App")`
+- **When** a key is set, overwritten, read with metadata, listed and deleted
+- **Then** the read gives the last value with its last-written time and target, the list gives the app's keys only, and a
+  second delete does nothing
+
+#### Scenario: The field cipher's master secret is generated once
+
+- **Given** an empty store
+- **When** an application opens its `FieldCipher` twice, generating the master secret only when it is missing
+- **Then** the second opening reuses the stored master secret, of at least `MinimumMasterSecretBytes`
+
+#### Scenario: Another platform is refused by name
+
+- **Given** Linux or macOS
+- **When** `ForCurrentUser` is called
+- **Then** `PlatformNotSupportedException` says only Windows is supported and that it does not fall back
 
 ### Requirement: Azure Key Vault secret ids are recognised only as https URLs unless explicitly widened
 

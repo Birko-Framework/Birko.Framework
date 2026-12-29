@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Birko.Security.Desktop: the OS per-user secret store for desktop apps (2026-12-29)
+[[TASK-1156]], asked by Latent (the user's decisions). `DesktopSecretProvider.ForCurrentUser(app)` is an `ISecretProvider`
+over Windows Credential Manager (advapi32, no package); keys ignore case, values up to 2560 bytes. Linux and macOS refuse by
+name until [[TASK-1161]] / [[TASK-1162]]; never a plaintext fallback. Recipe for FieldCipher's master secret in docs.
 ### A locking read and named locks on the SQL stores (2026-12-29)
 [[TASK-1157]], asked by FinStat (the user's decisions: both, SQL only). `ReadLockedAsync(filter, orderBy, limit,
 Wait | SkipLocked)` locks the rows it returns until the transaction ends; `AcquireTransactionLockAsync` /

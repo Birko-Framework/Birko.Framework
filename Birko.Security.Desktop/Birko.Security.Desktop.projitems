@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+    <HasSharedItems>true</HasSharedItems>
+    <SharedGUID>350fd84f-aad5-42c2-afc7-b4f51614c969</SharedGUID>
+  </PropertyGroup>
+  <PropertyGroup Label="Configuration">
+    <Import_RootNamespace>Birko.Security.Desktop</Import_RootNamespace>
+  </PropertyGroup>
+  <!-- No package: Windows Credential Manager is reached through advapi32 (P/Invoke). Depends on Birko.Security (ISecretProvider). -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)CredentialManagerNative.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)WindowsCredentialSecretProvider.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)DesktopSecretProvider.cs" />
+  </ItemGroup>
+</Project>

@@ -625,6 +625,10 @@
 			"path": "../Birko.Security.BCrypt"
 		},
 		{
+			"name": "Security / Birko.Security.Desktop",
+			"path": "../Birko.Security.Desktop"
+		},
+		{
 			"name": "Security / Birko.Security.Grants",
 			"path": "../Birko.Security.Grants"
 		},
@@ -1303,6 +1307,10 @@
 		{
 			"name": "Tests / Birko.Security.BCrypt.Tests",
 			"path": "../tests/Birko.Security.BCrypt.Tests"
+		},
+		{
+			"name": "Tests / Birko.Security.Desktop.Tests",
+			"path": "../tests/Birko.Security.Desktop.Tests"
 		},
 		{
 			"name": "Tests / Birko.Security.Grants.Tests",

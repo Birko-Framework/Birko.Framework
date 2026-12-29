@@ -462,6 +462,28 @@ A key is a path, never a URL fragment. Vault escapes each `/`-separated segment 
 that is not 1-127 letters, digits and `-` (SH-M252), and `ListSecretsAsync` reads every page of a large vault, following
 `nextLink` only on the vault's own address (SH-M260).
 
+### Desktop: the operating system's store (Birko.Security.Desktop)
+
+For a desktop application that keeps a secret for the signed-in user (an API key, or `FieldCipher`'s master secret).
+Windows keeps each secret as a generic credential in Credential Manager (advapi32, no package), protected by the user's
+logon and visible under Control Panel, Credential Manager. Linux (Secret Service) and macOS (Keychain) are not built yet:
+`ForCurrentUser` refuses there by name and never falls back to a file or to memory.
+
+```csharp
+using Birko.Security.Desktop;
+using Birko.Security.Encryption;
+
+ISecretProvider secrets = DesktopSecretProvider.ForCurrentUser("Latent");   // keys stored under "Latent/"
+
+// FieldCipher's master secret: generated once, kept by Windows, reused on every start.
+if (await secrets.GetSecretAsync("field-cipher-k1") is null)
+    await secrets.SetSecretAsync("field-cipher-k1", FieldCipher.GenerateMasterSecret());
+var cipher = await FieldCipher.FromSecretProviderAsync(secrets, "k1");
+```
+
+Keys ignore case (each is stored under one lower-cased name; the list returns the key as last written), and a value
+holds at most 2560 bytes of UTF-8, beyond which `SetSecretAsync` refuses rather than truncates.
+
 ### HashiCorp Vault (Birko.Security.Vault)
 
 Uses Vault HTTP API directly — no VaultSharp dependency. Supports KV v1 and v2. `VaultSettings` extends `PasswordSettings` (Location=Address, Password=Token, Name=MountPath).

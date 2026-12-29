@@ -188,6 +188,7 @@
     <Project Path="../Birko.Security.Vault/Birko.Security.Vault.shproj" />
     <Project Path="../Birko.Security.Vault.Configuration/Birko.Security.Vault.Configuration.shproj" />
     <Project Path="../Birko.Security.AzureKeyVault/Birko.Security.AzureKeyVault.shproj" />
+    <Project Path="../Birko.Security.Desktop/Birko.Security.Desktop.shproj" />
     <Project Path="../Birko.Security.NFC/Birko.Security.NFC.shproj" />
     <Project Path="../Birko.Security.OAuth.Server/Birko.Security.OAuth.Server.shproj" />
     <Project Path="../Birko.Security.OAuth.Server.InMemory/Birko.Security.OAuth.Server.InMemory.shproj" />
@@ -255,6 +256,7 @@
     <Project Path="../tests/Birko.Security.Jwt.Tests/Birko.Security.Jwt.Tests.csproj" />
     <Project Path="../tests/Birko.Security.Vault.Tests/Birko.Security.Vault.Tests.csproj" />
     <Project Path="../tests/Birko.Security.AzureKeyVault.Tests/Birko.Security.AzureKeyVault.Tests.csproj" />
+    <Project Path="../tests/Birko.Security.Desktop.Tests/Birko.Security.Desktop.Tests.csproj" />
     <Project Path="../tests/Birko.Security.OAuth.Server.Tests/Birko.Security.OAuth.Server.Tests.csproj" />
     <Project Path="../tests/Birko.Security.OAuth.Server.InMemory.Tests/Birko.Security.OAuth.Server.InMemory.Tests.csproj" />
     <Project Path="../tests/Birko.Security.OAuth.Server.StoreFactory.Tests/Birko.Security.OAuth.Server.StoreFactory.Tests.csproj" />

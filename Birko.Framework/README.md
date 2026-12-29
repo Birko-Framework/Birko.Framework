@@ -264,6 +264,7 @@ A modular .NET framework providing data access, communication, AI, and model inf
 | Birko.Security.AspNetCore | ASP.NET Core integration (JWT Bearer auth, ICurrentUser, tenant middleware, permission filters) |
 | Birko.Security.BCrypt | BCrypt password hashing (pure C#, configurable work factor) |
 | Birko.Security.Vault | HashiCorp Vault secret provider (KV v1/v2, HTTP API) |
+| Birko.Security.Desktop | The OS per-user secret store for desktop apps (ISecretProvider; Windows Credential Manager) |
 | Birko.Security.Vault.Configuration | Microsoft.Extensions.Configuration integration for any ISecretProvider (Vault, Azure Key Vault, etc.) |
 | Birko.Security.AzureKeyVault | Azure Key Vault secret provider (OAuth2, REST API) |
 | Birko.Security.NFC | NFC-based authentication (tag-to-user mapping, JWT integration) |
@@ -346,6 +347,7 @@ A modular .NET framework providing data access, communication, AI, and model inf
 | Birko.Telemetry.AspNetCore.Tests | Correlation ID middleware and its registration |
 | Birko.Security.BCrypt.Tests | BCrypt password hashing tests |
 | Birko.Security.Vault.Tests | Vault secret provider tests |
+| Birko.Security.Desktop.Tests | Desktop secret store tests (Credential Manager on Windows, the refusal elsewhere) |
 | Birko.Security.AzureKeyVault.Tests | Azure Key Vault secret provider tests |
 | Birko.Security.OAuth.Server.Tests | OAuth2 authorization server tests (60 tests; all four grant types + PKCE/consent/registration paths, federated issue) |
 | Birko.Security.OAuth.Server.InMemory.Tests | In-memory OAuth stores against the shared store contract (14 tests) |
