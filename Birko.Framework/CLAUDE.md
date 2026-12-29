@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A locking read and named locks on the SQL stores (2026-12-29)
+[[TASK-1157]], asked by FinStat (the user's decisions: both, SQL only). `ReadLockedAsync(filter, orderBy, limit,
+Wait | SkipLocked)` locks the rows it returns until the transaction ends; `AcquireTransactionLockAsync` /
+`AcquireSessionLockAsync` (+ `TryAcquire…`) lock a name. PostgreSQL, MySQL (session only), SQL Server; SQLite refuses.
 ### Several statements on one connection and transaction: RunInTransactionAsync (2026-12-29)
 [[TASK-1154]], asked by FinStat. `AbstractConnector.RunInTransactionAsync(ctx => …)` gives a body one connection and
 transaction (a temporary table lives across its statements): it joins an open `SqlUnitOfWork`, else commits on return

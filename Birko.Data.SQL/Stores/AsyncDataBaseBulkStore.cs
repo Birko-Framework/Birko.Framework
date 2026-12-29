@@ -18,7 +18,7 @@ namespace Birko.Data.SQL.Stores
     /// </summary>
     /// <typeparam name="DB">The type of database connector, must inherit from <see cref="AbstractConnector"/>.</typeparam>
     /// <typeparam name="T">The type of entity, must inherit from <see cref="Models.AbstractModel"/>.</typeparam>
-    public class AsyncDataBaseBulkStore<DB, T> : AsyncDataBaseStore<DB, T>, IAsyncBulkStore<T>, IAsyncAggregatableStore<T>, IAsyncSqlBulkStore<T>
+    public class AsyncDataBaseBulkStore<DB, T> : AsyncDataBaseStore<DB, T>, IAsyncBulkStore<T>, IAsyncAggregatableStore<T>, IAsyncSqlBulkStore<T>, ISqlLockingReadStore<T>
         where T : Models.AbstractModel
         where DB : AbstractConnector
     {
@@ -154,6 +154,24 @@ namespace Birko.Data.SQL.Stores
             {
                 await CreateAsync(item, storeDelegate, ct);
             }
+        }
+
+        /// <inheritdoc />
+        /// <remarks>TASK-1157: the statement is the ordinary read's with the provider's lock clause
+        /// (<see cref="Connectors.AbstractConnector.SelectLockedAsync"/>).</remarks>
+        public async Task<IReadOnlyList<T>> ReadLockedAsync(
+            Expression<Func<T, bool>>? filter,
+            OrderBy<T>? orderBy,
+            int limit,
+            Connectors.RowLockWait wait = Connectors.RowLockWait.Wait,
+            CancellationToken ct = default)
+        {
+            await EnsureInitializedAsync(ct).ConfigureAwait(false);
+            if (Connector == null) return Array.Empty<T>();
+            using var _tx = EnterTransactionScope();
+            var rows = await Connector.SelectLockedAsync(typeof(T), filter != null ? DataBase.ParseConditionExpression(filter) : null,
+                orderBy?.ToDictionary(), limit, wait, ct).ConfigureAwait(false);
+            return rows.OfType<T>().ToList();
         }
 
         /// <summary>

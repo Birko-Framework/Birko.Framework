@@ -726,6 +726,16 @@ transaction): a temporary table or a lock lives across its statements, and a pro
 same connection. Inside a `SqlUnitOfWork` it joins it; otherwise it owns one transaction, committed on return and rolled
 back on a throw. Stores with the same settings join it. The body never commits, rolls back or disposes what it is given.
 
+### Locks for a work queue (TASK-1157, SQL only)
+- `store.ReadLockedAsync(filter, orderBy, limit, RowLockWait.Wait | SkipLocked)` (`ISqlLockingReadStore<T>`): the
+  ordinary read plus `FOR UPDATE [SKIP LOCKED]` (PostgreSQL, MySQL) or `WITH (UPDLOCK, ROWLOCK[, READPAST])` (SQL Server).
+  Inside a transaction only; SQLite refuses. Index the key you order by, or MySQL locks every row it scans.
+- `connector.AcquireTransactionLockAsync(name[, Shared])` / `TryAcquire…`: held until the transaction ends (PostgreSQL
+  advisory xact locks, SQL Server `sp_getapplock`); MySQL and SQLite refuse.
+- `await using var l = await connector.AcquireSessionLockAsync(name)` / `TryAcquire…` (null when taken): a connection of its
+  own until disposed (PostgreSQL, SQL Server; MySQL exclusive only via `GET_LOCK`); SQLite refuses.
+- The document stores have neither: claim rows with a conditional update (`UpdateIfAsync`).
+
 ### A store with no connector refuses (TASK-170)
 `DataBaseStore.InitCore` / `AsyncDataBaseStore.InitCoreAsync` throw `InvalidOperationException` when `SetSettings` was
 never called. Every public operation passes through lazy init first, so a misconfigured store fails on first use

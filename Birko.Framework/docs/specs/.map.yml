@@ -739,6 +739,11 @@ areas:
       # TASK-689
       - ../Birko.Data.SQL/SQL/Connectors/AmbientSqlTransaction.cs
       - ../Birko.Data.SQL/SQL/Connectors/AbstractConnector_RunInTransaction.cs
+      - ../Birko.Data.SQL/SQL/Connectors/AbstractConnector_Locks.cs
+      - ../Birko.Data.SQL/Stores/ISqlLockingReadStore.cs
+      - ../Birko.Data.SQL.PostgreSQL/Database/Connectors/PostgreSQLConnector_Locks.cs
+      - ../Birko.Data.SQL.MySQL/Database/Connectors/MySQLConnector_Locks.cs
+      - ../Birko.Data.SQL.MSSql/Database/Connector/MSSqlConnector_Locks.cs
       - ../Birko.Data.SQL/Stores/ISqlConnectedStore.cs
 
   - name: migrations

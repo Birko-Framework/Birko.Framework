@@ -1,6 +1,6 @@
 ---
 area: unit-of-work-and-transactions
-generated-at: 0f0c51c250293b8ec10a27209f2c901348fc5366
+generated-at: 8d565b62ae50c566025a0951de4a76e873d6af94
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.CosmosDB/UnitOfWork/CosmosDbUnitOfWork.cs
@@ -543,6 +543,41 @@ schema-ensure SHALL participate (rules 6, 7).
 - **Given** an open `SqlUnitOfWork` with the connector's settings
 - **When** a body inserts a row and the unit of work then rolls back
 - **Then** the body's context is the unit of work's connection and transaction, and the row is not stored
+
+### Requirement: A SQL store reads rows locked until the transaction ends
+
+`ISqlLockingReadStore<T>.ReadLockedAsync(filter, orderBy, limit, wait)`, implemented by `AsyncDataBaseBulkStore`, SHALL
+return up to `limit` matching entities in `orderBy` order and lock them until the current transaction ends (TASK-1157,
+asked by FinStat; the user's decision: SQL only). Its statement SHALL be the ordinary read's (`CreateSelectCommand`) with
+the provider's lock clause (`RowLockedSelect`): `FOR UPDATE` / `FOR UPDATE SKIP LOCKED` on PostgreSQL and MySQL,
+`WITH (UPDLOCK, ROWLOCK[, READPAST])` after the table and its alias on SQL Server. With `RowLockWait.Wait` a second
+worker's locking read of those rows SHALL wait until the first transaction ends; with `SkipLocked` it SHALL return the
+next rows nobody holds. Outside a transaction for the connector's settings it SHALL refuse with
+`InvalidOperationException`; SQLite SHALL refuse with `NotSupportedException` naming the conditional update as the
+alternative; a statement where SQL Server's hint cannot be placed SHALL be refused, never run unlocked. The document
+stores SHALL NOT implement the interface.
+
+#### Scenario: A work queue takes the next rows
+
+- **Given** jobs with an indexed key 1..10, and a worker holding a locking read of keys 1..3 in an open transaction
+- **When** a second worker reads 3 rows with `SkipLocked`, or with `Wait`
+- **Then** with `SkipLocked` it gets 4..6 at once; with `Wait` it gets nothing until the first commits, then 1..3
+
+### Requirement: A SQL connector takes locks on names
+
+`AbstractConnector` SHALL offer named locks (TASK-1157): `AcquireTransactionLockAsync` / `TryAcquireTransactionLockAsync`
+held until the current transaction ends (refused outside one), and `AcquireSessionLockAsync` /
+`TryAcquireSessionLockAsync` held by a connection of their own until the returned handle is disposed, each `Exclusive` or
+`Shared`. A try SHALL answer at once (false / null when another holds it). PostgreSQL SHALL use its advisory locks on the
+name's 64-bit key (SHA-256), SQL Server `sp_getapplock` / `sp_releaseapplock`, MySQL `GET_LOCK` / `RELEASE_LOCK` for
+exclusive session locks only (it SHALL refuse a transaction-scoped or shared lock by name); SQLite SHALL refuse them all.
+
+#### Scenario: A name is held until its owner ends
+
+- **Given** a transaction holding the named lock X (or a session lock handle for X)
+- **When** another flow tries X
+- **Then** the try answers false (null) while it is held and succeeds after the holder commits (disposes); two shared holders
+  admit each other and exclude an exclusive try
 
 ### Requirement: A nested SQL unit of work joins the enclosing boundary
 
