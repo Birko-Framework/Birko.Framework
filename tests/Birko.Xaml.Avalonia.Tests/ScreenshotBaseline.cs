@@ -116,6 +116,7 @@ public static class ScreenshotBaseline
         "task822-light.png",
         "text-box-dark.png",
         "text-box-light.png",
+        "toast-action.png",
         "tree.png",
         "xml-viewer.png",
     };

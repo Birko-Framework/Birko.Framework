@@ -72,7 +72,7 @@ Words outside backticks are not. By status:
 | `b-spinner` | built | `BusySpinner` | |
 | `b-stale-banner` | skipped | | an app composes it from a `Border`; `SyncStatusIndicator` shows sync state |
 | `b-sync-status` | built | `SyncStatusIndicator` | |
-| `b-toast` | built | `DialogService.Notify` | |
+| `b-toast` | built | `DialogService.Notify` | TASK-1152: with a `NotifyAction` (Undo by default), 10 s, paused on hover / focus |
 | `b-button` | themed | `Button` | |
 | `b-checkbox` | themed | `CheckBox` | |
 | `b-color-picker` | themed | `ColorPicker` | TASK-822; `ColorPickerStyles.axaml`, added with a `StyleInclude` like the DataGrid's |

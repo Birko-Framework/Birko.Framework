@@ -288,6 +288,110 @@ public sealed class DialogService : IDialogService
             TimeSpan.FromMilliseconds(variant == NotifyVariant.Error ? 6000 : 4000));
     }
 
+    /// <summary>TASK-1152: the clock an action toast's time is kept by; the system clock unless a test drives its own.</summary>
+    public TimeProvider Time { get; set; } = TimeProvider.System;
+
+    /// <summary>TASK-1152: how long a toast with an action stays, before pauses: 10 s, as the web's action toast.</summary>
+    public TimeSpan ActionToastDuration { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>TASK-1152: what is left of a paused action toast's time is never less than this when it resumes (the web's 1 s).</summary>
+    public TimeSpan ActionToastMinimumRemaining { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// TASK-1152 (FEATURE-015 D20), the web's <c>b-toast</c> with an <c>action</c>: the message and a button
+    /// (<see cref="NotifyAction.Label"/>, else the localized "Undo"). The toast stays <see cref="ActionToastDuration"/>,
+    /// paused while the pointer is on it or keyboard focus is inside it, and resumes with at least
+    /// <see cref="ActionToastMinimumRemaining"/> left, so it never disappears under the user (WCAG 2.2.1). The button is a
+    /// tab stop with the Birko focus ring. Its first click closes the toast and runs the action, once. Screen readers get
+    /// the message and that the action is available ("Item deleted. Undo is available.").
+    /// </remarks>
+    public void Notify(string message, NotifyAction action, NotifyVariant variant = NotifyVariant.Info)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        var container = FindOrCreateToastContainer(Host);
+        var label = action.Label ?? Loc("bwc.common.undo", "Undo");
+
+        var button = new Button
+        {
+            Content = label,
+            Foreground = Brushes.White,
+            Background = Brushes.Transparent,
+            BorderBrush = new SolidColorBrush(Colors.White, 0.7),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(10, 3),
+            Margin = new Thickness(12, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var text = new TextBlock { Text = message, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(button, Dock.Right);
+        var toast = new Border
+        {
+            Padding = new Thickness(16, 8),
+            CornerRadius = new CornerRadius(6),
+            Margin = new Thickness(0, 4, 0, 0),
+            Child = new DockPanel { Children = { button, text } },
+        };
+        toast[!TemplatedControl.BackgroundProperty] = Dyn(variant switch
+        {
+            NotifyVariant.Success => "BColorSuccessBrush",
+            NotifyVariant.Warning => "BColorWarningBrush",
+            NotifyVariant.Error => "BColorDangerBrush",
+            _ => "BColorInfoBrush",
+        });
+        global::Avalonia.Automation.AutomationProperties.SetName(toast,
+            message + " " + Loc("bwc.toast.actionAvailable", "{action} is available.").Replace("{action}", label));
+
+        var time = Time;
+        var remaining = ActionToastDuration;
+        var started = time.GetTimestamp();
+        bool hovered = false, closed = false, counting = true;
+        ITimer? timer = null;
+        void Close()
+        {
+            if (closed) return;
+            closed = true;
+            timer?.Dispose();
+            container.Children.Remove(toast);
+        }
+        void Pause()
+        {
+            if (!counting || closed) return;
+            counting = false;
+            timer?.Change(System.Threading.Timeout.InfiniteTimeSpan, System.Threading.Timeout.InfiniteTimeSpan);
+            remaining -= time.GetElapsedTime(started);
+        }
+        void Resume()
+        {
+            if (closed || counting || hovered || toast.IsKeyboardFocusWithin) return;
+            if (remaining < ActionToastMinimumRemaining) remaining = ActionToastMinimumRemaining;
+            counting = true;
+            started = time.GetTimestamp();
+            timer?.Change(remaining, System.Threading.Timeout.InfiniteTimeSpan);
+        }
+        toast.PointerEntered += (_, _) => { hovered = true; Pause(); };
+        toast.PointerExited += (_, _) => { hovered = false; Resume(); };
+        toast.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != global::Avalonia.Input.InputElement.IsKeyboardFocusWithinProperty) return;
+            if (toast.IsKeyboardFocusWithin) Pause(); else Resume();
+        };
+        button.Click += (_, _) =>
+        {
+            if (closed) return; // the first click only: the action runs once
+            Close();
+            action.Invoke();
+        };
+
+        container.Children.Add(toast);
+        // The timer fires on a pool thread; the toast is closed on the UI thread, and only if the time is really up (a
+        // pause may have raced the tick).
+        timer = time.CreateTimer(_ => Dispatcher.UIThread.Post(() =>
+        {
+            if (counting && time.GetElapsedTime(started) >= remaining) Close();
+        }), null, remaining, System.Threading.Timeout.InfiniteTimeSpan);
+    }
+
     private static StackPanel FindOrCreateToastContainer(Panel host)
     {
         foreach (var child in host.Children)

@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A desktop toast can carry an action (Undo), as the web's b-toast (2026-12-29)
+[[TASK-1152]] (FEATURE-015 D20, for Latent). `IDialogService.Notify(message, NotifyAction)`: the button runs once and closes
+the toast; 10 s, paused on hover or keyboard focus. A default interface member: older implementations compile, and refuse
+the call by name.
 ### BRating: the desktop star rating, the web's b-rating (2026-12-29)
 [[TASK-1151]] (FEATURE-015 D19, for Latent). `Value` 1–`Maximum` (up to 10) or 0, `IsReadOnly`, any `Icon`, Birko tokens and
 the focus ring; the keys of a radio group (wrapping), click and hover; `ValueChanged` on user picks only. PARITY built.

@@ -92,6 +92,12 @@ it's a new category, to the `Controls.axaml` merge list.
   order; a segment takes the zone with the highest start it has reached; none set = green / yellow / red at 0 / 0.6 / 0.85
   from the success / warning / danger tokens, re-resolved on a theme switch). Automation: a read-only range (0–100), as
   the web's `role="meter"`. Promoted from BardStudio's VU meter; its knob and faders stayed there (D18).
+- **Action toast** (`b-toast`'s `action`, TASK-1152 / FEATURE-015 D20) — `DialogService.Notify(message, NotifyAction,
+  variant)`: a button (`NotifyAction.Label`, else `bwc.common.undo`) whose first click closes the toast and runs the action
+  once; `ActionToastDuration` (10 s) kept on `Time` (a `TimeProvider`, the system clock; tests drive a manual one),
+  paused while hovered or `IsKeyboardFocusWithin`, resumed with at least `ActionToastMinimumRemaining` (1 s). The Core
+  member is a default interface method that throws `NotSupportedException` naming the implementer, so existing
+  `IDialogService` implementations compile and never drop the action silently.
 - **`BRating`** (`b-rating`, TASK-1151 / FEATURE-015 D19) — `Controls/BRating.cs`, a drawn focusable `Control`, default
   theme in `Inputs.axaml` (focus ring, cursor, natural size). `Value` 1–`Maximum` or 0 for no rating (kept raw, read
   through `EffectiveValue`), `Maximum` 1–10 else 5, `IsReadOnly` (no tab stop, no input), `Icon` (a 24 x 24 geometry, the

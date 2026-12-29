@@ -18,6 +18,21 @@ public enum NotifyVariant
     Error,
 }
 
+/// <summary>
+/// TASK-1152 (FEATURE-015 D20): the action of a toast, as the web's <c>ToastAction</c>: a button on the toast whose
+/// <see cref="Invoke"/> runs once, on the first click, and closes the toast. Undo instead of confirm (TASK-545).
+/// </summary>
+public sealed class NotifyAction
+{
+    public NotifyAction(Action invoke) => Invoke = invoke ?? throw new ArgumentNullException(nameof(invoke));
+
+    /// <summary>The button's text; the localized "Undo" (<c>bwc.common.undo</c>) when null, the action this exists for.</summary>
+    public string? Label { get; init; }
+
+    /// <summary>What the button does. Runs at most once.</summary>
+    public Action Invoke { get; }
+}
+
 /// <summary>Options for <see cref="IDialogService.ConfirmAsync"/> / <see cref="IDialogService.ConfirmDeleteAsync"/>.</summary>
 public sealed class ConfirmOptions
 {
@@ -85,4 +100,13 @@ public interface IDialogService
 
     /// <summary>Show a transient toast (the soft replacement for a native alert).</summary>
     void Notify(string message, NotifyVariant variant = NotifyVariant.Info);
+
+    /// <summary>
+    /// TASK-1152: a toast with an action button (Undo, by default). It stays 10 s, paused while the pointer is on it or
+    /// it holds keyboard focus, and the action runs once, on the first click, closing the toast. A default member so
+    /// existing implementations still compile; one that does not override it refuses by name, never showing the toast
+    /// without its action.
+    /// </summary>
+    void Notify(string message, NotifyAction action, NotifyVariant variant = NotifyVariant.Info)
+        => throw new NotSupportedException($"{GetType().Name} does not implement Notify with an action (TASK-1152).");
 }

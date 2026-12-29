@@ -141,6 +141,20 @@ tree.Source = response;        // the nodes stay the real objects, so SelectedVa
 counts (`{n}`) count only what is shown. Array and enumerable items are always shown, null ones
 included: their `[i]` index is their identity. A null root still shows as one `null` leaf.
 
+## Toast with an action
+
+`IDialogService.Notify(message, new NotifyAction(undo))` shows a toast with an action button, the web's `b-toast` action
+(TASK-1152). The button reads "Undo" (`bwc.common.undo`) unless `Label` says otherwise; its first click closes the toast
+and runs the action once. The toast stays 10 s (`DialogService.ActionToastDuration`), paused while the pointer is on it
+or keyboard focus is inside it, and resumes with at least 1 s left:
+
+```csharp
+dialogs.Notify("Photo deleted", new NotifyAction(() => RestorePhoto(id)));
+dialogs.Notify("3 photos moved", new NotifyAction(MoveBack) { Label = "Move back" }, NotifyVariant.Success);
+```
+
+An `IDialogService` written before it compiles unchanged; calling the action overload on one refuses by name.
+
 ## Rating
 
 `BRating` is a whole-star rating, the desktop twin of the web's `b-rating` (TASK-1151). `Value` is 1–`Maximum` (up to 10)
