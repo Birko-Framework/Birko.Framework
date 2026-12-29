@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using Birko.Time;
 
 namespace Birko.Data.EventSourcing.Events
 {
@@ -24,11 +25,19 @@ namespace Birko.Data.EventSourcing.Events
         /// <summary>
         /// Opens a cause named <paramref name="name"/>, with the <paramref name="parameters"/> marked for recording and the
         /// caller's <paramref name="context"/>. Dispose the result to leave it.
+        /// <para>
+        /// TASK-1164: every cause gets an id (<paramref name="id"/>, or a new one) and its start time from
+        /// <paramref name="clock"/> (the system clock by default), both recorded on its events, so
+        /// <see cref="EventCauseReader"/> finds the events of exactly this run. Pass the clock the wrapped stores use when it
+        /// is not the system clock: events are looked for from the start time on. A nested cause has its own id.
+        /// </para>
         /// </summary>
-        public static IDisposable Begin(string name, IReadOnlyDictionary<string, string?>? parameters = null, IReadOnlyDictionary<string, string?>? context = null)
+        public static IDisposable Begin(string name, IReadOnlyDictionary<string, string?>? parameters = null, IReadOnlyDictionary<string, string?>? context = null,
+            Guid? id = null, IDateTimeProvider? clock = null)
         {
             if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A cause needs a name: it becomes the event type. (TASK-1086)", nameof(name));
-            var cause = new EventCause { Name = name };
+            if (id == Guid.Empty) throw new ArgumentException("A cause id must not be empty: it is what tells two runs apart. (TASK-1164)", nameof(id));
+            var cause = new EventCause { Id = id ?? Guid.NewGuid(), StartedAt = (clock ?? new SystemDateTimeProvider()).UtcNow, Name = name };
             foreach (var p in parameters ?? new Dictionary<string, string?>()) cause.Parameters[p.Key] = p.Value;
             foreach (var c in context ?? new Dictionary<string, string?>()) cause.Context[c.Key] = c.Value;
             var outer = Ambient.Value;

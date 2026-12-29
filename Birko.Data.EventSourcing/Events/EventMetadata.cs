@@ -30,6 +30,15 @@ namespace Birko.Data.EventSourcing.Events
     /// </summary>
     public sealed class EventCause
     {
+        /// <summary>
+        /// TASK-1164: this run of the cause, so two runs of one name ("RPO import" every day) are told apart. Given when the
+        /// cause opens; null on events written before TASK-1164.
+        /// </summary>
+        public Guid? Id { get; set; }
+
+        /// <summary>TASK-1164: when the cause opened (UTC); the events it wrote occur at or after it. Null before TASK-1164.</summary>
+        public DateTime? StartedAt { get; set; }
+
         public string Name { get; set; } = string.Empty;
         public Dictionary<string, string?> Parameters { get; set; } = new(StringComparer.Ordinal);
         public Dictionary<string, string?> Context { get; set; } = new(StringComparer.Ordinal);

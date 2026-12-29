@@ -136,6 +136,38 @@ public abstract class EventStoreContract
         (await store.ReadAllFromAsync(DateTime.UtcNow.AddMinutes(1))).Should().NotContain(e => e.AggregateGuid == a);
     }
 
+    /// <summary>
+    /// TASK-1164 (FEATURE-025 D13): the events of one run of a cause, across aggregates, read back by the cause's id on every
+    /// store. A second run of the same name, an event outside any cause and an event written before causes had ids are all
+    /// left out; each aggregate's events come back in version order.
+    /// </summary>
+    [Fact]
+    public async Task The_events_of_one_cause_run_are_read_by_its_id_across_aggregates()
+    {
+        if (!Ready()) return;
+        var store = await NewStoreAsync();
+        var (a, b) = (Guid.NewGuid(), Guid.NewGuid());
+        EventCause run;
+        using (EventCauseScope.Begin("RPO import"))
+        {
+            run = EventCauseScope.Current!;
+            await store.AppendAsync(EventCauseScope.Stamp(Event(a, 1, "Created"), EventPayloadKind.Full, EventOperation.Created));
+            await store.AppendAsync(EventCauseScope.Stamp(Event(b, 1, "Created"), EventPayloadKind.Full, EventOperation.Created));
+            await store.AppendAsync(EventCauseScope.Stamp(Event(a, 2), EventPayloadKind.Diff, EventOperation.Updated));
+        }
+        await store.AppendAsync(Event(a, 3));
+        using (EventCauseScope.Begin("RPO import"))
+            await store.AppendAsync(EventCauseScope.Stamp(Event(b, 2), EventPayloadKind.Diff, EventOperation.Updated));
+        var legacy = new EventMetadata { Payload = EventPayloadKind.Diff, Operation = EventOperation.Updated, Cause = new EventCause { Name = "RPO import" } };
+        await store.AppendAsync(new DomainEvent(a, 4, "RPO import", "{}") { Metadata = EventMetadata.Write(legacy) });
+
+        var read = await (await NewStoreAsync()).ReadCauseAsync(run);
+
+        read.Select(e => (e.AggregateGuid, e.Version)).Should().BeEquivalentTo(new[] { (a, 1L), (b, 1L), (a, 2L) });
+        read.Where(e => e.AggregateGuid == a).Select(e => e.Version).Should().Equal(1, 2);
+        read.Should().OnlyContain(e => EventMetadata.Read(e).Cause!.Id == run.Id);
+    }
+
     [Fact]
     public async Task An_aggregate_with_no_events_reads_empty_at_version_0()
     {

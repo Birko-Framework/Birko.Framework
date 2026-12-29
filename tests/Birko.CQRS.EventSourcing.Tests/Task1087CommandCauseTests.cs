@@ -99,6 +99,21 @@ public class Task1087CommandCauseTests
         EventMetadata.Read(updated).Operation.Should().Be(EventOperation.Updated);
     }
 
+    /// <summary>TASK-1164: each command is its own run of the cause, with an id, so its events can be read back alone.</summary>
+    [Fact]
+    public async Task Each_command_is_a_cause_run_of_its_own_that_can_be_read_back()
+    {
+        var (mediator, events, account) = Setup(withStep: true);
+        await mediator.SendAsync(new RenameAccount { AccountId = account.Guid!.Value, NewName = "first" });
+        await mediator.SendAsync(new RenameAccount { AccountId = account.Guid.Value, NewName = "second" });
+
+        var history = (await events.ReadAsync(account.Guid.Value)).ToList();
+        var (first, second) = (EventMetadata.Read(history[1]).Cause!, EventMetadata.Read(history[2]).Cause!);
+        first.Id.Should().NotBeNull();
+        first.Id.Should().NotBe(second.Id!.Value, "two runs of one command are two causes");
+        (await events.ReadCauseAsync(first)).Select(e => e.Version).Should().Equal(2);
+    }
+
     [Fact]
     public async Task Without_the_step_nothing_changes_and_queries_pass_through()
     {

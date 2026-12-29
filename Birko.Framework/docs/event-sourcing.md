@@ -210,6 +210,10 @@ updated, deleted) and the cause's parameters and context. The cause flows across
 scope; the innermost scope wins. With **Birko.CQRS.EventSourcing**, `services.AddCommandCauses()` opens a cause named after
 each command, recording only its `[RecordInCause]` properties.
 
+Each run of a cause has its own id and start time, recorded with it, so two days' "RPO import" runs are told apart.
+`eventStore.ReadCauseAsync(cause)` returns the events of exactly that run, across records, on any event store (take the
+cause from an event's `EventMetadata.Read(e).Cause`).
+
 ### Leaving fields out
 
 `[EventIgnore]` (or `Ignore`) keeps a field out of every event; `[EventMask]` (or `Mask`) records it only as changed, with no

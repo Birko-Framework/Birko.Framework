@@ -1,10 +1,20 @@
 ---
 area: store-decorator-composition
-generated-at: 7a877261525d80ce669539ad2e49a13871dc6dff
+generated-at: d9680093c80cf491f2818ffd674c4d4cc2b5c806
 generated-on: 2026-12-29
 sources:
+  - ../Birko.CQRS.EventSourcing/CommandCauseBehavior.cs
+  - ../Birko.CQRS.EventSourcing/CommandCauseServiceCollectionExtensions.cs
+  - ../Birko.CQRS.EventSourcing/RecordInCauseAttribute.cs
   - ../Birko.Data.Composition/StoreWrapperBuilder.cs
+  - ../Birko.Data.EventSourcing/Diffs/EntityDiff.cs
+  - ../Birko.Data.EventSourcing/Diffs/EntityDiffer.cs
+  - ../Birko.Data.EventSourcing/Diffs/EntityRebuilder.cs
+  - ../Birko.Data.EventSourcing/Diffs/EventFieldPolicy.cs
   - ../Birko.Data.EventSourcing/Events/DomainEvent.cs
+  - ../Birko.Data.EventSourcing/Events/EventCauseReader.cs
+  - ../Birko.Data.EventSourcing/Events/EventCauseScope.cs
+  - ../Birko.Data.EventSourcing/Events/EventMetadata.cs
   - ../Birko.Data.EventSourcing/Events/EventStoreConcurrencyException.cs
   - ../Birko.Data.EventSourcing/Events/IEvent.cs
   - ../Birko.Data.EventSourcing/Events/IEventStore.cs
@@ -15,6 +25,7 @@ sources:
   - ../Birko.Data.EventSourcing/Stores/AsyncEventSourcingStoreWrapper.cs
   - ../Birko.Data.EventSourcing/Stores/AsyncStoreEventStore.cs
   - ../Birko.Data.EventSourcing/Stores/EventSourcingBulkStoreWrapper.cs
+  - ../Birko.Data.EventSourcing/Stores/EventSourcingOptions.cs
   - ../Birko.Data.EventSourcing/Stores/EventSourcingStoreExtensions.cs
   - ../Birko.Data.EventSourcing/Stores/EventSourcingStoreWrapper.cs
   - ../Birko.Data.EventSourcing/Stores/EventStoreFactoryExtensions.cs
@@ -1194,6 +1205,22 @@ nest, the innermost wins, and disposing one restores the cause around it. Parall
 - **When** the history is read
 - **Then** both events have the type `RPO import`, their metadata holds `updated` / `deleted` and the cause's parameters and
   context, and a rebuild still sees the delete
+
+### Requirement: Each run of a cause has an id, and its events are read back by it
+
+Every cause SHALL get an id when it opens (`Begin(..., id)`, or a new one; an empty id is refused) and a start time from the
+given clock (the system clock by default); both SHALL be recorded in the cause in event metadata, and a nested cause SHALL
+have its own id (TASK-1164, FEATURE-025 D13). Metadata written before then SHALL read with no id and no start time.
+`EventCauseReader.ReadCause` / `ReadCauseAsync(cause)` (or `(causeId, startedAt)`) SHALL return, on any event store, the events
+whose cause has that id, read through the store's `ReadAllFrom` from one second (`Slack`) before the start, so each
+aggregate's events are in version order; a cause with no id or start time SHALL be refused. Each command run through the
+CQRS cause step is a run of its own.
+
+#### Scenario: Two runs of one import told apart
+
+- **Given** two runs of `RPO import` writing to two aggregates, an event outside any cause, and an event whose cause has no id
+- **When** the first run's cause is read back
+- **Then** exactly its three events return, each aggregate's in version order
 
 ### Requirement: An entity is rebuilt from its events, from the latest full state
 

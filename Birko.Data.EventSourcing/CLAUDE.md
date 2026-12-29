@@ -179,6 +179,7 @@ To set the user on emitted events, pass `currentUser` (e.g. `() => auditContext.
   stored entity read first; no change, no event, version kept). `SnapshotEvery` (100): every Nth version a full copy.
 - **Payload kinds** in `EventMetadata` (TASK-1082): Full / Diff / Snapshot, plus the operation and the cause; no metadata = Full.
 - **Rebuild** (`RebuildAsync(id, toVersion)`, `EntityRebuilder`): from the latest full state; `Replay` unchanged.
+- **Cause runs** (TASK-1164): every cause has an `Id` and `StartedAt` (`Begin(..., id, clock)`); `EventCauseReader.ReadCause[Async]` reads one run's events through `ReadAllFrom(startedAt - Slack)` filtered by id, on any event store, no contract change.
 - **Restore** (`RestoreAsync(id, toVersion)`, TASK-1163): the state at that version written as a new update under a `restore` cause; ignored / masked fields keep their current value (`RestoreResult.NotRestored`); no change, no event.
 - **Cause** (`EventCauseScope.Begin`): event type = cause name, metadata = operation + cause; AsyncLocal, innermost wins.
   Commands: `Birko.CQRS.EventSourcing`'s `AddCommandCauses()` with `[RecordInCause]`.
