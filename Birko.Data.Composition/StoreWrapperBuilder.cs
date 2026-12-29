@@ -54,7 +54,9 @@ public static class StoreWrapperBuilder
         {
             // TASK-713: the events carry the audit context's user, read at each write.
             Func<Guid?>? currentUser = auditContext is null ? null : () => auditContext.CurrentUserGuid;
-            store = Wrap(typeof(AsyncEventSourcingBulkStoreWrapper<,>), store, eventStore, null, effectiveClock, currentUser);
+            // Activator.CreateInstance fills in no optional parameter, so every constructor argument is passed: the last is the
+            // wrapper's EventSourcingOptions (TASK-1083 / TASK-1084), the defaults (full payloads, no field policy) here.
+            store = Wrap(typeof(AsyncEventSourcingBulkStoreWrapper<,>), store, eventStore, null, effectiveClock, currentUser, null);
         }
 
         // Timestamp (applies to all ITimestamped entities — AbstractLogModel+)
