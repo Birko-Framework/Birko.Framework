@@ -34,6 +34,15 @@ the named lock. FinStat therefore writes both as SQL on the unit of work's conne
 needed: a store built from the same settings joined the transaction (tested live there). Related: TASK-1154
 (several written statements on one connection).
 
+**Decided by the user (2026-12-29):** both building blocks, the locking read and the named (advisory) lock. The user
+asked whether the NoSQL providers need them too. Recommendation given, pending the user's confirmation of the provider
+scope: SQL only. MongoDB, Cosmos DB, RavenDB and Elasticsearch have no read that locks rows inside a transaction (only
+RavenDB has a named-lock-like compare-exchange). The portable work-queue building block there is the conditional update
+("claim", `UpdateIfAsync` / `TryUpdateIfStatusAsync`), which every store already has. So the two locks go on a SQL-only
+interface the document stores do not implement (a compile error, never a silent no-op), and the docs point to the claim.
+SQL providers: the locking read on PostgreSQL, MySQL and SQL Server; the named lock on PostgreSQL and SQL Server
+(transaction and session, with a try form), MySQL session-scoped only (GET_LOCK); SQLite refuses both by name.
+
 ## Acceptance criteria
 
 - [ ] A decision, recorded here: which of the two the framework offers, on which providers, and what a provider
