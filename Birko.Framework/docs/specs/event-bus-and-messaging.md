@@ -1,6 +1,6 @@
 ---
 area: event-bus-and-messaging
-generated-at: bb2114be02819df52e61b23acd3349e50550ef0a
+generated-at: 3637afcc075fd37774be41c05d556e88dadc8d9b
 generated-on: 2026-12-23
 sources:
   - ../Birko.EventBus.EventSourcing/DomainEventPublished.cs
@@ -1354,6 +1354,20 @@ The system SHALL, in `EventStoreEventBus`, delegate all read operations to the i
 - **Given** a null inner store or null bus
 - **When** `EventStoreEventBus` is constructed
 - **Then** `ArgumentNullException` is thrown
+
+### Requirement: A subscriber tells a full event-sourcing event from a diff and reads either
+
+`DomainEventPublished.GetMetadata()` SHALL read the published event's metadata through `EventMetadata` (TASK-1088,
+FEATURE-025 D14): payload kind, operation and cause, an event with no metadata reading as a full entity whose operation is
+its type. `ReadDiff()` SHALL return a diff event's `EntityDiff` and refuse a full or snapshot event; `ReadEntity<T>()` SHALL
+return a full or snapshot event's entity and refuse a diff. The readers are methods, so the serialized message is unchanged,
+and a store in full mode publishes exactly what it did before. Metadata in another shape SHALL be refused by name.
+
+#### Scenario: A rename in change mode reaches a subscriber as a diff
+
+- **Given** a store in change mode and a rename inside a cause `rename`
+- **When** the update event is published
+- **Then** `GetMetadata()` reads diff / updated / `rename`, `ReadDiff()` lists the `Name` change, and `ReadEntity` is refused
 
 ### Requirement: Domain-event wrapping preserves original identity and time
 

@@ -79,18 +79,30 @@ namespace Birko.Data.EventSourcing.Events
         public static EventMetadata Read(IEvent @event)
         {
             if (@event == null) throw new ArgumentNullException(nameof(@event));
-            if (string.IsNullOrWhiteSpace(@event.Metadata))
-                return new EventMetadata { Payload = EventPayloadKind.Full, Operation = OperationOf(@event.EventType) };
+            return Read(@event.Metadata, @event.EventType,
+                $"event {@event.EventGuid} (aggregate {@event.AggregateGuid}, version {@event.Version})");
+        }
+
+        /// <summary>
+        /// TASK-1088: the same reading from an event's raw <paramref name="metadata"/> and <paramref name="eventType"/>, for a
+        /// copy of an event that is not an <see cref="IEvent"/> (the event bus's <c>DomainEventPublished</c>).
+        /// <paramref name="describe"/> names the event in the refusal.
+        /// </summary>
+        /// <exception cref="FormatException">The metadata is not this shape.</exception>
+        public static EventMetadata Read(string? metadata, string? eventType, string describe)
+        {
+            if (string.IsNullOrWhiteSpace(metadata))
+                return new EventMetadata { Payload = EventPayloadKind.Full, Operation = OperationOf(eventType) };
             try
             {
-                using var document = JsonDocument.Parse(@event.Metadata);
+                using var document = JsonDocument.Parse(metadata);
                 if (document.RootElement.ValueKind != JsonValueKind.Object || !document.RootElement.TryGetProperty("payload", out _))
-                    throw NotOurs(@event, null);
-                return document.RootElement.Deserialize<EventMetadata>(Options) ?? throw NotOurs(@event, null);
+                    throw NotOurs(describe, null);
+                return document.RootElement.Deserialize<EventMetadata>(Options) ?? throw NotOurs(describe, null);
             }
             catch (JsonException ex)
             {
-                throw NotOurs(@event, ex);
+                throw NotOurs(describe, ex);
             }
         }
 
@@ -103,8 +115,7 @@ namespace Birko.Data.EventSourcing.Events
             _ => null,
         };
 
-        private static FormatException NotOurs(IEvent @event, Exception? inner)
-            => new($"The metadata of event {@event.EventGuid} (aggregate {@event.AggregateGuid}, version {@event.Version}) is not Birko "
-                + "event metadata, so what its data holds is unknown. (TASK-1082)", inner);
+        private static FormatException NotOurs(string describe, Exception? inner)
+            => new($"The metadata of {describe} is not Birko event metadata, so what its data holds is unknown. (TASK-1082)", inner);
     }
 }

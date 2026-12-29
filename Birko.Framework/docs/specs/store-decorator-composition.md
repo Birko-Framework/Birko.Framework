@@ -1,6 +1,6 @@
 ---
 area: store-decorator-composition
-generated-at: bfc16601e5cf8bafb8f043471f13271f4b2c8a93
+generated-at: 3637afcc075fd37774be41c05d556e88dadc8d9b
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Composition/StoreWrapperBuilder.cs

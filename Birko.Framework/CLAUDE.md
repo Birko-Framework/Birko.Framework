@@ -296,6 +296,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Event bus: diff events reach subscribers as stored, with typed readers (2026-12-29)
+[[TASK-1088]] (EPIC-024, FEATURE-025 D14, the user's decision). `DomainEventPublished.GetMetadata()` (payload, operation,
+cause), `ReadDiff()` and `ReadEntity<T>()`; the message is unchanged, and full-mode subscribers see nothing new.
 ### Birko.CQRS.EventSourcing: commands name their events (2026-12-29)
 [[TASK-1087]] (EPIC-024, FEATURE-025 D8, D9), a new bridge project (the user's choice). `services.AddCommandCauses()` runs each
 command inside a cause named after it, recording only its `[RecordInCause]` properties; queries pass through.

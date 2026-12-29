@@ -68,5 +68,34 @@ namespace Birko.EventBus.EventSourcing
         /// Parameterless constructor for deserialization.
         /// </summary>
         public DomainEventPublished() { }
+
+        /// <summary>
+        /// TASK-1088 (FEATURE-025 D7; the user's decision: the event as it is, with typed readers): what this event holds
+        /// (full, diff or snapshot), its operation and its cause. An event with no metadata (a store in full mode, or any
+        /// event written before FEATURE-025) reads as a full entity whose operation is its type. A method, not a property, so
+        /// a distributed bus's message is unchanged.
+        /// </summary>
+        public Birko.Data.EventSourcing.Events.EventMetadata GetMetadata()
+            => Birko.Data.EventSourcing.Events.EventMetadata.Read(Metadata, DomainEventType, $"event {EventGuid} (aggregate {AggregateGuid}, version {Version})");
+
+        /// <summary>TASK-1088: the changes a diff event holds. Refused for a full or snapshot event: read its entity instead.</summary>
+        public Birko.Data.EventSourcing.Diffs.EntityDiff ReadDiff(Birko.Serialization.ISerializer? serializer = null)
+        {
+            if (GetMetadata().Payload != Birko.Data.EventSourcing.Events.EventPayloadKind.Diff)
+                throw new InvalidOperationException($"Event {Version} of aggregate {AggregateGuid} holds a whole entity, not a diff: use ReadEntity. (TASK-1088)");
+            return (serializer ?? new Birko.Serialization.Json.SystemJsonSerializer()).Deserialize<Birko.Data.EventSourcing.Diffs.EntityDiff>(EventData)
+                ?? throw new InvalidOperationException($"Event {Version} of aggregate {AggregateGuid} has no diff data. (TASK-1088)");
+        }
+
+        /// <summary>
+        /// TASK-1088: the entity a full or snapshot event holds (the store's serializer by default: System.Text.Json). Refused for
+        /// a diff event: read its diff, or rebuild the entity from the history.
+        /// </summary>
+        public T? ReadEntity<T>(Birko.Serialization.ISerializer? serializer = null)
+        {
+            if (GetMetadata().Payload == Birko.Data.EventSourcing.Events.EventPayloadKind.Diff)
+                throw new InvalidOperationException($"Event {Version} of aggregate {AggregateGuid} holds a diff, not a whole entity: use ReadDiff, or rebuild from the history. (TASK-1088)");
+            return (serializer ?? new Birko.Serialization.Json.SystemJsonSerializer()).Deserialize<T>(EventData);
+        }
     }
 }

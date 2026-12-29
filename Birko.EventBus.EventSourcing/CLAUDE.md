@@ -32,3 +32,9 @@ Integration layer between Birko.EventBus and Birko.Data.EventSourcing. Publishes
 ## Maintenance
 - When adding new files, update the .projitems file
 - If IAsyncEventStore interface changes, update EventStoreEventBus accordingly
+
+## Diff and snapshot events (TASK-1088, FEATURE-025 D14)
+`DomainEventPublished` carries the event as stored. A subscriber reads what it holds with `GetMetadata()` (payload full /
+diff / snapshot, operation, cause; no metadata reads as full, as every full-mode event), then `ReadDiff()` for a diff or
+`ReadEntity<T>()` for a full or snapshot event; each refuses the other kind by name. The readers are methods, so a
+distributed bus's message is unchanged. The whole state of a diff event is not attached: rebuild it from the history.
