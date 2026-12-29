@@ -85,12 +85,12 @@ namespace Birko.Data.EventSourcing.Stores
                 return EventCauseScope.Stamp(new DomainEvent(after.Guid!.Value, version, "Updated", _serializer.Serialize(_fields.Redact(after, _serializer)), _currentUser?.Invoke(), _clock)
                 {
                     Metadata = EventMetadata.Write(new EventMetadata { Payload = EventPayloadKind.Snapshot, Operation = EventOperation.Updated }),
-                }, EventPayloadKind.Snapshot, EventOperation.Updated);
+                }, EventPayloadKind.Snapshot, EventOperation.Updated, typeof(T));
             }
             return EventCauseScope.Stamp(new DomainEvent(after.Guid!.Value, version, "Updated", _serializer.Serialize(diff), _currentUser?.Invoke(), _clock)
             {
                 Metadata = EventMetadata.Write(new EventMetadata { Payload = EventPayloadKind.Diff, Operation = EventOperation.Updated }),
-            }, EventPayloadKind.Diff, EventOperation.Updated);
+            }, EventPayloadKind.Diff, EventOperation.Updated, typeof(T));
         }
 
 
@@ -109,7 +109,7 @@ namespace Birko.Data.EventSourcing.Stores
             // TASK-1083: written from a copy with the ignored and masked fields at their default.
             var @event = new DomainEvent(item.Guid!.Value, version, eventType, _serializer.Serialize(_fields.Redact(item, _serializer)), _currentUser?.Invoke(), _clock);
             // TASK-1086 (D11): inside a cause the event is named after it; outside, unchanged.
-            return EventMetadata.OperationOf(eventType) is EventOperation operation ? EventCauseScope.Stamp(@event, EventPayloadKind.Full, operation) : @event;
+            return EventMetadata.OperationOf(eventType) is EventOperation operation ? EventCauseScope.Stamp(@event, EventPayloadKind.Full, operation, typeof(T)) : @event;
         }
 
         /// <summary>
@@ -325,19 +325,22 @@ namespace Birko.Data.EventSourcing.Stores
         }
 
         /// <summary>
-        /// TASK-1165 (FEATURE-025 D13): undoes the updates <paramref name="cause"/> made to records this store holds, newest
-        /// first. Each update's changes are put back to their old values, unless the record changed at or around the same place
-        /// since: such a change is left as it is and listed in <see cref="UndoResult.Conflicts"/>. Each changed record gets one
-        /// new update, written under a cause named <c>undo {name}</c> whose parameters carry the undone cause's id, so the undo
-        /// can itself be undone. Fields left out of events or masked were never recorded and keep their current values; they
-        /// are listed in <see cref="UndoResult.NotRestorable"/>. Records the cause wrote that this store does not hold (another
-        /// store's type, or deleted since) are listed in <see cref="UndoResult.Skipped"/>. Creates and deletes are not undone here.
+        /// TASK-1165, TASK-1166 (FEATURE-025 D13): undoes what <paramref name="cause"/> did to this store's records, each record
+        /// newest change first. An update's changes are put back unless the record changed at or around the same place since
+        /// (then left as they are and listed in <see cref="UndoResult.Conflicts"/>); a record it deleted is recreated from its
+        /// state before the delete; a record it created is deleted, unless it changed since (a conflict, and it stays). The
+        /// writes go under a cause named <c>undo {name}</c> whose parameters carry the undone cause's id, so the undo can itself
+        /// be undone. Fields left out of events or masked were never recorded: they keep their current values, or their
+        /// default on a recreated record, and are listed in <see cref="UndoResult.NotRestorable"/>. Records the cause wrote that
+        /// this store does not hold (another entity type, or deleted since) are listed in <see cref="UndoResult.Skipped"/>.
         /// </summary>
         public virtual UndoResult UndoCause(EventCause cause)
         {
             if (cause == null) throw new ArgumentNullException(nameof(cause));
-            var updates = UpdatesOf(_eventStore.ReadCause(cause));
+            var records = RecordsOf(_eventStore.ReadCause(cause));
             var changed = new List<Guid>();
+            var deleted = new List<Guid>();
+            var recreated = new List<Guid>();
             var conflicts = new List<Diffs.UndoConflict>();
             var skipped = new List<Guid>();
             var undone = 0;
@@ -345,39 +348,80 @@ namespace Birko.Data.EventSourcing.Stores
             using (EventCauseScope.Begin("undo " + cause.Name, new Dictionary<string, string?> { ["undoes"] = cause.Id!.Value.ToString(), ["cause"] = cause.Name }))
             {
                 undoCause = EventCauseScope.Current!;
-                foreach (var group in updates)
+                foreach (var group in records)
                 {
                     var id = group.Key;
+                    if (group.Any(e => !IsOurs(e))) { skipped.Add(id); continue; }
                     var current = _innerStore.Read(id);
-                    if (current == null) { skipped.Add(id); continue; }
-                    var working = current;
+                    T? working = current;
+                    bool recreate = false, delete = false;
                     foreach (var e in group.OrderByDescending(e => e.Version))
                     {
-                        var before = Rebuild(id, e.Version - 1) ?? throw Unrebuildable(id, e.Version - 1);
-                        var after = Rebuild(id, e.Version) ?? throw Unrebuildable(id, e.Version);
-                        var plan = Diffs.CauseUndoPlanner.Plan(_differ, _fields, id, before, after, working);
-                        working = plan.State;
-                        conflicts.AddRange(plan.Conflicts);
-                        undone += plan.Undone;
+                        var operation = EventMetadata.Read(e).Operation;
+                        if (operation == EventOperation.Deleted)
+                        {
+                            if (working != null) { conflicts.Add(RecordConflict(id, "deleted by the cause, and present again since")); break; }
+                            working = Rebuild(id, e.Version - 1) ?? throw Unrebuildable(id, e.Version - 1);
+                            recreate = true;
+                        }
+                        else if (working == null)
+                        {
+                            skipped.Add(id); // deleted since the cause: nothing to put back
+                            break;
+                        }
+                        else if (operation == EventOperation.Created)
+                        {
+                            var created = Rebuild(id, e.Version) ?? throw Unrebuildable(id, e.Version);
+                            if (_differ.Compute(created, working, _fields).IsEmpty) delete = true;
+                            else conflicts.Add(RecordConflict(id, "created by the cause, and changed since"));
+                        }
+                        else if (operation == EventOperation.Updated)
+                        {
+                            var before = Rebuild(id, e.Version - 1) ?? throw Unrebuildable(id, e.Version - 1);
+                            var after = Rebuild(id, e.Version) ?? throw Unrebuildable(id, e.Version);
+                            var plan = Diffs.CauseUndoPlanner.Plan(_differ, _fields, id, before, after, working);
+                            working = plan.State;
+                            conflicts.AddRange(plan.Conflicts);
+                            undone += plan.Undone;
+                        }
                     }
-                    if (ReferenceEquals(working, current) || _differ.Compute(current, working, _fields).IsEmpty) continue;
-                    Update(working, null);
-                    changed.Add(id);
+                    if (delete)
+                    {
+                        if (current != null) { Delete(Copy(current)); deleted.Add(id); }
+                    }
+                    else if (recreate && working != null)
+                    {
+                        Create(working, null);
+                        recreated.Add(id);
+                    }
+                    else if (current != null && working != null && !ReferenceEquals(working, current) && !_differ.Compute(current, working, _fields).IsEmpty)
+                    {
+                        Update(working, null);
+                        changed.Add(id);
+                    }
                 }
             }
             return new UndoResult
             {
-                Changed = changed, Undone = undone, Conflicts = conflicts, Skipped = skipped, UndoCause = undoCause,
-                NotRestorable = _fields.Ignored.Concat(_fields.Masked).OrderBy(p => p, StringComparer.Ordinal).ToList(),
+                Changed = changed, Deleted = deleted, Recreated = recreated, Undone = undone, Conflicts = conflicts, Skipped = skipped,
+                UndoCause = undoCause, NotRestorable = _fields.Ignored.Concat(_fields.Masked).OrderBy(p => p, StringComparer.Ordinal).ToList(),
             };
         }
 
         private static InvalidOperationException Unrebuildable(Guid id, long version)
-            => new($"{typeof(T).Name} {id} cannot be rebuilt at version {version}, so the cause's update after it cannot be undone. (TASK-1165)");
+            => new($"{typeof(T).Name} {id} cannot be rebuilt at version {version}, so the cause's change after it cannot be undone. (TASK-1165)");
 
-        /// <summary>The cause's update events, grouped by record, the record with the newest change first.</summary>
-        private static List<IGrouping<Guid, IEvent>> UpdatesOf(IEnumerable<IEvent> events)
-            => events.Where(e => EventMetadata.Read(e).Operation == EventOperation.Updated)
+        private static Diffs.UndoConflict RecordConflict(Guid id, string reason) => new() { AggregateGuid = id, Path = string.Empty, Reason = reason };
+
+        /// <summary>
+        /// TASK-1166: whether an event of the cause belongs to this store: its metadata names this entity type. Events written
+        /// before TASK-1166 name none; they count as ours, and a record this store does not hold is then skipped.
+        /// </summary>
+        private static bool IsOurs(IEvent e) => EventMetadata.Read(e).Entity is not { } entity || entity == typeof(T).FullName;
+
+        /// <summary>The cause's create, update and delete events, grouped by record, the record with the newest change first.</summary>
+        private static List<IGrouping<Guid, IEvent>> RecordsOf(IEnumerable<IEvent> events)
+            => events.Where(e => EventMetadata.Read(e).Operation is EventOperation.Created or EventOperation.Updated or EventOperation.Deleted)
                 .GroupBy(e => e.AggregateGuid)
                 .OrderByDescending(g => g.Max(e => e.OccurredAt))
                 .ToList();

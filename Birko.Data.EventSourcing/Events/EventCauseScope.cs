@@ -49,13 +49,13 @@ namespace Birko.Data.EventSourcing.Events
         /// <paramref name="e"/> as written inside the current cause: its type the cause's name, its metadata the payload kind,
         /// the operation and the cause. Outside every scope it is returned as it is. The one place the wrappers stamp a cause.
         /// </summary>
-        public static DomainEvent Stamp(DomainEvent e, EventPayloadKind payload, EventOperation operation)
+        public static DomainEvent Stamp(DomainEvent e, EventPayloadKind payload, EventOperation operation, Type? entity = null)
         {
             if (e == null) throw new ArgumentNullException(nameof(e));
             var cause = Ambient.Value;
             if (cause == null) return e;
             e.EventType = cause.Name;
-            e.Metadata = EventMetadata.Write(new EventMetadata { Payload = payload, Operation = operation, Cause = cause });
+            e.Metadata = EventMetadata.Write(new EventMetadata { Payload = payload, Operation = operation, Cause = cause, Entity = entity?.FullName });
             return e;
         }
 

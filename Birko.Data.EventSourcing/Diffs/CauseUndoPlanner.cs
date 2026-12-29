@@ -91,5 +91,10 @@ namespace Birko.Data.EventSourcing.Diffs
         public object? Written { get; init; }
         /// <summary>The value there now (null when masked).</summary>
         public object? Current { get; init; }
+        /// <summary>
+        /// TASK-1166: for a whole record (an empty <see cref="Path"/>), why it was left: "created by the cause, and changed
+        /// since", or "deleted by the cause, and present again since". Null for a field.
+        /// </summary>
+        public string? Reason { get; init; }
     }
 }

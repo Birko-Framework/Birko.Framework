@@ -1,6 +1,6 @@
 ---
 area: store-decorator-composition
-generated-at: 1ec608b9f37f5ad0ce04d67a8b797881e817ba1d
+generated-at: e5c864b7ddff496c9719811b6aed60a7a688b7e3
 generated-on: 2026-12-29
 sources:
   - ../Birko.CQRS.EventSourcing/CommandCauseBehavior.cs
@@ -1260,16 +1260,27 @@ it did not exist with `InvalidOperationException`.
 - **When** `RestoreAsync(id, 2)` runs
 - **Then** `Changed` is false and no event is appended
 
-### Requirement: A cause's updates are undone newest first, and a field changed since is a conflict
+### Requirement: A cause is undone newest first, and what changed since is a conflict
 
-The wrappers' `UndoCause` / `UndoCauseAsync(cause)` SHALL undo the update events the cause wrote to records the store holds
-(TASK-1165, FEATURE-025 D13): per record, newest version first, each update's changes (the diff between the states rebuilt just
+The wrappers' `UndoCause` / `UndoCauseAsync(cause)` SHALL undo the events the cause wrote to this store's records (TASK-1165,
+TASK-1166, FEATURE-025 D13): per record, newest version first, each update's changes (the diff between the states rebuilt just
 before and just after it) SHALL be put back, unless the record changed at or around the same place since (the same path, one
 inside the other, or the same list item or value): such a change SHALL be left as it is and reported in `Conflicts` with the
 value the cause wrote and the current one. A removed list item SHALL come back at the end of the list. Each changed record
 SHALL get one update, written under a cause `undo {name}` whose parameters carry `undoes` (the undone cause's id), so an undo
-can be undone. Ignored and masked fields SHALL keep their current values and be listed in `NotRestorable`; records the store
-does not hold SHALL be listed in `Skipped`; creates and deletes SHALL NOT be undone; a cause with no id SHALL be refused.
+can be undone. A record the cause deleted SHALL be recreated (a `Created` event at the next version) from its state just
+before the delete, unless it exists again (a conflict whose `Reason` says so); a record the cause created SHALL be deleted
+once its later changes are undone, unless it then differs from its created state (a conflict, and it stays). Ignored and
+masked fields SHALL keep their current values (their default on a recreated record) and be listed in `NotRestorable`.
+Records whose events name another entity type, or that were deleted since, SHALL be listed in `Skipped` and left alone; a
+cause with no id SHALL be refused.
+
+#### Scenario: An import that created, renamed and deleted
+
+- **Given** a cause that created a record and renamed it, renamed a second, and deleted a third
+- **When** the cause is undone
+- **Then** the first is deleted, the second has its old name, and the third is back as it was before the delete; each has one
+  new event under `undo RPO import`
 
 #### Scenario: An import undone around a later edit
 
@@ -1323,12 +1334,13 @@ rebuild leaves an ignored or masked field at its default: the documented limit, 
 
 `EventMetadata.Write` SHALL store an event's metadata as one JSON shape (TASK-1082, FEATURE-025 D7, D11), fixed with
 System.Text.Json and independent of the serializer used for event data: `payload` (`full` / `diff` / `snapshot`),
-`operation` (`created` / `updated` / `deleted`) and an optional `cause` (`name`, `parameters`, `context`, text values),
-camelCase, nulls left out. `EventMetadata.Read` SHALL read that shape, ignoring fields it does not know; an event whose
+`operation` (`created` / `updated` / `deleted`), an optional `cause` (`id`, `startedAt`, `name`, `parameters`, `context`, text
+values) and an optional `entity` (the entity type's full name, written with a cause, TASK-1166), camelCase, nulls left out. `EventMetadata.Read` SHALL read that shape, ignoring fields it does not know; an event whose
 metadata is null, empty or blank SHALL read as a full entity whose operation is its event type (`Created` / `Updated` /
 `Deleted`, else none), as every event written before FEATURE-025; any other metadata SHALL be refused with
 `FormatException` naming the event, since what its data holds cannot be known. The shape SHALL survive every event store
-(the shared event-store contract). The store wrappers do not write it yet (TASK-1084, TASK-1086).
+(the shared event-store contract). The store wrappers write it for diff and snapshot updates and for every event inside a
+cause (TASK-1084, TASK-1086).
 
 #### Scenario: Old and new events read on one history
 

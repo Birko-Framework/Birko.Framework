@@ -73,6 +73,12 @@ namespace Birko.Data.EventSourcing.Events
         /// <summary>Why it happened, when the write ran inside a named cause (D8).</summary>
         public EventCause? Cause { get; set; }
 
+        /// <summary>
+        /// TASK-1166: the entity type the event belongs to (its full name), written with a cause, so the events of different
+        /// stores sharing one event store are told apart when a cause is undone. Null before TASK-1166.
+        /// </summary>
+        public string? Entity { get; set; }
+
         /// <summary>The metadata as stored.</summary>
         public static string Write(EventMetadata metadata)
         {

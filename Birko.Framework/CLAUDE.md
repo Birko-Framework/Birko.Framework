@@ -296,9 +296,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
-### Event sourcing: restore a version, undo a cause's updates (2026-12-29)
-[[TASK-1163]]–[[TASK-1165]] (FEATURE-025 D13). `RestoreAsync(id, version)`, `UndoCauseAsync(cause)`: new updates under their
-own cause; a field changed since is a conflict, left alone. Cause runs have ids (`ReadCauseAsync`).
+### Event sourcing: restore a version, undo a cause (2026-12-29)
+[[TASK-1163]]–[[TASK-1166]] (FEATURE-025 D13). `RestoreAsync(id, version)`; `UndoCauseAsync(cause)` reverts its updates,
+creates and deletes under its own cause; what changed since is a conflict, left alone. Cause runs have ids.
 ### Event sourcing: change history documented; EPIC-024 built (2026-12-29)
 [[TASK-1089]] (FEATURE-025 D5). The README and docs/event-sourcing.md describe the modes, snapshots, the cause and the CQRS
 step, ignore / mask and their limit, with an example of a consumer rule turning a diff into notices ("name changed").

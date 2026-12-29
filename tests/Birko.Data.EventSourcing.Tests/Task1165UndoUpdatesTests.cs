@@ -170,25 +170,18 @@ public class Task1165UndoUpdatesTests
     }
 
     [Fact]
-    public async Task Records_of_another_store_are_skipped_and_creates_are_left_to_TASK_1166()
+    public async Task Records_of_another_store_are_skipped()
     {
         var w = new World(UpdatePayload.Diff);
         var notes = new AsyncEventSourcingStoreWrapper<AsyncInMemoryStore<Note>, Note>(new AsyncInMemoryStore<Note>(), w.Events,
             options: new EventSourcingOptions { Updates = UpdatePayload.Diff });
         var note = new Note { Guid = Guid.NewGuid(), Text = "n1" };
         await notes.CreateAsync(note);
-        Company? created = null;
-        var import = await InCauseAsync("RPO import", async () =>
-        {
-            note.Text = "n2"; await notes.UpdateAsync(note);
-            created = new Company { Guid = Guid.NewGuid(), Name = "new" };
-            await w.Store.CreateAsync(created);
-        });
+        var import = await InCauseAsync("RPO import", async () => { note.Text = "n2"; await notes.UpdateAsync(note); });
 
         var result = await w.Store.UndoCauseAsync(import);
 
         result.Skipped.Should().Equal(note.Guid!.Value);
-        (await w.Inner.ReadAsync(created!.Guid!.Value)).Should().NotBeNull("undoing a create is TASK-1166's");
         (await notes.UndoCauseAsync(import)).Changed.Should().Equal(note.Guid.Value);
     }
 
