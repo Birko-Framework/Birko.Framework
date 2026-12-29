@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A server view averages a decimal exactly; an integral average sums as C# does (2026-12-29)
+[[TASK-898]] (the user's decision). On PostgreSQL, MySQL and SQL Server a view's decimal AVG is one `"sum|count"` column the
+view reader divides in C# decimal; it was refused. An integral AVG (views and store aggregates) is the exact `long`
+sum over the count, not `AVG` over doubles. A connector-less migration view refuses decimal aggregates.
 ### OAuth codes are narrowed to the user's scopes; device codes are single use — breaking (2026-12-24)
 [[TASK-1148]], [[TASK-1149]], from DraCode. A device code is decided once and exchanged once (`Redeemed`), through
 `IDeviceCodeStore.TryUpdateIfStatusAsync`. Device `ApproveAsync` and `HandleAuthorizeAsync` / `HandleConsentAsync` take

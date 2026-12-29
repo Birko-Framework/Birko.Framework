@@ -119,7 +119,7 @@ namespace Birko.Data.SQL.Tests.Views
         {
             // TASK-892: rendered by the dialect (SqlValueFragmentDialect.Aggregate), the store's Aggregate's producer too.
             FunctionField.CreateFunctionField(T(nameof(Target.Double)), "AVG", new IntegerField(S(nameof(Source.Hits)), "Hits"))
-                .GetSelectName().Should().Be("AVG(Hits * 1.0E0)");
+                .GetSelectName().Should().Be("(SUM(CAST(Hits AS BIGINT)) * 1.0E0 / NULLIF(COUNT(Hits), 0))"); // TASK-898: summed as a long, as C# sums it
             FunctionField.CreateFunctionField(T(nameof(Target.Double)), "AVG", new DoubleField(S(nameof(Source.Ratio)), "Ratio"))
                 .GetSelectName().Should().Be("AVG(Ratio)");
         }

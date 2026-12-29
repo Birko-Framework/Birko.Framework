@@ -1,7 +1,7 @@
 ---
 area: filter-expression-translation
-generated-at: c5a3b0f966dc0f0913ee5836a50a470ffd77385c
-generated-on: 2026-12-23
+generated-at: 8849101dec280932b894b646263b820ab564615d
+generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
   - ../Birko.Data.Core/Expressions/CharComparison.cs

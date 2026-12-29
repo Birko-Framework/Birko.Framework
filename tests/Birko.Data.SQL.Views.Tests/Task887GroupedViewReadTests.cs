@@ -46,10 +46,11 @@ public abstract class Task887GroupedViewReadTestsBase : IAsyncLifetime
     protected abstract IAsyncBulkStore<T887Owner> OwnerStore(PasswordSettings settings);
 
     /// <summary>
-    /// TASK-892: a server keeps its own scale for a decimal average (SQL Server 6 decimals), so a view refuses a decimal
-    /// average, or one into a decimal property, by name before anything runs. SQLite computes it in C#'s decimal.
+    /// TASK-892: a server keeps its own scale for a decimal average (SQL Server 6 decimals), so a view refused a decimal
+    /// average, or one into a decimal property, by name before anything ran. TASK-898 (the user's decision, 2026-12-29):
+    /// every provider now answers it as C# does (a server's column is the exact "sum|count"), so none refuses.
     /// </summary>
-    protected virtual bool RefusesDecimalAverage => true;
+    protected virtual bool RefusesDecimalAverage => false;
 
     private bool Refuses(AggCase c) => RefusesDecimalAverage && c.Name is "Avg decimal" or "Avg int as decimal";
 
@@ -379,7 +380,6 @@ public sealed class SqliteTask887GroupedViewReadTests : Task887GroupedViewReadTe
     public SqliteTask887GroupedViewReadTests(ITestOutputHelper output) : base(output) => Directory.CreateDirectory(_root);
     protected override string Provider => "SQLite";
     protected override string? HostVariable => null;
-    protected override bool RefusesDecimalAverage => false;
     private SqLiteSettings? _settings;
     protected override PasswordSettings Settings() => _settings ??= new SqLiteSettings(_root, "t887.db");
     protected override IAsyncBulkStore<T887Row> RowStore(PasswordSettings settings) { var s = new AsyncSQLiteStore<T887Row>(); s.SetSettings(settings); return s; }

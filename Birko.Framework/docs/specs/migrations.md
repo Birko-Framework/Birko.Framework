@@ -1,7 +1,7 @@
 ---
 area: migrations
-generated-at: 10f83f197335a023cc040bdb98b5a63386caeb40
-generated-on: 2026-12-23
+generated-at: 8849101dec280932b894b646263b820ab564615d
+generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Migrations.CosmosDB/Context/CosmosDBDataMigrator.cs
   - ../Birko.Data.Migrations.CosmosDB/Context/CosmosDBMigrationContext.cs
@@ -1853,8 +1853,11 @@ extension methods SHALL always pass the migration's connector, reading the conte
 statement. With a connector, the generator SHALL refuse with `NotSupportedException` a view whose own column is a name
 that provider rejects (`RequireUsableViewColumnNames`, TASK-891), and SHALL render aggregates, string join keys and
 string group keys in the connector's dialect, so a string `MIN` / `MAX` is ordinal (TASK-907) and a string `GROUP BY`
-makes the groups C# makes (TASK-911). Without a connector, a string `MIN` / `MAX`, and an aggregating view grouped by a
-string column, SHALL be refused with `NotSupportedException`. A bool join constant SHALL be written as the connector
+makes the groups C# makes (TASK-911), and a decimal `AVG` on a server is the exact `"sum|count"` column the view reader
+divides in C# decimal (TASK-898). Without a connector, a string `MIN` / `MAX`, an aggregating view grouped by a string
+column, and a decimal `SUM` / `AVG` / `MIN` / `MAX` (or an `AVG` into a `decimal`) SHALL be refused with
+`NotSupportedException` naming the view property (TASK-898: a plain `AVG` answered in the server's scale, and SQLite
+holds a decimal as text). A bool join constant SHALL be written as the connector
 writes a bool (`DefaultValueLiteral`: `1` / `0` on SQL Server, MySQL and SQLite, `TRUE` / `FALSE` on PostgreSQL), and
 `TRUE` / `FALSE` without a connector (TASK-1128: it was `TRUE` / `FALSE` always, which SQL Server refuses).
 `GenerateDropViewSql` SHALL return `DROP VIEW IF EXISTS {quoted name}`. The view name SHALL be `viewName` when given,

@@ -87,6 +87,20 @@ namespace Birko.Data.SQL.Conditions
         public bool HasExactAverage(Type source, Type result)
             => Average("x", Nullable.GetUnderlyingType(source) ?? source, Nullable.GetUnderlyingType(result) ?? result) != null;
 
+        /// <summary>
+        /// TASK-898 (the user's decision, 2026-12-29): a view's exact average where <see cref="HasExactAverage"/> is false, in
+        /// ONE column: the <c>SUM</c> and the <c>COUNT</c> as the text <c>"sum|count"</c>, which the view reader divides in C#
+        /// decimal as LINQ's <c>Average</c> does (the store's <c>Aggregate</c> reads the two as columns, TASK-892). Null where this
+        /// provider has no such form (the base). One column keeps the view's reader ordinals and its persistent DDL as they are.
+        /// </summary>
+        public virtual string? ExactAverageText(string operand, Type source) => null;
+
+        /// <summary>
+        /// TASK-898: the ORDER BY key of an <see cref="ExactAverageText"/> column (its SQL, or a persistent view's alias): the
+        /// text split again and divided on the server, NULL for no values. The text itself would order as text.
+        /// </summary>
+        public virtual string? ExactAverageOrderKey(string textSql) => null;
+
         /// <summary><c>SUM(operand)</c> over a column of <paramref name="source"/> values. SQLite sums a decimal exactly.</summary>
         public virtual string Sum(string operand, Type source) => $"SUM({operand})";
 
@@ -106,8 +120,16 @@ namespace Birko.Data.SQL.Conditions
         protected virtual string? Average(string operand, Type source, Type result)
         {
             if (IsDecimal(source) || IsDecimal(result)) return null;
-            return SqlConversion.IsIntegral(source) ? $"AVG({FloatingOperand(operand)})" : $"AVG({operand})";
+            return SqlConversion.IsIntegral(source) ? IntegralAverage(operand, source) : $"AVG({operand})";
         }
+
+        /// <summary>
+        /// TASK-898: an integral average as C#'s <c>Average</c> computes it: the values summed exactly as a <c>long</c>, the sum
+        /// converted to a double once, divided by the count (NULL for no values). <c>AVG</c> over doubles rounded each partial
+        /// sum, measured on PostgreSQL: 2^53, 1, 1 averaged to 3.0023997515803305E15, C# 3.0023997515803315E15.
+        /// </summary>
+        protected string IntegralAverage(string operand, Type source)
+            => $"({FloatingOperand($"SUM({IntegerWidening(operand, source, typeof(long))})")} / NULLIF(COUNT({operand}), 0))";
 
         /// <summary>
         /// An integral <paramref name="operand"/> as a double. <c>1.0E0</c> is a double on SQL Server, MySQL and SQLite;

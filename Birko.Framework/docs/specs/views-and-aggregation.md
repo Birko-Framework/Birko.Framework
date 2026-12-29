@@ -1,7 +1,7 @@
 ---
 area: views-and-aggregation
-generated-at: 267cff00579a2246852c86f9c9a8f060c0faef0e
-generated-on: 2026-12-24
+generated-at: 8849101dec280932b894b646263b820ab564615d
+generated-on: 2026-12-29
 sources:
   - ../Birko.Data.CosmosDB.Views/CosmosViewManager.cs
   - ../Birko.Data.CosmosDB.Views/CosmosViewStore.cs
@@ -990,22 +990,36 @@ picked by function and source class.
 The aggregate's SQL SHALL be rendered by the connector's dialect (`SqlValueFragmentDialect.Aggregate`, TASK-892), the
 producer the store's `Aggregate` renders by: `COUNT(col)`; `SUM` as `COALESCE(SUM(col), 0)`, so a group of only NULLs
 sums to 0 as LINQ does (it answered NULL on all four providers; SQLite sums a decimal with its exact
-`birko_decimal_sum`); an integral `AVG` over a double (`AVG(col * 1.0E0)`, PostgreSQL `CAST(col AS DOUBLE
-PRECISION)`); and a string `MIN` / `MAX` in Ordinal order through the provider's Ordinal key (TASK-907). An `AVG` of a
-`decimal` column, or into a `decimal` view property, has no exact single-column form on PostgreSQL, MySQL or SQL
-Server, and SHALL be refused there with `NotSupportedException` naming the view property when the view is rendered
-(SQLite uses its exact `birko_decimal_avg`). Without a dialect (the migration generator with no connector) the
-portable dialect SHALL render the same base forms but refuse nothing: a plain `AVG(col)` where a provider would
-refuse, and a plain string `MIN` / `MAX`, which follows the column's collation.
+`birko_decimal_sum`); an integral `AVG` as C#'s `Average` computes it, the exact sum as a `long` converted to a double
+once and divided by the count (`(SUM(CAST(col AS BIGINT)) * 1.0E0 / NULLIF(COUNT(col), 0))`, PostgreSQL a `DOUBLE
+PRECISION` cast; TASK-898: it was `AVG(col * 1.0E0)`, which rounded each partial sum, measured on PostgreSQL 2^53, 1, 1
+averaging to 3.0023997515803305E15 where C# answers 3.0023997515803315E15); and a string `MIN` / `MAX` in Ordinal order through the provider's Ordinal key (TASK-907). An `AVG` of a
+`decimal` column, or into a `decimal` view property, SHALL answer as C#'s `Average` on every provider (TASK-898, the
+user's decision; it was refused on the three servers): SQLite uses its exact `birko_decimal_avg`; on PostgreSQL, MySQL
+and SQL Server the column is the text `"sum|count"` (`SqlValueFragmentDialect.ExactAverageText`: the `SUM` and the
+`COUNT` concatenated), which the view reader divides in C# decimal, a count of 0 reading as no value; an `ORDER BY` on it
+orders by the server's division of the two (`ExactAverageOrderKey`), in a persistent view by its alias. The order key's
+division is the server's, so two averages equal to the server's division scale may order apart from C#. Without a
+dialect (the migration generator with no connector) the portable dialect SHALL render the same base forms but refuse
+nothing: a plain `AVG(col)`, and a plain string `MIN` / `MAX`, which follows the column's collation; the generator
+refuses those itself (see migrations).
 
 #### Scenario: Average over an integer column is read into its view property's type
 
 - **Given** `[AvgField(typeof(Order), "Quantity")]` over a non-null integer column, into a `double` view property
 - **When** the view is built and read
-- **Then** the field is a `DecimalFunction` named `AVG`, rendered as `AVG(… * 1.0E0)` (PostgreSQL: a `DOUBLE PRECISION`
-  cast), and the value is converted to `double`; into an `int` property a fractional average throws
-  `InvalidCastException`, and into a `decimal` property the view is refused with `NotSupportedException` on
-  PostgreSQL, MySQL and SQL Server
+- **Then** the field is a `DecimalFunction` named `AVG`, rendered as the exact `long` sum over the count as a double
+  (PostgreSQL: a `DOUBLE PRECISION` cast; TASK-898), and the value is converted to `double`; into an `int` property a fractional average throws
+  `InvalidCastException`, and into a `decimal` property it is the exact `"sum|count"` column on PostgreSQL, MySQL and
+  SQL Server, read as the C# decimal average (TASK-898)
+
+#### Scenario: A decimal average in a server view answers and orders as C# does (TASK-898)
+
+- **Given** `[AvgField]` over a `decimal` column on PostgreSQL, MySQL or SQL Server, groups averaging
+  `1234567890123.456789`, `0.000001` and `1` (non-terminating), `9.5` and `-20.125`, and a group of only NULLs
+- **When** the view is read on the fly or persistent, unsorted and sorted by the average descending
+- **Then** each group reads `sum / count` in C# decimal (`411522630041.48559666666666667`, `-5.3125`), the all-NULL group
+  reads no value, and the sorted read orders by the value; it was refused with `NotSupportedException`
 
 #### Scenario: A non-numeric target of COUNT, SUM or AVG is refused at build (TASK-887)
 

@@ -30,7 +30,8 @@ namespace Birko.Data.SQL.Tests.Views
         [Fact]
         public void An_integral_average_is_a_double_average()
         {
-            Provider.Aggregate(AggregateFunction.Avg, "Hits", typeof(int), typeof(double)).Should().Be("AVG(Hits * 1.0E0)");
+            // TASK-898: the exact long sum as a double, divided by the count, as C#'s Average (AVG over doubles rounded each step).
+            Provider.Aggregate(AggregateFunction.Avg, "Hits", typeof(int), typeof(double)).Should().Be("(SUM(CAST(Hits AS BIGINT)) * 1.0E0 / NULLIF(COUNT(Hits), 0))");
             Provider.Aggregate(AggregateFunction.Avg, "Ratio", typeof(double), typeof(double)).Should().Be("AVG(Ratio)");
         }
 

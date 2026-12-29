@@ -70,6 +70,14 @@ namespace Birko.Data.SQL.Connectors
             => $"regexp_replace(({operand})::text, '[' || chr(57344) || '-' || chr(65535) || ']', "
                + $"chr(1114111) || E'\\\\&', 'g') COLLATE \"C\"";
 
+        /// <summary>TASK-898: <c>"sum|count"</c>; <c>concat</c> writes a NULL sum (no values) as the empty string.</summary>
+        public override string? ExactAverageText(string operand, Type source)
+            => $"concat(({Sum(operand, source)})::text, '|', (COUNT({operand}))::text)";
+
+        /// <inheritdoc />
+        public override string? ExactAverageOrderKey(string textSql)
+            => $"(NULLIF(split_part({textSql}, '|', 1), '')::numeric / NULLIF(split_part({textSql}, '|', 2)::numeric, 0))";
+
         /// <summary>TASK-909 — PostgreSQL puts NULL last when ascending, where C# puts it first.</summary>
         protected override bool NullsOrderFirst => false;
     

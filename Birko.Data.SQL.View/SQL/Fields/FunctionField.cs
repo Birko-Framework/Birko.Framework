@@ -65,8 +65,40 @@ namespace Birko.Data.SQL.Fields
                 ValueReader.Read(value, reader, index);
                 return;
             }
-            Property.SetValue(value, ToViewValue(reader.GetValue(index)), null);
+            var raw = reader.GetValue(index);
+            // TASK-898: a server's exact decimal average arrives as "sum|count" (SqlValueFragmentDialect.ExactAverageText).
+            if (Name == "AVG" && raw is string text && TryExactAverage(text, out var average))
+            {
+                Property.SetValue(value, average == null
+                    ? (declared.IsValueType && Nullable.GetUnderlyingType(declared) == null ? Activator.CreateInstance(declared) : null)
+                    : ToViewValue(average), null);
+                return;
+            }
+            Property.SetValue(value, ToViewValue(raw), null);
         }
+
+        /// <summary>
+        /// TASK-898: <paramref name="text"/> (<c>"sum|count"</c>) as C#'s <c>Average</c> of the group: the sum divided by the count
+        /// in decimal, null when the count is 0 (no values: an empty sum part, or a NULL text, which never reaches here).
+        /// False when the text is not that form (SQLite's exact average arrives as a plain decimal text).
+        /// </summary>
+        internal static bool TryExactAverage(string text, out decimal? average)
+        {
+            average = null;
+            var bar = text.IndexOf('|');
+            if (bar < 0) return false;
+            var count = long.Parse(text.AsSpan(bar + 1), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture);
+            if (count == 0 || bar == 0) return true;
+            var sum = decimal.Parse(text.AsSpan(0, bar), System.Globalization.NumberStyles.Number | System.Globalization.NumberStyles.AllowExponent,
+                System.Globalization.CultureInfo.InvariantCulture);
+            average = sum / count;
+            return true;
+        }
+
+        /// <summary>TASK-898: whether this column renders as <c>"sum|count"</c> on <paramref name="dialect"/> (a server's decimal average).</summary>
+        internal bool IsExactAverageText(SqlValueFragmentDialect dialect)
+            => AggregateFunctionOf(Name) == AggregateFunction.Avg && SourceType != null && Parameters?.Length == 1
+               && !dialect.HasExactAverage(SourceType, Property.PropertyType) && dialect.ExactAverageText("x", SourceType) != null;
 
         /// <summary>The aggregate as it is rendered, without a table qualifier, for messages.</summary>
         private string Describe() => string.Format("{0}({1})", Name, string.Join(",", Parameters));
@@ -100,6 +132,10 @@ namespace Birko.Data.SQL.Fields
             }
             try
             {
+                // TASK-898: a decimal average the provider has no one-column exact form for, as "sum|count".
+                if (function == AggregateFunction.Avg && SourceType != null && !dialect.HasExactAverage(SourceType, Property.PropertyType)
+                    && dialect.ExactAverageText(prefix + Parameters[0], SourceType) is { } exact)
+                    return exact;
                 return dialect.Aggregate(function.Value, prefix + Parameters[0], SourceType, Property.PropertyType);
             }
             catch (NotSupportedException ex)

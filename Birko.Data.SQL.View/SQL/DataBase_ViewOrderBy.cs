@@ -83,6 +83,10 @@ namespace Birko.Data.SQL
                 // Indexer, not Add: a view property and its source column can both be supplied and resolve
                 // to the same column, and a duplicate sort key is not worth throwing over.
                 var name = ViewOrderFieldName(field, persistent, dialect);
+                // TASK-898: an exact decimal average is the text "sum|count"; it orders by the value, split and divided on the server.
+                if (dialect != null && field is Fields.FunctionField average && average.IsExactAverageText(dialect)
+                    && dialect.ExactAverageOrderKey(name) is { } key)
+                    name = key;
                 if (dialect != null && view!.HasAggregateFields() && IsStringAggregateRowKey(field))
                 {
                     // TASK-909: an aggregating view's rows ordered by a string group key or a string MIN / MAX are in Ordinal

@@ -50,10 +50,11 @@ public abstract class Task892AggregateTestsBase : IAsyncLifetime
     protected abstract IBulkStore<T892Row> SyncStore(PasswordSettings settings);
 
     /// <summary>
-    /// Whether a view can average a decimal (or average into one) as C# does. SQLite computes it in C#'s decimal; a server
-    /// keeps its own scale, so the view refuses it there.
+    /// Whether a view can average a decimal (or average into one) as C# does. SQLite computes it in C#'s decimal. A server
+    /// was refused here until TASK-898 (the user's decision, 2026-12-29): its view column now carries the SUM and the COUNT
+    /// ("sum|count"), divided in C# decimal when read, and ordered by the server's division of the two. Every provider: true.
     /// </summary>
-    protected virtual bool ViewAveragesDecimalsExactly => false;
+    protected virtual bool ViewAveragesDecimalsExactly => true;
 
     [Table("T892Rows")]
     public class T892Row : AbstractModel
@@ -79,10 +80,13 @@ public abstract class Task892AggregateTestsBase : IAsyncLifetime
     /// </summary>
     internal static readonly T892Row[] Rows =
     {
-        new() { Kind = "a", Hits = 1, NHits = 1, Big = 10, NBig = 10, Small = 1, Price = 1234567890123.456789m, NPrice = 1m, Ratio = 0.1, NRatio = 0.1, Name = "m", Stamp = new DateTime(2026, 1, 2, 3, 4, 5) },
-        new() { Kind = "a", Hits = 1, NHits = null, Big = 3_000_000_000, NBig = null, Small = 7, Price = 0.000001m, NPrice = null, Ratio = 0.2, NRatio = null, Name = "k", Stamp = new DateTime(2026, 3, 4, 5, 6, 7) },
+        // TASK-898: group "a"'s Big sums to 2^53 + 2, which AVG over doubles rounded at each step (C# sums it exactly as a long).
+        new() { Kind = "a", Hits = 1, NHits = 1, Big = 9_007_199_254_740_992, NBig = 10, Small = 1, Price = 1234567890123.456789m, NPrice = 1m, Ratio = 0.1, NRatio = 0.1, Name = "m", Stamp = new DateTime(2026, 1, 2, 3, 4, 5) },
+        new() { Kind = "a", Hits = 1, NHits = null, Big = 1, NBig = null, Small = 7, Price = 0.000001m, NPrice = null, Ratio = 0.2, NRatio = null, Name = "k", Stamp = new DateTime(2026, 3, 4, 5, 6, 7) },
         new() { Kind = "a", Hits = 2, NHits = 2, Big = 1, NBig = 1, Small = 2, Price = 1m, NPrice = 2m, Ratio = 0.3, NRatio = 0.3, Name = "z", Stamp = new DateTime(2025, 1, 1) },
         new() { Kind = "b", Hits = 5, NHits = 5, Big = 2, NBig = 2, Small = 2, Price = 9.5m, NPrice = 9.5m, Ratio = 4, NRatio = 4, Name = "q", Stamp = new DateTime(2024, 6, 1) },
+        // TASK-898: a negative decimal, so a sign survives the exact average's "sum|count" text and its server-side sort key.
+        new() { Kind = "b", Hits = 4, NHits = 4, Big = 3, NBig = 3, Small = 1, Price = -20.125m, NPrice = -0.75m, Ratio = 3, NRatio = 3, Name = "s", Stamp = new DateTime(2024, 7, 1) },
         new() { Kind = "n", Hits = 3, NHits = null, Big = 4, NBig = null, Small = 5, Price = 2m, NPrice = null, Ratio = 1, NRatio = null, Name = "p", Stamp = new DateTime(2023, 2, 1) },
         new() { Kind = null, Hits = 2, NHits = null, Big = 1, NBig = null, Small = 3, Price = 0.5m, NPrice = null, Ratio = 2, NRatio = null, Name = "r", Stamp = new DateTime(2024, 6, 1) },
     };
@@ -431,7 +435,6 @@ public sealed class SqliteTask892AggregateTests : Task892AggregateTestsBase, IDi
     private readonly string _root = Path.Combine(Path.GetTempPath(), "birko-t892-" + Guid.NewGuid().ToString("N"));
     public SqliteTask892AggregateTests(ITestOutputHelper output) : base(output) => Directory.CreateDirectory(_root);
     protected override string Provider => "SQLite";
-    protected override bool ViewAveragesDecimalsExactly => true;
     protected override string? HostVariable => null;
     private SqLiteSettings? _settings;
     protected override PasswordSettings Settings() => _settings ??= new SqLiteSettings(_root, "t892.db");

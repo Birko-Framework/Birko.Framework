@@ -37,7 +37,8 @@ namespace Birko.Data.SQL.View.Migrations
         /// renders them, so a string MIN / MAX is Ordinal (measured before: the portable form's plain <c>MIN</c> answered in
         /// the column's collation, <c>apple</c> below <c>Banana</c> on PostgreSQL). Without a connector, a string MIN / MAX
         /// has no exact form and is refused by name. TASK-911: so is a string group key, whose exact GROUP BY only a provider's
-        /// dialect renders.
+        /// dialect renders. TASK-898: and a decimal SUM / AVG / MIN / MAX; with a connector a server's decimal AVG is the exact
+        /// "sum|count" column its view reader divides in C# decimal.
         /// </param>
         /// <returns>The CREATE VIEW SQL statement.</returns>
         /// <exception cref="NotSupportedException">A view column name is one <paramref name="connector"/>'s provider rejects, or
@@ -83,6 +84,7 @@ namespace Birko.Data.SQL.View.Migrations
             {
                 RequireNoStringExtreme(view, name!);
                 RequireNoStringGroupKey(view, name!);
+                RequireNoDecimalAggregate(view, name!);
             }
             // TASK-1128: a bool constant in a join is written as the connector writes a bool (DefaultValueLiteral: 1 / 0 on SQL
             // Server, MySQL and SQLite, TRUE / FALSE on PostgreSQL). With no renderer the builder wrote TRUE / FALSE, which SQL
@@ -105,6 +107,27 @@ namespace Birko.Data.SQL.View.Migrations
                 throw Birko.Data.Stores.AggregateMath.StringOrderNotSupported($"View '{name}' generated without a connector",
                     field.Name == "MIN" ? Birko.Data.Stores.AggregateFunction.Min : Birko.Data.Stores.AggregateFunction.Max,
                     $"{field.Property?.DeclaringType?.Name}.{field.Property?.Name}", StringComparison.Ordinal, null);
+            }
+        }
+
+        /// <summary>
+        /// TASK-898: refuses a decimal SUM / AVG / MIN / MAX (or an AVG read into a decimal) in a view generated without a
+        /// provider. None has a form exact on every provider: a server's AVG keeps its own scale (a provider's dialect carries
+        /// the SUM and the COUNT instead), and SQLite holds a decimal as text, which its plain SUM reads as a REAL and its
+        /// MIN / MAX order byte-wise.
+        /// </summary>
+        private static void RequireNoDecimalAggregate(Tables.View view, string name)
+        {
+            foreach (var field in view.GetTableFields().OfType<Fields.FunctionField>())
+            {
+                if (field.Name is not ("SUM" or "AVG" or "MIN" or "MAX")) continue;
+                var source = field.SourceType == null ? null : Nullable.GetUnderlyingType(field.SourceType) ?? field.SourceType;
+                var target = field.Property == null ? null : Nullable.GetUnderlyingType(field.Property.PropertyType) ?? field.Property.PropertyType;
+                if (source != typeof(decimal) && !(field.Name == "AVG" && target == typeof(decimal))) continue;
+                throw new NotSupportedException(
+                    $"View '{name}' generated without a connector refused: {field.Property?.DeclaringType?.Name}.{field.Property?.Name} is a "
+                    + $"decimal {field.Name}, which has no form exact on every provider (a server's AVG keeps its own scale; SQLite "
+                    + "holds a decimal as text). Pass the migration's connector, which renders it exactly. (TASK-898)");
             }
         }
 

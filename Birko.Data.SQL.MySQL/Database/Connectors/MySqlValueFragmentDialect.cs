@@ -128,5 +128,13 @@ namespace Birko.Data.SQL.Connectors
         /// <summary>TASK-917: scoped to the connection's database.</summary>
         public override string ViewExistsSql
             => "SELECT 1 FROM information_schema.VIEWS WHERE TABLE_NAME = @viewName AND TABLE_SCHEMA = DATABASE()";
+
+        /// <summary>TASK-898: <c>"sum|count"</c>; MySQL's <c>CONCAT</c> is NULL for a NULL sum (no values), which reads as no average.</summary>
+        public override string? ExactAverageText(string operand, Type source)
+            => $"CONCAT(CAST({Sum(operand, source)} AS CHAR), '|', CAST(COUNT({operand}) AS CHAR))";
+
+        /// <inheritdoc />
+        public override string? ExactAverageOrderKey(string textSql)
+            => $"(CAST(SUBSTRING_INDEX({textSql}, '|', 1) AS DECIMAL(65,30)) / NULLIF(CAST(SUBSTRING_INDEX({textSql}, '|', -1) AS DECIMAL(65,0)), 0))";
     }
 }
