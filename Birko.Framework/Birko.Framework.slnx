@@ -284,6 +284,7 @@
     <Project Path="../tests/Birko.Workflow.Tests/Birko.Workflow.Tests.csproj" />
     <Project Path="../tests/Birko.Workflow.Stores.Tests/Birko.Workflow.Stores.Tests.csproj" />
     <Project Path="../tests/Birko.CQRS.Tests/Birko.CQRS.Tests.csproj" />
+    <Project Path="../tests/Birko.CQRS.EventSourcing.Tests/Birko.CQRS.EventSourcing.Tests.csproj" />
     <Project Path="../tests/Birko.Serialization.Tests/Birko.Serialization.Tests.csproj" />
     <Project Path="../tests/Birko.Time.Tests/Birko.Time.Tests.csproj" />
     <Project Path="../tests/Birko.Localization.Tests/Birko.Localization.Tests.csproj" />
@@ -403,6 +404,7 @@
   </Folder>
   <Folder Name="/CQRS/">
     <Project Path="../Birko.CQRS/Birko.CQRS.shproj" />
+    <Project Path="../Birko.CQRS.EventSourcing/Birko.CQRS.EventSourcing.shproj" />
   </Folder>
   <Folder Name="/Rules/">
     <Project Path="../Birko.Rules/Birko.Rules.shproj" />

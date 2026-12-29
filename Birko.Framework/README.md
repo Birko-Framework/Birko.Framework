@@ -303,6 +303,7 @@ A modular .NET framework providing data access, communication, AI, and model inf
 | Birko.Telemetry.OpenTelemetry | OpenTelemetry SDK integration (OTLP, Console exporters) |
 | Birko.Logging.File | Size-rolling file `ILoggerProvider` (`AddBirkoRollingFile`; one file, generations kept, never throws into the host) |
 | Birko.CQRS | Command/Query (ICommand, IQuery, IRequestHandler, IPipelineBehavior, IMediator) |
+| Birko.CQRS.EventSourcing | A pipeline step naming each command's events after it, with its `[RecordInCause]` properties |
 | Birko.Rules | Data-driven rule engine (rules, groups, contexts, evaluator) |
 | Birko.Data.Processors | Generic stream processors (XML, CSV, HTTP, ZIP, decorator composition) |
 | Birko.Serialization | Serialization abstraction (ISerializer, SystemJsonSerializer, SystemXmlSerializer) |
@@ -383,6 +384,7 @@ A modular .NET framework providing data access, communication, AI, and model inf
 | Birko.Communication.WebSocket.Tests | WebSocket settings and configuration tests |
 | Birko.Caching.Hybrid.Tests | Hybrid two-tier cache tests (L1/L2 sync, eviction, TTL) |
 | Birko.CQRS.Tests | CQRS tests (commands, queries, pipeline behaviors, mediator) |
+| Birko.CQRS.EventSourcing.Tests | Command-cause step tests (through the mediator, a wrapper and an event store) |
 | Birko.Data.Aggregates.Tests | Aggregate mapper tests (flatten/expand, sync integration) |
 | Birko.Data.Localization.Tests | Entity-level localization tests (ILocalizable, store decorators) |
 | Birko.Data.Localization.SQL.Tests | Translation table on SQLite, live PostgreSQL / SQL Server / MySQL (unique key, racing writers, batched reads) |

@@ -4,6 +4,22 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-19 — A path check asks the disk whether two spellings are the same folder
+
+[[TASK-1106]] (the user's decision, on measurement). `PathHelper.IsUnderDirectory` / `IsPathSafe` ignored case
+everywhere, so on Linux a sibling `/home/u/WS` passed as inside `/home/u/ws` (every AI file tool, `PathValidator`). Now
+a case-only difference counts when `IsSameEntry` finds one entry on disk: right on NTFS, case-sensitive folders, ext4.
+
+---
+
+## 2026-12-19 — An agent's conversation can have a size budget; a too-long request has its own failure kind
+
+[[TASK-1105]], from DraCode (the user's decisions). `AgentOptions.MaxConversationCharacters` (default 0, off, as Symbio
+and DraCode asked): each call sends a `ConversationWindow` copy, the first message, a note carrying left-out user text,
+a tail from an assistant turn. `LlmFailureKind.ContextWindowExceeded` (12): codes, then documented phrases; never retried.
+
+---
+
 ## 2026-12-19 — Agents can delete and move files and run a shell line; edit_file misses stay short
 
 [[TASK-1101]]..[[TASK-1104]], TASK-1100's follow-ups (the user's decisions). `delete_file` / `move_file` (files and

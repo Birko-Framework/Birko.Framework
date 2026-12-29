@@ -1,6 +1,6 @@
 ---
 area: store-decorator-composition
-generated-at: 029bd400a25817fca7d9054b58d60f312bb3e4ed
+generated-at: bfc16601e5cf8bafb8f043471f13271f4b2c8a93
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Composition/StoreWrapperBuilder.cs
@@ -1165,6 +1165,19 @@ framework serializer: values arriving in the serializer's own form are converted
   an array)
 - **When** each diff is serialized, read back and applied to the old state
 - **Then** the result equals the new state
+
+### Requirement: A command sent through the mediator names its events
+
+With `AddCommandCauses()` registered, `CommandCauseBehavior` SHALL run every `ICommand` / `ICommand<T>` inside a cause named
+after the command's type (TASK-1087, FEATURE-025 D8, D9), its parameters only the command's `[RecordInCause]` properties as
+invariant text and its context the command's full type name; an unmarked property SHALL never be recorded. Queries SHALL pass
+through without a cause. Without the step, events SHALL be unchanged.
+
+#### Scenario: A rename command names its update
+
+- **Given** the step registered, and `RenameAccount { [RecordInCause] AccountId, [RecordInCause] NewName, Password }`
+- **When** it is sent and its handler updates the account through an event-sourcing wrapper
+- **Then** the update event's type is `RenameAccount` and its cause records `AccountId` and `NewName`, never the password
 
 ### Requirement: Writes inside a named cause carry it
 

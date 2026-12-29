@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+    <HasSharedItems>true</HasSharedItems>
+    <SharedGUID>056d4b71-b220-46a8-9b41-f8459f578a61</SharedGUID>
+  </PropertyGroup>
+  <PropertyGroup Label="Configuration">
+    <Import_RootNamespace>Birko.CQRS.EventSourcing</Import_RootNamespace>
+  </PropertyGroup>
+  <!-- The bridge between Birko.CQRS (IPipelineBehavior) and Birko.Data.EventSourcing (EventCauseScope), TASK-1087: import
+       both of them beside it. Microsoft.Extensions.DependencyInjection.Abstractions comes with Birko.CQRS's registrations. -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)RecordInCauseAttribute.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)CommandCauseBehavior.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)CommandCauseServiceCollectionExtensions.cs" />
+  </ItemGroup>
+</Project>

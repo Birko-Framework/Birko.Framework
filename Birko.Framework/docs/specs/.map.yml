@@ -576,6 +576,7 @@ areas:
       # TASK-689: decorators StoreWrapperBuilder composes or that honour IStoreWrapper (EventSourcing is composed
       # innermost; Telemetry's instrumentation wrappers are opt-in)
       - ../Birko.Data.EventSourcing/**/*.cs
+      - ../Birko.CQRS.EventSourcing/**/*.cs
       - ../Birko.Telemetry/*Instrumented*StoreWrapper.cs
       - ../Birko.Telemetry/StoreInstrumentation*.cs
       - ../Birko.Telemetry/StoreTypeNames.cs

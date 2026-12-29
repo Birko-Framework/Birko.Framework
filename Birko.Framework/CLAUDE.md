@@ -296,6 +296,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Birko.CQRS.EventSourcing: commands name their events (2026-12-29)
+[[TASK-1087]] (EPIC-024, FEATURE-025 D8, D9), a new bridge project (the user's choice). `services.AddCommandCauses()` runs each
+command inside a cause named after it, recording only its `[RecordInCause]` properties; queries pass through.
 ### Event sourcing: a named cause around a block of writes (2026-12-29)
 [[TASK-1086]] (EPIC-024, FEATURE-025 D8, D11). `using (EventCauseScope.Begin("RPO import", parameters, context))`: every event
 written inside is named after the cause and carries it, with the operation in metadata; across awaits, innermost wins;
@@ -382,14 +385,6 @@ Symbio). 66 of 68 screenshot baselines matched; two Fluent 12 template changes r
 [[TASK-1107]], from DraCode. Every provider builds calls through `ContentBlock.ToolUse`: arguments that are not a JSON
 object mark the call (`InputError`, `RawInput`) instead of failing the reply or running the tool empty or with `_raw`.
 The agent answers it with an error asking for the call again and runs the reply's other calls; hooks see `InputError`.
-### A path check asks the disk whether two spellings are the same folder (2026-12-19)
-[[TASK-1106]] (the user's decision, on measurement). `PathHelper.IsUnderDirectory` / `IsPathSafe` ignored case
-everywhere, so on Linux a sibling `/home/u/WS` passed as inside `/home/u/ws` (every AI file tool, `PathValidator`). Now
-a case-only difference counts when `IsSameEntry` finds one entry on disk: right on NTFS, case-sensitive folders, ext4.
-### An agent's conversation can have a size budget; a too-long request has its own failure kind (2026-12-19)
-[[TASK-1105]], from DraCode (the user's decisions). `AgentOptions.MaxConversationCharacters` (default 0, off, as Symbio
-and DraCode asked): each call sends a `ConversationWindow` copy, the first message, a note carrying left-out user text,
-a tail from an assistant turn. `LlmFailureKind.ContextWindowExceeded` (12): codes, then documented phrases; never retried.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

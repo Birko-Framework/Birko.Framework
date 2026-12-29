@@ -162,6 +162,23 @@ public class CreateOrderHandler : ICommandHandler<CreateOrderCommand>
 }
 ```
 
+## Events named after the command (Birko.CQRS.EventSourcing)
+
+With `services.AddCommandCauses()`, every command runs inside an event-sourcing cause named after it (TASK-1087): the
+events its handler's store writes produce are typed `RenameAccount` instead of `Updated`, and their metadata holds the
+operation and the command's `[RecordInCause]` properties. Nothing unmarked is recorded. Queries pass through.
+
+```csharp
+public sealed class RenameAccount : ICommand
+{
+    [RecordInCause] public Guid AccountId { get; init; }
+    [RecordInCause] public string NewName { get; init; } = "";
+    public string Password { get; init; } = "";   // never recorded
+}
+
+services.AddCqrs().AddCommandCauses();
+```
+
 ## Integration with Validation
 
 Use `Birko.Validation` validators inside pipeline behaviors for automatic command validation before handler execution.

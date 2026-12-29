@@ -228,6 +228,7 @@ Birko.EventBus.Outbox (IOutboxStore, OutboxEventBus, OutboxProcessor, InMemoryOu
 
 ## CQRS & Workflow
 - **Birko.CQRS** - Command/Query (ICommand, IQuery, IRequestHandler, IPipelineBehavior, IMediator)
+- **Birko.CQRS.EventSourcing** - Bridge to Birko.Data.EventSourcing: `CommandCauseBehavior` opens a cause named after each command (`AddCommandCauses()`), recording only `[RecordInCause]` properties (TASK-1087)
 - **Birko.Workflow** - State machine engine (WorkflowBuilder, WorkflowEngine, guards, actions, Mermaid/DOT)
 - **Birko.Workflow.Stores** - Workflow instance persistence over any backend's `IStoreFactory` (TASK-1032; replaced the seven per-backend packages)
 
@@ -329,7 +330,7 @@ All test projects use xUnit + FluentAssertions. Each `*.Tests` project has its o
 - Birko.Data.Tests, Birko.Data.SQL.Tests, Birko.Data.ElasticSearch.Tests
 - Birko.Helpers.Tests, Birko.Structures.Tests, Birko.VersionControl.Git.Tests
 - Birko.BackgroundJobs.Tests, Birko.BackgroundJobs.Hosting.Tests, Birko.MessageQueue.Tests, Birko.MessageQueue.Redis.Tests
-- Birko.EventBus.Tests, Birko.CQRS.Tests, Birko.Workflow.Tests
+- Birko.EventBus.Tests, Birko.CQRS.Tests, Birko.CQRS.EventSourcing.Tests, Birko.Workflow.Tests
 - Birko.Security.AspNetCore.Tests, Birko.Security.BCrypt.Tests, Birko.Security.Vault.Tests, Birko.Security.AzureKeyVault.Tests, Birko.Security.Desktop.Tests, Birko.Security.NFC.Tests, Birko.Security.OAuth.Server.Tests, Birko.Security.OAuth.Server.InMemory.Tests, Birko.Security.OAuth.Server.StoreFactory.Tests, Birko.Security.OAuth.Server.AspNetCore.Tests, Birko.Security.Grants.Tests, Birko.Security.Grants.Stores.Tests (Vault.Tests also covers Vault.Configuration)
 - Birko.Storage.Tests, Birko.Storage.AzureBlob.Tests
 - Birko.Telemetry.Tests, Birko.Telemetry.AspNetCore.Tests, Birko.Telemetry.OpenTelemetry.Tests, Birko.Logging.File.Tests
