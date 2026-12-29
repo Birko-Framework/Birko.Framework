@@ -22,14 +22,15 @@ namespace Birko.Data.EventSourcing.Stores
         public static IStore<T> WithEventSourcing<T>(
             this IStore<T> store,
             IEventStore eventStore,
-            IDateTimeProvider? clock = null)
+            IDateTimeProvider? clock = null,
+            EventSourcingOptions? options = null)
             where T : Data.Models.AbstractModel, IEventSourced
         {
             if (store is IBulkStore<T> bulkStore)
             {
-                return new EventSourcingBulkStoreWrapper<IBulkStore<T>, T>(bulkStore, eventStore, clock: clock);
+                return new EventSourcingBulkStoreWrapper<IBulkStore<T>, T>(bulkStore, eventStore, clock: clock, options: options);
             }
-            return new EventSourcingStoreWrapper<IStore<T>, T>(store, eventStore, clock: clock);
+            return new EventSourcingStoreWrapper<IStore<T>, T>(store, eventStore, clock: clock, options: options);
         }
 
         /// <summary>
@@ -43,14 +44,15 @@ namespace Birko.Data.EventSourcing.Stores
         public static IAsyncStore<T> WithEventSourcing<T>(
             this IAsyncStore<T> store,
             IAsyncEventStore eventStore,
-            IDateTimeProvider? clock = null)
+            IDateTimeProvider? clock = null,
+            EventSourcingOptions? options = null)
             where T : Data.Models.AbstractModel, IEventSourced
         {
             if (store is IAsyncBulkStore<T> bulkStore)
             {
-                return new AsyncEventSourcingBulkStoreWrapper<IAsyncBulkStore<T>, T>(bulkStore, eventStore, clock: clock);
+                return new AsyncEventSourcingBulkStoreWrapper<IAsyncBulkStore<T>, T>(bulkStore, eventStore, clock: clock, options: options);
             }
-            return new AsyncEventSourcingStoreWrapper<IAsyncStore<T>, T>(store, eventStore, clock: clock);
+            return new AsyncEventSourcingStoreWrapper<IAsyncStore<T>, T>(store, eventStore, clock: clock, options: options);
         }
 
         /// <summary>
@@ -64,10 +66,11 @@ namespace Birko.Data.EventSourcing.Stores
         public static IAsyncBulkStore<T> WithEventSourcing<T>(
             this IAsyncBulkStore<T> store,
             IAsyncEventStore eventStore,
-            IDateTimeProvider? clock = null)
+            IDateTimeProvider? clock = null,
+            EventSourcingOptions? options = null)
             where T : Data.Models.AbstractModel, IEventSourced
         {
-            return new AsyncEventSourcingBulkStoreWrapper<IAsyncBulkStore<T>, T>(store, eventStore, clock: clock);
+            return new AsyncEventSourcingBulkStoreWrapper<IAsyncBulkStore<T>, T>(store, eventStore, clock: clock, options: options);
         }
 
         /// <summary>
@@ -81,10 +84,11 @@ namespace Birko.Data.EventSourcing.Stores
         public static IBulkStore<T> WithEventSourcing<T>(
             this IBulkStore<T> store,
             IEventStore eventStore,
-            IDateTimeProvider? clock = null)
+            IDateTimeProvider? clock = null,
+            EventSourcingOptions? options = null)
             where T : Data.Models.AbstractModel, IEventSourced
         {
-            return new EventSourcingBulkStoreWrapper<IBulkStore<T>, T>(store, eventStore, clock: clock);
+            return new EventSourcingBulkStoreWrapper<IBulkStore<T>, T>(store, eventStore, clock: clock, options: options);
         }
     }
 }

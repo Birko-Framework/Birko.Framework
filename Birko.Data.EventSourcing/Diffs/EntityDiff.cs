@@ -56,6 +56,11 @@ namespace Birko.Data.EventSourcing.Diffs
         public string? Key { get; set; }
         /// <summary>Where an added item or value stands in the new list.</summary>
         public int? Index { get; set; }
+        /// <summary>
+        /// TASK-1083 (D9): the field is masked: it changed, and neither value is recorded. Applying it changes nothing, so a
+        /// rebuilt entity keeps the field's default.
+        /// </summary>
+        public bool Masked { get; set; }
 
         /// <summary>The path as one string, for people: <c>Lines[3f2a…].Quantity</c>.</summary>
         public override string ToString()

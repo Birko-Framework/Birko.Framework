@@ -43,52 +43,72 @@ namespace Birko.Data.EventSourcing.Diffs
         // ── Compute ──
 
         /// <summary>The changes that turn <paramref name="before"/> into <paramref name="after"/>; empty when none is real.</summary>
-        public EntityDiff Compute<T>(T before, T after) where T : class
+        public EntityDiff Compute<T>(T before, T after) where T : class => Compute(before, after, EventFieldPolicy.None);
+
+        /// <summary>
+        /// TASK-1083 (D9): as <see cref="Compute{T}(T, T)"/>, leaving out the fields <paramref name="policy"/> ignores and
+        /// recording those it masks as changed with no value. Whole values the diff carries (an object set whole, a list
+        /// recorded whole, an added or removed item) are copies with those fields at their default.
+        /// </summary>
+        public EntityDiff Compute<T>(T before, T after, EventFieldPolicy policy) where T : class
         {
             if (before == null) throw new ArgumentNullException(nameof(before));
             if (after == null) throw new ArgumentNullException(nameof(after));
+            if (policy == null) throw new ArgumentNullException(nameof(policy));
             var diff = new EntityDiff();
-            DiffObject(typeof(T), before, after, new List<string>(), diff.Changes, 0);
+            DiffObject(typeof(T), before, after, new List<string>(), diff.Changes, 0, policy);
             return diff;
         }
 
-        private void DiffObject(Type type, object a, object b, List<string> path, List<FieldChange> changes, int depth)
+        /// <summary>The policy's name for a path: its property names, dotted, list keys left out.</summary>
+        private static string PolicyPath(List<string> path) => string.Join(".", path.Where(s => !IsKeySegment(s)));
+
+        private void DiffObject(Type type, object a, object b, List<string> path, List<FieldChange> changes, int depth, EventFieldPolicy policy)
         {
             if (depth > MaxDepth)
                 throw new InvalidOperationException($"The diff of {type.Name} is deeper than {MaxDepth} levels at {string.Join(".", path)}: a cycle? (TASK-1081)");
             foreach (var property in Properties(type))
             {
                 var at = new List<string>(path) { property.Name };
-                DiffValue(property.PropertyType, property, property.GetValue(a), property.GetValue(b), at, changes, depth + 1);
+                var named = PolicyPath(at);
+                if (policy.IsIgnored(named)) continue;
+                var va = property.GetValue(a);
+                var vb = property.GetValue(b);
+                if (policy.IsMasked(named))
+                {
+                    if (!ScalarEquals(va, vb) && !SameJson(va, vb)) changes.Add(new FieldChange { Path = at, Kind = FieldChangeKind.Set, Masked = true });
+                    continue;
+                }
+                DiffValue(property.PropertyType, property, va, vb, at, changes, depth + 1, policy);
             }
         }
 
-        private void DiffValue(Type type, PropertyInfo property, object? a, object? b, List<string> path, List<FieldChange> changes, int depth)
+        private void DiffValue(Type type, PropertyInfo property, object? a, object? b, List<string> path, List<FieldChange> changes, int depth, EventFieldPolicy policy)
         {
             switch (Classify(type))
             {
                 case Shape.Scalar:
-                    if (!ScalarEquals(a, b)) changes.Add(Set(path, a, b));
+                    if (!ScalarEquals(a, b)) changes.Add(Set(path, a, b, policy));
                     return;
                 case Shape.Whole:
-                    if (!SameJson(a, b)) changes.Add(Set(path, a, b));
+                    if (!SameJson(a, b)) changes.Add(Set(path, a, b, policy));
                     return;
                 case Shape.Object:
                     if (a == null && b == null) return;
-                    if (a == null || b == null) { changes.Add(Set(path, a, b)); return; }
-                    DiffObject(type, a, b, path, changes, depth);
+                    if (a == null || b == null) { changes.Add(Set(path, a, b, policy)); return; }
+                    DiffObject(type, a, b, path, changes, depth, policy);
                     return;
                 case Shape.List:
-                    DiffList(ElementType(type)!, property, a as IEnumerable, b as IEnumerable, path, changes, depth);
+                    DiffList(ElementType(type)!, property, a as IEnumerable, b as IEnumerable, path, changes, depth, policy);
                     return;
             }
         }
 
-        private void DiffList(Type element, PropertyInfo property, IEnumerable? a, IEnumerable? b, List<string> path, List<FieldChange> changes, int depth)
+        private void DiffList(Type element, PropertyInfo property, IEnumerable? a, IEnumerable? b, List<string> path, List<FieldChange> changes, int depth, EventFieldPolicy policy)
         {
             if (a == null || b == null)
             {
-                if (!SameJson(a, b)) changes.Add(Set(path, a, b));
+                if (!SameJson(a, b)) changes.Add(Set(path, a, b, policy));
                 return;
             }
             var before = a.Cast<object?>().ToList();
@@ -97,7 +117,7 @@ namespace Birko.Data.EventSourcing.Diffs
 
             if (property.GetCustomAttribute<DiffOrderedAttribute>() != null || shape == Shape.List || shape == Shape.Whole)
             {
-                if (!SameJson(before, after)) changes.Add(Set(path, a, b));
+                if (!SameJson(before, after)) changes.Add(Set(path, a, b, policy));
                 return;
             }
 
@@ -127,7 +147,7 @@ namespace Birko.Data.EventSourcing.Diffs
             var afterKeys = key == null ? null : Keys(after, key);
             if (beforeKeys == null || afterKeys == null)
             {
-                if (!SameJson(before, after)) changes.Add(Set(path, a, b));
+                if (!SameJson(before, after)) changes.Add(Set(path, a, b, policy));
                 return;
             }
 
@@ -135,7 +155,7 @@ namespace Birko.Data.EventSourcing.Diffs
             var beforeSet = new HashSet<string>(beforeKeys, StringComparer.Ordinal);
             for (var i = 0; i < before.Count; i++)
                 if (!afterSet.Contains(beforeKeys[i]))
-                    changes.Add(new FieldChange { Path = path, Kind = FieldChangeKind.ItemRemoved, Key = beforeKeys[i], OldValue = before[i] });
+                    changes.Add(new FieldChange { Path = path, Kind = FieldChangeKind.ItemRemoved, Key = beforeKeys[i], OldValue = policy.RedactValue(before[i], PolicyPath(path), _serializer) });
 
             var keptBefore = beforeKeys.Where(afterSet.Contains).ToList();
             var keptAfter = afterKeys.Where(beforeSet.Contains).ToList();
@@ -144,16 +164,22 @@ namespace Birko.Data.EventSourcing.Diffs
 
             for (var i = 0; i < after.Count; i++)
                 if (!beforeSet.Contains(afterKeys[i]))
-                    changes.Add(new FieldChange { Path = path, Kind = FieldChangeKind.ItemAdded, Key = afterKeys[i], NewValue = after[i], Index = i });
+                    changes.Add(new FieldChange { Path = path, Kind = FieldChangeKind.ItemAdded, Key = afterKeys[i], NewValue = policy.RedactValue(after[i], PolicyPath(path), _serializer), Index = i });
 
             var beforeByKey = new Dictionary<string, object>(StringComparer.Ordinal);
             for (var i = 0; i < before.Count; i++) beforeByKey[beforeKeys[i]] = before[i]!;
             for (var i = 0; i < after.Count; i++)
                 if (beforeByKey.TryGetValue(afterKeys[i], out var old))
-                    DiffObject(element, old, after[i]!, new List<string>(path) { "[" + afterKeys[i] + "]" }, changes, depth + 1);
+                    DiffObject(element, old, after[i]!, new List<string>(path) { "[" + afterKeys[i] + "]" }, changes, depth + 1, policy);
         }
 
-        private static FieldChange Set(List<string> path, object? a, object? b) => new() { Path = path, Kind = FieldChangeKind.Set, OldValue = a, NewValue = b };
+        private FieldChange Set(List<string> path, object? a, object? b, EventFieldPolicy policy) => new()
+        {
+            Path = path,
+            Kind = FieldChangeKind.Set,
+            OldValue = policy.RedactValue(a, PolicyPath(path), _serializer),
+            NewValue = policy.RedactValue(b, PolicyPath(path), _serializer),
+        };
 
         /// <summary>Each item's identity as text, or null when an item is null, has none, or two share one.</summary>
         private static List<string>? Keys(List<object?> items, PropertyInfo key)
@@ -187,6 +213,7 @@ namespace Birko.Data.EventSourcing.Diffs
         private void ApplyChange(Type rootType, object root, FieldChange change)
         {
             if (change.Path.Count == 0) throw new InvalidOperationException("A change with no path. (TASK-1081)");
+            if (change.Masked) return; // TASK-1083: its value was never recorded, so the field keeps what it has
             // Walk to the object that holds the last member.
             object current = root;
             var type = rootType;

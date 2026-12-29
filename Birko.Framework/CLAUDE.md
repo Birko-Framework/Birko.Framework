@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Event sourcing: fields left out of events or masked (2026-12-29)
+[[TASK-1083]] (EPIC-024, FEATURE-025 D9). `[EventIgnore]` / `[EventMask]`, or `EventSourcingOptions { Ignore, Mask }` where
+the store is wrapped: an ignored field never reaches an event, a masked one only as changed. Full payloads are written from
+a redacted copy; a rebuild leaves those fields at their default.
 ### Event sourcing: one event metadata shape (2026-12-29)
 [[TASK-1082]] (EPIC-024, FEATURE-025 D7, D11). `EventMetadata.Write` / `Read`: payload (full, diff, snapshot), operation and
 an optional cause, as fixed JSON; an event with no metadata reads as a full entity whose operation is its type; foreign
@@ -375,18 +379,6 @@ a case-only difference counts when `IsSameEntry` finds one entry on disk: right 
 [[TASK-1105]], from DraCode (the user's decisions). `AgentOptions.MaxConversationCharacters` (default 0, off, as Symbio
 and DraCode asked): each call sends a `ConversationWindow` copy, the first message, a note carrying left-out user text,
 a tail from an assistant turn. `LlmFailureKind.ContextWindowExceeded` (12): codes, then documented phrases; never retried.
-### Agents can delete and move files and run a shell line; edit_file misses stay short (2026-12-19)
-[[TASK-1101]]..[[TASK-1104]], TASK-1100's follow-ups (the user's decisions). `delete_file` / `move_file` (files and
-directories; never a root or `.git`) join the default set; `run_command`'s `command_line` runs through the shell. An
-`edit_file` miss shows the closest lines; an LF/CRLF-only difference is applied. `FileModificationValidator.Slack` (2 s).
-### An agent is offered only the tools someone can answer; tool results are capped (2026-12-18)
-[[TASK-1100]], for DraCode (the user's decisions). `ask_user` / `display_text` are offered per call only when a person can
-answer (`Agent.OfferedTools`). Results cap at `MaxToolResultCharacters` (30,000) with a note; `read_file` pages;
-`list_files` / `search_code` skip `IgnoredDirectories`. `write_file`: missing `content` and an existing file are errors.
-### A conditional update can be enforced at a unit of work's commit, by opting in (2026-12-18)
-[[TASK-1096]] (the user's decisions). `DeferredDecision.Allow()`: inside a Cosmos DB batch (ETag) or a RavenDB session
-`UpdateIfAsync` decides now and is enforced at commit; RavenDB's cluster-wide unit of work catches only cluster-wide
-writers. Without it, it refuses as before; claims never opt in. The workflow save opts in.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

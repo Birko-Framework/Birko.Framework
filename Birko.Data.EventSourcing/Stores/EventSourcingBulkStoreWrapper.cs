@@ -27,8 +27,8 @@ namespace Birko.Data.EventSourcing.Stores
         /// <param name="serializer">The serializer for event data. Defaults to SystemJsonSerializer.</param>
         /// <param name="clock">Optional clock provider. Defaults to SystemDateTimeProvider.</param>
         /// <param name="currentUser">Reads the current user for each event.</param>
-        public EventSourcingBulkStoreWrapper(TStore innerStore, IEventStore eventStore, Birko.Serialization.ISerializer? serializer = null, IDateTimeProvider? clock = null, Func<Guid?>? currentUser = null)
-            : base(innerStore, eventStore, serializer, clock, currentUser)
+        public EventSourcingBulkStoreWrapper(TStore innerStore, IEventStore eventStore, Birko.Serialization.ISerializer? serializer = null, IDateTimeProvider? clock = null, Func<Guid?>? currentUser = null, EventSourcingOptions? options = null)
+            : base(innerStore, eventStore, serializer, clock, currentUser, options)
         {
         }
 

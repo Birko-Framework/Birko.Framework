@@ -1,6 +1,6 @@
 ---
 area: store-decorator-composition
-generated-at: 6979e3f1c455c7a7919e237527bb7203e93f462d
+generated-at: ded3d80ed6d05c20a2dffd656184b901176736e0
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Composition/StoreWrapperBuilder.cs
@@ -1165,6 +1165,24 @@ framework serializer: values arriving in the serializer's own form are converted
   an array)
 - **When** each diff is serialized, read back and applied to the old state
 - **Then** the result equals the new state
+
+### Requirement: A field can be left out of every event or recorded only as changed
+
+A property marked `[EventIgnore]` (or listed in `EventSourcingOptions.Ignore` where the store is wrapped) SHALL never
+appear in an event, and one marked `[EventMask]` (or listed in `Mask`) SHALL appear only as changed (TASK-1083, FEATURE-025
+D9). Paths are dotted property names at any depth; inside a list they name the items' property. A listed path naming no
+property, or a path both ignored and masked, SHALL be refused where the store is wrapped. A wrapper's full payload SHALL be
+written from a copy with those fields at their default; `EntityDiffer.Compute(before, after, policy)` SHALL skip an
+ignored field, record a changed masked field as a `Set` with `Masked` and no values, and redact the whole values it carries
+(an object set whole, a list recorded whole, an added or removed item). Applying a masked change SHALL change nothing, so a
+rebuild leaves an ignored or masked field at its default: the documented limit, also for undo.
+
+#### Scenario: A password hash and a session never reach the history
+
+- **Given** an account whose `PasswordHash` is masked and `Session` ignored (by attribute, or by the wrapping lists)
+- **When** it is created through the wrapper, and later both fields change
+- **Then** no event's data contains either value, and the diff lists `PasswordHash` as changed with no values and nothing
+  for `Session`
 
 ### Requirement: An event's metadata has one shape, one writer and one reader
 

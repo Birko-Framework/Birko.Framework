@@ -40,14 +40,19 @@ namespace Birko.Data.EventSourcing.Stores
         /// <param name="serializer">The serializer for event data. Defaults to SystemJsonSerializer.</param>
         /// <param name="clock">Optional clock provider. Defaults to SystemDateTimeProvider.</param>
         /// <param name="currentUser">Reads the current user for each event (e.g. <c>() =&gt; auditContext.CurrentUserGuid</c>).</param>
-        public AsyncEventSourcingStoreWrapper(TStore innerStore, IAsyncEventStore eventStore, ISerializer? serializer = null, IDateTimeProvider? clock = null, Func<Guid?>? currentUser = null)
+        public AsyncEventSourcingStoreWrapper(TStore innerStore, IAsyncEventStore eventStore, ISerializer? serializer = null, IDateTimeProvider? clock = null, Func<Guid?>? currentUser = null, EventSourcingOptions? options = null)
         {
             _currentUser = currentUser;
             _innerStore = innerStore ?? throw new ArgumentNullException(nameof(innerStore));
             _eventStore = eventStore ?? throw new ArgumentNullException(nameof(eventStore));
             _serializer = serializer ?? new SystemJsonSerializer();
             _clock = clock ?? new SystemDateTimeProvider();
+            // TASK-1083: resolved here, so a listed path that names no property is refused where the store is wrapped.
+            _fields = Diffs.EventFieldPolicy.For(typeof(T), options?.Ignore, options?.Mask);
         }
+
+        /// <summary>TASK-1083 (D9): the fields left out of this store's events, and those recorded only as changed.</summary>
+        protected readonly Diffs.EventFieldPolicy _fields;
 
         /// <summary>
         /// The one producer of this wrapper's events (TASK-713). The entity's <c>Version</c> is set before it is
@@ -58,7 +63,8 @@ namespace Birko.Data.EventSourcing.Stores
         protected DomainEvent NewEvent(T item, string eventType, long version)
         {
             item.Version = version;
-            return new DomainEvent(item.Guid!.Value, version, eventType, _serializer.Serialize(item), _currentUser?.Invoke(), _clock);
+            // TASK-1083: written from a copy with the ignored and masked fields at their default.
+            return new DomainEvent(item.Guid!.Value, version, eventType, _serializer.Serialize(_fields.Redact(item, _serializer)), _currentUser?.Invoke(), _clock);
         }
 
         /// <summary>

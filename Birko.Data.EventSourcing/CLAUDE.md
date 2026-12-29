@@ -17,7 +17,9 @@ This project ships **interfaces, wrappers, and an aggregate base class only** �
 ```
 Diffs/
   EntityDiff.cs            — EntityDiff / FieldChange / FieldChangeKind, [DiffKey], [DiffOrdered] (TASK-1081)
-  EntityDiffer.cs          — Compute(before, after) / Apply(state, diff): the deep, identity-matched diff (FEATURE-025 D6)
+  EntityDiffer.cs          — Compute(before, after[, policy]) / Apply(state, diff): the deep, identity-matched diff (FEATURE-025 D6)
+  EventFieldPolicy.cs      — [EventIgnore] / [EventMask] + EventFieldPolicy (TASK-1083, D9): fields left out of events or
+                             recorded only as changed; Redact for full/snapshot payloads, RedactValue for whole diff values
 Events/
   IEvent.cs                — domain event contract
   DomainEvent.cs           — default IEvent implementation
@@ -34,7 +36,8 @@ Stores/
   AsyncEventSourcingStoreWrapper.cs      — async IAsyncStore<T> wrapper
   EventSourcingBulkStoreWrapper.cs       — sync IBulkStore<T> wrapper (extends sync wrapper)
   AsyncEventSourcingBulkStoreWrapper.cs  — async IAsyncBulkStore<T> wrapper
-  EventSourcingStoreExtensions.cs        — .WithEventSourcing(...) extension methods
+  EventSourcingStoreExtensions.cs        — .WithEventSourcing(...) extension methods (all take EventSourcingOptions)
+  EventSourcingOptions.cs                — Ignore / Mask path lists for a model that cannot be annotated (TASK-1083)
   EventSourcingRepositoryExtensions.cs   — EXCLUDED from compilation (depends on Birko.Data.ViewModel);
                                            consumers needing event-sourced ViewModel repos include it explicitly
 ```

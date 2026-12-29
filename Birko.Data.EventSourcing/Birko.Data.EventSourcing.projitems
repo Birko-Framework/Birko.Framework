@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)Diffs\EntityDiff.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Diffs\EntityDiffer.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Diffs\EventFieldPolicy.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Events\IEvent.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Events\DomainEvent.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Events\EventMetadata.cs" />
@@ -22,6 +23,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Stores\EventSourcingBulkStoreWrapper.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Stores\AsyncEventSourcingBulkStoreWrapper.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Stores\EventSourcingStoreExtensions.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Stores\EventSourcingOptions.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Models\EventRecord.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Stores\AbstractAsyncEventStore.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Stores\AsyncStoreEventStore.cs" />

@@ -4,6 +4,30 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-19 — Agents can delete and move files and run a shell line; edit_file misses stay short
+
+[[TASK-1101]]..[[TASK-1104]], TASK-1100's follow-ups (the user's decisions). `delete_file` / `move_file` (files and
+directories; never a root or `.git`) join the default set; `run_command`'s `command_line` runs through the shell. An
+`edit_file` miss shows the closest lines; an LF/CRLF-only difference is applied. `FileModificationValidator.Slack` (2 s).
+
+---
+
+## 2026-12-18 — An agent is offered only the tools someone can answer; tool results are capped
+
+[[TASK-1100]], for DraCode (the user's decisions). `ask_user` / `display_text` are offered per call only when a person can
+answer (`Agent.OfferedTools`). Results cap at `MaxToolResultCharacters` (30,000) with a note; `read_file` pages;
+`list_files` / `search_code` skip `IgnoredDirectories`. `write_file`: missing `content` and an existing file are errors.
+
+---
+
+## 2026-12-18 — A conditional update can be enforced at a unit of work's commit, by opting in
+
+[[TASK-1096]] (the user's decisions). `DeferredDecision.Allow()`: inside a Cosmos DB batch (ETag) or a RavenDB session
+`UpdateIfAsync` decides now and is enforced at commit; RavenDB's cluster-wide unit of work catches only cluster-wide
+writers. Without it, it refuses as before; claims never opt in. The workflow save opts in.
+
+---
+
 ## 2026-12-18 — Claude's non-streamed reply drops a tool call the token limit cut off
 
 [[TASK-1098]], from DraCode (FIELD-1093). Streamed or not, a reply cut off by `max_tokens` or
