@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:Birko.Xaml.Avalonia.Controls">
 
   <!-- ── TextBox — surface + border + focus ring (single-line & multiline) ── -->
   <ControlTheme x:Key="{x:Type TextBox}" TargetType="TextBox">
@@ -302,6 +303,22 @@
     <Setter Property="FontFamily" Value="{DynamicResource BFont}" />
     <Setter Property="MinHeight" Value="{DynamicResource BControlMinHeight}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
+  </ControlTheme>
+
+  <!-- ── BRating — the star rating (TASK-1151, the web's b-rating): self-drawn; the theme gives it the focus ring ── -->
+  <ControlTheme x:Key="{x:Type c:BRating}" TargetType="c:BRating">
+    <!-- TASK-103: the keyboard focus ring (Controls/FocusRing.axaml). -->
+    <Setter Property="FocusAdorner" Value="{DynamicResource BFocusAdorner}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <!-- Its natural size, as the web's inline stars: a stretched rating would put dead space after the last star. -->
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Style Selector="^[IsReadOnly=True]">
+      <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Cursor" Value="No" />
+    </Style>
   </ControlTheme>
 
 </ResourceDictionary>

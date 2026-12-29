@@ -90,7 +90,7 @@ Words outside backticks are not. By status:
 | `b-qty-stepper` | themed | `NumericUpDown` | TASK-822 |
 | `b-radio` | themed | `RadioButton` | |
 | `b-range` | themed | `Slider` | |
-| `b-rating` | missing | | |
+| `b-rating` | built | `BRating` | TASK-1151: value, max 1–10, read-only, icon, radio-group keys, hover preview |
 | `b-search-input` | form-only | `FieldType.Search` | a plain `TextBox`: no clear button, no debounce |
 | `b-segmented` | skipped | | a styled `ListBox` or a group of radio buttons does the same |
 | `b-select` | themed | `ComboBox` | |

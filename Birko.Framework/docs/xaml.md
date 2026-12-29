@@ -119,6 +119,8 @@ colors/sizes), split by category under `Controls/` and merged by `Controls.axaml
   UI dependency beyond Avalonia; series are colored from the token palette).
 - **`BLevelMeter`** — a segmented level meter with a peak line (TASK-672): audio, telemetry, a quota or a "bad when low"
   gauge. Zones are adjustable: any number, each a start (0–1) and a brush; default green / yellow / red from the theme.
+- **`BRating`** — whole-star rating, the web's `b-rating` (TASK-1151): 1–10 stars, read-only, any icon; the keyboard of a
+  radio group, a click picks, hovering previews; `ValueChanged` on a user pick only.
 
 ### Schema-driven Form
 

@@ -92,6 +92,13 @@ it's a new category, to the `Controls.axaml` merge list.
   order; a segment takes the zone with the highest start it has reached; none set = green / yellow / red at 0 / 0.6 / 0.85
   from the success / warning / danger tokens, re-resolved on a theme switch). Automation: a read-only range (0–100), as
   the web's `role="meter"`. Promoted from BardStudio's VU meter; its knob and faders stayed there (D18).
+- **`BRating`** (`b-rating`, TASK-1151 / FEATURE-015 D19) — `Controls/BRating.cs`, a drawn focusable `Control`, default
+  theme in `Inputs.axaml` (focus ring, cursor, natural size). `Value` 1–`Maximum` or 0 for no rating (kept raw, read
+  through `EffectiveValue`), `Maximum` 1–10 else 5, `IsReadOnly` (no tab stop, no input), `Icon` (a 24 x 24 geometry, the
+  web's star by default), `StarSize` (`BSpaceXl`), `FilledBrush` (`BRatingColorBrush`), `EmptyBrush`
+  (`BTextSecondaryBrush`). Keys as the web's radio group (Right / Down next, Left / Up previous, wrapping; Home / End;
+  Space from none); a click picks, hover previews. `ValueChanged` (routed, old / new) on a user pick only; no clearing
+  gesture, as the web. Automation: a slider "Rated 3 of 5" / "Not rated", an image when read-only.
 - **`BChart`** (`b-chart`, STORY-035) — `Controls/BChart.cs` over **LiveCharts2** (`LiveChartsCore.SkiaSharpView.Avalonia`, the one external UI dep beyond Avalonia — modern/animated, MVVM-first, targets Avalonia + WPF). Bind `Series` (Core `ChartSeries`), `Kind` (Line/Column), `Labels`; series colored from the token palette (`BColorPrimary`/`Info`/`Success`/`Warning`/`Danger` → `SKColor`, resolved on attach). LiveCharts animates on load, so a single headless frame captures it mid-animation.
 - **`MarkdownEditor`** + **`MarkdownRenderer`** (`b-markdown-editor`, STORY-035) — `Controls/MarkdownEditor.cs` (split editor `TextBox` two-way `Markdown` + live preview) and a dependency-free `MarkdownRenderer` (static): a common Markdown subset (ATX headings, `**bold**`/`*italic*`/`` `code` ``/`[text](url)`, unordered lists, fenced code, `---`) → token-styled Avalonia controls. Swap in Markdig later for full CommonMark
 - **DataGridStyles.axaml** (`data-table`) — token restyle of Avalonia `DataGrid`. **Styles, not resources** (DataGrid ships its theme as Styles): add `<StyleInclude Source="avares://Birko.Xaml.Avalonia/Controls/DataGridStyles.axaml" />` to `Application.Styles` after `FluentTheme`. It includes DataGrid's Fluent theme then layers Birko tokens (header band via `--b-table-header-*`, cell text/font, grid lines). Needs the `Avalonia.Controls.DataGrid` package.

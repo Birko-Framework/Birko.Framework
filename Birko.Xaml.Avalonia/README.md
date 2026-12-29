@@ -141,6 +141,17 @@ tree.Source = response;        // the nodes stay the real objects, so SelectedVa
 counts (`{n}`) count only what is shown. Array and enumerable items are always shown, null ones
 included: their `[i]` index is their identity. A null root still shows as one `null` leaf.
 
+## Rating
+
+`BRating` is a whole-star rating, the desktop twin of the web's `b-rating` (TASK-1151). `Value` is 1–`Maximum` (up to 10)
+or 0 for no rating; `IsReadOnly` shows a rating without a tab stop or input; `Icon` swaps the star for any 24 x 24 shape.
+Arrows, Home and End move as in a radio group, a click picks, hovering previews, and `ValueChanged` reports each user pick:
+
+```xml
+<c:BRating Value="{Binding Stars}" ValueChanged="OnRated" />
+<c:BRating Value="{Binding Average}" IsReadOnly="True" StarSize="16" />
+```
+
 ## Level meter
 
 `BLevelMeter` shows a 0–1 value as lit segments, coloured by zones, with an optional peak line (TASK-672). With no zones

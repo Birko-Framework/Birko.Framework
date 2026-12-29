@@ -71,6 +71,8 @@ public static class ScreenshotBaseline
         "mobile-shell.png",
         "multiselect-tags-file.png",
         "object-tree.png",
+        "rating-dark.png",
+        "rating.png",
         "ribbon-collapsed.png",
         "ribbon-ctx-band-dark.png",
         "ribbon-ctx-band-finstat.png",
