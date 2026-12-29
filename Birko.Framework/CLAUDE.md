@@ -296,6 +296,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### BRating: the desktop star rating, the web's b-rating (2026-12-29)
+[[TASK-1151]] (FEATURE-015 D19, for Latent). `Value` 1–`Maximum` (up to 10) or 0, `IsReadOnly`, any `Icon`, Birko tokens and
+the focus ring; the keys of a radio group (wrapping), click and hover; `ValueChanged` on user picks only. PARITY built.
 ### Birko.Security.Desktop: the OS per-user secret store for desktop apps (2026-12-29)
 [[TASK-1156]], asked by Latent (the user's decisions). `DesktopSecretProvider.ForCurrentUser(app)` is an `ISecretProvider`
 over Windows Credential Manager (advapi32, no package); keys ignore case, values up to 2560 bytes. Linux and macOS refuse by
@@ -372,22 +375,6 @@ answer (`Agent.OfferedTools`). Results cap at `MaxToolResultCharacters` (30,000)
 [[TASK-1096]] (the user's decisions). `DeferredDecision.Allow()`: inside a Cosmos DB batch (ETag) or a RavenDB session
 `UpdateIfAsync` decides now and is enforced at commit; RavenDB's cluster-wide unit of work catches only cluster-wide
 writers. Without it, it refuses as before; claims never opt in. The workflow save opts in.
-### Claude's non-streamed reply drops a tool call the token limit cut off (2026-12-18)
-[[TASK-1098]], from DraCode (FIELD-1093). Streamed or not, a reply cut off by `max_tokens` or
-`model_context_window_exceeded` returns no `tool_use` block (the docs call it incomplete; its input may still parse), and
-a short note if nothing else is left. DraCode's `Kobold.WithoutCutToolCalls` is now redundant (it stays harmless).
-### The JSON and XML stores hand out copies, survive a failed write, and are safe to share (2026-12-18)
-[[TASK-1097]] (the user's decisions). Reads hand out copies and writes keep copies, as the in-memory store does: changing a
-read result changes nothing without `Update`. A failed write re-reads the files (a doubtful read-back keeps the cache).
-Every call on a store takes turns, so the filtered update and `Increment` land under concurrency. Symbio's Affiliate.Import unaffected.
-### A stale workflow save is refused: instances carry a version — breaking (2026-12-18)
-[[TASK-1093]] (the user's decisions). `SaveAsync` writes only over the version the instance was loaded with and bumps it;
-otherwise `WorkflowConcurrencyException`, nothing written (answer 409, or reload and fire again). A `Restore` without its
-version cannot overwrite a stored row; an existing SQL table needs `EnsureColumns` for `Version`. No consumer affected.
-### A [JsonField] property is a JSON column on every SQL provider (2026-12-17)
-[[TASK-1094]], asked by the FinStat session (the user's decisions). `JSONB` (PostgreSQL, bound as jsonb), `JSON` (MySQL),
-`TEXT` (SQLite), `NVARCHAR(MAX)` + `CHECK (ISJSON(col) = 1)` (SQL Server). A string is stored as text, any other type
-serialized (camelCase). It holds an object or array only; not a key, unique or indexed; filters cannot compare it.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

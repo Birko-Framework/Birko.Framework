@@ -4,6 +4,38 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-18 — Claude's non-streamed reply drops a tool call the token limit cut off
+
+[[TASK-1098]], from DraCode (FIELD-1093). Streamed or not, a reply cut off by `max_tokens` or
+`model_context_window_exceeded` returns no `tool_use` block (the docs call it incomplete; its input may still parse), and
+a short note if nothing else is left. DraCode's `Kobold.WithoutCutToolCalls` is now redundant (it stays harmless).
+
+---
+
+## 2026-12-18 — The JSON and XML stores hand out copies, survive a failed write, and are safe to share
+
+[[TASK-1097]] (the user's decisions). Reads hand out copies and writes keep copies, as the in-memory store does: changing a
+read result changes nothing without `Update`. A failed write re-reads the files (a doubtful read-back keeps the cache).
+Every call on a store takes turns, so the filtered update and `Increment` land under concurrency. Symbio's Affiliate.Import unaffected.
+
+---
+
+## 2026-12-18 — A stale workflow save is refused: instances carry a version — breaking
+
+[[TASK-1093]] (the user's decisions). `SaveAsync` writes only over the version the instance was loaded with and bumps it;
+otherwise `WorkflowConcurrencyException`, nothing written (answer 409, or reload and fire again). A `Restore` without its
+version cannot overwrite a stored row; an existing SQL table needs `EnsureColumns` for `Version`. No consumer affected.
+
+---
+
+## 2026-12-17 — A [JsonField] property is a JSON column on every SQL provider
+
+[[TASK-1094]], asked by the FinStat session (the user's decisions). `JSONB` (PostgreSQL, bound as jsonb), `JSON` (MySQL),
+`TEXT` (SQLite), `NVARCHAR(MAX)` + `CHECK (ISJSON(col) = 1)` (SQL Server). A string is stored as text, any other type
+serialized (camelCase). It holds an object or array only; not a key, unique or indexed; filters cannot compare it.
+
+---
+
 ## 2026-12-16 — Workflows run to completion: actions Raise the next trigger — breaking
 
 [[TASK-172]], the medium `workflow-state-machine` findings (the user's decisions). `IWorkflowEngine.Raise` queues a
