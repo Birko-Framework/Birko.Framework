@@ -1,7 +1,7 @@
 ---
 id: EPIC-024
 # status — one of: planned, in-progress, done, cancelled
-status: done
+status: in-progress
 created: 2026-12-12
 owner: ai
 affects: [Birko.Data.EventSourcing, Birko.CQRS, Birko.EventBus.EventSourcing]
@@ -41,5 +41,9 @@ calls the wrappers today (Symbio and DraCode import the project only), and every
 | TASK-1087 | D8, D9 | A Birko.CQRS pipeline step that opens the cause per command |
 | TASK-1088 | D1, D7 | What the event-bus bridge publishes for a diff event |
 | TASK-1089 | D5 | Documentation: modes, cause, and mapping diffs to typed notices |
+| TASK-1163 | D13 | Restore a record to an earlier version |
+| TASK-1164 | D13 | A cause carries an id, and the events of one cause can be read (prefactor of undo) |
+| TASK-1165 | D13 | Undo the updates one cause made, with conflicts reported |
+| TASK-1166 | D13 | Undo the records one cause created and deleted |
 
-D13 (undo by cause, restore to a version) is approved and decomposed after D1–D11 have shipped (the owner's decision).
+D13 (undo by cause, restore to a version) was decomposed on 2026-12-29, after D1–D11 shipped (the owner's decision): TASK-1163..1166.

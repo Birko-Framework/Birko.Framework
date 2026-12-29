@@ -1,6 +1,6 @@
 ---
 id: FEATURE-025
-generated: 2026-12-29 21:01
+generated: 2026-12-29 21:03
 ---
 
 # status — one of: idea, review (built, sign-off pending), done, dropped, superseded — Status
@@ -21,7 +21,7 @@ generated: 2026-12-29 21:01
 
 ## Build progress
 
-9 / 9 tasks done.
+9 / 13 tasks done.
 
 - TASK-1081 The diff engine: a deep diff between two entity states, and applying one — done
 - TASK-1082 The event metadata shape: what an event holds, its operation, its cause — done
@@ -32,6 +32,10 @@ generated: 2026-12-29 21:01
 - TASK-1087 A Birko.CQRS pipeline step that opens the cause per command — done
 - TASK-1088 What the event-bus bridge publishes for a diff event — done
 - TASK-1089 Documentation: the modes, the cause, and mapping diffs to typed notices — done
+- TASK-1163 Restore a record to an earlier version — todo
+- TASK-1164 A cause carries an id, and the events of one cause can be read — todo
+- TASK-1165 Undo the updates one cause made, with conflicts reported — todo
+- TASK-1166 Undo the records one cause created and deleted — todo
 
 ## What can be tested now
 
@@ -43,4 +47,4 @@ none yet
 
 ## Next step
 
-Break the approved decisions into tasks with /feature decompose.
+4 tasks to do.
