@@ -720,6 +720,12 @@ without holding them all: `AbstractConnector.BulkInsertAsync(Type, IAsyncEnumera
 (COPY, multi-row INSERT, SqlBulkCopy; row by row on a connector without one). One transaction for all chunks (the
 ambient one, else `RunAtomicallyAsync`); never retried, since a stream is read once; an empty stream opens nothing.
 
+### Several statements on one connection (TASK-1154)
+`connector.RunInTransactionAsync(async ctx => { ... })` hands the body ONE `SqlTransactionContext` (connection +
+transaction): a temporary table or a lock lives across its statements, and a provider API (Npgsql COPY) can use the
+same connection. Inside a `SqlUnitOfWork` it joins it; otherwise it owns one transaction, committed on return and rolled
+back on a throw. Stores with the same settings join it. The body never commits, rolls back or disposes what it is given.
+
 ### A store with no connector refuses (TASK-170)
 `DataBaseStore.InitCore` / `AsyncDataBaseStore.InitCoreAsync` throw `InvalidOperationException` when `SetSettings` was
 never called. Every public operation passes through lazy init first, so a misconfigured store fails on first use

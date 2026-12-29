@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Several statements on one connection and transaction: RunInTransactionAsync (2026-12-29)
+[[TASK-1154]], asked by FinStat. `AbstractConnector.RunInTransactionAsync(ctx => …)` gives a body one connection and
+transaction (a temporary table lives across its statements): it joins an open `SqlUnitOfWork`, else commits on return
+and rolls back on a throw; same-settings stores join it.
 ### A SQL store creates an async stream of entities in chunks (2026-12-29)
 [[TASK-1153]], asked by FinStat. `AsyncDataBaseBulkStore.CreateAsync(IAsyncEnumerable<T>)` streams through
 `AbstractConnector.BulkInsertAsync(Type, IAsyncEnumerable<object>)`: chunks of 5000 through each provider's native bulk

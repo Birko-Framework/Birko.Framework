@@ -738,6 +738,7 @@ areas:
       - ../Birko.Data.InfluxDB/UnitOfWork/*.cs
       # TASK-689
       - ../Birko.Data.SQL/SQL/Connectors/AmbientSqlTransaction.cs
+      - ../Birko.Data.SQL/SQL/Connectors/AbstractConnector_RunInTransaction.cs
       - ../Birko.Data.SQL/Stores/ISqlConnectedStore.cs
 
   - name: migrations

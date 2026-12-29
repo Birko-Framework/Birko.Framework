@@ -1,7 +1,7 @@
 ---
 area: unit-of-work-and-transactions
-generated-at: 7de1ceafb4f235b5cbf54f1dcb9ec17bea45d4ba
-generated-on: 2026-12-07
+generated-at: 0f0c51c250293b8ec10a27209f2c901348fc5366
+generated-on: 2026-12-29
 sources:
   - ../Birko.Data.CosmosDB/UnitOfWork/CosmosDbUnitOfWork.cs
   - ../Birko.Data.ElasticSearch/UnitOfWork/ElasticSearchUnitOfWork.cs
@@ -515,6 +515,34 @@ did not create can tell whether two stores share one database by comparing `Conn
 - **Given** two SQL stores of different model types configured with settings of the same id
 - **When** each is read as `ISqlConnectedStore` and their `Connector.Settings.GetId()` values are compared
 - **Then** they are equal — the same key the ambient transaction is looked up by
+
+### Requirement: A connector runs several statements on one connection and transaction
+
+`AbstractConnector.RunInTransactionAsync(Func<SqlTransactionContext, Task>)` (and the result-returning and sync forms)
+SHALL run its body with one connection and one transaction (TASK-1154, asked by FinStat): inside an open boundary for the
+connector's settings (a `SqlUnitOfWork`, a store's transaction context, an enclosing call) it SHALL hand the body that
+boundary's connection and transaction and leave commit and rollback to its owner; otherwise it SHALL open them, publish
+them as the ambient boundary for the body, commit when the body returns and roll back when it throws or is cancelled
+(`RunAtomicallyAsync`). A store with the same settings used inside the body SHALL join that transaction, and its lazy
+schema-ensure SHALL participate (rules 6, 7).
+
+#### Scenario: A temporary table lives across the body's statements
+
+- **Given** a body that creates a temporary table, inserts three rows in three statements and counts them
+- **When** `RunInTransactionAsync` runs it on SQLite, PostgreSQL, MySQL or SQL Server
+- **Then** the count is 3
+
+#### Scenario: A store inside the body commits and rolls back with it
+
+- **Given** a store with the connector's settings, writing inside a body that returns, then inside one that throws
+- **When** both run outside any boundary
+- **Then** only the first write is stored; a store first initialised inside the failing body works afterwards
+
+#### Scenario: Inside a unit of work the body joins it
+
+- **Given** an open `SqlUnitOfWork` with the connector's settings
+- **When** a body inserts a row and the unit of work then rolls back
+- **Then** the body's context is the unit of work's connection and transaction, and the row is not stored
 
 ### Requirement: A nested SQL unit of work joins the enclosing boundary
 
