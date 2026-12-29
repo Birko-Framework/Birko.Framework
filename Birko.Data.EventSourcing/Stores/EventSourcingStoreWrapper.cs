@@ -325,6 +325,64 @@ namespace Birko.Data.EventSourcing.Stores
         }
 
         /// <summary>
+        /// TASK-1165 (FEATURE-025 D13): undoes the updates <paramref name="cause"/> made to records this store holds, newest
+        /// first. Each update's changes are put back to their old values, unless the record changed at or around the same place
+        /// since: such a change is left as it is and listed in <see cref="UndoResult.Conflicts"/>. Each changed record gets one
+        /// new update, written under a cause named <c>undo {name}</c> whose parameters carry the undone cause's id, so the undo
+        /// can itself be undone. Fields left out of events or masked were never recorded and keep their current values; they
+        /// are listed in <see cref="UndoResult.NotRestorable"/>. Records the cause wrote that this store does not hold (another
+        /// store's type, or deleted since) are listed in <see cref="UndoResult.Skipped"/>. Creates and deletes are not undone here.
+        /// </summary>
+        public virtual UndoResult UndoCause(EventCause cause)
+        {
+            if (cause == null) throw new ArgumentNullException(nameof(cause));
+            var updates = UpdatesOf(_eventStore.ReadCause(cause));
+            var changed = new List<Guid>();
+            var conflicts = new List<Diffs.UndoConflict>();
+            var skipped = new List<Guid>();
+            var undone = 0;
+            EventCause undoCause;
+            using (EventCauseScope.Begin("undo " + cause.Name, new Dictionary<string, string?> { ["undoes"] = cause.Id!.Value.ToString(), ["cause"] = cause.Name }))
+            {
+                undoCause = EventCauseScope.Current!;
+                foreach (var group in updates)
+                {
+                    var id = group.Key;
+                    var current = _innerStore.Read(id);
+                    if (current == null) { skipped.Add(id); continue; }
+                    var working = current;
+                    foreach (var e in group.OrderByDescending(e => e.Version))
+                    {
+                        var before = Rebuild(id, e.Version - 1) ?? throw Unrebuildable(id, e.Version - 1);
+                        var after = Rebuild(id, e.Version) ?? throw Unrebuildable(id, e.Version);
+                        var plan = Diffs.CauseUndoPlanner.Plan(_differ, _fields, id, before, after, working);
+                        working = plan.State;
+                        conflicts.AddRange(plan.Conflicts);
+                        undone += plan.Undone;
+                    }
+                    if (ReferenceEquals(working, current) || _differ.Compute(current, working, _fields).IsEmpty) continue;
+                    Update(working, null);
+                    changed.Add(id);
+                }
+            }
+            return new UndoResult
+            {
+                Changed = changed, Undone = undone, Conflicts = conflicts, Skipped = skipped, UndoCause = undoCause,
+                NotRestorable = _fields.Ignored.Concat(_fields.Masked).OrderBy(p => p, StringComparer.Ordinal).ToList(),
+            };
+        }
+
+        private static InvalidOperationException Unrebuildable(Guid id, long version)
+            => new($"{typeof(T).Name} {id} cannot be rebuilt at version {version}, so the cause's update after it cannot be undone. (TASK-1165)");
+
+        /// <summary>The cause's update events, grouped by record, the record with the newest change first.</summary>
+        private static List<IGrouping<Guid, IEvent>> UpdatesOf(IEnumerable<IEvent> events)
+            => events.Where(e => EventMetadata.Read(e).Operation == EventOperation.Updated)
+                .GroupBy(e => e.AggregateGuid)
+                .OrderByDescending(g => g.Max(e => e.OccurredAt))
+                .ToList();
+
+        /// <summary>
         /// Gets the event history for an aggregate.
         /// </summary>
         /// <param name="aggregateId">The aggregate ID.</param>

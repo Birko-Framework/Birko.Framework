@@ -28,6 +28,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)Stores\EventSourcingStoreExtensions.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Stores\EventSourcingOptions.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Stores\RestoreResult.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Stores\UndoResult.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Diffs\CauseUndoPlanner.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Models\EventRecord.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Stores\AbstractAsyncEventStore.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Stores\AsyncStoreEventStore.cs" />

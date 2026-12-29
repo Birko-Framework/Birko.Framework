@@ -1,12 +1,13 @@
 ---
 area: store-decorator-composition
-generated-at: d9680093c80cf491f2818ffd674c4d4cc2b5c806
+generated-at: 1ec608b9f37f5ad0ce04d67a8b797881e817ba1d
 generated-on: 2026-12-29
 sources:
   - ../Birko.CQRS.EventSourcing/CommandCauseBehavior.cs
   - ../Birko.CQRS.EventSourcing/CommandCauseServiceCollectionExtensions.cs
   - ../Birko.CQRS.EventSourcing/RecordInCauseAttribute.cs
   - ../Birko.Data.Composition/StoreWrapperBuilder.cs
+  - ../Birko.Data.EventSourcing/Diffs/CauseUndoPlanner.cs
   - ../Birko.Data.EventSourcing/Diffs/EntityDiff.cs
   - ../Birko.Data.EventSourcing/Diffs/EntityDiffer.cs
   - ../Birko.Data.EventSourcing/Diffs/EntityRebuilder.cs
@@ -30,6 +31,7 @@ sources:
   - ../Birko.Data.EventSourcing/Stores/EventSourcingStoreWrapper.cs
   - ../Birko.Data.EventSourcing/Stores/EventStoreFactoryExtensions.cs
   - ../Birko.Data.EventSourcing/Stores/RestoreResult.cs
+  - ../Birko.Data.EventSourcing/Stores/UndoResult.cs
   - ../Birko.Data.Patterns/Concurrency/AsyncVersionedStoreWrapper.cs
   - ../Birko.Data.Patterns/Concurrency/ConcurrentUpdateException.cs
   - ../Birko.Data.Patterns/Concurrency/IVersioned.cs
@@ -1257,6 +1259,30 @@ it did not exist with `InvalidOperationException`.
 - **Given** a record at version 2
 - **When** `RestoreAsync(id, 2)` runs
 - **Then** `Changed` is false and no event is appended
+
+### Requirement: A cause's updates are undone newest first, and a field changed since is a conflict
+
+The wrappers' `UndoCause` / `UndoCauseAsync(cause)` SHALL undo the update events the cause wrote to records the store holds
+(TASK-1165, FEATURE-025 D13): per record, newest version first, each update's changes (the diff between the states rebuilt just
+before and just after it) SHALL be put back, unless the record changed at or around the same place since (the same path, one
+inside the other, or the same list item or value): such a change SHALL be left as it is and reported in `Conflicts` with the
+value the cause wrote and the current one. A removed list item SHALL come back at the end of the list. Each changed record
+SHALL get one update, written under a cause `undo {name}` whose parameters carry `undoes` (the undone cause's id), so an undo
+can be undone. Ignored and masked fields SHALL keep their current values and be listed in `NotRestorable`; records the store
+does not hold SHALL be listed in `Skipped`; creates and deletes SHALL NOT be undone; a cause with no id SHALL be refused.
+
+#### Scenario: An import undone around a later edit
+
+- **Given** a cause that changed a record's `Name` and `Score`, and a later edit of `Name` outside it
+- **When** the cause is undone
+- **Then** `Score` is back, `Name` keeps the edit and is reported as a conflict, and the record has one new `undo RPO import`
+  event
+
+#### Scenario: Undoing the undo
+
+- **Given** an undone cause
+- **When** the undo's own cause is undone
+- **Then** the record has the values the first cause wrote again
 
 ### Requirement: A wrapped store's update events hold the whole entity or only what changed
 

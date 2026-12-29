@@ -129,6 +129,11 @@ a new update under a cause named `restore`: the history gains a change and loses
 recorded, so they keep their current values and `RestoreResult.NotRestored` names them; nothing is written when the record
 already has that state.
 
+`await store.UndoCauseAsync(cause)` (or `UndoCause`) undoes the updates one cause run made, newest first: each changed field
+goes back to its old value, unless the record has changed there since, in which case it is left alone and listed in
+`UndoResult.Conflicts` (the value the cause wrote, the value now). The undo is written under its own cause, `undo <name>`, so
+`UndoCauseAsync(result.UndoCause)` takes it back. Ignored and masked fields keep their current values (`NotRestorable`).
+
 ### Why it happened: the cause
 
 ```csharp
