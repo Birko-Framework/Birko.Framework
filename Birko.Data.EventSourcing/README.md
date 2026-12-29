@@ -90,6 +90,85 @@ Customer rebuilt = await wrapper.ReplayAsync(aggregateId);
 var history = await wrapper.GetHistoryAsync(aggregateId);
 ```
 
+## Change history: full or diff, cause, filtering (FEATURE-025)
+
+A wrapped store records each write as an event. What an event holds and why it happened are chosen per store and per
+block of work; everything is opt-in, and with no options a store records exactly what it always did.
+
+### Full or diff mode
+
+```csharp
+var store = new AsyncEventSourcingBulkStoreWrapper<IAsyncBulkStore<Company>, Company>(inner, eventStore,
+    options: new EventSourcingOptions
+    {
+        Updates = UpdatePayload.Diff,     // Full (default): the whole entity, as before
+        SnapshotEvery = 100,              // in Diff: every 100th version is a full copy
+        Mask = new[] { "PasswordHash" },  // recorded only as "changed", never with a value
+        Ignore = new[] { "Session" },     // never recorded
+    });
+```
+
+- **Full** (default): every event holds the whole entity, byte for byte as before (no metadata).
+- **Diff**: an update reads the stored entity first and records only what changed: an `EntityDiff` of fields with their
+  old and new values. Nested objects are followed field by field; list items with a `Guid` (or a `[DiffKey]` property)
+  are matched by identity (added, removed, changed, reordered); plain lists are sets of values; a `[DiffOrdered]` list, or
+  one whose items have no identity, is recorded whole. `Version`, `CreatedAt`, `UpdatedAt` and `PrevUpdatedAt` never count.
+  An update that changes nothing appends no event and keeps the version (the entity is still saved). Create events stay
+  full; delete events are unchanged.
+- Each event says what it holds in its metadata (`EventMetadata.Read(e).Payload`: `Full`, `Diff` or `Snapshot`); an event
+  with no metadata, such as every event written before FEATURE-025, is a full entity.
+
+### Rebuilding
+
+`await store.RebuildAsync(id)` (or `RebuildAsync(id, toVersion)`) rebuilds the entity from its events: full, diff and mixed
+histories alike, starting at the latest full state, so a store with `SnapshotEvery = 100` applies at most 99 diffs.
+`ReplayAsync` stays the aggregate's own `LoadFromEvents`.
+
+### Why it happened: the cause
+
+```csharp
+using (EventCauseScope.Begin("RPO import",
+    parameters: new Dictionary<string, string?> { ["batch"] = "42" },
+    context: new Dictionary<string, string?> { ["file"] = "rpo-2026-12-29.csv" }))
+{
+    await importer.RunAsync();   // every event written in here is named "RPO import"
+}
+```
+
+Every event a wrapper writes inside the scope is named after the cause, and its metadata holds the operation (created,
+updated, deleted) and the cause's parameters and context. The cause flows across awaits and into work started inside the
+scope; the innermost scope wins. With **Birko.CQRS.EventSourcing**, `services.AddCommandCauses()` opens a cause named after
+each command, recording only its `[RecordInCause]` properties.
+
+### Leaving fields out
+
+`[EventIgnore]` (or `Ignore`) keeps a field out of every event; `[EventMask]` (or `Mask`) records it only as changed, with no
+value. Paths are property names, dotted for nested objects; inside a list they name the items' property (`Members.Email`).
+
+**The limit:** a value that is not recorded cannot come back. A rebuilt entity (and an undo, later) has ignored and masked
+fields at their default.
+
+### From a diff to your own notices
+
+The framework records generic changes; naming them in a product's vocabulary is the consumer's rule over the diff (D5):
+
+```csharp
+IEnumerable<string> Notices(IEvent e)
+{
+    if (EventMetadata.Read(e).Payload != EventPayloadKind.Diff) yield break;
+    var diff = serializer.Deserialize<EntityDiff>(e.EventData)!;
+    foreach (var change in diff.Changes)
+    {
+        if (change.Path is ["Name"]) yield return $"name changed from {change.OldValue} to {change.NewValue}";
+        else if (change.Path is ["Officers"] && change.Kind == FieldChangeKind.ItemAdded) yield return "officer appointed";
+        else if (change.Path is ["Officers", _, "Role"]) yield return "officer's role changed";
+        else if (change.Masked) yield return $"{string.Join(".", change.Path)} changed";   // no values: masked
+    }
+}
+```
+
+Event-bus subscribers read the same through `DomainEventPublished.GetMetadata()`, `ReadDiff()` and `ReadEntity<T>()`.
+
 ## API Reference
 
 ### Events (`Events/`)

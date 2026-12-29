@@ -296,6 +296,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Event sourcing: change history documented; EPIC-024 built (2026-12-29)
+[[TASK-1089]] (FEATURE-025 D5). The README and docs/event-sourcing.md describe the modes, snapshots, the cause and the CQRS
+step, ignore / mask and their limit, with an example of a consumer rule turning a diff into notices ("name changed").
 ### Event bus: diff events reach subscribers as stored, with typed readers (2026-12-29)
 [[TASK-1088]] (EPIC-024, FEATURE-025 D14, the user's decision). `DomainEventPublished.GetMetadata()` (payload, operation,
 cause), `ReadDiff()` and `ReadEntity<T>()`; the message is unchanged, and full-mode subscribers see nothing new.

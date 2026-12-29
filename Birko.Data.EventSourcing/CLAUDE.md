@@ -174,6 +174,17 @@ var rebuilt = await ((AsyncEventSourcingBulkStoreWrapper<IAsyncBulkStore<Custome
 
 To set the user on emitted events, pass `currentUser` (e.g. `() => auditContext.CurrentUserGuid`); `StoreWrapperBuilder` passes its `IAuditContext`'s.
 
+## Change history (FEATURE-025, EPIC-024)
+- **Modes** (`EventSourcingOptions.Updates`): Full (default, unchanged events) or Diff (an `EntityDiff` per real change, the
+  stored entity read first; no change, no event, version kept). `SnapshotEvery` (100): every Nth version a full copy.
+- **Payload kinds** in `EventMetadata` (TASK-1082): Full / Diff / Snapshot, plus the operation and the cause; no metadata = Full.
+- **Rebuild** (`RebuildAsync(id, toVersion)`, `EntityRebuilder`): from the latest full state; `Replay` unchanged.
+- **Cause** (`EventCauseScope.Begin`): event type = cause name, metadata = operation + cause; AsyncLocal, innermost wins.
+  Commands: `Birko.CQRS.EventSourcing`'s `AddCommandCauses()` with `[RecordInCause]`.
+- **Filtering**: `[EventIgnore]` / `[EventMask]` or `Ignore` / `Mask` lists. **Limit:** ignored and masked fields rebuild
+  (and will undo) at their default.
+- **Consumer notices** are the consumer's rule over the diff (D5); see the README's example. Event bus: TASK-1088's readers.
+
 ## Composition
 `Birko.Data.Composition.StoreWrapperBuilder.Build<T>` wires event sourcing into the decorator chain automatically — pass an `IAsyncEventStore` and any `T : IEventSourced` gets the wrapper applied innermost:
 
