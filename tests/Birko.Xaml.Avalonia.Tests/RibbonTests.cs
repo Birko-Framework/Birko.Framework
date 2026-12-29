@@ -1402,6 +1402,10 @@ public class RibbonTests
         // the main window with focus outside, so it passed while the path a keyboard user takes was dead.
         var (_, chunk) = CollapsedGroup(out _);
         var flyout = (Flyout)chunk.Flyout!;
+        // TASK-1160: a keyboard user, by real input at the window (as RibbonGalleryTests does): the ribbon's last-input flag is
+        // process-wide, and nothing else in this test set it, so the ring after Escape depended on what an earlier test left.
+        ((Window)TopLevel.GetTopLevel(chunk)!).KeyPress(Key.LeftShift, RawInputModifiers.None, PhysicalKey.ShiftLeft, null);
+        Dispatcher.UIThread.RunJobs();
 
         flyout.ShowAt(chunk);
         Dispatcher.UIThread.RunJobs();
@@ -1412,6 +1416,8 @@ public class RibbonTests
         var content = (Control)flyout.Content!;
         content.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyEnabled).Focus(NavigationMethod.Tab);
         Dispatcher.UIThread.RunJobs();
+        // Raised on the flyout content, where the key arrives (a hand-raised KeyDown does not run the ribbon's TopLevel
+        // class handler, measured for TASK-1160; the LeftShift above establishes the keyboard as the last input).
         content.RaiseEvent(new KeyEventArgs
         {
             RoutedEvent = InputElement.KeyDownEvent,

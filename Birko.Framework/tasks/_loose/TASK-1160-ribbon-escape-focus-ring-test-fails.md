@@ -3,7 +3,7 @@ id: TASK-1160
 parent: null
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: todo
+status: verify
 # blocked: <reason> — set by /tasks block, never by hand; status stays as it is; /tasks unblock removes it
 priority: P2
 # assignee — one of: agent (default), unassigned, human, or an installed agent type's name; ai is read as agent, never written
@@ -37,6 +37,24 @@ failed (passed on the next run).
 - [ ] Find why `:focus-visible` is missing after Escape (focus restore path, last-input tracking, timing) — measured, not
       assumed (rule 54); fix the control or the test; CI green on the test.
 - [ ] Record whether the BackgroundJobs lock test is a separate flake.
+
+## Outcome (2026-12-29): a test that depended on test order, fixed in the test
+
+**Mechanism, measured:** the focus ring after Escape follows the ribbon's last-input flag, `Ribbon.s_lastInputWasPointer`, a
+process-wide static (default "pointer") set by class handlers on every TopLevel's KeyDown / PointerPressed. The test focused
+the flyout's button with `Focus(NavigationMethod.Tab)` (no input) and raised Escape by hand on the flyout content. Measured:
+after that Escape the flag still read "pointer" (a hand-raised `KeyDown` does not run the TopLevel class handler, even
+tunnelled; a headless `KeyPressQwerty` into the overlay popup did not either). So the ring depended on what an earlier test
+left in the flag: run alone it failed every time (Windows), and on CI it passed or failed with test order (3 of 5 runs failed).
+
+**Fix (test only):** the test now establishes the keyboard as the last input by real input at the window
+(`KeyPress(LeftShift)`, the pattern `RibbonGalleryTests` already uses), as a keyboard user would have, before opening the
+flyout. Run alone 3/3 green, whole suite 521/521 twice.
+
+**Not changed, recorded:** whether a real Escape inside a *native* popup (a separate PopupRoot TopLevel in the desktop app)
+updates the flag is the human test plan's question (the headless harness uses an overlay popup, where it did not); the
+BackgroundJobs lock test (`The_os_frees_an_exclusive_handle_when_its_holder_is_killed`) failed once on CI and passed on every
+run since: a separate, unreproduced flake, left as is (rule 54).
 
 ## Human test plan
 
