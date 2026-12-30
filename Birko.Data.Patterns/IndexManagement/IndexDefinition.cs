@@ -127,6 +127,11 @@ namespace Birko.Data.Patterns.IndexManagement
         public static IndexField Hashed(string name) => new() { Name = name, FieldType = IndexFieldType.Hashed };
 
         /// <summary>
+        /// Creates a geo-spatial 2d (flat) field. SH-L216: the one field type that had no factory.
+        /// </summary>
+        public static IndexField Geo2d(string name) => new() { Name = name, FieldType = IndexFieldType.Geo2d };
+
+        /// <summary>
         /// Creates a geo-spatial 2dsphere field.
         /// </summary>
         public static IndexField Geo2dSphere(string name) => new() { Name = name, FieldType = IndexFieldType.Geo2dSphere };

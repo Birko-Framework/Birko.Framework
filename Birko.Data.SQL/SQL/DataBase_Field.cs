@@ -405,11 +405,11 @@ namespace Birko.Data.SQL
             propInfo = ResolveOnModel(propInfo, expr.Parameters[0].Type);
             if (propInfo.ReflectedType == typeof(Models.AbstractLogModel))
             {
-                propInfo = typeof(Models.AbstractDatabaseLogModel).GetProperty(propInfo.Name);
+                propInfo = typeof(Models.AbstractDatabaseLogModel).GetProperty(propInfo.Name) ?? throw NoDatabaseCounterpart(propInfo);
             }
             else if (propInfo.ReflectedType == typeof(Models.AbstractModel))
             {
-                propInfo = typeof(Models.AbstractDatabaseModel).GetProperty(propInfo.Name);
+                propInfo = typeof(Models.AbstractDatabaseModel).GetProperty(propInfo.Name) ?? throw NoDatabaseCounterpart(propInfo);
             }
             return LambdaField(propInfo!, expr.Parameters[0].Type) ?? LoadField(propInfo!, expr.Parameters[0].Type).First();
         }
@@ -418,6 +418,10 @@ namespace Birko.Data.SQL
         /// Resolves an AbstractField from a non-generic LambdaExpression.
         /// Used by bulk store PropertyUpdate where generic type args are erased.
         /// </summary>
+        /// <summary>SH-L211: a base-model property with no database-model counterpart, named instead of a NullReferenceException.</summary>
+        private static ArgumentException NoDatabaseCounterpart(PropertyInfo property)
+            => new($"{property.ReflectedType?.Name}.{property.Name} has no counterpart on the database model, so it maps to no column.");
+
         public static AbstractField GetFieldFromLambda(LambdaExpression expr)
         {
             PropertyInfo? propInfo = null;
@@ -436,11 +440,11 @@ namespace Birko.Data.SQL
             propInfo = ResolveOnModel(propInfo, expr.Parameters[0].Type);
             if (propInfo.ReflectedType == typeof(Models.AbstractLogModel))
             {
-                propInfo = typeof(Models.AbstractDatabaseLogModel).GetProperty(propInfo.Name);
+                propInfo = typeof(Models.AbstractDatabaseLogModel).GetProperty(propInfo.Name) ?? throw NoDatabaseCounterpart(propInfo);
             }
             else if (propInfo.ReflectedType == typeof(Models.AbstractModel))
             {
-                propInfo = typeof(Models.AbstractDatabaseModel).GetProperty(propInfo.Name);
+                propInfo = typeof(Models.AbstractDatabaseModel).GetProperty(propInfo.Name) ?? throw NoDatabaseCounterpart(propInfo);
             }
             return LambdaField(propInfo!, expr.Parameters[0].Type)
                 ?? LoadField(propInfo!, expr.Parameters[0].Type).FirstOrDefault()

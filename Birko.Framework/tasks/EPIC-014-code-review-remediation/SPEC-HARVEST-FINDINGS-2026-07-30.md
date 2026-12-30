@@ -6119,11 +6119,15 @@ Create forwards straight to Store.Create(data) with no null check, and DataBaseS
 
 `maxLength = maxLengthField.MaxLength;` assigns unconditionally and MaxLengthField's constructor defaults to 0. The DataAnnotations fallbacks are gated on `if (maxLength == null)` (lines 142/149), so a property carrying bare `[MaxLengthField]` plus `[MaxLength(50)]` ends with maxLength == 0; the later `length > 0` test then yields a length-less StringField, i.e. TEXT instead of the declared VARCHAR(50). Treating 0 as 'unset' would fix it.
 
+**Verdict: CONFIRMED — fixed by [[TASK-192]] (2026-12-30).** A bare `[MaxLengthField]` (length 0) no longer sets the length, so `[MaxLength]` / `[StringLength]` still apply: `[MaxLengthField, MaxLength(50)]` is a 50-character column again, not TEXT. 1 red without it.
+
 #### SH-L208 — Mixing [IndexedField] and [CompositeIndex] on one index name appends duplicate columns
 
 `../Birko.Data.SQL/SQL/DataBase_Table.cs:254`
 
 Both discovery passes write into the same `indexes[name]` entry and only ever Add columns — there is no dedup by ColumnName. `[IndexedField("IX_A")] TenantGuid` plus `[CompositeIndex("IX_A", nameof(TenantGuid), nameof(Number))]` yields three IndexColumns with TenantGuid twice, and the emitted `CREATE INDEX ... ("TenantGuid", "TenantGuid", "Number")` is rejected as a duplicate key column. The competing Order values also make the surviving order arbitrary.
+
+**Verdict: CONFIRMED — fixed by [[TASK-192]] (2026-12-30).** One index name declared by both `[IndexedField]` and `[CompositeIndex]` is refused at table load with `TableAttributeException` naming the index, instead of producing a column twice in an arbitrary order that the database rejects. A scan of every repository under C:\Source found no model that declares an index both ways. 1 red without it.
 
 #### SH-L209 — ParseSizeToBytes returns -1 for tb/pb sizes because the 'b' branch swallows the suffix
 
@@ -6131,11 +6135,15 @@ Both discovery passes write into the same `indexes[name]` entry and only ever Ad
 
 The chain tests gb, mb, kb, then a bare `EndsWith("b")`. `_cat/indices` reports "1.2tb" for a large index; that matches the last branch, leaving numPart = "1.2t", which double.TryParse rejects, so SizeInBytes is -1 ('not available') for exactly the indexes whose size matters most. Same for "pb".
 
+**Verdict: CONFIRMED — fixed by [[TASK-192]] (2026-12-30).** `ParseSizeToBytes` reads `tb` and `pb` before the bare `b` branch, so a large index reports its size, not -1. 2 red (tb, pb) without the branches.
+
 #### SH-L210 — Duplicate column names abort table load with an opaque dictionary error
 
 `../Birko.Data.SQL/SQL/DataBase_Table.cs:104`
 
 `LoadFields(type).ToDictionary(x => x.Name)` throws ArgumentException('An item with the same key has already been added. Key: Code') when two properties resolve to the same column — e.g. `[NamedField("Code")] Sku` alongside a property literally named `Code`. Unlike the [CompositeIndex] mis-declaration path, which raises TableAttributeException naming attribute, property and type, this surfaces as a bare framework exception from inside LoadTable with no indication of which model or properties collided.
+
+**Verdict: CONFIRMED — fixed by [[TASK-192]] (2026-12-30).** Two properties that map to one column are refused at table load with `TableAttributeException` naming the type, both properties and the column, instead of the dictionary's bare "same key" error. No model under C:\Source has the clash. 1 red without it.
 
 #### SH-L211 — GetField/GetFieldFromLambda dereference a possibly-null PropertyInfo after the AbstractModel remap
 
@@ -6143,11 +6151,15 @@ The chain tests gb, mb, kb, then a bare `EndsWith("b")`. `_cat/indices` reports 
 
 After `propInfo = typeof(Models.AbstractDatabaseLogModel).GetProperty(propInfo.Name)` (and the AbstractModel branch at 134) the result is nullable but is passed as `LoadField(propInfo!)`, whose first statement calls `field.GetCustomAttributes(...)`. A property present on AbstractLogModel/AbstractModel but not re-declared on the database counterpart yields a NullReferenceException instead of the descriptive ArgumentException raised three lines earlier. Duplicated in GetFieldFromLambda (line 167); both `!` suppressions can be null.
 
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-192]] (2026-12-30).** The remap to the database model now refuses a missing counterpart by name (`ArgumentException`) instead of `!`. By inspection: `GetProperty` finds inherited public properties, so every property of the base models has a counterpart today.
+
 #### SH-L212 — DataBase.Write launders nulls into a Dictionary<string, object> with the null-forgiving operator
 
 `../Birko.Data.SQL/SQL/DataBase_Field.cs:209`
 
 `result.Add(tableField.Name, tableField.Write(data)!)` stores null values in a dictionary whose declared value type is non-nullable `object`, so every consumer that enumerates it is told the values cannot be null while many can (Write returns null for any null property — IntegerField.cs:29 explicitly). The declared type should be Dictionary<string, object?>; the `!` hides the case rather than handling it.
+
+**Verdict: CONFIRMED — waived ([[TASK-192]]).** `DataBase.Write` does store nulls in a `Dictionary<string, object>`. They are legitimate SQL NULLs, bound as `DBNull`, as SH-L142 found for the parameter dictionary. Changing the public value type to `object?` would break every caller for an annotation.
 
 #### SH-L213 — AbstractField.GetSelectName(withName: true) dereferences the null! Table back-reference
 
@@ -6155,11 +6167,15 @@ After `propInfo = typeof(Models.AbstractDatabaseLogModel).GetProperty(propInfo.N
 
 `Table` is declared `Tables.Table = null!` and is assigned only by ComputeTable (DataBase_Table.cs:110). Fields produced through the LoadField/GetField<T,P>/GetFieldFromLambda path — the ones bulk PropertyUpdate and filter translation use — never get a Table, so any call to GetSelectName(withName: true) or the aggregate branch's `Table.Name + "."` on such a field raises NullReferenceException. The `null!` initialiser suppresses the warning that would have flagged it.
 
+**Verdict: REFUTED (measured by [[TASK-192]]).** A field resolved through `GetField` comes back with its `Table` set (it is the cached table's field), and `GetSelectName(withName: true)` renders the qualified name. A first guard was reverted as unreachable (rule 53); `A_field_resolved_through_GetField_has_its_table_and_a_qualified_name` pins it.
+
 #### SH-L214 — SqLiteIndexManager.ListIndexesSql is dead code returning empty column names and zero ordinals
 
 `../Birko.Data.SQL.SqLite/IndexManagement/SqLiteIndexManager.cs:32`
 
 The override selects a literal `''` for column_name and `0` for ordinal_position, and its own comment says it exists only to satisfy the base contract because ListAsync is overridden. Any subclass that overrides ListAsync back to the base behaviour — or any future base-class call site — silently produces IndexInfos whose Fields are empty-named columns instead of failing. Throwing NotSupportedException would be safe; returning plausible-looking wrong data is not.
+
+**Verdict: CONFIRMED — already fixed.** `SqLiteIndexManager.ListIndexesSql` now queries `pragma_index_list` / `pragma_index_info` for real names and ordinals.
 
 #### SH-L215 — Index-management DDL runs on its own connection, so CREATE INDEX survives a failed migration transaction
 
@@ -6167,11 +6183,15 @@ The override selects a literal `''` for column_name and `0` for ordinal_position
 
 ExecuteNonQueryAsync/ExecuteReaderAsync each open a fresh connection from Connector.CreateConnection(Connector.Settings), so CreateAsync/DropAsync never join an ambient store or migration transaction. A migration that creates an index then fails leaves the index behind; on a re-run the create is masked by IF NOT EXISTS, so the schema silently diverges from the migration ledger. ExistsAsync also cannot see uncommitted DDL from the transaction driving the migration.
 
+**Verdict: CONFIRMED — spawned [[TASK-1171]].** `SqlIndexManager` opens its own connection for every create, drop and exists, so its DDL cannot join a migration's transaction (rules 6 and 7). Joining the caller's boundary needs design: MySQL commits DDL implicitly (rule 35).
+
 #### SH-L216 — Portable IndexDefinition carries flags no shipped manager reads
 
 `../Birko.Data.Patterns/IndexManagement/IndexDefinition.cs:30`
 
 Sparse, ExpireAfter and IndexField.FieldType (Text/Geo2d/Geo2dSphere/Hashed, with public factory methods advertising them) are read by neither SqlIndexManager nor ElasticSearchIndexManagerAdapter — the only IIndexManager implementations in this capability — and the docs promise only that unsupporting providers 'ignore' them, so a caller declaring a TTL or geo index gets a plain index and no signal. IndexFieldType.Geo2d additionally has no IndexField factory while the other four do.
+
+**Verdict: CONFIRMED — fixed by [[TASK-192]] (2026-12-30).** Sparse and ExpireAfter were already carried or refused (TASK-274, SH-M238). The field type was still read by no manager. Now the SQL manager refuses a text, geo or hashed field, and the Elasticsearch adapter a geo or hashed one (its index is a container; those need a mapping), each by name, instead of building a plain index or nothing (rule 55). `IndexField.Geo2d` added, the one type without a factory. 2 red (SQL, Elasticsearch) without the checks.
 
 ### area: security-and-authorization
 

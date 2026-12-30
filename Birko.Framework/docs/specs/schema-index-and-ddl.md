@@ -1,6 +1,6 @@
 ---
 area: schema-index-and-ddl
-generated-at: fb3521307a75afbda9a5e4ecc86a0c01ecce4161
+generated-at: 5bf0bd6e282e66181229580ff1207e5ab7190936
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.CosmosDB/IndexManagement/CosmosDBIndexManager.cs
@@ -297,7 +297,9 @@ RavenDB, Cosmos DB and ElasticSearch SHALL refuse them (`RefusePredicates`). `In
 `null` when a manager does not report predicates; `IndexDeclarationDriftDetector` SHALL then list a declared predicate
 as unverified, and otherwise report `PredicateDiffers` when the sets differ. Measured live on MongoDB: two null markers
 were accepted and a second `true` refused; a deleted duplicate slug was accepted and a second live one refused; and SHALL provide the static `IndexField` factories
-`Ascending`, `Descending`, `Text`, `Hashed` and `Geo2dSphere`.
+`Ascending`, `Descending`, `Text`, `Hashed`, `Geo2d` (TASK-192) and `Geo2dSphere`. A field type a manager cannot build
+SHALL be refused by that manager by name, never built as a plain index (rule 55, SH-L216): the SQL manager refuses every
+type but `Standard`, and the Elasticsearch adapter refuses `Geo2d`, `Geo2dSphere` and `Hashed`.
 
 #### Scenario: Fields default to empty, not null
 
@@ -725,7 +727,9 @@ The system SHALL skip a property entirely — producing no field and therefore n
 The system SHALL, when a property's CLR type matches no arm of the type dispatch and the property carries
 neither `[IgnoreField]` nor `[NotMapped]`, throw `Exceptions.FieldAttributeException` from
 `CreateAbstractField` — naming the declaring type, the property, its CLR type, and both opt-out attributes
-— instead of returning `null` and producing a table without that column.
+— instead of returning `null` and producing a table without that column. Two properties that map to one column name
+SHALL likewise fail table load, with `TableAttributeException` naming the type, both properties and the column
+(TASK-192, SH-L210; it was the dictionary's bare "same key" error).
 
 #### Scenario: A collection property is reported, not dropped
 
@@ -778,9 +782,9 @@ supplied name is non-empty, and apply `[Column(Name)]` from DataAnnotations **on
 
 The system SHALL set `IsPrimary` from `[PrimaryField]` or `[Key]`, `IsUnique` from `[UniqueField]`,
 `IsAutoincrement` from `[IncrementField]` or `[DatabaseGenerated(Identity)]`, and treat `[RequiredField]` or
-`[Required]` as forcing NOT NULL; and SHALL take `MaxLength` from `[MaxLengthField]` first, then — only if
-still unset — from `[MaxLength]` and then `[StringLength]`, with `[PrecisionField]` and `[ScaleField]`
-supplying decimal precision/scale.
+`[Required]` as forcing NOT NULL; and SHALL take `MaxLength` from `[MaxLengthField]` first — a bare one (length 0)
+leaving it unset (TASK-192, SH-L207) — then, only if still unset, from `[MaxLength]` and then `[StringLength]`, with
+`[PrecisionField]` and `[ScaleField]` supplying decimal precision/scale.
 
 #### Scenario: Either primary-key attribute works
 
@@ -1401,7 +1405,8 @@ The system SHALL additionally read class-level `[CompositeIndex(name, params pro
 direct and cross-assembly-by-name — **without walking base classes** (`GetCustomAttributes(..., false)`,
 matching the attribute's `Inherited = false`), resolving each listed property name to its mapped column and
 assigning columns `Order` equal to their position in the list; and SHALL **throw**
-`Exceptions.TableAttributeException` when a listed property is not a mapped column.
+`Exceptions.TableAttributeException` when a listed property is not a mapped column, and when the index name is also
+declared by an `[IndexedField]` on the type (TASK-192, SH-L208: both sets of columns were appended, a column twice).
 
 #### Scenario: Composite over an inherited discriminator
 
@@ -2176,7 +2181,8 @@ lands on the named index.
 ### Requirement: ElasticSearch index info aggregation
 
 The system SHALL build an ES `IndexInfo` by combining the stats, settings and alias responses — document
-count and primary store size from stats, shard and replica counts and refresh interval from settings, alias
+count and primary store size from stats (a `_cat` size read in b, kb, mb, gb, tb or pb; TASK-192, SH-L209: tb and pb
+read as -1), shard and replica counts and refresh interval from settings, alias
 names from a valid alias response — and SHALL validate the stats and settings responses but not the alias
 response. Every lookup SHALL use the **concrete** index: the requested name when the stats response holds it,
 else the stats response's only index (a name such as an alias resolving to exactly one), and otherwise

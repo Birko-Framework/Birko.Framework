@@ -66,6 +66,9 @@ namespace Birko.Data.ElasticSearch.IndexManagement
             definition.RefusePredicates("ElasticSearch"); // TASK-636
             if (definition.ExpireAfter.HasValue)
                 throw new NotSupportedException($"ElasticSearch has no TTL index; '{definition.Name}' cannot expire documents. Delete them on a schedule.");
+            // SH-L216: a geo or hashed field needs a mapping, not an index; declaring one here built nothing and said nothing.
+            if (definition.Fields.FirstOrDefault(f => f.FieldType is IndexFieldType.Geo2d or IndexFieldType.Geo2dSphere or IndexFieldType.Hashed) is { } special)
+                throw new NotSupportedException($"ElasticSearch has no {special.FieldType} index; '{definition.Name}' field '{special.Name}' needs a mapping (a geo_point, a keyword) instead.");
 
             int? shards = null, replicas = null;
             if (definition.Properties != null)
@@ -192,7 +195,7 @@ namespace Birko.Data.ElasticSearch.IndexManagement
 
         #region Helpers
 
-        private static long ParseSizeToBytes(string? sizeStr)
+        internal static long ParseSizeToBytes(string? sizeStr)
         {
             if (string.IsNullOrWhiteSpace(sizeStr)) return -1;
 
@@ -210,6 +213,17 @@ namespace Birko.Data.ElasticSearch.IndexManagement
             else if (sizeStr.EndsWith("mb"))
             {
                 multiplier = 1024 * 1024;
+                numPart = sizeStr[..^2];
+            }
+            // SH-L209: "1.2tb" and "3pb" fell through to the bare "b" branch and parsed as not-a-number (-1).
+            else if (sizeStr.EndsWith("pb"))
+            {
+                multiplier = 1024L * 1024 * 1024 * 1024 * 1024;
+                numPart = sizeStr[..^2];
+            }
+            else if (sizeStr.EndsWith("tb"))
+            {
+                multiplier = 1024L * 1024 * 1024 * 1024;
                 numPart = sizeStr[..^2];
             }
             else if (sizeStr.EndsWith("kb"))

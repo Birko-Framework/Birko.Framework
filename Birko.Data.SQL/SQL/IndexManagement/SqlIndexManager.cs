@@ -263,6 +263,16 @@ ORDER BY index_name, seq_in_index";
                     "Delete expired rows on a schedule (see Birko.BackgroundJobs) instead.");
             }
 
+            // SH-L216: a text, geo or hashed field was built as a plain index with no signal (rule 55).
+            if (definition.Fields.FirstOrDefault(f => f.FieldType != Birko.Data.Patterns.IndexManagement.IndexFieldType.Standard) is { } special)
+            {
+                throw Birko.Data.Patterns.Schema.IndexBuilderSupport.Unsupported(
+                    "SQL",
+                    $"a {special.FieldType} index field ('{definition.Name}', field '{special.Name}')",
+                    "the SQL index emitter builds ordinary B-tree indexes only",
+                    "Use a standard field, or the provider's own DDL (a full-text or spatial index).");
+            }
+
             if (definition.Properties != null && definition.Properties.Count > 0)
             {
                 throw Birko.Data.Patterns.Schema.IndexBuilderSupport.Unsupported(

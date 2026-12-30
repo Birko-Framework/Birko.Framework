@@ -3,7 +3,7 @@ id: TASK-192
 parent: STORY-054
 feature: FEATURE-014
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P2
 assignee: ai
 created: 2026-08-09
@@ -47,18 +47,18 @@ what the code *does*, defects included, which is exactly what let it find them. 
 
 ## Acceptance criteria
 
-- [ ] All 10 findings are marked **confirmed**, **confirmed-narrower**, or **refuted** against the code,
+- [x] All 10 findings are marked **confirmed**, **confirmed-narrower**, or **refuted** against the code,
       with the verdict and its evidence (`file:line` + the mechanism, not just the rule) written back into
       `SPEC-HARVEST-FINDINGS-2026-07-30.md`. Every `Verdict:` line names the specific code it traced
-- [ ] Confirmed findings are fixed with a regression test, or explicitly waived with a recorded reason.
+- [x] Confirmed findings are fixed with a regression test, or explicitly waived with a recorded reason.
       Findings sharing a root cause are fixed **together**, not one edit each
-- [ ] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers, and
+- [x] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers, and
       name any test that passes either way as a contract pin rather than as evidence
-- [ ] Any behavioural fix is followed by `/specs regen schema-index-and-ddl`, with the spec diff reviewed as the change's
+- [x] Any behavioural fix is followed by `/specs regen schema-index-and-ddl`, with the spec diff reviewed as the change's
       evidence
-- [ ] A confirmed finding too large for this task is spawned via `/tasks spawn` — never left as a ticked box
+- [x] A confirmed finding too large for this task is spawned via `/tasks spawn` — never left as a ticked box
       with the work undone
-- [ ] [[STORY-054]]'s **Progress** line and `finding-count` reflect this area's closed count
+- [x] [[STORY-054]]'s **Progress** line and `finding-count` reflect this area's closed count
 
 ## Out of scope
 
@@ -70,6 +70,44 @@ what the code *does*, defects included, which is exactly what let it find them. 
   finding here — only a test a confirmed fix needs.
 - Per-sub-repo spec trees, which would make this area's staleness measurable from its own repo — that's
   [[TASK-131]].
+
+## Outcome (2026-12-30)
+
+All 10 findings have verdicts, with evidence, in SPEC-HARVEST-FINDINGS-2026-07-30.md: 6 fixed, 1 already fixed, 1 waived,
+1 refuted by measurement and 1 spawned.
+
+**Fixed.**
+- **SH-L207:** a bare `[MaxLengthField]` (0) no longer cancels `[MaxLength]` / `[StringLength]`.
+- **SH-L208:** one index name declared by both `[IndexedField]` and `[CompositeIndex]` fails table load naming it.
+- **SH-L209:** Elasticsearch sizes in tb and pb parse.
+- **SH-L210:** two properties on one column fail table load naming both.
+- **SH-L211 (narrower):** a base-model property with no database-model counterpart is refused by name.
+- **SH-L216:** a text, geo or hashed index field is refused by name (SQL: all non-standard; Elasticsearch: geo and
+  hashed), never built as a plain index; `IndexField.Geo2d` added.
+
+**Already fixed:** SH-L214 (SQLite lists real index columns).
+**Waived:** SH-L212 (null SQL values are legitimate; the public dictionary type stays).
+**Refuted, measured:** SH-L213. A field from `GetField` carries its table; a first guard was reverted as unreachable.
+**Spawned:** SH-L215 → [[TASK-1171]] (index DDL on its own connection; joining the caller's transaction needs design, and
+MySQL commits DDL implicitly).
+
+**Proof.** 12 tests: `Task192SchemaLowFindingsTests` (5, SQLite) and `Task192IndexManagementTests` (7, Elasticsearch, no
+server needed). Each fix broken in turn fails its own test:
+- L207, L208, L210, SQL L216: 1 each;
+- L209: 2 (tb, pb);
+- Elasticsearch L216: 3 (Geo2d, Geo2dSphere, Hashed).
+
+Contract pins: the SH-L213 test and the gb / b size cases. L211 is fixed by inspection.
+
+**Consumers.** A scan of every repository under C:\Source found no model that declares an index both ways or maps two
+properties to one column, so the two new refusals break no consumer.
+
+`ParseSizeToBytes` is now `internal`, for the test.
+
+Solution build green; all 90 test projects that import Birko.Data.SQL, Birko.Data.ElasticSearch or Birko.Data.Patterns pass (live suites skip without their servers).
+
+Respecced `schema-index-and-ddl`: max length, composite discovery (the clash), table load (the column clash), the
+Elasticsearch size units, the field factories and the field-type refusal. STORY-054: 244 of 391 closed.
 
 ## Human test plan
 

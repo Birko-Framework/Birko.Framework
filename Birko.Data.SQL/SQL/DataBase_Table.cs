@@ -88,6 +88,22 @@ namespace Birko.Data.SQL
         /// a type answered 0 rows, and MySQL's bulk insert returned having inserted nothing. A caller to whom "not a
         /// table" is a legitimate answer uses <see cref="TryLoadTable"/>.
         /// </remarks>
+        /// <summary>
+        /// SH-L210: the type's fields by column name. Two properties that map to one column (<c>[NamedField("Code")] Sku</c>
+        /// beside a property named <c>Code</c>) are refused with a <see cref="Exceptions.TableAttributeException"/> naming
+        /// the type and both properties; they used to fail with the dictionary's bare "same key" error.
+        /// </summary>
+        private static Dictionary<string, Fields.AbstractField> FieldsByName(Type type)
+        {
+            var fields = LoadFields(type).ToList();
+            var clash = fields.GroupBy(f => f.Name).FirstOrDefault(g => g.Count() > 1);
+            if (clash != null)
+                throw new Exceptions.TableAttributeException(
+                    $"{type.FullName}: {string.Join(" and ", clash.Select(f => f.Property?.Name ?? "?"))} all map to the column "
+                    + $"'{clash.Key}'. Give each its own column name.");
+            return fields.ToDictionary(x => x.Name);
+        }
+
         public static Tables.Table LoadTable(Type type)
             => TryLoadTable(type) ?? throw new Exceptions.TableAttributeException(
                 $"{type.FullName} maps to no table: give it a [Table(\"name\")] attribute (or register a table name) and at "
@@ -196,7 +212,7 @@ namespace Birko.Data.SQL
                             Name = tableName,
                             Schema = string.IsNullOrEmpty(schema) ? null : ValidateSchemaName(schema, type),
                             Type = type,
-                            Fields = LoadFields(type).ToDictionary(x => x.Name),
+                            Fields = FieldsByName(type),
                         };
                         if (table.Fields != null && table.Fields.Any())
                         {
@@ -221,7 +237,7 @@ namespace Birko.Data.SQL
                     Name = overrideName,
                     Schema = _tableSchemaOverrides.TryGetValue(type, out var overrideSchema) ? overrideSchema : null,
                     Type = type,
-                    Fields = LoadFields(type).ToDictionary(x => x.Name),
+                    Fields = FieldsByName(type),
                 };
                 if (table.Fields != null && table.Fields.Any())
                 {
@@ -495,8 +511,15 @@ namespace Birko.Data.SQL
                 }
             }
 
+            // SH-L208: an index named by [IndexedField] and by [CompositeIndex] got both sets of columns appended, a column twice
+            // and the order arbitrary, and the database refused the CREATE INDEX. One declaration names one index.
+            var propertyIndexes = new HashSet<string>(indexes.Keys, StringComparer.Ordinal);
             foreach (var (name, properties, isUnique, whereNotNullNames, whereNullNames) in compositeAttrs)
             {
+                if (propertyIndexes.Contains(name))
+                    throw new Exceptions.TableAttributeException(
+                        $"{type.FullName}: the index '{name}' is declared by both [IndexedField] and [CompositeIndex]. Declare it "
+                        + "once: [CompositeIndex] for several columns, [IndexedField] for one.");
                 if (!indexes.TryGetValue(name, out var idx))
                 {
                     idx = new IndexDefinition { Name = name };

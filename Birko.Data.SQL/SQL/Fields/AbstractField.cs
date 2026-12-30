@@ -325,7 +325,8 @@ namespace Birko.Data.SQL.Fields
                     }
                     if (field is Birko.Data.SQL.Attributes.MaxLengthField maxLengthField)
                     {
-                        maxLength = maxLengthField.MaxLength;
+                        // SH-L207: a bare [MaxLengthField] (0) is "unset", so [MaxLength] / [StringLength] still apply.
+                        if (maxLengthField.MaxLength > 0) maxLength = maxLengthField.MaxLength;
                     }
                     if (field is Birko.Data.SQL.Attributes.PrecisionField precisionField)
                     {

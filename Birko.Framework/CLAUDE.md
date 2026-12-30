@@ -296,6 +296,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Schema: index and column mis-declarations refused by name (2026-12-30)
+[[TASK-192]]. One index named by both `[IndexedField]` and `[CompositeIndex]`, or two properties on one column, fail table
+load naming them. A text, geo or hashed index field is refused (SQL; geo and hashed on Elasticsearch), never built plain.
 ### Serialization: XML settings copied safely, Protobuf takes a type model (2026-12-30)
 [[TASK-191]]. Caller `XmlWriterSettings` can no longer bring back a BOM or close your stream. `ProtobufBinarySerializer(model)`
 serializes with your `TypeModel`, leaving protobuf-net's shared default alone. YAML's lenient reader is now documented.
