@@ -24,22 +24,25 @@ public class Task181RulesLowFindingsTests
         ((Action)(() => RuleExpressionConverter.ToExpression<Row>(rule))).Should().Throw<NotSupportedException>();
     }
 
-    private static int CacheCount(Type t)
+    // Asks for this test's own key, never the cache's size: the cache is process-wide, and parallel test classes add to it
+    // (rule 61; counting failed in CI).
+    private static bool Cached(Type t, object key)
     {
         var f = t.GetField("PathCache", BindingFlags.NonPublic | BindingFlags.Static)!;
-        return ((ICollection)f.GetValue(null)!).Count;
+        return ((IDictionary)f.GetValue(null)!).Contains(key);
     }
 
     [Fact] // SH-L329
     public void An_unknown_field_is_not_cached()
     {
         var field = "nope" + Guid.NewGuid().ToString("N");
-        var before = CacheCount(typeof(RuleExpressionConverter));
         RuleExpressionConverter.ToExpression<Row>(new Rule(field, ComparisonOperator.Equal, "x")).Compile()(new Row()).Should().BeFalse();
-        CacheCount(typeof(RuleExpressionConverter)).Should().BeLessThanOrEqualTo(before);
-        var ctxBefore = CacheCount(typeof(ObjectRuleContext<Row>));
+        Cached(typeof(RuleExpressionConverter), (typeof(Row), field)).Should().BeFalse();
         new ObjectRuleContext<Row>(new Row()).TryGetValue(field, out _).Should().BeFalse();
-        CacheCount(typeof(ObjectRuleContext<Row>)).Should().BeLessThanOrEqualTo(ctxBefore);
+        Cached(typeof(ObjectRuleContext<Row>), field).Should().BeFalse();
+        // and a resolved path is cached, so the check above can see an entry when there is one
+        new ObjectRuleContext<Row>(new Row()).TryGetValue("Name", out _).Should().BeTrue();
+        Cached(typeof(ObjectRuleContext<Row>), "Name").Should().BeTrue();
     }
 
     [Fact] // SH-L330

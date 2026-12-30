@@ -116,6 +116,11 @@ filing, and RuleBasedValidator's group key. Scenarios that asserted the old beha
 Not this task's: a CS8602 warning at `AbstractAsyncJsonStore.cs:479` is present in CI since before TASK-183 (21
 occurrences on `4e16bdb9`).
 
+**Follow-up after CI (2026-12-30).** CI on `aafdeca1` failed `An_unknown_field_is_not_cached`. It compared the size of the
+process-wide path cache before and after, and parallel test classes add their own entries in between (rule 61). It now asks
+for its own key, and confirms that a resolved path does appear. It still fails with either cache fix broken. Rules suite
+1451 of 1451.
+
 **Human test plan:** N/A — a library with no UI, fully covered by automated tests.
 
 ## Human test plan
