@@ -4,6 +4,38 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-29 — Several statements on one connection and transaction: RunInTransactionAsync
+
+[[TASK-1154]], asked by FinStat. `AbstractConnector.RunInTransactionAsync(ctx => …)` gives a body one connection and
+transaction (a temporary table lives across its statements): it joins an open `SqlUnitOfWork`, else commits on return
+and rolls back on a throw; same-settings stores join it.
+
+---
+
+## 2026-12-29 — A SQL store creates an async stream of entities in chunks
+
+[[TASK-1153]], asked by FinStat. `AsyncDataBaseBulkStore.CreateAsync(IAsyncEnumerable<T>)` streams through
+`AbstractConnector.BulkInsertAsync(Type, IAsyncEnumerable<object>)`: chunks of 5000 through each provider's native bulk
+insert (COPY, multi-row INSERT, SqlBulkCopy), one transaction, never retried; nothing is held whole.
+
+---
+
+## 2026-12-29 — A server view averages a decimal exactly; an integral average sums as C# does
+
+[[TASK-898]] (the user's decision). On PostgreSQL, MySQL and SQL Server a view's decimal AVG is one `"sum|count"` column the
+view reader divides in C# decimal; it was refused. An integral AVG (views and store aggregates) is the exact `long`
+sum over the count, not `AVG` over doubles. A connector-less migration view refuses decimal aggregates.
+
+---
+
+## 2026-12-24 — OAuth codes are narrowed to the user's scopes; device codes are single use — breaking
+
+[[TASK-1148]], [[TASK-1149]], from DraCode. A device code is decided once and exchanged once (`Redeemed`), through
+`IDeviceCodeStore.TryUpdateIfStatusAsync`. Device `ApproveAsync` and `HandleAuthorizeAsync` / `HandleConsentAsync` take
+the user's scopes and narrow the code to them; `ResolveUserScopes` supplies them, and while unset both routes refuse.
+
+---
+
 ## 2026-12-23 — An agent's command sandbox reaches every run tool, and a tool's own is never erased
 
 [[TASK-1124]], [[TASK-1125]], from the spec regen. A `run_command` tool added with `AddTool` after `CommandSandbox` was set

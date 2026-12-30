@@ -296,6 +296,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Rules and validation: unsupported rules refused, context reaches rules (2026-12-30)
+[[TASK-181]]. A custom `IRule` is refused by both engines; fields resolve past a hidden base property; `true` no longer
+matches an enum member; `CustomRule<T>` refuses another type; `ValidateWithContext` and a context `Must` reach `Items`.
 ### Settings: honoured, or refused by name (2026-12-30)
 [[TASK-183]]. A SQL connector for one settings id with other values (password, timeout) is refused; command timeouts,
 `UseBinaryImport` and default ports are honoured; a SQLite settings without a Name is refused; string defaults are empty.
@@ -381,22 +384,6 @@ name until [[TASK-1161]] / [[TASK-1162]]; never a plaintext fallback. Recipe for
 [[TASK-1157]], asked by FinStat (the user's decisions: both, SQL only). `ReadLockedAsync(filter, orderBy, limit,
 Wait | SkipLocked)` locks the rows it returns until the transaction ends; `AcquireTransactionLockAsync` /
 `AcquireSessionLockAsync` (+ `TryAcquire…`) lock a name. PostgreSQL, MySQL (session only), SQL Server; SQLite refuses.
-### Several statements on one connection and transaction: RunInTransactionAsync (2026-12-29)
-[[TASK-1154]], asked by FinStat. `AbstractConnector.RunInTransactionAsync(ctx => …)` gives a body one connection and
-transaction (a temporary table lives across its statements): it joins an open `SqlUnitOfWork`, else commits on return
-and rolls back on a throw; same-settings stores join it.
-### A SQL store creates an async stream of entities in chunks (2026-12-29)
-[[TASK-1153]], asked by FinStat. `AsyncDataBaseBulkStore.CreateAsync(IAsyncEnumerable<T>)` streams through
-`AbstractConnector.BulkInsertAsync(Type, IAsyncEnumerable<object>)`: chunks of 5000 through each provider's native bulk
-insert (COPY, multi-row INSERT, SqlBulkCopy), one transaction, never retried; nothing is held whole.
-### A server view averages a decimal exactly; an integral average sums as C# does (2026-12-29)
-[[TASK-898]] (the user's decision). On PostgreSQL, MySQL and SQL Server a view's decimal AVG is one `"sum|count"` column the
-view reader divides in C# decimal; it was refused. An integral AVG (views and store aggregates) is the exact `long`
-sum over the count, not `AVG` over doubles. A connector-less migration view refuses decimal aggregates.
-### OAuth codes are narrowed to the user's scopes; device codes are single use — breaking (2026-12-24)
-[[TASK-1148]], [[TASK-1149]], from DraCode. A device code is decided once and exchanged once (`Redeemed`), through
-`IDeviceCodeStore.TryUpdateIfStatusAsync`. Device `ApproveAsync` and `HandleAuthorizeAsync` / `HandleConsentAsync` take
-the user's scopes and narrow the code to them; `ResolveUserScopes` supplies them, and while unset both routes refuse.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh
