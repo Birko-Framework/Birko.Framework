@@ -382,22 +382,6 @@ builds. Six identical resolver copies (Playground, DraCode, gameshow-app, Presen
 [[TASK-672]] (the user's decision, FEATURE-015 D18: of BardStudio's DJ controls only the meter moves in). `Level` /
 `PeakLevel` 0–1, `SegmentCount`, `Orientation`; `Zones` of `LevelZone { Start, Brush }`, any number (default green /
 yellow / red from the theme). Read as a read-only level. The web has it too: `b-level-meter` ([[TASK-1114]]).
-### Every focusable Birko.Xaml control shows the keyboard focus ring (2026-12-22)
-[[TASK-103]] (the user's decision, FEATURE-015 D17). The web's ring (`BFocusRing`, now generated to AXAML) drawn 2px
-outside the control via `FocusAdorner`: keyboard focus only, nothing moves, readable on a filled button. The ribbon uses it
-too (its border swap removed); its own focus moves follow the last input. The web gets the gap in [[TASK-1113]].
-### Birko.Xaml is on Avalonia 12 and .NET 10 — breaking (2026-12-22)
-[[TASK-092]]. `Birko.Xaml.Core` / `.Avalonia` / `.Shell` target `net10.0`; Avalonia 12.2.2 (DataGrid 12.1.2), LiveCharts
-2.2.0, the tests on xunit v3. A consumer must move to Avalonia 12 itself (TASK-096: Gallery, BardStudio, Latent; not
-Symbio). 66 of 68 screenshot baselines matched; two Fluent 12 template changes re-baselined. Kanban drag-drop uses `DataTransfer`.
-### The Avalonia screenshot tests compare against committed baselines (2026-12-20)
-[[TASK-095]], before the Avalonia 12 bump. All 37 captures go through `ScreenshotBaseline.Check`: 68 baselines
-(Avalonia 11.3.23), a channel tolerance of 24 and at most 0.1% of pixels; a miss writes `.actual` and `.diff` PNGs.
-`BIRKO_REBASELINE=1` re-baselines. Windows only (skipped, and refused, off Windows); the chart and palette frames now settle.
-### A tool call with broken JSON arguments is answered, not run or fatal (2026-12-19)
-[[TASK-1107]], from DraCode. Every provider builds calls through `ContentBlock.ToolUse`: arguments that are not a JSON
-object mark the call (`InputError`, `RawInput`) instead of failing the reply or running the tool empty or with `_raw`.
-The agent answers it with an error asking for the call again and runs the reply's other calls; hooks see `InputError`.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

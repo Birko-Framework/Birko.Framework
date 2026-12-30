@@ -4,6 +4,38 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-22 — Every focusable Birko.Xaml control shows the keyboard focus ring
+
+[[TASK-103]] (the user's decision, FEATURE-015 D17). The web's ring (`BFocusRing`, now generated to AXAML) drawn 2px
+outside the control via `FocusAdorner`: keyboard focus only, nothing moves, readable on a filled button. The ribbon uses it
+too (its border swap removed); its own focus moves follow the last input. The web gets the gap in [[TASK-1113]].
+
+---
+
+## 2026-12-22 — Birko.Xaml is on Avalonia 12 and .NET 10 — breaking
+
+[[TASK-092]]. `Birko.Xaml.Core` / `.Avalonia` / `.Shell` target `net10.0`; Avalonia 12.2.2 (DataGrid 12.1.2), LiveCharts
+2.2.0, the tests on xunit v3. A consumer must move to Avalonia 12 itself (TASK-096: Gallery, BardStudio, Latent; not
+Symbio). 66 of 68 screenshot baselines matched; two Fluent 12 template changes re-baselined. Kanban drag-drop uses `DataTransfer`.
+
+---
+
+## 2026-12-20 — The Avalonia screenshot tests compare against committed baselines
+
+[[TASK-095]], before the Avalonia 12 bump. All 37 captures go through `ScreenshotBaseline.Check`: 68 baselines
+(Avalonia 11.3.23), a channel tolerance of 24 and at most 0.1% of pixels; a miss writes `.actual` and `.diff` PNGs.
+`BIRKO_REBASELINE=1` re-baselines. Windows only (skipped, and refused, off Windows); the chart and palette frames now settle.
+
+---
+
+## 2026-12-19 — A tool call with broken JSON arguments is answered, not run or fatal
+
+[[TASK-1107]], from DraCode. Every provider builds calls through `ContentBlock.ToolUse`: arguments that are not a JSON
+object mark the call (`InputError`, `RawInput`) instead of failing the reply or running the tool empty or with `_raw`.
+The agent answers it with an error asking for the call again and runs the reply's other calls; hooks see `InputError`.
+
+---
+
 ## 2026-12-19 — A path check asks the disk whether two spellings are the same folder
 
 [[TASK-1106]] (the user's decision, on measurement). `PathHelper.IsUnderDirectory` / `IsPathSafe` ignored case
