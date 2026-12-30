@@ -110,7 +110,8 @@ public class Task188SpecificationPagingLowFindingsTests
     [Fact]
     public void A_rule_with_no_field_is_read_as_naming_no_property()
     {
-        var spec = new RuleSpecification<W>(new Rule(null!, ComparisonOperator.Equal, "a"));
+        // The constructor refuses a null field (TASK-181, SH-L334); a rule read from data can still carry one through the setter.
+        var spec = new RuleSpecification<W>(new Rule("Name", ComparisonOperator.Equal, "a") { Field = null! });
         var expression = spec.ToExpression();
         expression.Compile()(new W { Name = "a" }).Should().BeFalse("an unresolved field matches nothing in the translator");
         var evaluate = () => spec.IsSatisfiedBy(new W { Name = "a" });

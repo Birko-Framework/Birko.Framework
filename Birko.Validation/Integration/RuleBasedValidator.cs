@@ -43,6 +43,7 @@ public class RuleBasedValidator<T> : IValidator<T> where T : class
 
     public Task<ValidationResult> ValidateAsync(T instance, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested(); // TASK-181, SH-L340
         return Task.FromResult(Validate(instance));
     }
 
@@ -51,14 +52,18 @@ public class RuleBasedValidator<T> : IValidator<T> where T : class
         var propertyName = match.Rule switch
         {
             Rule leaf => leaf.Field,
-            _ => match.Rule.Name ?? "Unknown"
+            // TASK-181, SH-L343: a group spans fields, so its error is a model-level one, keyed by the empty string (as ASP.NET
+            // keys model errors). It was the rule's name or "Unknown", which ToDictionary reported as if it were a property.
+            _ => string.Empty
         };
 
         var errorCode = $"RULE_{match.Severity.ToString().ToUpperInvariant()}";
 
         var message = match.Rule.Description
             ?? match.Rule.Name
-            ?? $"Rule violation on '{propertyName}' (severity: {match.Severity})";
+            ?? (propertyName.Length == 0
+                ? $"Rule violation (severity: {match.Severity})"
+                : $"Rule violation on '{propertyName}' (severity: {match.Severity})");
 
         return (propertyName, errorCode, message);
     }

@@ -36,7 +36,8 @@ public class PropertyRule<T>
         {
             if (!rule.IsValid(value, context))
             {
-                result.AddError(PropertyName, rule.ErrorCode, rule.ErrorMessage);
+                // TASK-181, SH-L342: a rule that names its property files the error there; the built-in rules name this one.
+                result.AddError(string.IsNullOrEmpty(rule.PropertyName) ? PropertyName : rule.PropertyName, rule.ErrorCode, rule.ErrorMessage);
             }
         }
     }

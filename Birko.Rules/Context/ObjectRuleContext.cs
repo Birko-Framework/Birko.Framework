@@ -53,20 +53,19 @@ public class ObjectRuleContext<T> : IRuleContext where T : class
     {
         // TASK-188 (SH-L280): a rule with no field names no property; it used to throw an unnamed exception from the cache.
         if (string.IsNullOrWhiteSpace(field)) return null;
-        return PathCache.GetOrAdd(field, static name =>
+        // TASK-181, SH-L329: only a resolved path is cached, as RuleExpressionConverter's.
+        if (PathCache.TryGetValue(field, out var cached)) return cached;
+        var parts = field.Split('.');
+        var path = new PropertyInfo[parts.Length];
+        var current = typeof(T);
+        for (var i = 0; i < parts.Length; i++)
         {
-            var parts = name.Split('.');
-            var path = new PropertyInfo[parts.Length];
-            var current = typeof(T);
-            for (var i = 0; i < parts.Length; i++)
-            {
-                var prop = current.GetProperty(parts[i], BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
-                if (prop is null)
-                    return null;
-                path[i] = prop;
-                current = prop.PropertyType;
-            }
-            return path;
-        });
+            var prop = RuleProperty.Find(current, parts[i]); // SH-L330
+            if (prop is null)
+                return null;
+            path[i] = prop;
+            current = prop.PropertyType;
+        }
+        return PathCache.GetOrAdd(field, path);
     }
 }

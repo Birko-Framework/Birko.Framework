@@ -130,7 +130,7 @@ using Birko.Rules;
 // Single rule → expression
 var rule = new Rule("Price", ComparisonOperator.GreaterThan, 100m);
 var expr = RuleExpressionConverter.ToExpression<Product>(rule);
-var results = store.ReadList(expr); // Works with SQL, ES, MongoDB, JSON...
+var results = store.Read(expr, null, null, null); // a bulk store's filtered read: SQL, ES, MongoDB, JSON...
 
 // RuleSet → combined AND expression
 var ruleSet = new RuleSet("Active expensive products",

@@ -7141,11 +7141,15 @@ TenantContextAdapter stores birkoContext with no ArgumentNullException, so a nul
 
 Evaluate's switch falls to `_ => RuleResult.NoMatch(rule)` for any IRule that is not Rule or RuleGroup, and BuildExpression falls to `_ => null` (RuleExpressionConverter.cs:102). IRule is public and CLAUDE.md/README present it as the extension point ('All rule types implement IRule'), yet a third-party IRule never matches and never contributes a predicate, with no exception and no log. In RuleBasedValidator that means a custom rule can never report a violation — validation silently passes.
 
+**Verdict: CONFIRMED — fixed by [[TASK-181]] (2026-12-30).** `RuleEvaluator` and `RuleExpressionConverter` throw `NotSupportedException` naming an `IRule` that is neither a `Rule` nor a `RuleGroup`; it answered `NoMatch` and compiled to `false`. 2 red without it.
+
 #### SH-L329 — Static PropertyInfo caches are unbounded and keyed by caller-supplied field strings
 
 `../Birko.Rules/Expressions/RuleExpressionConverter.cs:184`
 
 PropertyCache is a static ConcurrentDictionary<(Type,string),PropertyInfo?> with no eviction, and negative lookups are cached too (198). Rule.Field comes from data (the project exists so business users can edit rules in a DB), so a rule table with churning or generated field names grows the dictionary for the process lifetime. ObjectRuleContext.PropertyCache (ObjectRuleContext.cs:13) has the same shape per closed generic. Secondary nit: the tuple key uses the default ordinal string comparer while resolution is case-insensitive, so "Name"/"name" occupy separate entries.
+
+**Verdict: CONFIRMED — fixed by [[TASK-181]] (2026-12-30).** Both path caches (the converter's and `ObjectRuleContext`'s) store only resolved paths, which the models' properties bound; a miss is recomputed. 2 red without it.
 
 #### SH-L330 — GetProperty with IgnoreCase throws AmbiguousMatchException when a derived model hides a base property
 
@@ -7153,11 +7157,15 @@ PropertyCache is a static ConcurrentDictionary<(Type,string),PropertyInfo?> with
 
 ResolveProperty (196), BuildMemberAccess (212), WrapWithNullGuards (234) and ObjectRuleContext.GetProperty (ObjectRuleContext.cs:39) all call GetProperty(name, Public|Instance|IgnoreCase). Type.GetProperty throws AmbiguousMatchException when more than one property matches — which happens when a derived model re-declares a base property with `new` (this very codebase does it: ValidationContext<T>.Instance shadows ValidationContext.Instance) or when two properties differ only in case. The exception escapes ToExpression/TryGetValue uncaught, so a model-hierarchy change turns every rule on that field into a crash rather than a resolution failure.
 
+**Verdict: CONFIRMED — fixed by [[TASK-181]] (2026-12-30).** One lookup (`RuleProperty.Find`) for both engines: the exact-case name wins, then the most derived declaration; two candidates neither separates are refused by name. A `new`-hidden property and case-only twins are tested. 2 red without it.
+
 #### SH-L331 — ConvertValue silently coerces a bool rule value into an enum member
 
 `../Birko.Rules/Expressions/RuleExpressionConverter.cs:388`
 
 For an enum-typed property, a non-string value goes to Enum.ToObject(underlying, value) (388). Verified: Enum.ToObject(typeof(DayOfWeek), true) returns Monday — no exception. So a rule row whose Value column deserialised as the boolean true silently becomes 'the enum member with numeric value 1' and the predicate matches the wrong rows. (Enum.ToObject(typeof(DayOfWeek), 2.0d) does throw, and Convert.ChangeType to Guid from a non-string throws InvalidCastException, so the same code path is inconsistent about which bad values it rejects.)
+
+**Verdict: CONFIRMED — fixed by [[TASK-181]] (2026-12-30).** Only an integral number or a name converts to an enum; `true` matched Monday in both engines. 1 red without it.
 
 #### SH-L332 — BuildIsNull's final return is unreachable dead code
 
@@ -7165,11 +7173,15 @@ For an enum-typed property, a non-string value goes to Enum.ToObject(underlying,
 
 IsNullableType returns true for `!type.IsValueType` (396), so by line 263 propertyType is provably a value type that is not Nullable<>, making `if (propertyType.IsValueType)` always true and line 266 unreachable. Harmless today, but the branch reads as if it handled reference types and would mislead a future edit to BuildIsNull's nullability logic.
 
+**Verdict: REFUTED (already gone).** `BuildIsNull` was rewritten as `BuildNullCheck` (TASK-171), which has no unreachable branch.
+
 #### SH-L333 — RuleResult.Metadata is documented as carrying the matching sub-rule but is never written by anything
 
 `../Birko.Rules/Core/RuleResult.cs:33`
 
 Metadata is an init-only IReadOnlyDictionary documented 'Optional metadata from evaluation (e.g., which sub-rule matched in a group)', and the private constructor (35-40) plus both factories (42-43) never set it — nothing in the library assigns it. EvaluateGroup actively discards exactly the information the doc promises, propagating only the child's ActualValue (RuleEvaluator.cs:101) and returning the group as the Rule, which is why RuleBasedValidator.ExtractError can only report 'Unknown' for a matched group. Documented, plumbed, never populated.
+
+**Verdict: CONFIRMED — fixed by [[TASK-181]] (2026-12-30).** An `Or` group's match carries the matching child under `RuleResult.MatchedRuleKey`; an `And` group's has none, since every child matched. 1 red without it.
 
 #### SH-L334 — Non-nullable reference parameters accepted without a guard across Birko.Rules
 
@@ -7177,11 +7189,15 @@ Metadata is an init-only IReadOnlyDictionary documented 'Optional metadata from 
 
 Rule(string field, ...) stores Field with no null check (31) although ResolveProperty/BuildMemberAccess call field.Split('.') and ObjectRuleContext calls GetProperty(field); RuleSet(string name) (RuleSet.cs:16-19) and RuleGroup(LogicOperator, List<IRule> rules) (RuleGroup.cs:25-29) are the same, and RuleGroup.Rules is dereferenced unguarded at RuleEvaluator.cs:68 and RuleExpressionConverter.cs:147. DictionaryRuleContext.From dereferences the params array at values.Length (DictionaryRuleContext.cs:27) with no null check even though its sibling constructor does check (16). Failures surface as NullReferenceException deep inside evaluation rather than at construction — and CLAUDE.md bans exactly this shape of unannotated null tolerance.
 
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-181]] (2026-12-30).** `Rule(field)` and `RuleSet(name)` refuse null by name. `RuleGroup`'s rules were already refused by `RuleList` (`ArgumentNullException`). 2 red without it.
+
 #### SH-L335 — Six null-forgiving ToString()! calls can NullReferenceException
 
 `../Birko.Rules/Evaluation/ComparisonHelper.cs:99`
 
 ContainsString (99), StartsWithString (105), EndsWithString (111) and LikeString (118-119) all use `actual.ToString()!` / `expected.ToString()!`. ToString() is declared string? for good reason — a type that overrides it to return null (common in generated/proxy models) makes the ! a lie and the following Contains/StartsWith call NREs out of Evaluate. The project's Code Style section forbids `!` except where provably safe; here it is not.
+
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-181]] (2026-12-30).** Three `ToString()!` calls remained (Contains, StartsWith, EndsWith; `Like` had been rewritten). A null `ToString()` is no text, so no match. 1 red without it.
 
 #### SH-L336 — Birko.Rules/CLAUDE.md states the evaluator respects IsNegated, which the group path does not
 
@@ -7189,11 +7205,15 @@ ContainsString (99), StartsWithString (105), EndsWithString (111) and LikeString
 
 CLAUDE.md:25 describes RuleEvaluator.cs as 'Default stateless evaluator (leaf + group evaluation, respects IsEnabled/IsNegated)' and README.md:13 advertises 'Negation support — any rule can be negated'. EvaluateGroup reads neither group.IsNegated (66-105) nor, for an absent field, rule.IsNegated (57-58). Two documents assert a behaviour the code does not implement, which is why the gap survived review.
 
+**Verdict: ALREADY FIXED (SH-H045, TASK-320).** Groups honour `IsNegated` by De Morgan, so the CLAUDE.md line is true. An absent field matching nothing negated or not is the TASK-144 decision, not a defect.
+
 #### SH-L337 — Birko.Rules README shows store.ReadList(expr), a member no store contract declares
 
 `../Birko.Rules/Expressions/RuleExpressionConverter.cs:22`
 
 README.md:129 documents the converter's headline usage as `var results = store.ReadList(expr);`. No Birko store interface declares ReadList — the read surface is Read/ReadAsync (IReadStore.Read(filter), IAsyncBulkReadStore.ReadAsync(filter, orderBy, limit, offset, ct)). The one worked example of how to consume ToExpression's output does not compile against the framework it targets.
+
+**Verdict: CONFIRMED — fixed by [[TASK-181]] (2026-12-30).** The README uses a bulk store's `Read(expr, null, null, null)`.
 
 #### SH-L338 — Empty and whitespace-only strings get three different verdicts across the built-in rule catalogue
 
@@ -7201,11 +7221,15 @@ README.md:129 documents the converter's headline usage as `var results = store.R
 
 LengthRule has no empty/whitespace short-circuit, so "" fails MinLength (28-29) and "   " is measured as length 3. EmailRule returns true for anything IsNullOrWhiteSpace (EmailRule.cs:26). RegexRule returns true only for IsNullOrEmpty and regex-checks "   " (RegexRule.cs:34). RangeRule short-circuits only null (RangeRule.cs:27). So `RuleFor(x=>x.Code).MinLength(3)` rejects "" while `RuleFor(x=>x.Code).Matches("^.{3,}$")` accepts it, and the CLAUDE.md:75 convention ('rules skip null values') is silent on the empty/whitespace axis that actually differs. Callers cannot predict which of their optional-field rules will fire on blank input.
 
+**Verdict: CONFIRMED — fixed by [[TASK-181]] (2026-12-30).** Tightened, never loosened: `EmailRule` now checks a whitespace-only string as `RegexRule` does (both pass `""`, which is `RequiredRule`'s business). `LengthRule` measuring `""` as 0 is documented. 1 red without it; the old test pinning the pass is inverted (rule 56).
+
 #### SH-L339 — CustomRule<T> returns valid when the context instance is not a T, so a cross-property rule fails open
 
 `../Birko.Validation/Rules/CustomRule.cs:50`
 
 IsValid checks `if (context.Instance is T typed) return _predicate(typed); return true;` (48-50) — a type mismatch is reported as PASSED, silently skipping the predicate rather than surfacing the misconfiguration. MustSatisfy is the library's only cross-property mechanism (RuleBuilder.cs:133-137), so a rule reused across validators, or a PropertyRule invoked with a context built for a different model, drops the check with no error and no log. Compare the sibling non-generic CustomRule, which always runs its predicate (line 24) — the two classes in the same file disagree on what an inapplicable rule means.
+
+**Verdict: CONFIRMED — fixed by [[TASK-181]] (2026-12-30).** `CustomRule<T>` throws `InvalidOperationException` for an instance that is not a `T`; it passed. The old test pinning that is inverted (rule 56). 1 red without it.
 
 #### SH-L340 — IValidator<T>.ValidateAsync accepts a CancellationToken that no implementation observes
 
@@ -7213,11 +7237,15 @@ IsValid checks `if (context.Instance is T typed) return _predicate(typed); retur
 
 AbstractValidator.ValidateAsync returns Task.FromResult(Validate(instance)) and never touches ct (59-62); RuleBasedValidator.ValidateAsync does the same (RuleBasedValidator.cs:44-47). The wrappers dutifully thread the token through (AsyncValidatingStoreWrapper.cs:57, AsyncValidatingBulkStoreWrapper.cs:57) and AsyncValidatingBulkStoreWrapper.ValidateBatchAndThrowAsync additionally has no ct.ThrowIfCancellationRequested in its loop (55-60), so cancelling a 10 000-item CreateAsync still validates all 10 000 items before the inner store gets a chance to observe the token. The parameter is dead plumbing on every shipped implementation while the interface contract implies otherwise.
 
+**Verdict: CONFIRMED — fixed by [[TASK-181]] (2026-12-30).** `AbstractValidator.ValidateAsync` and `RuleBasedValidator.ValidateAsync` throw for a cancelled token. 2 red without it.
+
 #### SH-L341 — ValidationContext.Items and DisplayName are documented rule inputs that nothing can populate
 
 `../Birko.Validation/Core/ValidationContext.cs:19`
 
 Items is documented 'Arbitrary data that rules can use (e.g., service locator, tenant info)' (16-19) and DisplayName is a public setter (14), but AbstractValidator.Validate constructs the context internally (AbstractValidator.cs:49) and offers no overload taking a pre-built ValidationContext, and RuleBasedValidator never builds one at all. No built-in rule reads either member, and PropertyRule.Validate only writes PropertyName (PropertyRule.cs:31). A consumer wanting tenant info in a custom rule has no supported way to put it there — configuration that is plumbed and documented but unreachable.
+
+**Verdict: CONFIRMED — fixed by [[TASK-181]] (2026-12-30).** `AbstractValidator.ValidateWithContext(ValidationContext<T>)` validates with a caller-built context, and `RuleBuilder.Must(Func<TProp, ValidationContext, bool>)` gives a predicate that context. Named `ValidateWithContext`, because a `Validate` overload made `Validate(null)` ambiguous. 1 red without it.
 
 #### SH-L342 — PropertyRule.Validate ignores IValidationRule.PropertyName, making the interface member dead
 
@@ -7225,11 +7253,15 @@ Items is documented 'Arbitrary data that rules can use (e.g., service locator, t
 
 The error is filed as `result.AddError(PropertyName, rule.ErrorCode, rule.ErrorMessage)` (37) — the PropertyRule's own name, never rule.PropertyName. Every built-in rule declares and stores PropertyName (IValidationRule.cs:8; RequiredRule.cs:11, LengthRule.cs:11, RangeRule.cs:13, RegexRule.cs:12, CustomRule.cs:12) and each derives its default message from it, yet the value is never consulted by the only consumer of the interface. A rule constructed for property A and added to the chain for property B silently reports under B while its message still says A.
 
+**Verdict: CONFIRMED — fixed by [[TASK-181]] (2026-12-30).** `PropertyRule` files an error under the rule's own `PropertyName` when it has one; the built-in rules carry the chain's name, so nothing changes for them. 1 red without it.
+
 #### SH-L343 — RuleBasedValidator reports a matched group under a non-property key, polluting ToDictionary
 
 `../Birko.Validation/Integration/RuleBasedValidator.cs:51`
 
 ExtractError's switch maps a non-leaf rule to `match.Rule.Name ?? "Unknown"` (51-55), so a matched RuleGroup — the normal shape for a multi-field business rule — yields a PropertyName that is a rule name or the literal "Unknown". CLAUDE.md:76 advertises ValidationResult.ToDictionary() as 'ready for API problem details', so that string becomes a field key in the response body and a client cannot map it to any input. The leaf that actually matched inside the group is unrecoverable because EvaluateGroup returns the group and never sets Metadata (RuleEvaluator.cs:101, RuleResult.cs:33).
+
+**Verdict: CONFIRMED — fixed by [[TASK-181]] (2026-12-30).** A matched group is a model-level error keyed by the empty string, as ASP.NET keys one; its generated message drops the property. 1 red without it.
 
 #### SH-L344 — Unchecked non-nullable reference parameters across Birko.Validation, inconsistently with siblings
 
@@ -7237,17 +7269,23 @@ ExtractError's switch maps a non-leaf rule to `match.Rule.Name ?? "Unknown"` (51
 
 ValidationResult.Merge(other) dereferences other._errors with no guard (25-28); ValidationException(ValidationResult result) passes result to FormatMessage which reads result.Errors.Count inside the base-constructor call (12-22), so a null yields an NRE from a constructor initializer; RegexRule's Regex overload stores regex unchecked (RegexRule.cs:23-28) while CustomRule in the same project throws ArgumentNullException for its predicate (CustomRule.cs:19, 41); RuleBasedValidator stores ruleSet unchecked (RuleBasedValidator.cs:19) and fails later at _ruleSet.IsEnabled. Meanwhile all three store wrappers do guard (ValidatingStoreWrapper.cs:21-22). Same project, four different answers to the same question.
 
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-181]] (2026-12-30).** `ValidationResult.Merge(null)` and `new ValidationException(null)` refuse by name. `RegexRule`'s pattern was already refused by `Regex` itself. 2 red without it.
+
 #### SH-L345 — ValidationContext<T> forwards instance! through a non-nullable parameter for an unconstrained T
 
 `../Birko.Validation/Core/ValidationContext.cs:37`
 
 `public ValidationContext(T instance) : base(instance!)` (37) suppresses nullability for an unconstrained T and then assigns it to a non-nullable `public new T Instance` (35), so `ValidationContext.For<string?>(null)` type-checks and fails only at runtime inside the base constructor. Similarly AbstractValidator.Validate(T instance) tests `instance is null` (45) — proving the parameter is runtime-null-tolerant — while neither it nor IValidator<T>.Validate(T instance) (IValidator.cs:11-12) annotates it nullable. CLAUDE.md's Code Style section bans exactly this (`null!` through a non-nullable type, unsafe `!`).
 
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-181]] (2026-12-30).** Measured: the base constructor already refused a null with `ArgumentNullException` naming `instance`, so the runtime behaviour was right. The fix removes the `instance!` suppression so the guard is in `ValidationContext<T>` itself. Its test is a contract pin: it passes with the old line.
+
 #### SH-L346 — Birko.Validation README documents a dependency and two builder methods that do not exist
 
 `../Birko.Validation/Integration/ValidatingStoreWrapper.cs:1`
 
 README.md:20 lists the dependency as 'Birko.Data.Core (AbstractModel, ILoadable)', but the Integration files import Birko.Data.Stores for IStore<T>/IAsyncBulkStore<T>/StoreDataDelegate/OrderBy/PropertyUpdate (ValidatingStoreWrapper.cs:1, AsyncValidatingBulkStoreWrapper.cs:1) — CLAUDE.md:33 gets this right, so the two docs contradict each other on the project's only dependency. README.md:51 also lists built-in rules as 'Required(), Email(), Range(), Length(), Regex(), Custom()' while RuleBuilder exposes Matches() and Must()/MustSatisfy(), not Regex() or Custom(). README.md:15 tells the reader to `dotnet add package Birko.Validation` although this is a shared .shproj consumed via .projitems per the framework's aggregator convention.
+
+**Verdict: CONFIRMED — fixed by [[TASK-181]] (2026-12-30).** The README names Birko.Data.Stores and Birko.Rules as the dependencies and lists the builder's real methods (`Matches()`, `Must()`; there is no `Regex()` or `Custom()`).
 
 ### area: views-and-aggregation
 

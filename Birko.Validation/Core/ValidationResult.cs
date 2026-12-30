@@ -24,6 +24,7 @@ public class ValidationResult
 
     public void Merge(ValidationResult other)
     {
+        ArgumentNullException.ThrowIfNull(other); // TASK-181, SH-L344
         _errors.AddRange(other._errors);
     }
 

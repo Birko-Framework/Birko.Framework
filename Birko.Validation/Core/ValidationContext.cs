@@ -34,7 +34,7 @@ public class ValidationContext<T> : ValidationContext
 {
     public new T Instance { get; }
 
-    public ValidationContext(T instance) : base(instance!)
+    public ValidationContext(T instance) : base(instance ?? throw new ArgumentNullException(nameof(instance))) // TASK-181, SH-L345
     {
         Instance = instance;
     }

@@ -23,7 +23,8 @@ public partial class EmailRule : IValidationRule
     {
         if (value is null) return true; // Use RequiredRule for null checks
         if (value is not string s) return false;
-        if (string.IsNullOrWhiteSpace(s)) return true; // Use RequiredRule for empty checks
+        // TASK-181, SH-L338: an empty string is Required's business; a whitespace-only one is checked, as RegexRule checks it.
+        if (string.IsNullOrEmpty(s)) return true;
         return EmailRegex.IsMatch(s);
     }
 

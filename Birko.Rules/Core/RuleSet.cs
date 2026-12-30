@@ -27,12 +27,12 @@ public class RuleSet
 
     public RuleSet(string name)
     {
-        Name = name;
+        Name = name ?? throw new ArgumentNullException(nameof(name)); // TASK-181, SH-L334
     }
 
     public RuleSet(string name, params IRule[] rules)
     {
-        Name = name;
+        Name = name ?? throw new ArgumentNullException(nameof(name)); // TASK-181, SH-L334
         Rules = new RuleList(rules);
     }
 }

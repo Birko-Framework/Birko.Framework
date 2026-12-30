@@ -45,8 +45,18 @@ public abstract class AbstractValidator<T> : IValidator<T>
         if (instance is null)
             throw new ArgumentNullException(nameof(instance));
 
+        return ValidateWithContext(new ValidationContext<T>(instance));
+    }
+
+    /// <summary>
+    /// TASK-181, SH-L341: validates with a context the caller built, so rules can read its <see cref="ValidationContext.Items"/>
+    /// and <see cref="ValidationContext.DisplayName"/>; <see cref="Validate(T)"/> always built an empty one.
+    /// </summary>
+    public ValidationResult ValidateWithContext(ValidationContext<T> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var instance = context.Instance;
         var result = new ValidationResult();
-        var context = new ValidationContext<T>(instance);
 
         foreach (var propertyRule in _propertyRules)
         {
@@ -58,6 +68,7 @@ public abstract class AbstractValidator<T> : IValidator<T>
 
     public Task<ValidationResult> ValidateAsync(T instance, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested(); // TASK-181, SH-L340: the token was accepted and never read
         return Task.FromResult(Validate(instance));
     }
 }

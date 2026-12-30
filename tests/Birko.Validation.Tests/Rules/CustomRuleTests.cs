@@ -98,12 +98,15 @@ public class CustomRuleTests
     }
 
     [Fact]
-    public void Typed_IsValid_WhenContextHasWrongType_ReturnsTrue()
+    public void Typed_IsValid_WhenContextHasWrongType_Throws()
     {
+        // TASK-181 (SH-L339; rule 56, inverted rather than deleted): a rule for another type is a misconfiguration. It passed,
+        // so the cross-property check never ran.
         var context = new ValidationContext("not a TestModel");
         var rule = new CustomRule<TestModel>("Value", m => m.Value > 0);
 
-        rule.IsValid(null, context).Should().BeTrue();
+        var act = () => rule.IsValid(null, context);
+        act.Should().Throw<InvalidOperationException>();
     }
 
     #endregion

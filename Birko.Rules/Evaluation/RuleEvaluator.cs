@@ -27,7 +27,7 @@ public class RuleEvaluator : IRuleEvaluator
         {
             Rule leaf => EvaluateLeaf(leaf, context, negate),
             RuleGroup group => EvaluateGroup(group, context, negate),
-            _ => RuleResult.NoMatch(rule)
+            _ => throw RuleExpressionConverter.UnsupportedRule(rule) // TASK-181, SH-L328: it answered NoMatch, silently
         };
     }
 
@@ -102,6 +102,13 @@ public class RuleEvaluator : IRuleEvaluator
     /// Evaluates a group's enabled children; a negated group by De Morgan (see <c>Evaluate</c>'s <c>negate</c>).
     /// An empty or all-disabled group matches nothing, negated or not.
     /// </summary>
+    /// <summary>
+    /// TASK-181, SH-L333: an OR group's match names the child that matched, under <see cref="RuleResult.MatchedRuleKey"/>,
+    /// as <see cref="RuleResult.Metadata"/> documents. An AND group's match has none: every child matched.
+    /// </summary>
+    private static IReadOnlyDictionary<string, object> MatchedRuleMetadata(IRule child)
+        => new Dictionary<string, object> { [RuleResult.MatchedRuleKey] = child };
+
     private RuleResult EvaluateGroup(RuleGroup group, IRuleContext context, bool negate)
     {
         if (group.Rules.Count == 0)
@@ -141,7 +148,7 @@ public class RuleEvaluator : IRuleEvaluator
 
                 var result = Evaluate(child, context, negated);
                 if (result.IsMatch)
-                    return RuleResult.Match(group, result.ActualValue);
+                    return RuleResult.Match(group, result.ActualValue, MatchedRuleMetadata(child)); // SH-L333
             }
             return RuleResult.NoMatch(group);
         }

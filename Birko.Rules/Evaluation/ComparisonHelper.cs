@@ -252,19 +252,22 @@ internal static class ComparisonHelper
     private static bool ContainsString(object? actual, object? expected)
     {
         if (actual is null || expected is null) return false;
-        return actual.ToString()!.Contains(expected.ToString()!, StringComparison.OrdinalIgnoreCase);
+        // TASK-181, SH-L335: ToString() may return null (a proxy or generated model); that value is no text, so no match.
+        return actual.ToString() is { } a && expected.ToString() is { } e && a.Contains(e, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool StartsWithString(object? actual, object? expected)
     {
         if (actual is null || expected is null) return false;
-        return actual.ToString()!.StartsWith(expected.ToString()!, StringComparison.OrdinalIgnoreCase);
+        // TASK-181, SH-L335: ToString() may return null (a proxy or generated model); that value is no text, so no match.
+        return actual.ToString() is { } a && expected.ToString() is { } e && a.StartsWith(e, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool EndsWithString(object? actual, object? expected)
     {
         if (actual is null || expected is null) return false;
-        return actual.ToString()!.EndsWith(expected.ToString()!, StringComparison.OrdinalIgnoreCase);
+        // TASK-181, SH-L335: ToString() may return null (a proxy or generated model); that value is no text, so no match.
+        return actual.ToString() is { } a && expected.ToString() is { } e && a.EndsWith(e, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool LikeString(object? actual, object? expected)

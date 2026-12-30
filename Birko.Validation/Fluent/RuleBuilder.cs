@@ -130,6 +130,22 @@ public class RuleBuilder<T, TProp>
     }
 
     /// <summary>
+    /// As <see cref="Must(Func{TProp, bool}, string?, string?)"/>, with the validation context, so the predicate can read
+    /// <see cref="ValidationContext.Items"/> a caller supplied through <see cref="AbstractValidator{T}.ValidateWithContext(ValidationContext{T})"/>
+    /// (TASK-181, SH-L341: no built-in rule could reach the context). A null value of a reference type is valid, as in Must.
+    /// </summary>
+    public RuleBuilder<T, TProp> Must(Func<TProp, ValidationContext, bool> predicate, string? message = null, string? errorCode = null)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        _propertyRule.AddRule(new CustomRule(
+            _propertyRule.PropertyName,
+            (value, context) => value is TProp typed ? predicate(typed, context) : value is null && default(TProp) is null,
+            errorCode,
+            message));
+        return this;
+    }
+
+    /// <summary>
     /// Validates using the full model instance (for cross-property validation).
     /// </summary>
     public RuleBuilder<T, TProp> MustSatisfy(Func<T, bool> predicate, string? message = null, string? errorCode = null)

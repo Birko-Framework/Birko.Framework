@@ -40,5 +40,11 @@ public class RuleResult
     }
 
     public static RuleResult Match(IRule rule, object? actualValue = null) => new(true, rule, actualValue);
+
+    /// <summary>The <see cref="Metadata"/> key under which an OR group's match carries the child rule that matched.</summary>
+    public const string MatchedRuleKey = "MatchedRule";
+
+    internal static RuleResult Match(IRule rule, object? actualValue, IReadOnlyDictionary<string, object> metadata)
+        => new(true, rule, actualValue) { Metadata = metadata };
     public static RuleResult NoMatch(IRule rule, object? actualValue = null) => new(false, rule, actualValue);
 }

@@ -25,9 +25,11 @@ public class EmailRuleTests
     }
 
     [Fact]
-    public void IsValid_WhitespaceString_ReturnsTrue()
+    public void IsValid_WhitespaceString_ReturnsFalse()
     {
-        _rule.IsValid("   ", _context).Should().BeTrue();
+        // TASK-181 (SH-L338; rule 56, inverted rather than deleted): a whitespace-only string is checked, as RegexRule checks
+        // it; only an empty one is Required's business.
+        _rule.IsValid("   ", _context).Should().BeFalse();
     }
 
     #endregion

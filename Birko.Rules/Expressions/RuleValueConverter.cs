@@ -52,7 +52,9 @@ public static class RuleValueConverter
                 string dateText when underlying == typeof(DateTime) => DateTime.Parse(dateText, CultureInfo.InvariantCulture),
                 string dtoText when underlying == typeof(DateTimeOffset) => DateTimeOffset.Parse(dtoText, CultureInfo.InvariantCulture),
                 string enumText when underlying.IsEnum => Enum.Parse(underlying, enumText, ignoreCase: true),
-                _ when underlying.IsEnum => Enum.ToObject(underlying, value),
+                // TASK-181, SH-L331: only an integral number names an enum member. Enum.ToObject(DayOfWeek, true) is Monday.
+                _ when underlying.IsEnum && IsIntegral(value) => Enum.ToObject(underlying, value),
+                _ when underlying.IsEnum => throw new InvalidCastException($"{value.GetType().Name} cannot name a member of {underlying.Name}."),
                 _ => Convert.ChangeType(value, underlying, CultureInfo.InvariantCulture),
             };
             return true;
@@ -63,6 +65,9 @@ public static class RuleValueConverter
             return false;
         }
     }
+
+    private static bool IsIntegral(object value)
+        => value is sbyte or byte or short or ushort or int or uint or long or ulong;
 
     /// <summary>
     /// True when <paramref name="value"/> is a fraction compared with an integral member: it is compared as a number, not

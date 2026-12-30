@@ -17,7 +17,7 @@ dotnet add package Birko.Validation
 
 ## Dependencies
 
-- Birko.Data.Core (AbstractModel, ILoadable)
+- Birko.Data.Stores (IStore, IAsyncBulkStore, PropertyUpdate) for the store wrappers; Birko.Rules for RuleBasedValidator
 
 ## Usage
 
@@ -48,7 +48,7 @@ if (!result.IsValid)
 - **IValidator\<T\>** - Validation interface
 - **AbstractValidator\<T\>** - Base class with `RuleFor()` fluent API
 - **ValidationResult** - Contains `IsValid` and `Errors`
-- Built-in rules: `Required()`, `Email()`, `Range()`, `Length()`, `Regex()`, `Custom()`
+- Built-in rules: `Required()`, `Email()`, `Range()`, `Length()`, `MinLength()`, `MaxLength()`, `Matches()`, `Must()`, `MustSatisfy()`, `In()`, `NotEqual()`. `Required()` owns blank values: `Email()` and `Matches()` pass an empty string and check a whitespace-only one; `Length()` measures `""` as 0
 
 ## Filter-Based Bulk Operations
 

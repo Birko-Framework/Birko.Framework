@@ -124,7 +124,8 @@ public static class RuleExpressionConverter
         {
             Rule leaf => BuildLeafExpression(leaf, param, negate),
             RuleGroup group => BuildGroupExpression(group, param, negate),
-            _ => Expression.Constant(false)
+            // TASK-181, SH-L328: another IRule implementation has no translation; it compiled to `false`, silently.
+            _ => throw UnsupportedRule(rule)
         };
     }
 
@@ -184,6 +185,9 @@ public static class RuleExpressionConverter
 
     // ── Members (nested: "Address.City") ──
 
+    internal static NotSupportedException UnsupportedRule(IRule rule)
+        => new($"{rule.GetType().Name} is neither a Rule nor a RuleGroup, so it cannot be evaluated or translated. Compose custom logic from Rule and RuleGroup.");
+
     // ConcurrentDictionary: the entry points can be called concurrently. Mirrors ObjectRuleContext's cache.
     private static readonly ConcurrentDictionary<(Type, string), PropertyInfo[]?> PathCache = new();
 
@@ -191,21 +195,21 @@ public static class RuleExpressionConverter
     {
         // TASK-188 (SH-L280): a rule with no field names no property; it used to throw an unnamed exception from the cache.
         if (string.IsNullOrWhiteSpace(field)) return null;
-        return PathCache.GetOrAdd((type, field), static key =>
+        // TASK-181, SH-L329: only a resolved path is cached. Field names come from data (rules edited by users), so caching
+        // every miss grew the static cache with each unknown name; resolved paths are bounded by the models' properties.
+        if (PathCache.TryGetValue((type, field), out var cached)) return cached;
+        var parts = field.Split('.');
+        var path = new PropertyInfo[parts.Length];
+        var current = type;
+        for (var i = 0; i < parts.Length; i++)
         {
-            var parts = key.Item2.Split('.');
-            var path = new PropertyInfo[parts.Length];
-            var current = key.Item1;
-            for (var i = 0; i < parts.Length; i++)
-            {
-                var prop = current.GetProperty(parts[i], BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
-                if (prop is null)
-                    return null;
-                path[i] = prop;
-                current = prop.PropertyType;
-            }
-            return path;
-        });
+            var prop = RuleProperty.Find(current, parts[i]); // SH-L330
+            if (prop is null)
+                return null;
+            path[i] = prop;
+            current = prop.PropertyType;
+        }
+        return PathCache.GetOrAdd((type, field), path);
     }
 
     private static MemberExpression? BuildMemberAccess(ParameterExpression param, string field)

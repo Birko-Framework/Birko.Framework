@@ -47,6 +47,8 @@ public class CustomRule<T> : IValidationRule
     {
         if (context.Instance is T typed)
             return _predicate(typed);
-        return true;
+        // TASK-181, SH-L339: a rule for another type is a misconfiguration; it passed, so the cross-property check never ran.
+        throw new InvalidOperationException(
+            $"The rule on '{PropertyName}' is for {typeof(T).Name}, but it was given a {context.InstanceType.Name}.");
     }
 }

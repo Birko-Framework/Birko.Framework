@@ -1,6 +1,6 @@
 ---
 area: validation-and-rules
-generated-at: 05adde9ea9f095772f63b6be8d41d2730a0e1058
+generated-at: 6e16b8e5a1f78887eb4d7a1103378a587bdf3bf8
 generated-on: 2026-12-23
 sources:
   - ../Birko.Rules/Context/DictionaryRuleContext.cs
@@ -175,7 +175,10 @@ dictionary is `null`, and it is an open context (`HasFixedFields` is `false`).
 
 The system SHALL provide `ObjectRuleContext<T>`, which resolves a field name — a property name or a
 dotted path (`Address.City`), split on `'.'` — to a chain of public instance properties starting at `T`
-using `BindingFlags.IgnoreCase`, caches the resolved path (including a negative result) in a
+case-insensitively — the exact-case name winning over other casings and the most derived declaration over a base
+property it hides, and two candidates neither rule separates refused with `InvalidOperationException` (TASK-181, SH-L330:
+`GetProperty(IgnoreCase)` threw `AmbiguousMatchException`) — caches a resolved path, and only a resolved one (SH-L329: field
+names come from data, so every miss grew the static cache), in a
 `ConcurrentDictionary` keyed case-insensitively and scoped to the closed generic type, returns `true`
 with the leaf property's value when every segment exists and no intermediate value is `null` (even if
 the leaf value is `null`), returns `false` with a `null` value when a segment does not exist or an
@@ -212,7 +215,7 @@ SH-M297). A null or blank field name SHALL resolve to no property, as a missing 
 
 - **Given** any instance
 - **When** `HasField("NoSuchProperty")` is called
-- **Then** it returns `false`, and the negative lookup is cached for subsequent calls
+- **Then** it returns `false`, and nothing is cached for it (TASK-181, SH-L329)
 
 ### Requirement: Leaf rule evaluation
 
@@ -296,6 +299,10 @@ list is empty or whose every child is disabled. It SHALL honour `RuleGroup.IsNeg
 to the leaves (De Morgan) — a negated AND evaluates as an OR of its children's negations, a negated OR as an
 AND — so a leaf whose answer could not be given is still never inverted, and a negated empty or all-disabled
 group is still `NoMatch` (SH-H045, [[TASK-320]]). It agrees with `RuleSpecification.ToExpression()` on group negation.
+An `Or` group's match SHALL carry the child that matched in `RuleResult.Metadata` under `RuleResult.MatchedRuleKey`
+(`"MatchedRule"`), as `Metadata`'s documentation promised and nothing wrote (TASK-181, SH-L333); an `And` group's match has
+no metadata. An `IRule` that is neither a `Rule` nor a `RuleGroup` SHALL be refused with `NotSupportedException` by
+`RuleEvaluator` and by `RuleExpressionConverter`; it answered `NoMatch` and compiled to `false`, silently (SH-L328).
 (TASK-1131's pre-pass refusing an interior-`%` `Like` anywhere in the tree was removed with the refusal, TASK-915.)
 
 #### Scenario: AND group with one failing child
@@ -435,6 +442,13 @@ both promoted values are integral, and SHALL otherwise accept a relative toleran
 - **Given** an actual value of an enum member `State.Active` whose underlying value is `1`
 - **When** `Equal 1` is evaluated, and separately `Equal "active"`
 - **Then** both match: `1` becomes `State.Active` through `Enum.ToObject` and `"active"` through `Enum.Parse` ignoring case. `State Equal 1` used to match nothing (TASK-882)
+
+#### Scenario: A bool names no enum member
+
+- **Given** an enum member `DayOfWeek.Monday` (underlying value `1`)
+- **When** `Equal true` is evaluated, by either engine
+- **Then** nothing matches: only an integral number or a name converts to an enum. `Enum.ToObject(DayOfWeek, true)` is
+  Monday, so `true` matched it (TASK-181, SH-L331)
 
 #### Scenario: Two strings compare exactly
 
@@ -863,7 +877,8 @@ The system SHALL coerce a rule's `Value` to the target property's type before em
 as a constant, through the public `RuleValueConverter.TryConvert(value, targetType, out converted)` — the one
 producer that `RuleEvaluator` and the SQL rule converter read rule values through too (TASK-882): pass through an already-assignable value, parse a `string` into `Guid`, `DateTime` or
 `DateTimeOffset` using the invariant culture, parse or convert an enum (`Enum.Parse` ignoring case
-for a string, `Enum.ToObject` otherwise), and otherwise call `Convert.ChangeType` with the invariant
+for a string, `Enum.ToObject` for an integral number, refused for anything else — TASK-181, SH-L331), and otherwise
+call `Convert.ChangeType` with the invariant
 culture. A coercion that the framework rejects (`InvalidCastException`, `FormatException`, `OverflowException`,
 `ArgumentException`) SHALL make `TryConvert` return `false` and the leaf unevaluable — match-nothing, never negated —
 rather than throwing (TASK-171, TASK-144); `TryConvert` SHALL also return `false` for a `null` value against a
@@ -948,8 +963,11 @@ protected `RuleFor(expression)` in the constructor, which wraps the property exp
 `Convert` to `object?`, registers a `PropertyRule<T>` and returns a `RuleBuilder<T, TProp>`; `Validate`
 SHALL run every registered property rule in registration order against a single shared
 `ValidationContext<T>`, accumulate all failures rather than stopping at the first, throw
-`ArgumentNullException` for a `null` instance, and `ValidateAsync` SHALL return the synchronous
-result via `Task.FromResult` (never awaiting anything, and ignoring the cancellation token).
+`ArgumentNullException` for a `null` instance, and `ValidateAsync` SHALL throw `OperationCanceledException` for a
+cancelled token and otherwise return the synchronous result via `Task.FromResult` (TASK-181, SH-L340: the token was never
+read). `ValidateWithContext(ValidationContext<T>)` SHALL validate with a context the caller built, so rules see its
+`Items` and `DisplayName`, and `RuleBuilder.Must(Func<TProp, ValidationContext, bool>)` gives a predicate that context
+(SH-L341: nothing could populate either).
 
 #### Scenario: All violations are reported
 
@@ -969,11 +987,17 @@ result via `Task.FromResult` (never awaiting anything, and ignoring the cancella
 - **When** `Validate(null)` is called
 - **Then** an `ArgumentNullException` naming `instance` is thrown
 
-#### Scenario: Async path is synchronous
+#### Scenario: A cancelled token is observed
 
 - **Given** any validator and an already-cancelled `CancellationToken`
 - **When** `ValidateAsync(instance, ct)` is awaited
-- **Then** the same result as `Validate(instance)` is returned; the token is not observed and no `OperationCanceledException` is raised
+- **Then** `OperationCanceledException` is thrown (TASK-181, SH-L340)
+
+#### Scenario: A caller-built context reaches the rules
+
+- **Given** `RuleFor(x => x.Name).Must((name, ctx) => ctx.Items.ContainsKey("tenant"))`
+- **When** `Validate(instance)` runs, and then `ValidateWithContext(context)` with `context.Items["tenant"]` set
+- **Then** the first is invalid and the second valid
 
 ### Requirement: Property name extraction from the rule expression
 
@@ -1036,13 +1060,12 @@ runtime type as **invalid** in those same rules (`EmailRule`, `LengthRule` and `
 - **When** `RequiredRule.IsValid` probes it
 - **Then** a single `MoveNext()` is taken and the enumerator is disposed in a `finally` block
 
-#### Scenario: EmailRule whitespace vs RegexRule whitespace
+#### Scenario: EmailRule and RegexRule agree on blank strings
 
-- **Given** a whitespace-only string `"   "`
-- **When** `EmailRule.IsValid` is called
-- **Then** it returns `true` (it short-circuits on `IsNullOrWhiteSpace`)
-- **When** `RegexRule.IsValid` is called with a pattern that rejects whitespace
-- **Then** it returns `false` — `RegexRule` short-circuits only on `IsNullOrEmpty`, so the two rules diverge for whitespace-only input
+- **Given** an empty string `""` and a whitespace-only string `"   "`
+- **When** `EmailRule.IsValid` and `RegexRule.IsValid` (a pattern rejecting whitespace) are called
+- **Then** both pass `""` (an empty value is `RequiredRule`'s business) and both reject `"   "`. `EmailRule` passed it, so
+  the two diverged (TASK-181, SH-L338); `LengthRule` measures `""` as 0
 
 #### Scenario: Email pattern
 
@@ -1204,7 +1227,10 @@ The system SHALL provide `ValidationContext` exposing the model `Instance`, its 
 `InstanceType`, a mutable `PropertyName` set by the executing `PropertyRule` before its rules run, an
 optional `DisplayName`, and a free-form `Items` dictionary for rule-visible data; and SHALL provide
 the strongly-typed `ValidationContext<T>` (obtainable via `ValidationContext.For<T>`) which exposes
-`Instance` as `T`.
+`Instance` as `T` and refuses a null instance by name (TASK-181, SH-L345: it forwarded `instance!`). A `CustomRule<T>`
+given a context whose instance is not a `T` SHALL throw `InvalidOperationException`; it passed, so the cross-property
+check never ran (SH-L339). A `PropertyRule` SHALL file a failing rule's error under the rule's own `PropertyName` when it
+has one, else its own (SH-L342).
 
 #### Scenario: PropertyName tracks the executing rule
 
@@ -1223,9 +1249,10 @@ the strongly-typed `ValidationContext<T>` (obtainable via `ValidationContext.For
 The system SHALL provide `RuleBasedValidator<T>`, which wraps a `RuleSet` (defaulting to a new
 `RuleEvaluator` when none is supplied), evaluates it against an `ObjectRuleContext<T>` built from the
 instance, and converts **every matched rule** into a `ValidationError` whose `PropertyName` is the
-leaf rule's `Field` (or the rule's `Name`, or `"Unknown"`, for a non-leaf), whose `ErrorCode` is
+leaf rule's `Field`, or the empty string for a group (a model-level error, keyed as ASP.NET keys one; TASK-181, SH-L343:
+it was the rule's `Name` or `"Unknown"`, which `ToDictionary` reported as a property), whose `ErrorCode` is
 `RULE_{SEVERITY}` upper-cased, and whose `Message` is the rule's `Description`, else its `Name`, else
-a generated `Rule violation on '{property}' (severity: {severity})`.
+a generated `Rule violation on '{property}' (severity: {severity})`, or `Rule violation (severity: {severity})` for a group.
 
 #### Scenario: A matching rule becomes an error
 
@@ -1255,13 +1282,13 @@ a generated `Rule violation on '{property}' (severity: {severity})`.
 
 - **Given** a matched `RuleGroup` with `Name` and `Description` both `null`
 - **When** the error is extracted
-- **Then** `PropertyName` is `"Unknown"` and `Message` is `Rule violation on 'Unknown' (severity: …)`
+- **Then** `PropertyName` is the empty string and `Message` is `Rule violation (severity: …)`
 
 #### Scenario: Async path is synchronous
 
 - **Given** a `RuleBasedValidator<T>`
-- **When** `ValidateAsync(instance, ct)` is awaited
-- **Then** the synchronous result is returned via `Task.FromResult` and the token is ignored
+- **When** `ValidateAsync(instance, ct)` is awaited with a cancelled token
+- **Then** `OperationCanceledException` is thrown; otherwise the synchronous result is returned (TASK-181, SH-L340)
 
 ### Requirement: Validating store wrapper (sync)
 

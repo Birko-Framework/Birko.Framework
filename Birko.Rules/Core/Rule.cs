@@ -28,7 +28,7 @@ public class Rule : IRule
 
     public Rule(string field, ComparisonOperator op, object? value)
     {
-        Field = field;
+        Field = field ?? throw new ArgumentNullException(nameof(field)); // TASK-181, SH-L334
         Operator = op;
         Value = value;
     }
