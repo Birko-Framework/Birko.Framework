@@ -30,7 +30,8 @@ namespace Birko.Data.SQL.TimescaleDB.Stores
         /// <summary>
         /// Initializes a new instance of the TimescaleDBSettings class.
         /// </summary>
-        public TimescaleDBSettings() : base() { }
+        /// <summary>TASK-183, SH-L255: the default port is set here too, so a configuration-bound instance has 5432, not 0.</summary>
+        public TimescaleDBSettings() : base() { Port = 5432; }
 
         /// <summary>
         /// Initializes a new instance with all connection parameters.
@@ -42,8 +43,9 @@ namespace Birko.Data.SQL.TimescaleDB.Stores
         /// <param name="port">The connection port.</param>
         /// <param name="timeColumn">The time column name for hypertable partitioning.</param>
         /// <param name="chunkTimeInterval">The chunk time interval for hypertable partitioning.</param>
-        public TimescaleDBSettings(string location, string name, string username, string password, int port, string timeColumn = "timestamp", string chunkTimeInterval = "7 days")
-            : base(location, name, username, password, port)
+        /// <param name="useSecure">Whether to require TLS (<c>SSL Mode=Require</c>); TASK-183, SH-L253: the constructor had no way to set it.</param>
+        public TimescaleDBSettings(string location, string name, string username, string password, int port, string timeColumn = "timestamp", string chunkTimeInterval = "7 days", bool useSecure = false)
+            : base(location, name, username, password, port, useSecure)
         {
             TimeColumn = timeColumn;
             ChunkTimeInterval = chunkTimeInterval;

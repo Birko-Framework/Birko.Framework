@@ -20,12 +20,12 @@ namespace Birko.Data.InfluxDB.Stores
         /// <summary>
         /// Gets or sets the authentication token for InfluxDB.
         /// </summary>
-        public string Token { get; set; } = null!;
+        public string Token { get; set; } = string.Empty; // TASK-183, SH-L258: never null behind a non-nullable type
 
         /// <summary>
         /// Gets or sets the organization name.
         /// </summary>
-        public string Organization { get; set; } = null!;
+        public string Organization { get; set; } = string.Empty; // TASK-183, SH-L258
 
         /// <summary>
         /// Gets or sets the bucket name.

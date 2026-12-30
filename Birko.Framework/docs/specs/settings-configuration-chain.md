@@ -1,6 +1,6 @@
 ---
 area: settings-configuration-chain
-generated-at: 721b9b78df5594671c664ed1629e718458b79e92
+generated-at: 4e16bdb988494bc708c06bebb172e4fbc6fafc65
 generated-on: 2026-12-15
 sources:
   - ../Birko.Configuration/Settings.cs
@@ -72,9 +72,10 @@ and `Port` appended, i.e. `"{Location}:{Name}:{UserName}:{Port}"`.
 
 #### Scenario: Identity of a default-constructed remote settings with unassigned fields
 
-- **Given** a `RemoteSettings` created with the parameterless constructor, leaving `Location`, `Name` and `UserName` at their `null!` defaults and `Port` at `0`
+- **Given** a `RemoteSettings` created with the parameterless constructor, leaving `Location`, `Name` and `UserName` at their
+  empty defaults (TASK-183, SH-L257: they were `null!`) and `Port` at `0`
 - **When** `GetId()` is called
-- **Then** it returns `":::0"` — the nulls interpolate as empty strings and no exception is thrown
+- **Then** it returns `":::0"` and no exception is thrown
 
 ### Requirement: The identity format is re-defined, not extended, at three points in the chain
 
@@ -183,6 +184,18 @@ of a value-like type (primitives, enums, strings, `decimal`, `TimeSpan`, `DateTi
 than hand back a store configured with the first caller's values. Properties of any other type are not
 compared.
 
+The same refusal SHALL apply to the SQL connector cache: `DataBase.GetConnector<T>` and `GetAsyncConnector<T>` key their
+process-wide cache on the settings id, and a hit whose settings differ in a value-like property SHALL throw
+`InvalidOperationException` rather than return the connector built from the first settings (TASK-183, SH-L250: a second
+store with the same id ran on the first one's password, timeouts and TLS, silently). Equal values in a fresh instance
+still share the connector.
+
+#### Scenario: A connector for one id with other values is refused
+
+- **Given** a connector obtained through `DataBase.GetConnector<SqLiteConnector>` for `SqLiteSettings(dir, "a.db") { CommandTimeout = 30 }`
+- **When** it is requested again with a fresh settings of equal values, and then with `CommandTimeout = 99`
+- **Then** the first request returns the same connector and the second throws `InvalidOperationException`
+
 #### Scenario: A second request with equal identity and equal values receives the first store
 
 - **Given** a store already constructed through `StoreLocator.GetStore<TStore, TSettings>` for a settings object whose `GetId()` is `"srv:0:db:u"`
@@ -251,10 +264,12 @@ then copy its own fields only when the source is type-compatible.
 - **When** `target.LoadFrom((Birko.Configuration.Settings)source)` is called
 - **Then** the `SqlSettings`-level fields including `CommandTimeout = 99` are copied and `MultipleActiveResultSets` stays `true`
 
-### Requirement: LoadFrom(ISettings) bridges into the virtual chain and silently ignores foreign implementations
+### Requirement: LoadFrom(ISettings) bridges into the virtual chain and refuses foreign implementations
 
 The system SHALL implement `Settings.LoadFrom(ISettings data)` as a non-virtual method that calls the
-**virtual** `LoadFrom(Settings)` when `data is Settings`, and SHALL do nothing at all otherwise.
+**virtual** `LoadFrom(Settings)` when `data is Settings`, does nothing for a null `data`, and SHALL throw
+`ArgumentException` naming the source type otherwise (TASK-183, SH-L256: it returned without copying and without
+saying so).
 
 #### Scenario: An ISettings-typed source reaches the most-derived override
 
@@ -266,7 +281,7 @@ The system SHALL implement `Settings.LoadFrom(ISettings data)` as a non-virtual 
 
 - **Given** a custom class implementing `ISettings` but not deriving from `Birko.Configuration.Settings`
 - **When** `settings.LoadFrom(thatInstance)` is called
-- **Then** nothing is copied, no exception is thrown, and the caller receives no signal that the load was skipped
+- **Then** `ArgumentException` names the source type, and nothing is copied
 
 ### Requirement: RedisSettings copies the base fields from a non-Redis source
 
@@ -335,7 +350,8 @@ The system SHALL declare connection-string production separately per backend rat
 interface: `SqlSettings` declares `virtual GetConnectionString()` (overridden by `MSSqlSettings`,
 `MySqlSettings`, `PostgreSqlSettings`, `TimescaleDBSettings`); `SqLiteSettings`,
 `MongoDB.Stores.Settings` and `InfluxDB.Stores.Settings` each declare their own unrelated
-`virtual GetConnectionString()`; `RedisSettings` declares a non-virtual `GetConnectionString()`; and
+`virtual GetConnectionString()`; `RedisSettings` declares its own `virtual GetConnectionString()` (TASK-183, SH-L262:
+it was the one non-virtual); and
 `CosmosDB.Stores.Settings`, `RavenDB.Stores.Settings` and `ElasticSearch.Stores.Settings` declare no
 connection-string method at all.
 
@@ -397,16 +413,29 @@ producers SHALL leave a timeout key out when the timeout argument is `null`.
 
 - **Given** `new MSSqlSettings("srv", "db", "sa", "pw")`, which defaults `port = 1433` and `useSecure = true`
 - **When** `GetConnectionString()` is called
-- **Then** it returns `Data Source=tcp:srv,1433;Initial Catalog=db;Persist Security Info=False;User ID=sa;Password=pw;Multiple Active Result Sets=False;Connect Timeout=15;Encrypt=True;Trust Server Certificate=False`.
-  These are the builder's spellings of the keys the interpolated string set; `CommandTimeout` is applied by the
-  connector, not the connection string
+- **Then** it returns `Data Source=tcp:srv,1433;Initial Catalog=db;Persist Security Info=False;User ID=sa;Password=pw;Multiple Active Result Sets=False;Connect Timeout=15;Encrypt=True;Trust Server Certificate=False;Command Timeout=30`,
+  the last key being `CommandTimeout` (TASK-183, SH-L251: it was carried and never emitted)
 
 #### Scenario: Default and secure MySQL connection strings
 
 - **Given** `new MySqlSettings("srv", "db", "root", "pw")`, which defaults `port = 3306` and `useSecure = false`
 - **When** `GetConnectionString()` is called, then again with `UseSecure = true`
-- **Then** it returns `Server=srv;Port=3306;User ID=root;Password=pw;Database=db;Connection Timeout=15`, and with
-  `UseSecure` the builder adds `SSL Mode=Required`. `BulkInsertBatchSize` (default 1000) never reaches the string
+- **Then** it returns `Server=srv;Port=3306;User ID=root;Password=pw;Database=db;Connection Timeout=15;Default Command Timeout=30`
+  (the last key is `CommandTimeout`, TASK-183, SH-L251), and with `UseSecure` the builder adds `SSL Mode=Required`. `BulkInsertBatchSize` (default 1000) never reaches the string
+
+#### Scenario: Empty credentials are left out
+
+- **Given** an `MSSqlSettings`, `MySqlSettings` or `PostgreSqlSettings` whose `UserName` and `Password` are empty
+- **When** `GetConnectionString()` is called
+- **Then** neither the user key nor the password key appears; they were written as `User ID=;Password=;` (TASK-183,
+  SH-L264), which the drivers read as a blank user
+
+#### Scenario: A parameterless SQL settings has its provider's default port
+
+- **Given** `new MSSqlSettings()`, `new MySqlSettings()`, `new PostgreSqlSettings()` or `new TimescaleDBSettings()`, as
+  configuration binding creates them
+- **When** `Port` is read
+- **Then** it is 1433, 3306, 5432 and 5432; it was 0, so a section without a port produced `tcp:host,0` (TASK-183, SH-L255)
 
 #### Scenario: PostgreSQL and TimescaleDB connection strings
 
@@ -415,14 +444,22 @@ producers SHALL leave a timeout key out when the timeout argument is `null`.
 - **Then** it returns `Host=srv;Port=5432;Username=u;Password=p;Database=db;Timeout=15;Command Timeout=30`, and
   `SSL Mode=Require` with `UseSecure`. The builder emits these keys at their Npgsql defaults too, measured on
   TASK-653 (an earlier note said they were omitted). `UseBinaryImport`, `TimeColumn` and `ChunkTimeInterval` never
-  reach the string
+  reach the string. `new TimescaleDBSettings(..., useSecure: true)` sets `UseSecure` from the constructor (TASK-183,
+  SH-L253: it had no parameter for it)
+
+#### Scenario: UseBinaryImport = false bulk-inserts without COPY
+
+- **Given** a `PostgreSqlSettings { UseBinaryImport = false }`
+- **When** `PostgreSQLConnector.BulkInsert` or `BulkInsertAsync` runs
+- **Then** the rows are written through the INSERT path and no `COPY` statement is sent; with the default `true`, COPY
+  runs as before (TASK-183, SH-L252: the flag was carried and never read)
 
 #### Scenario: A default-constructed SQL Server settings composes without the unset keys
 
-- **Given** `new MSSqlSettings()`, whose `Name` and `UserName` are left at their `null!` defaults
+- **Given** `new MSSqlSettings()`, whose `Name` and `UserName` are left at their empty defaults
 - **When** `GetConnectionString()` is called
 - **Then** no exception is thrown and the string carries no `Initial Catalog` and no `User ID` key, because the
-  producer assigns those builder properties only when the field is non-null
+  producer assigns those builder properties only when the field is non-empty
 
 #### Scenario: A null timeout leaves its key out
 
@@ -432,12 +469,14 @@ producers SHALL leave a timeout key out when the timeout argument is `null`.
 - **Then** the MySQL builder's `ConnectionTimeout` and the PostgreSQL builder's `Timeout` and `CommandTimeout` are
   never assigned — the `RemoteSettings` fallback paths rely on this to keep their timeout-free key set
 
-### Requirement: SqLiteSettings derives its file path from Location and Name and yields null when either is missing
+### Requirement: SqLiteSettings derives its file path from Location and Name, and refuses a connection string without a Name
 
-The system SHALL expose `SqLiteSettings.Path` as a computed property returning
-`System.IO.Path.Combine(Location, Name)` when both `Location` and `Name` are non-empty, and `null`
-otherwise. `GetConnectionString()` SHALL compose `Data Source = Path` (when not null), `Password` (only when
-non-empty) and `Default Timeout = CommandTimeout` through `SqLiteConnector.ComposeConnectionString`.
+The system SHALL expose `SqLiteSettings.Path` as a computed property returning `null` when `Name` is empty, `Name`
+alone when `Location` is empty (a relative file, or `:memory:`), and `System.IO.Path.Combine(Location, Name)`
+otherwise. `GetConnectionString()` SHALL throw `InvalidOperationException` when `Path` is null, and otherwise compose
+`Data Source = Path`, `Password` (only when non-empty) and `Default Timeout = CommandTimeout` through
+`SqLiteConnector.ComposeConnectionString` (TASK-183, SH-L265: a partial configuration composed no data source, which
+opens a temporary database).
 
 #### Scenario: Path and connection string for a fully configured SQLite settings
 
@@ -458,12 +497,12 @@ non-empty) and `Default Timeout = CommandTimeout` through `SqLiteConnector.Compo
 - **Then** `DataSource` is the whole path, `Mode` is the default `ReadWriteCreate`, and the password is exact.
   Before TASK-653 the interpolated string did not parse (`keyword 'b.db;password' is not supported`)
 
-#### Scenario: A missing Location produces a connection string with no data source
+#### Scenario: A Name alone is a relative file, and no Name is refused
 
-- **Given** a `SqLiteSettings` with `Location = ""` and `Name = "app.db"`
+- **Given** a `SqLiteSettings` with `Location = ""` and `Name = "app.db"`, and one with a `Location` and no `Name`
 - **When** `Path` and `GetConnectionString()` are read
-- **Then** `Path` is `null` and the connection string is `Default Timeout=30`: no exception is thrown, and the
-  misconfiguration only surfaces when the driver opens the connection
+- **Then** the first is `app.db` with `Data Source=app.db`; the second's `Path` is null and `GetConnectionString()`
+  throws `InvalidOperationException` naming `Name`
 
 #### Scenario: SQLite carries no connection timeout
 
@@ -563,7 +602,8 @@ be written as is, since it may hold a host list.
 
 #### Scenario: Fully configured MongoDB connection string
 
-- **Given** `new MongoDB.Stores.Settings("h", "db", "u", "p")`, which fixes `port = 27017` and leaves `AuthDatabase` at `"admin"`
+- **Given** `new MongoDB.Stores.Settings("h", "db", "u", "p")`, whose `port` defaults to 27017 (TASK-183, SH-L254: the
+  constructor now takes `port` and `useSecure`; it fixed the port and had no TLS parameter) and whose `AuthDatabase` is `"admin"`
 - **When** `GetConnectionString()` is called
 - **Then** it returns `mongodb://u:p@h:27017/db?authSource=admin&retryWrites=true&retryReads=true`
 
@@ -575,7 +615,7 @@ be written as is, since it may hold a host list.
 
 #### Scenario: Default-constructed MongoDB settings still yield a syntactically shaped URI
 
-- **Given** `new MongoDB.Stores.Settings()`, which sets `Port = 27017` and leaves `Location`, `Name` and `UserName` at their `null!` defaults
+- **Given** `new MongoDB.Stores.Settings()`, which sets `Port = 27017` and leaves `Location`, `Name` and `UserName` empty
 - **When** `GetConnectionString()` is called
 - **Then** it returns `mongodb://:27017?authSource=admin&retryWrites=true&retryReads=true`
 
@@ -595,10 +635,13 @@ be written as is, since it may hold a host list.
 
 The system SHALL return `RawConnectionString` verbatim from `GetConnectionString()` when it is
 non-null and non-empty, and SHALL otherwise compose `{Location}:{Port}` — substituting `"localhost"`
-for a null `Location` and `6379` for a `Port` that is not greater than zero — followed by
+for a blank `Location` (TASK-183, SH-L263: an empty one gave `:6379`) and `6379` for a `Port` that is not greater than
+zero — followed by
 `,password=` (when `Password` is non-empty), `,user=` (when `UserName` is non-empty),
 `,ssl=True,sslHost={Location}` (when `UseSecure`), `,defaultDatabase=` (when `Database != 0`), and
-`,name=` (when `Name` is non-empty). A connection string has no escape for `,`, so `GetConnectionString()`
+`,name=` (when `Name` is non-empty). `Database` SHALL refuse a negative index with `ArgumentOutOfRangeException`; a
+server's `databases` setting decides the upper bound, so none is checked (TASK-183, SH-L267). A connection string has
+no escape for `,`, so `GetConnectionString()`
 SHALL throw `ArgumentException` when `Password`, `UserName` or `Name` contains one (TASK-707).
 
 `GetConfigurationOptions()` SHALL build the same settings as a StackExchange.Redis `ConfigurationOptions`

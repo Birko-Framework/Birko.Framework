@@ -11,7 +11,7 @@ public class VaultSettings : PasswordSettings
     /// <summary>Vault server address. Alias for <see cref="Settings.Location"/>.</summary>
     public string Address
     {
-        get => Location ?? "http://127.0.0.1:8200";
+        get => string.IsNullOrWhiteSpace(Location) ? "http://127.0.0.1:8200" : Location;
         set => Location = value;
     }
 

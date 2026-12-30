@@ -23,7 +23,7 @@ public class AzureBlobSettings : RemoteSettings
     /// <summary>Azure AD tenant ID for OAuth2 authentication. Alias for <see cref="Settings.Name"/>.</summary>
     public string? TenantId
     {
-        get => Name;
+        get => string.IsNullOrEmpty(Name) ? null : Name; // TASK-183: Name defaults to empty now (SH-L257); unset reads as null
         // CR-L373: base Name is a non-nullable string; coalesce null → empty instead of planting a null
         // behind the non-null contract with `value!`.
         set => Name = value ?? string.Empty;
@@ -32,7 +32,7 @@ public class AzureBlobSettings : RemoteSettings
     /// <summary>Azure AD client/application ID. Alias for <see cref="RemoteSettings.UserName"/>.</summary>
     public string? ClientId
     {
-        get => UserName;
+        get => string.IsNullOrEmpty(UserName) ? null : UserName; // TASK-183: UserName defaults to empty now (SH-L257)
         set => UserName = value ?? string.Empty; // CR-L373
     }
 

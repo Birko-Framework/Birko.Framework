@@ -247,7 +247,8 @@ namespace Birko.Data.SQL.Connectors
                     remoteSettings.Password,
                     remoteSettings.Name,
                     connectionTimeout: sql?.ConnectionTimeout,
-                    remoteSettings.UseSecure));
+                    remoteSettings.UseSecure,
+                    commandTimeout: sql?.CommandTimeout));
             }
 
             throw new Exception("Invalid settings provided for MySQL connection");

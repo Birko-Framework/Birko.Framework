@@ -16,7 +16,8 @@ namespace Birko.Data.SQL.PostgreSQL.Stores
         /// </summary>
         public bool UseBinaryImport { get; set; } = true;
 
-        public PostgreSqlSettings() : base() { }
+        /// <summary>TASK-183, SH-L255: the default port is set here too, so a configuration-bound instance has 5432, not 0.</summary>
+        public PostgreSqlSettings() : base() { Port = 5432; }
 
         public PostgreSqlSettings(string location, string name, string? username = null, string? password = null, int port = 5432, bool useSecure = false)
             : base(location, name, username, password, port, useSecure) { }
@@ -40,12 +41,14 @@ namespace Birko.Data.SQL.PostgreSQL.Stores
         {
             var builder = new Npgsql.NpgsqlConnectionStringBuilder
             {
-                Host = host,
                 Port = port,
-                Username = userName,
-                Password = password,
-                Database = database,
             };
+            // TASK-183, SH-L264: an empty value is left out, as unset, so a user-less configuration can use the server's
+            // own authentication (peer, SSPI, PGUSER) instead of a blank user name.
+            if (!string.IsNullOrEmpty(host)) builder.Host = host;
+            if (!string.IsNullOrEmpty(userName)) builder.Username = userName;
+            if (!string.IsNullOrEmpty(password)) builder.Password = password;
+            if (!string.IsNullOrEmpty(database)) builder.Database = database;
             if (timeout.HasValue)
             {
                 builder.Timeout = timeout.Value;

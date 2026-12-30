@@ -32,12 +32,14 @@ namespace Birko.Configuration
         /// <summary>
         /// Gets or sets the directory location for the data files.
         /// </summary>
-        public string Location { get; set; } = null!;
+        /// <remarks>TASK-183, SH-L257: empty by default, never null behind a non-nullable type (as Password since CR-L094).</remarks>
+        public string Location { get; set; } = string.Empty;
 
         /// <summary>
         /// Gets or sets the file name pattern for the data files.
         /// </summary>
-        public string Name { get; set; } = null!;
+        /// <remarks>TASK-183, SH-L257: empty by default, never null.</remarks>
+        public string Name { get; set; } = string.Empty;
 
         #endregion
 
@@ -95,12 +97,18 @@ namespace Birko.Configuration
         /// Loads settings from an ISettings instance.
         /// </summary>
         /// <param name="data">The settings to load from.</param>
+        /// <exception cref="ArgumentException">TASK-183, SH-L256: <paramref name="data"/> is not a <see cref="Settings"/>, so
+        /// there is nothing this class can copy from it. It returned without copying and without saying so.</exception>
         public void LoadFrom(ISettings data)
         {
+            if (data is null) return;
             if (data is Settings settings)
             {
                 LoadFrom(settings);
+                return;
             }
+            throw new ArgumentException(
+                $"{data.GetType().Name} is not a Birko.Configuration.Settings, so {GetType().Name} cannot copy from it.", nameof(data));
         }
 
         #endregion
@@ -189,7 +197,8 @@ namespace Birko.Configuration
         /// <summary>
         /// Gets or sets the username for authentication.
         /// </summary>
-        public string UserName { get; set; } = null!;
+        /// <remarks>TASK-183, SH-L257: empty by default, never null.</remarks>
+        public string UserName { get; set; } = string.Empty;
 
         /// <summary>
         /// Gets or sets the port number for the connection.
@@ -221,7 +230,7 @@ namespace Birko.Configuration
         /// <param name="useSecure">Whether to use a secure (SSL/TLS) connection.</param>
         public RemoteSettings(string location, string name, string username, string password, int port, bool useSecure = false) : base(location, name, password)
         {
-            UserName = username;
+            UserName = username ?? string.Empty; // TASK-183, SH-L261: as every provider constructor does
             Port = port;
             UseSecure = useSecure;
         }

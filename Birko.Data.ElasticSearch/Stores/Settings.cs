@@ -16,7 +16,7 @@ namespace Birko.Data.ElasticSearch.Stores
         /// <summary>
         /// Gets or sets the index-specific settings for different entity types.
         /// </summary>
-        public IEnumerable<IndexSettings> IndexSettings { get; set; } = null!;
+        public IEnumerable<IndexSettings> IndexSettings { get; set; } = []; // TASK-183, SH-L260: never null
 
         /// <summary>
         /// The index a store with these settings keeps <paramref name="type"/>'s documents in: <c>{Name}_{IndexSettings
@@ -70,18 +70,19 @@ namespace Birko.Data.ElasticSearch.Stores
         /// Gets or sets the full type name for the entity.
         /// Used to map CLR types to ElasticSearch indices.
         /// </summary>
-        public string TypeName { get; set; } = null!;
+        public string TypeName { get; set; } = string.Empty; // TASK-183, SH-L260
 
         /// <summary>
         /// Gets or sets the custom name for the index.
         /// If not specified, the type name will be used.
         /// </summary>
-        public string Name { get; set; } = null!;
+        public string Name { get; set; } = string.Empty; // TASK-183, SH-L260
 
         /// <summary>
         /// Gets or sets the maximum result window for the index.
         /// This controls the maximum value of <c>from + size</c> for searches.
-        /// Default is 10,000.
+        /// <c>null</c> (the default) uses the process-wide <see cref="Birko.Data.ElasticSearch.ElasticSearch.MaxResultWindow"/>
+        /// (10,000); TASK-183, SH-L260: this said the property itself defaulted to 10,000.
         /// </summary>
         public int? MaxResultWindow { get; set; }
 

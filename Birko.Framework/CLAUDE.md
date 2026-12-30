@@ -296,6 +296,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Settings: honoured, or refused by name (2026-12-30)
+[[TASK-183]]. A SQL connector for one settings id with other values (password, timeout) is refused; command timeouts,
+`UseBinaryImport` and default ports are honoured; a SQLite settings without a Name is refused; string defaults are empty.
 ### Tagging: timestamps stamped, inputs refused by name, one registration (2026-12-30)
 [[TASK-186]]. `TagServiceBase` stamps tag `CreatedAt` / `UpdatedAt` (and `PrevUpdatedAt` on update); null inputs and a
 search limit below 1 are refused; an entity's duplicate links read their tag once; `AddTagService` uses `TryAddScoped`.

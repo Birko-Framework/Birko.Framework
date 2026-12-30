@@ -6517,11 +6517,15 @@ The remarks say "pass custom <see cref="ISerializer"/> / <see cref="IDeserialize
 
 GetId() = "{Location}:{Port}:{Name}:{UserName}" is not overridden by MSSql, MySql, PostgreSql, TimescaleDB or SqLite, so CommandTimeout, ConnectionTimeout, MultipleActiveResultSets, TrustServerCertificate, BulkInsertBatchSize, UseBinaryImport, TimeColumn and ChunkTimeInterval never participate in identity; SqLiteSettings also omits Password. With StoreLocator not re-applying settings on a cache hit, the second caller for a server/database inherits the first's tuning — notably TimescaleDB's hypertable column.
 
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-183]] (2026-12-30).** `StoreLocator` already refused a same-id, different-values hit (SH-M305), but `DataBase.GetConnector` / `GetAsyncConnector` did not: a store built directly ran on the first settings' password, timeouts and TLS. The connector cache now applies the same comparison and throws. The id itself is unchanged (the password stays out of it). 1 red without it.
+
 #### SH-L251 — SqlSettings.CommandTimeout is dead configuration for MSSql and MySQL
 
 `../Birko.Data.SQL/Stores/SqlSettings.cs:16`
 
 Documented as "command timeout in seconds. Default is 30", copied by LoadFrom and surfaced as MSSqlStoreFactoryOptions/MySQLStoreFactoryOptions.CommandTimeout — but neither provider emits a command-timeout keyword (MSSqlSettings.cs:32 emits only `Connection Timeout`; MySqlSettings.cs:27 likewise) and a full-tree search finds no `command.CommandTimeout =` in any SQL connector. PostgreSql, TimescaleDB and SqLite all honour it, so the option is inert on exactly two of five providers.
+
+**Verdict: CONFIRMED — fixed by [[TASK-183]] (2026-12-30).** `CommandTimeout` reaches SQL Server as `Command Timeout` and MySQL as `Default Command Timeout`, including MySQL's RemoteSettings connector path. The key now always appears (30 by default, the drivers' own default, so behaviour at the default is unchanged). 2 red without it.
 
 #### SH-L252 — PostgreSqlSettings.UseBinaryImport is plumbed and documented but never read
 
@@ -6529,11 +6533,15 @@ Documented as "command timeout in seconds. Default is 30", copied by LoadFrom an
 
 Documented as "whether to use binary import (COPY protocol) for bulk operations", copied by LoadFrom and exposed as PostgreSQLStoreFactoryOptions.UseBinaryImport, yet nothing reads it: PostgreSQLConnector.cs:314 and :360 call BeginBinaryImport/BeginBinaryImportAsync unconditionally. Setting it false to work around a COPY-incompatible type or a permission restriction has no effect and gives no signal. Contrast MySqlSettings.BulkInsertBatchSize, which MySQLConnector.cs:283/360 genuinely reads.
 
+**Verdict: CONFIRMED — fixed by [[TASK-183]] (2026-12-30).** `UseBinaryImport = false` routes `PostgreSQLConnector.BulkInsert` / `BulkInsertAsync` through the INSERT path; the default keeps COPY. Tested live (no COPY statement observed with false, COPY with true).
+
 #### SH-L253 — TimescaleDBSettings' ctor exposes no useSecure, so a ctor-built instance can never emit SSL Mode=Require
 
 `../Birko.Data.TimescaleDB/Stores/Settings.cs:45`
 
 The parameterized ctor calls `base(location, name, username, password, port)`, omitting the useSecure argument MSSqlSettings, MySqlSettings and PostgreSqlSettings all expose, so UseSecure is always false. GetConnectionString (line 55) appends "SSL Mode=Require;" only when UseSecure, so `new TimescaleDBSettings(...)` always produces a plaintext PostgreSQL connection string; TLS is reachable only by mutating the property afterwards, which no sibling provider requires.
+
+**Verdict: CONFIRMED — fixed by [[TASK-183]] (2026-12-30).** `TimescaleDBSettings` takes an optional `useSecure`, last, so existing calls compile. 1 red without it.
 
 #### SH-L254 — MongoDB's parameterized constructor hard-codes port 27017 and exposes no useSecure
 
@@ -6541,11 +6549,15 @@ The parameterized ctor calls `base(location, name, username, password, port)`, o
 
 `Settings(location, name, username, password)` passes a literal 27017 to base and accepts neither a port nor a useSecure flag, so a Mongo instance on a non-default port or requiring TLS cannot be configured through the constructor — the caller must know to assign Port/UseSecure afterwards. Every SQL provider and Redis accept both as optional ctor arguments, and only GetConnectionString (line 79) consults UseSecure, so the omission is silent.
 
+**Verdict: CONFIRMED — fixed by [[TASK-183]] (2026-12-30).** The Mongo constructor takes optional `port` (default 27017) and `useSecure`. 1 red without it.
+
 #### SH-L255 — Provider default ports are applied only by parameterized ctors, so config binding yields Port 0
 
 `../Birko.Data.SQL.MSSql/Stores/MSSqlSettings.cs:25`
 
 `MSSqlSettings() : base() {}` leaves Port at RemoteSettings' 0; the 1433 default lives only in the parameterized ctor signature (line 27). Same for MySql (3306), PostgreSql (5432), TimescaleDB. IConfiguration/IOptions binding uses the parameterless ctor plus property assignment, so a section omitting Port produces `Server=tcp:host,0`. MongoDB Settings:26-29 and RedisSettings:40-44 DO assign their defaults in the parameterless ctor — an inconsistency, not a shared rule.
+
+**Verdict: CONFIRMED — fixed by [[TASK-183]] (2026-12-30).** Measured `tcp:h,0` and `Port=0`. The parameterless SQL Server, MySQL, PostgreSQL and TimescaleDB constructors set their default port, as Mongo's already did, so configuration binding without a port gets it. 4 red without it.
 
 #### SH-L256 — Settings.LoadFrom(ISettings) is a silent no-op for any ISettings outside the Settings hierarchy
 
@@ -6553,11 +6565,15 @@ The parameterized ctor calls `base(location, name, username, password, port)`, o
 
 The bridge is `if (data is Settings settings) LoadFrom(settings);` with no else and a void return. ISettings is public and requires only GetId, so a caller passing a custom implementation gets no copy, no exception and no signal that the load was skipped; the target keeps its previous configuration and the misconfiguration surfaces later as a connection failure.
 
+**Verdict: CONFIRMED — fixed by [[TASK-183]] (2026-12-30).** `LoadFrom(ISettings)` throws `ArgumentException` naming a source outside the `Settings` hierarchy; null stays a no-op, as every typed `LoadFrom`. 1 red without it.
+
 #### SH-L257 — Location, Name and UserName are non-nullable but default to null!, unlike the fixed Password
 
 `../Birko.Configuration/Settings.cs:35`
 
 Location/Name (lines 35, 40) and RemoteSettings.UserName (line 187) are `string` initialized to `null!` — exactly the pattern the CR-L094 comment at lines 137-139 says was removed from Password because "a null Password the type system claims is non-null is a latent NRE". The nulls then flow out: RavenDB CreateDocumentStore does `Urls = new[] { Location }` unchecked, and MSSqlSettings interpolates them into a connection string. The project bans CS8600-CS8625.
+
+**Verdict: CONFIRMED — fixed by [[TASK-183]] (2026-12-30).** `Location`, `Name` and `UserName` default to empty, as `Password` does since CR-L094. Two readers relied on null: SMTP's host-required check and Vault's default address now test for blank (each with a test), and the SQL and Redis producers treat an empty value as unset.
 
 #### SH-L258 — InfluxDB Token/Organization default to null! and GetConnectionString can return null
 
@@ -6565,11 +6581,15 @@ Location/Name (lines 35, 40) and RemoteSettings.UserName (line 187) are `string`
 
 Token (line 23) and Organization (line 28) are `string` = `null!`; only the parameterized ctor coerces them with `?? string.Empty`, so a parameterless or config-bound instance holds nulls behind a non-nullable annotation. GetConnectionString (line 71) returns the bare Location, itself `null!` by default — a null returned through a non-nullable `string` return type straight into the InfluxDB client.
 
+**Verdict: CONFIRMED — fixed by [[TASK-183]] (2026-12-30).** InfluxDB `Token` and `Organization` default to empty, so `GetConnectionString` returns empty rather than null for an unset URL.
+
 #### SH-L259 — InfluxDB IsTransientException classifies by bare message substring, retrying non-transient failures
 
 `../Birko.Data.InfluxDB/Stores/Settings.cs:85`
 
 `ex.Message.Contains("429") || Contains("503") || Contains("unavailable")` with no status-code parsing, so any message containing those digits — a record id, a measurement value, a timestamp fragment — is classified transient. InfluxDBStore.cs:497 and AsyncInfluxDBStore.cs:592 use this in a `when` filter to retry writes, so a deterministic parse failure on a batch containing "503" is retried MaxRetries times and can duplicate partially-applied points. The HttpRequestException branch (line 82) likewise retries 401/404.
+
+**Verdict: ALREADY FIXED (TASK-724).** `IsTransientException` reads `InfluxException.Status` 429 / 503; the message match is gone.
 
 #### SH-L260 — ElasticSearch IndexSettings members default to null! and MaxResultWindow's doc contradicts its default
 
@@ -6577,11 +6597,15 @@ Token (line 23) and Organization (line 28) are `string` = `null!`; only the para
 
 IndexSettings (line 18), IndexSettings.TypeName (line 34) and IndexSettings.Name (line 40) are non-nullable but initialized to `null!`, so the annotation is false for any default-constructed instance — consumers such as ElasticSearchStoreHelper.cs:32 defensively use `?.`, which is the tell. Separately the XML doc on MaxResultWindow states "Default is 10,000" while the property is `int?` defaulting to null; the 10,000 is the server default, not a value this object supplies.
 
+**Verdict: CONFIRMED — fixed by [[TASK-183]] (2026-12-30).** ElasticSearch `IndexSettings` defaults to an empty list and `TypeName` / `Name` to empty; `MaxResultWindow`'s doc says null uses the process-wide 10,000.
+
 #### SH-L261 — RemoteSettings' constructor coerces nothing for username, unlike every provider constructor
 
 `../Birko.Configuration/Settings.cs:219`
 
 `UserName = username` assigns straight through, while PasswordSettings' ctor (line 139) coerces `password ?? string.Empty` and every provider ctor forwards `username ?? string.Empty` (SqlSettings.cs:26, Mongo:39, Raven:24, Cosmos:34). So `new RemoteSettings(loc, name, null!, pw, port)` leaves a null in the non-nullable UserName, which then reaches `User ID={UserName}` in MSSql/MySQL and `{UserName}:{Password}@` in Mongo as an empty segment rather than being recognised as unset.
+
+**Verdict: CONFIRMED — fixed by [[TASK-183]] (2026-12-30).** `RemoteSettings`' constructor coerces a null user name to empty. 1 red without it.
 
 #### SH-L262 — RedisSettings.GetConnectionString is non-virtual while every sibling declares it virtual
 
@@ -6589,11 +6613,15 @@ IndexSettings (line 18), IndexSettings.TypeName (line 34) and IndexSettings.Name
 
 SqlSettings:35, SqLiteSettings:34, MongoDB Settings:47 and InfluxDB Settings:71 all declare `virtual GetConnectionString()`; Redis alone does not. RedisStreamSettings (Birko.MessageQueue.Redis/RedisStreamSettings.cs:9) already derives from RedisSettings, so a subclass needing different composition can only hide the method with `new`, and every call through a RedisSettings-typed reference — how RedisCache, RedisJobQueue and RedisConnectionManager all hold it — would silently bypass the override.
 
+**Verdict: CONFIRMED — fixed by [[TASK-183]] (2026-12-30).** `RedisSettings.GetConnectionString` is virtual. 1 red without it.
+
 #### SH-L263 — RedisSettings.GetConnectionString guards a null Location but not an empty one, unlike its Port guard
 
 `../Birko.Redis/RedisSettings.cs:80`
 
 `sb.Append(Location ?? "localhost")` handles null but not string.Empty, while the very next line handles a bad port with a value check (`Port > 0 ? Port : 6379`). An instance whose Location was cleared — by LoadFrom from a source with an unassigned Location, or by binding an empty string — yields ":6379", which StackExchange.Redis rejects, instead of falling back to localhost as the adjacent line does. The same `?? "localhost"` at line 99 puts the empty value into sslHost.
+
+**Verdict: CONFIRMED — fixed by [[TASK-183]] (2026-12-30).** Measured `:6379`. A blank `Location` is `localhost` in the string, the options and the SSL host. 1 red without it.
 
 #### SH-L264 — MSSql/MySQL/TimescaleDB always emit User ID and Password even when empty
 
@@ -6601,11 +6629,15 @@ SqlSettings:35, SqLiteSettings:34, MongoDB Settings:47 and InfluxDB Settings:71 
 
 `User ID={UserName};Password={Password};` is unconditional, so a settings object holding the string.Empty defaults produces `User ID=;Password=;`, which SqlClient/MySqlConnector read as SQL authentication with a blank user rather than "no credentials supplied" — there is no path to integrated security or socket/peer auth. MongoDB (Settings.cs:52), SqLite (SqLiteSettings.cs:37) and Redis (RedisSettings.cs:84,90) all omit the fragment when empty, so the chain holds two contradictory conventions for the same unset state.
 
+**Verdict: CONFIRMED — fixed by [[TASK-183]] (2026-12-30).** Measured `User ID=;Password=;`. SQL Server, MySQL and PostgreSQL leave an empty user, password, database or host out. A user-less PostgreSQL configuration can now use peer or SSPI authentication; SQL Server integrated security would need its own option (a feature). 3 red without it.
+
 #### SH-L265 — SqLiteSettings.Path collapses a partial configuration to null and yields an empty Data Source
 
 `../Birko.Data.SQL.SqLite/Stores/SqLiteSettings.cs:27`
 
 Path returns null unless BOTH Location and Name are non-empty, and GetConnectionString (line 36) interpolates it regardless, producing `Data Source=;Default Timeout=30`. A settings object carrying only Name = "app.db" (a plausible relative-path configuration) therefore yields no data source at all rather than a relative file, and the returned string looks well-formed — it only fails when the driver opens it.
+
+**Verdict: CONFIRMED — fixed by [[TASK-183]] (2026-12-30).** Measured `Default Timeout=30` with no data source, which opens a temporary database. A `Name` alone is now a relative file (or `:memory:`), and no `Name` is refused by name. 2 red without it.
 
 #### SH-L266 — SqlSettings' NotSupportedException message names a type that does not exist
 
@@ -6613,11 +6645,15 @@ Path returns null unless BOTH Location and Name are non-empty, and GetConnection
 
 The base GetConnectionString throw lists the provider subclasses as "(PostgreSqlSettings, MsSqlSettings, MySqlSettings, TimescaleDBSettings)"; the actual type is MSSqlSettings (Birko.Data.SQL.MSSql.Stores.MSSqlSettings). A developer hitting this exception and searching the tree for MsSqlSettings finds nothing.
 
+**Verdict: CONFIRMED — fixed by [[TASK-183]] (2026-12-30).** The message names `MSSqlSettings`. 1 red without it.
+
 #### SH-L267 — RedisSettings.Database is documented as a 0-15 range but never validated
 
 `../Birko.Redis/RedisSettings.cs:19`
 
 The XML doc says "Redis database index (0-15)" and the ctor parameter repeats it, but neither the setter nor the ctor range-checks, and GetConnectionString (lines 102-106) emits `defaultDatabase=` for any non-zero value. A Database of 99 produces a connection string StackExchange.Redis accepts and the server rejects at SELECT time, far from the configuration site; GetId (line 122) also folds the invalid value into the cache key.
+
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-183]] (2026-12-30).** 0-15 is only a default server's range (`databases` decides it), so a negative index is refused and the doc says so; an upper bound would refuse a valid configuration. 1 red without it.
 
 ### area: specifications-and-paging
 

@@ -41,14 +41,15 @@ public class SettingsTests
     }
 
     [Fact]
-    public void LoadFrom_ISettings_with_foreign_implementation_does_not_throw()
+    public void LoadFrom_ISettings_with_foreign_implementation_is_refused()
     {
-        // CR-M076: (Settings)data threw InvalidCastException here. It must now be a safe no-op.
+        // CR-M076: (Settings)data threw InvalidCastException here; it then became a silent no-op. TASK-183 (SH-L256; rule 56,
+        // inverted rather than deleted): it refuses by name and copies nothing.
         var target = new Settings("keep-loc", "keep-name");
 
         var act = () => target.LoadFrom((ISettings)new ForeignSettings());
 
-        act.Should().NotThrow();
+        act.Should().Throw<System.ArgumentException>().WithMessage("*ForeignSettings*");
         target.Location.Should().Be("keep-loc");
         target.Name.Should().Be("keep-name");
     }

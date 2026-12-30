@@ -16,9 +16,15 @@ namespace Birko.Redis
         #region Properties
 
         /// <summary>
-        /// Gets or sets the Redis database index (0-15). Default: 0.
+        /// Gets or sets the Redis database index. Default: 0. A default server has 16 (0-15); its <c>databases</c> setting
+        /// decides how many, so only a negative index is refused here (TASK-183, SH-L267).
         /// </summary>
-        public int Database { get; set; }
+        public int Database
+        {
+            get => _database;
+            set => _database = value >= 0 ? value : throw new ArgumentOutOfRangeException(nameof(Database), value, "A Redis database index is 0 or more.");
+        }
+        private int _database;
 
         /// <summary>
         /// Gets or sets the key prefix for namespace isolation.
@@ -77,7 +83,7 @@ namespace Birko.Redis
                 return ConfigurationOptions.Parse(RawConnectionString);
             }
 
-            var host = Location ?? "localhost";
+            var host = string.IsNullOrWhiteSpace(Location) ? "localhost" : Location; // TASK-183, SH-L263: an empty host as unset
             var options = new ConfigurationOptions();
             options.EndPoints.Add(host, Port > 0 ? Port : 6379);
             if (!string.IsNullOrEmpty(Password)) options.Password = Password;
@@ -100,7 +106,7 @@ namespace Birko.Redis
         /// The password, user or client name contains a comma: the connection string has no escape for it, and the
         /// comma would start another option (TASK-707). Use <see cref="GetConfigurationOptions"/>.
         /// </exception>
-        public string GetConnectionString()
+        public virtual string GetConnectionString() // TASK-183, SH-L262: virtual, as every sibling's
         {
             // CR-L331: only an actually-set raw string overrides; an explicit "" falls through to
             // property-based building (was returned verbatim, yielding an invalid connection string).
@@ -114,7 +120,7 @@ namespace Birko.Redis
             RefuseComma(Name, nameof(Name));
 
             var sb = new StringBuilder();
-            sb.Append(Location ?? "localhost");
+            sb.Append(string.IsNullOrWhiteSpace(Location) ? "localhost" : Location);
             sb.Append(':');
             sb.Append(Port > 0 ? Port : 6379);
 
@@ -133,7 +139,7 @@ namespace Birko.Redis
             if (UseSecure)
             {
                 sb.Append(",ssl=True,sslHost=");
-                sb.Append(Location ?? "localhost");
+                sb.Append(string.IsNullOrWhiteSpace(Location) ? "localhost" : Location);
             }
 
             if (Database != 0)

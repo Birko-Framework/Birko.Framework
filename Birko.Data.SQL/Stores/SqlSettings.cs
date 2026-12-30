@@ -38,7 +38,7 @@ namespace Birko.Data.SQL.Stores
         public virtual string GetConnectionString()
             => throw new NotSupportedException(
                 $"{GetType().Name} is not a provider-specific SqlSettings subclass " +
-                 "(PostgreSqlSettings, MsSqlSettings, MySqlSettings, TimescaleDBSettings) " +
+                 "(PostgreSqlSettings, MSSqlSettings, MySqlSettings, TimescaleDBSettings) " +
                  "and cannot produce a connection string.");
 
         public override string GetId()

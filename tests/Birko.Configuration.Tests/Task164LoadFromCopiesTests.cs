@@ -14,8 +14,8 @@ namespace Birko.Configuration.Tests
 
             target.LoadFrom(new Settings());
 
-            target.Location.Should().BeNull();
-            target.Name.Should().BeNull();
+            target.Location.Should().BeEmpty(); // TASK-183 (SH-L257): unset is empty, no longer null
+            target.Name.Should().BeEmpty();
         }
     }
 }

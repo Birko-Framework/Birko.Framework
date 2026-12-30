@@ -136,7 +136,8 @@ namespace Birko.Data.Stores
         /// <see cref="DateTime"/>, <see cref="Guid"/>, and their nullable forms) is equal. Properties of other types
         /// cannot be compared by value and are not compared.
         /// </summary>
-        private static bool SameValues(ISettings? cached, ISettings? requested)
+        /// <remarks>Internal so the SQL connector cache applies the same test (TASK-183, SH-L250).</remarks>
+        internal static bool SameValues(ISettings? cached, ISettings? requested)
         {
             if (ReferenceEquals(cached, requested)) return true;
             if (cached == null || requested == null) return false;

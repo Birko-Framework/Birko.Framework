@@ -15,6 +15,8 @@ namespace Birko.Data.SQL
     public static partial class DataBase
     {
         private static readonly ConcurrentDictionary<Type, ConcurrentDictionary<string, AbstractConnector>> _connectors = new();
+        /// <summary>TASK-183, SH-L250: the settings each cached connector was created from.</summary>
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AbstractConnector, Birko.Configuration.ISettings> _createdWith = new();
         private static readonly ConcurrentDictionary<Type, ConcurrentDictionary<string, AbstractAsyncConnector>> _asyncConnectors = new();
         private static readonly ConcurrentDictionary<Type, Func<object>> _instanceFactories = new();
 
@@ -77,10 +79,31 @@ namespace Birko.Data.SQL
             var settingsId = settings.GetId();
 
             var connectorDict = _connectors.GetOrAdd(connectorType, _ => new ConcurrentDictionary<string, AbstractConnector>());
-            return connectorDict.GetOrAdd(settingsId, id =>
+            var connector = connectorDict.GetOrAdd(settingsId, id =>
             {
-                return (AbstractConnector)Activator.CreateInstance(typeof(T), new object[] { settings })!;
+                var created = (AbstractConnector)Activator.CreateInstance(typeof(T), new object[] { settings })!;
+                _createdWith.AddOrUpdate(created, settings);
+                return created;
             });
+            RequireSameSettings(connector, settings, settingsId);
+            return connector;
+        }
+
+        /// <summary>
+        /// TASK-183, SH-L250: connectors are cached by settings id, and the id leaves out fields such as the password, the
+        /// timeouts and TLS options. A second settings object with the same id but other values used to get the connector
+        /// built from the first one, so it ran on the first caller's password, timeouts and encryption, silently. It is now
+        /// refused, as <see cref="Birko.Data.Stores.StoreLocator"/> refuses the same collision (SH-M305); equal values in
+        /// a fresh instance still share the connector.
+        /// </summary>
+        private static void RequireSameSettings(AbstractConnector connector, Birko.Configuration.ISettings requested, string settingsId)
+        {
+            // Compared with the settings the connector was CREATED from: a connector may keep a converted copy (Timescale
+            // turns a RemoteSettings into TimescaleDBSettings), which is never equal to what the caller passed.
+            var cached = _createdWith.TryGetValue(connector, out var original) ? original : connector.Settings;
+            if (Birko.Data.Stores.StoreLocator.SameValues(cached, requested)) return;
+            throw new InvalidOperationException(
+                $"A connector for settings id '{settingsId}' already exists with other values (a password, a timeout or a TLS option the id leaves out). Use one settings instance, or settings whose id differs.");
         }
 
         public static AbstractAsyncConnector GetAsyncConnector<T>(Settings settings) where T : AbstractAsyncConnector
@@ -89,10 +112,14 @@ namespace Birko.Data.SQL
             var settingsId = settings.GetId();
 
             var connectorDict = _asyncConnectors.GetOrAdd(connectorType, _ => new ConcurrentDictionary<string, AbstractAsyncConnector>());
-            return connectorDict.GetOrAdd(settingsId, id =>
+            var connector = connectorDict.GetOrAdd(settingsId, id =>
             {
-                return (AbstractAsyncConnector)Activator.CreateInstance(typeof(T), new object[] { settings })!;
+                var created = (AbstractAsyncConnector)Activator.CreateInstance(typeof(T), new object[] { settings })!;
+                _createdWith.AddOrUpdate(created, settings);
+                return created;
             });
+            RequireSameSettings(connector, settings, settingsId);
+            return connector;
         }
 
         private static void GetProperties(Type type, Action<PropertyInfo> action)

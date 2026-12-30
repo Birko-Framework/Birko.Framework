@@ -27,7 +27,7 @@ public sealed class SmtpEmailSender : IEmailSender, IDisposable
 
         _client = new SmtpClient
         {
-            Host = settings.Location ?? throw new ArgumentException("SMTP host is required.", nameof(settings)),
+            Host = string.IsNullOrWhiteSpace(settings.Location) ? throw new ArgumentException("SMTP host is required.", nameof(settings)) : settings.Location,
             Port = settings.Port > 0 ? settings.Port : 587,
             EnableSsl = settings.UseSecure,
             Timeout = settings.Timeout

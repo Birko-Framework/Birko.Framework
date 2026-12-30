@@ -658,6 +658,13 @@ namespace Birko.Data.SQL.Connectors
             // TASK-901: refuses a rejected column name before any SQL, as every typed overload (TASK-872); never null (rule 53).
             var table = LoadUsableTable(type);
             RequireUtcWritable(table);   // TASK-1028
+            // TASK-183, SH-L252: UseBinaryImport = false writes through the INSERT path, for a server or proxy that refuses COPY.
+            // The flag was carried and documented, and COPY ran regardless.
+            if (_settings is PostgreSqlSettings { UseBinaryImport: false })
+            {
+                Insert(table, models);
+                return;
+            }
 
             var fields = table.Fields.Select(f => f.Value).Where(f => !f.IsAutoincrement).ToList();
             if (!fields.Any())
@@ -739,6 +746,12 @@ namespace Birko.Data.SQL.Connectors
             // TASK-901: refuses a rejected column name before any SQL, as every typed overload (TASK-872); never null (rule 53).
             var table = LoadUsableTable(type);
             RequireUtcWritable(table);   // TASK-1028
+            // TASK-183, SH-L252: as the synchronous BulkInsert.
+            if (_settings is PostgreSqlSettings { UseBinaryImport: false })
+            {
+                await InsertAsync(table, models, ct).ConfigureAwait(false);
+                return;
+            }
 
             var fields = table.Fields.Select(f => f.Value).Where(f => !f.IsAutoincrement).ToList();
             if (!fields.Any())

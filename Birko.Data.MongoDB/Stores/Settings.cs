@@ -60,8 +60,10 @@ namespace Birko.Data.MongoDB.Stores
         /// <param name="name">The database name.</param>
         /// <param name="username">The username for authentication.</param>
         /// <param name="password">The password for authentication.</param>
-        public Settings(string location, string name, string? username = null, string? password = null)
-            : base(location, name, username ?? string.Empty, password ?? string.Empty, 27017)
+        /// <param name="port">The port; TASK-183, SH-L254: it was fixed at 27017.</param>
+        /// <param name="useSecure">Whether to connect with TLS (<c>tls=true</c>); the constructor had no way to set it.</param>
+        public Settings(string location, string name, string? username = null, string? password = null, int port = 27017, bool useSecure = false)
+            : base(location, name, username ?? string.Empty, password ?? string.Empty, port, useSecure)
         {
         }
 

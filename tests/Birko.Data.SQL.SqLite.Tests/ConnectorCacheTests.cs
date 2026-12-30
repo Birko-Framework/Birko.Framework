@@ -63,19 +63,18 @@ namespace Birko.Data.SQL.SqLite.Tests
         }
 
         /// <summary>
-        /// ⚠ The consequence worth knowing: the id is <c>Location:Name</c> and <b>nothing else</b>, so every
-        /// other setting on the second caller's object is discarded.
+        /// The id is <c>Location:Name</c> and nothing else, so a second caller whose other settings differ used to get the
+        /// first caller's connector and lose its own CommandTimeout, silently. TASK-183 (SH-L250; rule 56, inverted rather
+        /// than deleted): it is refused. TASK-270 recorded that two configurations of one id cannot coexist; now it says so.
         /// </summary>
         [Fact]
-        public void Settings_that_differ_outside_location_and_name_still_share_one_connector()
+        public void Settings_that_differ_outside_location_and_name_are_refused()
         {
             var first = Birko.Data.SQL.DataBase.GetConnector<SqLiteConnector>(Settings("/cache-d", "one.db", timeout: 3));
-            var second = Birko.Data.SQL.DataBase.GetConnector<SqLiteConnector>(Settings("/cache-d", "one.db", timeout: 90));
+            var act = () => Birko.Data.SQL.DataBase.GetConnector<SqLiteConnector>(Settings("/cache-d", "one.db", timeout: 90));
 
-            second.Should().BeSameAs(first);
-            ((SqLiteSettings)second.Settings).CommandTimeout.Should().Be(3,
-                "the FIRST caller's settings win for everyone — the second caller's CommandTimeout is "
-              + "silently ignored, which is TASK-270's subject");
+            act.Should().Throw<InvalidOperationException>().WithMessage("*already exists with other values*");
+            ((SqLiteSettings)first.Settings).CommandTimeout.Should().Be(3);
         }
 
         [Fact]

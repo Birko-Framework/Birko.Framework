@@ -91,9 +91,9 @@ namespace Birko.Data.SQL.SqLite.Stores
         /// <summary>
         /// Gets the database file path derived from Location and Name.
         /// </summary>
-        public string? Path => (!string.IsNullOrEmpty(Location) && !string.IsNullOrEmpty(Name))
-            ? System.IO.Path.Combine(Location, Name)
-            : null;
+        public string? Path => string.IsNullOrEmpty(Name)
+            ? null
+            : string.IsNullOrEmpty(Location) ? Name : System.IO.Path.Combine(Location, Name);
 
         /// <summary>
         /// Gets the SQLite connection string from the current settings.
@@ -103,7 +103,11 @@ namespace Birko.Data.SQL.SqLite.Stores
         /// or password containing <c>;</c> stays a value.
         /// </remarks>
         public virtual string GetConnectionString()
-            => Birko.Data.SQL.Connectors.SqLiteConnector.ComposeConnectionString(Path, Password, CommandTimeout);
+            => Birko.Data.SQL.Connectors.SqLiteConnector.ComposeConnectionString(
+                // TASK-183, SH-L265: a Name alone is a relative file, and no Name is refused. It composed no Data Source,
+                // which opens a temporary database the next connection cannot see.
+                Path ?? throw new InvalidOperationException("SqLiteSettings.Name names no database file. Set Name (and Location for its directory), or ':memory:'."),
+                Password, CommandTimeout);
 
         public void LoadFrom(SqLiteSettings data)
         {

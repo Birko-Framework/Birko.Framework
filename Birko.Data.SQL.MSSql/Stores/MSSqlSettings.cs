@@ -22,7 +22,8 @@ namespace Birko.Data.SQL.MSSql.Stores
         /// </summary>
         public bool TrustServerCertificate { get; set; } = false;
 
-        public MSSqlSettings() : base() { }
+        /// <summary>TASK-183, SH-L255: the default port is set here too, so a configuration-bound instance has 1433, not 0.</summary>
+        public MSSqlSettings() : base() { Port = 1433; }
 
         public MSSqlSettings(string location, string name, string? username = null, string? password = null, int port = 1433, bool useSecure = true)
             : base(location, name, username, password, port, useSecure) { }
@@ -48,10 +49,12 @@ namespace Birko.Data.SQL.MSSql.Stores
                 Encrypt = UseSecure,
                 TrustServerCertificate = TrustServerCertificate,
                 ConnectTimeout = ConnectionTimeout,
+                CommandTimeout = CommandTimeout, // TASK-183, SH-L251: it was carried and never emitted
             };
-            if (Name != null) builder.InitialCatalog = Name;
-            if (UserName != null) builder.UserID = UserName;
-            if (Password != null) builder.Password = Password;
+            // TASK-183, SH-L264: an empty value is left out, as unset; it was written as "User ID=;Password=;".
+            if (!string.IsNullOrEmpty(Name)) builder.InitialCatalog = Name;
+            if (!string.IsNullOrEmpty(UserName)) builder.UserID = UserName;
+            if (!string.IsNullOrEmpty(Password)) builder.Password = Password;
             return builder.ConnectionString;
         }
 
