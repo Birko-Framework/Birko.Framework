@@ -19,13 +19,15 @@ public sealed class DotDiagramGenerator : IWorkflowDiagramGenerator
 
         foreach (var state in definition.States)
         {
-            var label = state.Description != null
-                ? $"{state.Name}\\n{state.Description}"
-                : state.Name;
+            // TASK-179, SH-L382: the parts are escaped before the line break between them is added, so the break stays a
+            // DOT line break and nothing in a name or description becomes one.
+            var label = !string.IsNullOrWhiteSpace(state.Description)
+                ? $"{Escape(state.Name)}\\n{Escape(state.Description)}"
+                : Escape(state.Name);
 
             var attrs = state.IsFinal
-                ? $"[label=\"{Escape(label)}\", shape=doublecircle]"
-                : $"[label=\"{Escape(label)}\"]";
+                ? $"[label=\"{label}\", shape=doublecircle]"
+                : $"[label=\"{label}\"]";
 
             sb.AppendLine($"    \"{Escape(state.Name)}\" {attrs};");
         }
@@ -42,5 +44,11 @@ public sealed class DotDiagramGenerator : IWorkflowDiagramGenerator
         return sb.ToString().TrimEnd();
     }
 
-    private static string Escape(string value) => value.Replace("\"", "\\\"");
+    /// <summary>
+    /// TASK-179, SH-L382: a backslash first, then a quote, and a line break collapsed to a space, as the Mermaid generator
+    /// does. Only the quote was escaped, so a name ending in a backslash escaped the closing quote and left the DOT
+    /// unterminated, and an embedded backslash-n became a Graphviz line break.
+    /// </summary>
+    private static string Escape(string value) =>
+        value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ');
 }

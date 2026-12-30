@@ -88,6 +88,9 @@ public sealed class WorkflowEngine : IWorkflowEngine
         WorkflowInstance<TData> mutableInstance;
         try
         {
+            // TASK-179, SH-L376: a null definition or trigger is refused by name (a NullReferenceException and a NotFound).
+            ArgumentNullException.ThrowIfNull(definition);
+            ArgumentNullException.ThrowIfNull(trigger);
             mutableInstance = Mutable(instance);
         }
         catch (ArgumentException e)
@@ -353,7 +356,17 @@ public sealed class WorkflowEngine : IWorkflowEngine
             // candidate is tried — a transition that did not happen leaves nothing queued.
             var candidateOrigin = new object();
             instance.CurrentTransition.Value = candidateOrigin;
-            var denied = candidate.Guards.Where(g => !g.Predicate(instance)).Select(g => g.Reason).ToList();
+            List<string> denied;
+            try
+            {
+                denied = candidate.Guards.Where(g => !g.Predicate(instance)).Select(g => g.Reason).ToList();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // TASK-179, SH-L367: named, and the instance left as it was; nothing has run.
+                DropRaisedBy(instance, candidateOrigin);
+                throw new WorkflowGuardException(definition.Name, instance.InstanceGuid, instance.CurrentState, trigger, ex);
+            }
             if (denied.Count == 0)
             {
                 transition = candidate;
@@ -405,6 +418,11 @@ public sealed class WorkflowEngine : IWorkflowEngine
                 }
             }
 
+            // TASK-179, SH-L377: a transition makes a NotStarted instance (a restored row's default status) Active; nothing did.
+            if (instance.Status == WorkflowStatus.NotStarted)
+            {
+                instance.Status = WorkflowStatus.Active;
+            }
             if (toStateDef?.IsFinal == true)
             {
                 instance.Status = WorkflowStatus.Completed;

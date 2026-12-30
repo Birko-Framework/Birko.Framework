@@ -6,7 +6,7 @@ namespace Birko.Workflow.Core;
 /// Persistence contract for workflow instances.
 /// Definitions are not persisted — they contain Func delegates and are built in code via WorkflowBuilder.
 /// </summary>
-public interface IWorkflowInstanceStore<TData>
+public interface IWorkflowInstanceStore<TData> where TData : class // TASK-179, SH-L386: as every implementation requires
 {
     /// <summary>
     /// Saves a workflow instance (create or update).

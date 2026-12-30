@@ -21,12 +21,15 @@ public sealed class TransitionBuilder<TData>
 
     public TransitionBuilder<TData> Guard(Func<IWorkflowInstance<TData>, bool> predicate, string reason = "Guard failed")
     {
+        ArgumentNullException.ThrowIfNull(predicate); // TASK-179, SH-L375
+        ArgumentNullException.ThrowIfNull(reason);
         _guards.Add((predicate, reason));
         return this;
     }
 
     public TransitionBuilder<TData> Action(Func<IWorkflowInstance<TData>, CancellationToken, Task> action)
     {
+        ArgumentNullException.ThrowIfNull(action); // TASK-179, SH-L375
         _actions.Add(action);
         return this;
     }
@@ -39,7 +42,7 @@ public sealed class TransitionBuilder<TData>
             _trigger,
             _fromState,
             _toState,
-            _guards,
-            _actions);
+            _guards.ToList(), // TASK-179, SH-L373: copies
+            _actions.ToList());
     }
 }

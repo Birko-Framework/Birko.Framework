@@ -59,6 +59,24 @@ public sealed class WorkflowActionException : WorkflowException
 /// reached around: delete the instance and save it afresh under the new name, or relabel the row
 /// directly through the backend store's own <c>Store</c> property, which every implementation exposes.
 /// </remarks>
+/// <summary>
+/// TASK-179, SH-L367: a guard threw while a trigger was evaluated. Nothing ran and the instance is as it was (a guard is a
+/// question, so its failure does not fault the instance); the guard's exception is the inner one. It escaped raw, with no
+/// workflow, instance, state or trigger, while an action's failure one step later was named.
+/// </summary>
+public sealed class WorkflowGuardException : WorkflowException
+{
+    public string State { get; }
+    public string Trigger { get; }
+
+    public WorkflowGuardException(string workflowName, Guid instanceId, string state, string trigger, Exception innerException)
+        : base(workflowName, instanceId, $"A guard failed while evaluating trigger '{trigger}' in state '{state}' of workflow '{workflowName}'.", innerException)
+    {
+        State = state;
+        Trigger = trigger;
+    }
+}
+
 public sealed class WorkflowInstanceOwnershipException : WorkflowException
 {
     /// <summary>The <c>WorkflowName</c> found on the stored row.</summary>

@@ -1,6 +1,6 @@
 ---
 area: workflow-state-machine
-generated-at: ace506d2f2b48ceb6d76fa4959a24e32ff82e343
+generated-at: 9e550d9ec7a10ff152823f5e857e2100b6894cb1
 generated-on: 2026-12-18
 sources:
   - ../Birko.Workflow.Stores/FactoryWorkflowInstanceStore.cs
@@ -110,7 +110,10 @@ parameter.
 
 The system SHALL, in `WorkflowBuilder<TData>.Build()`, throw `InvalidOperationException` when
 `InitialState` was never set, when the configured initial state is not among the declared state
-names, or when the state it names was declared `IsFinal()`.
+names, when the state it names was declared `IsFinal()`, or when a transition leaves a final state, which could never fire
+(TASK-179, SH-L387). `InitialState` SHALL refuse a blank name with `ArgumentException`, as `State` and `Transition` do
+(SH-L374); `Guard`, `Action`, `OnEntry` and `OnExit` SHALL refuse a null delegate or reason (SH-L375); and `Build()` SHALL
+copy the builders' action and guard lists, so a builder used afterwards cannot change a built definition (SH-L373).
 
 #### Scenario: InitialState never set
 
@@ -394,7 +397,21 @@ carrying the definition's `Name` and the instance's `InstanceGuid`, and SHALL ac
 
 - **Given** an instance restored with `Status == WorkflowStatus.NotStarted`
 - **When** a valid trigger is fired and succeeds
-- **Then** the transition is applied, history is appended, and `Status` remains `NotStarted` — the engine only ever assigns `Completed` or `Faulted`
+- **Then** the transition is applied, history is appended, and `Status` becomes `Active` (or `Completed` at a final state).
+  It stayed `NotStarted`: the engine only ever assigned `Completed` or `Faulted` (TASK-179, SH-L377)
+
+#### Scenario: A guard that throws is named
+
+- **Given** a transition whose guard throws
+- **When** its trigger is fired
+- **Then** a `WorkflowGuardException` carries the workflow, instance, state and trigger with the guard's exception inside,
+  and the instance is unchanged (nothing ran, so it is not faulted). It escaped raw (TASK-179, SH-L367)
+
+#### Scenario: A null definition or trigger is refused
+
+- **Given** `FireAsync(null, instance, "go")` or `FireAsync(definition, instance, null)`
+- **When** it is awaited
+- **Then** `ArgumentNullException` names `definition` or `trigger` (TASK-179, SH-L376)
 
 ### Requirement: An unmatched trigger is a result, not an exception
 
@@ -639,7 +656,10 @@ state-changed callback and `IWorkflowDiagramGenerator` implemented by `MermaidDi
 from `AddWorkflowEngine(configure)` with `WorkflowEngineOptions.PublishStateChanges == true`, a
 singleton engine whose callback resolves all registered
 `Action<StateChangeRecord, string, Guid>` services and invokes each of them per state change.
-`DotDiagramGenerator` SHALL NOT be registered by either overload.
+`DotDiagramGenerator` SHALL NOT be registered by either overload. A later call SHALL replace the earlier registrations, so
+two calls leave one engine, the last one's (TASK-179, SH-L378), and a null `configure` is refused. Subscribers are resolved
+from the root provider at each notification, so they must be registered as singletons or transients; a scoped one fails to
+resolve, and that failure is recorded in `StateChangedSubscriberFailures` (SH-L379).
 
 #### Scenario: Default registration
 
@@ -665,20 +685,21 @@ singleton engine whose callback resolves all registered
 - **When** the provider is built
 - **Then** the registered engine is a plain `WorkflowEngine()` with no callback
 
-### Requirement: Mermaid rendering emits a state diagram with space-substituted identifiers
+### Requirement: Mermaid rendering emits a state diagram with generated state ids
 
-The system SHALL emit, from `MermaidDiagramGenerator.Generate`, a `stateDiagram-v2` header, an
-`[*] --> {InitialState}` line, one `{State} : {Description}` line per state that has a description,
-one `{From} --> {To} : {Trigger}` line per transition in declaration order, and one
-`{State} --> [*]` line per final state, with the result trailing-trimmed; every state name and
-trigger SHALL have spaces replaced by underscores, and a description SHALL have CR/LF collapsed to
-spaces and be trimmed while keeping its own spaces.
+The system SHALL emit, from `MermaidDiagramGenerator.Generate`, a `stateDiagram-v2` header, one
+`state "{Name}" as s{n}` line per state in declaration order, an `[*] --> s{initial}` line, one `s{n} : {Description}`
+line per state whose description is not blank, one `s{from} --> s{to} : {Trigger}` line per transition in declaration
+order, and one `s{n} --> [*]` line per final state, with the result trailing-trimmed. Every label SHALL have CR/LF
+collapsed to spaces, be trimmed, and carry a double quote as `#quot;` (TASK-179, SH-L380: names were the ids with spaces
+turned into underscores, so two states merged and a name holding ':' or '-' broke the diagram; SH-L381: a blank
+description emitted `Draft : `).
 
 #### Scenario: Definition with a described state and a final state
 
 - **Given** a definition `Order` with initial state `Draft`, `State("In Review").Description("Waiting for approver")`, `Transition("submit", "Draft", "In Review")` and a final `Closed`
 - **When** `Generate(definition)` is called
-- **Then** the output contains `[*] --> Draft`, `In_Review : Waiting for approver`, `Draft --> In_Review : submit` and `Closed --> [*]`
+- **Then** the output contains `state "Draft" as s0`, `state "In Review" as s1`, `[*] --> s0`, `s1 : Waiting for approver`, `s0 --> s1 : submit` and the final `Closed`'s `--> [*]`
 
 #### Scenario: Multi-line description
 
@@ -686,11 +707,11 @@ spaces and be trimmed while keeping its own spaces.
 - **When** the diagram is generated
 - **Then** the description is rendered on one line as `line one line two`, keeping the diagram statement valid
 
-#### Scenario: Names differing only by a space collide
+#### Scenario: Names differing only by a space stay two states
 
 - **Given** two states named `"In Review"` and `"In_Review"`
 - **When** the diagram is generated
-- **Then** both render as the identifier `In_Review`, so the diagram shows a single node for two distinct states
+- **Then** they are `s0` and `s1`, each labelled with its own name (TASK-179, SH-L380)
 
 ### Requirement: DOT rendering emits a left-to-right digraph with quoted, escaped labels
 
@@ -698,7 +719,9 @@ The system SHALL emit, from `DotDiagramGenerator.Generate`, a `digraph "{Name}"`
 `rankdir=LR`, rounded rectangle node defaults, a `__start__` point node with an edge to the initial
 state, one node line per state whose label is `Name` (or `Name\nDescription` when a description
 exists) and which uses `shape=doublecircle` for final states, and one labelled edge per transition;
-double-quote characters in emitted values SHALL be escaped as `\"`.
+a backslash SHALL be escaped as `\\` and then a double quote as `\"`, and a line break collapsed to a space, each part of a
+label escaped before the line break between name and description is added (TASK-179, SH-L382: only quotes were escaped,
+so a trailing backslash left the DOT unterminated).
 
 #### Scenario: Final state and described state
 
@@ -952,9 +975,8 @@ minting a replacement id or forcing a null payload into `Restore`.
 
 ### Requirement: History deserializing to null degrades to an empty history
 
-The system SHALL substitute an empty history list when the persisted history payload deserializes to
-null, so a record with a corrupt or absent history still restores; only the payload and the identity
-are fatal.
+The system SHALL substitute an empty history list when the persisted history payload is empty or whitespace (TASK-179,
+SH-L370: a JsonException) or deserializes to null, so a record with an absent history still restores.
 
 #### Scenario: Null history JSON
 
@@ -968,11 +990,12 @@ are fatal.
 - **When** the record is restored
 - **Then** `History` is empty
 
-### Requirement: Status is persisted as the raw enum integer and cast back unchecked
+### Requirement: Status is persisted as the enum integer and validated on restore
 
-The system SHALL store `Status` as `(int)instance.Status` and restore it as `(WorkflowStatus)Status`
-with no range validation, so an out-of-range persisted integer restores as an undefined
-`WorkflowStatus` value.
+The system SHALL store `Status` as `(int)instance.Status` and restore it as `(WorkflowStatus)Status`, refusing with
+`InvalidOperationException` an integer that is not a `WorkflowStatus` and an empty `CurrentState` (TASK-179, SH-L371: an
+undefined status restored and accepted triggers). Saving an instance whose `Data` is null SHALL be refused by name
+(SH-L385: the serializer's `ArgumentNullException("value")`).
 
 #### Scenario: Round-trip of a known status
 
@@ -984,7 +1007,7 @@ with no range validation, so an out-of-range persisted integer restores as an un
 
 - **Given** a record whose `Status` column holds `99`
 - **When** `ToInstance<OrderData>()` is called
-- **Then** the restore succeeds with `Status` equal to the undefined enum value `(WorkflowStatus)99`, and the engine treats it as neither `Completed` nor `Faulted`, so triggers are accepted
+- **Then** `InvalidOperationException` names status 99; the row is not restored (TASK-179, SH-L371)
 
 ### Requirement: Payload and history serialization goes through an injectable serializer seam
 
@@ -1063,9 +1086,8 @@ factory's store for the model through a public `Store` property.
 
 ### Requirement: Instance persistence is generic over a reference-type payload
 
-The system SHALL constrain every `IWorkflowInstanceStore<TData>` implementation to `TData : class`
-even though the interface itself declares no constraint, so a value-type payload cannot be persisted
-by any shipped backend.
+The system SHALL constrain `IWorkflowInstanceStore<TData>` and every implementation to `TData : class`, so a value-type
+payload is refused at compile time through the interface too (TASK-179, SH-L386: only the implementations declared it).
 
 #### Scenario: Reference-type payload
 
@@ -1077,4 +1099,4 @@ by any shipped backend.
 
 - **Given** a payload `struct OrderData`
 - **When** a shipped backend is instantiated with it
-- **Then** the `where TData : class` constraint rejects it at compile time, although `IWorkflowInstanceStore<TData>` itself would allow it
+- **Then** the `where TData : class` constraint rejects it at compile time, on the interface as on the store

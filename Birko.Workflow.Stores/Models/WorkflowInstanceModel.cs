@@ -75,7 +75,23 @@ public class WorkflowInstanceModel : AbstractModel
         var data = s.Deserialize<TData>(DataJson)
                    ?? throw new InvalidOperationException(
                        $"Workflow instance '{Guid}' DataJson deserialized to null and cannot be restored (workflow '{WorkflowName}').");
-        var history = s.Deserialize<List<StateChangeRecord>>(HistoryJson) ?? new List<StateChangeRecord>();
+        // TASK-179, SH-L370: an empty history column (a migration's insert, a NOT NULL DEFAULT '') is no history; it was a
+        // JsonException naming nothing.
+        var history = string.IsNullOrWhiteSpace(HistoryJson)
+            ? new List<StateChangeRecord>()
+            : s.Deserialize<List<StateChangeRecord>>(HistoryJson) ?? new List<StateChangeRecord>();
+        // SH-L371: a state and a status the engine can act on, or the row is refused by name. A status of 99 restored as an
+        // undefined value that accepted triggers, and an empty state matched no transition.
+        if (string.IsNullOrWhiteSpace(CurrentState))
+        {
+            throw new InvalidOperationException(
+                $"Workflow instance '{Guid}' has no CurrentState and cannot be restored (workflow '{WorkflowName}').");
+        }
+        if (!Enum.IsDefined(typeof(WorkflowStatus), Status))
+        {
+            throw new InvalidOperationException(
+                $"Workflow instance '{Guid}' has status {Status}, which is not a WorkflowStatus, and cannot be restored (workflow '{WorkflowName}').");
+        }
 
         return WorkflowInstance<TData>.Restore(Guid.Value, CurrentState, (WorkflowStatus)Status, data, history, Version ?? 0);
     }
@@ -90,7 +106,7 @@ public class WorkflowInstanceModel : AbstractModel
             WorkflowName = workflowName,
             CurrentState = instance.CurrentState,
             Status = (int)instance.Status,
-            DataJson = s.Serialize(instance.Data),
+            DataJson = s.Serialize(RequireData(workflowName, instance)),
             HistoryJson = s.Serialize(instance.History),
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
@@ -103,8 +119,16 @@ public class WorkflowInstanceModel : AbstractModel
         var s = serializer ?? DefaultSerializer;
         CurrentState = instance.CurrentState;
         Status = (int)instance.Status;
-        DataJson = s.Serialize(instance.Data);
+        DataJson = s.Serialize(RequireData(WorkflowName, instance));
         HistoryJson = s.Serialize(instance.History);
         UpdatedAt = DateTime.UtcNow;
     }
+
+    /// <summary>
+    /// TASK-179, SH-L385: an instance with no data cannot be saved, and the refusal names it. It surfaced as the
+    /// serializer's ArgumentNullException("value"), naming neither the workflow nor the instance.
+    /// </summary>
+    private static TData RequireData<TData>(string workflowName, WorkflowInstance<TData> instance) where TData : class
+        => instance.Data ?? throw new InvalidOperationException(
+            $"Workflow instance '{instance.InstanceGuid}' of workflow '{workflowName}' has no Data, so it cannot be saved. Create it with a payload.");
 }

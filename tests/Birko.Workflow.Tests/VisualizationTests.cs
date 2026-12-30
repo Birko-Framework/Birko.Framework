@@ -26,11 +26,13 @@ public class VisualizationTests
         var output = generator.Generate(CreateSimpleWorkflow());
 
         output.Should().Contain("stateDiagram-v2");
-        output.Should().Contain("[*] --> A");
-        output.Should().Contain("A : Start");
-        output.Should().Contain("A --> B : go");
-        output.Should().Contain("B --> C : finish");
-        output.Should().Contain("C --> [*]");
+        // TASK-179 (SH-L380): states are generated ids labelled with their names, so a name never has to be an identifier.
+        output.Should().Contain("state \"A\" as s0").And.Contain("state \"B\" as s1").And.Contain("state \"C\" as s2");
+        output.Should().Contain("[*] --> s0");
+        output.Should().Contain("s0 : Start");
+        output.Should().Contain("s0 --> s1 : go");
+        output.Should().Contain("s1 --> s2 : finish");
+        output.Should().Contain("s2 --> [*]");
     }
 
     [Fact]
@@ -49,7 +51,7 @@ public class VisualizationTests
         var generator = new MermaidDiagramGenerator();
         var output = generator.Generate(workflow);
 
-        output.Should().Contain("A : Line one Line two Line three");
+        output.Should().Contain("s0 : Line one Line two Line three"); // TASK-179: state A is the id s0
         // The description line must not introduce a raw newline into the statement.
         output.Should().NotContain("Line one\r");
         output.Should().NotContain("Line one\n");

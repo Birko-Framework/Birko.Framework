@@ -3,7 +3,7 @@ id: TASK-179
 parent: STORY-054
 feature: FEATURE-014
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P2
 assignee: ai
 created: 2026-08-09
@@ -47,18 +47,18 @@ what the code *does*, defects included, which is exactly what let it find them. 
 
 ## Acceptance criteria
 
-- [ ] All 21 findings are marked **confirmed**, **confirmed-narrower**, or **refuted** against the code,
+- [x] All 21 findings are marked **confirmed**, **confirmed-narrower**, or **refuted** against the code,
       with the verdict and its evidence (`file:line` + the mechanism, not just the rule) written back into
       `SPEC-HARVEST-FINDINGS-2026-07-30.md`. Every `Verdict:` line names the specific code it traced
-- [ ] Confirmed findings are fixed with a regression test, or explicitly waived with a recorded reason.
+- [x] Confirmed findings are fixed with a regression test, or explicitly waived with a recorded reason.
       Findings sharing a root cause are fixed **together**, not one edit each
-- [ ] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers, and
+- [x] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers, and
       name any test that passes either way as a contract pin rather than as evidence
-- [ ] Any behavioural fix is followed by `/specs regen workflow-state-machine`, with the spec diff reviewed as the change's
+- [x] Any behavioural fix is followed by `/specs regen workflow-state-machine`, with the spec diff reviewed as the change's
       evidence
-- [ ] A confirmed finding too large for this task is spawned via `/tasks spawn` — never left as a ticked box
+- [x] A confirmed finding too large for this task is spawned via `/tasks spawn` — never left as a ticked box
       with the work undone
-- [ ] [[STORY-054]]'s **Progress** line and `finding-count` reflect this area's closed count
+- [x] [[STORY-054]]'s **Progress** line and `finding-count` reflect this area's closed count
 
 ## Out of scope
 
@@ -70,6 +70,63 @@ what the code *does*, defects included, which is exactly what let it find them. 
   finding here — only a test a confirmed fix needs.
 - Per-sub-repo spec trees, which would make this area's staleness measurable from its own repo — that's
   [[TASK-131]].
+
+## Outcome (2026-12-30)
+
+All 21 findings have verdicts, with evidence, in SPEC-HARVEST-FINDINGS-2026-07-30.md. Several had moved since the
+harvest: the per-backend workflow packages were consolidated into `Birko.Workflow.Stores` (STORY-029).
+- 15 fixed (SH-L370 and L376 narrower).
+- 1 documented: SH-L379, scoped subscribers.
+- 2 waived as design decisions: SH-L383 (an IDateTimeProvider dependency) and SH-L384 (indexes need a portable
+  declaration or a SQL dependency).
+- 1 already fixed: SH-L372, `History` is a snapshot.
+- 2 obsolete: SH-L368 and L369; the Elasticsearch package was deleted.
+
+**Engine.**
+- **SH-L367:** a throwing guard is a new `WorkflowGuardException` naming the workflow, instance, state and trigger, and
+  the instance is left as it was.
+- **SH-L376:** a null definition or trigger is refused by name.
+- **SH-L377:** a transition makes a `NotStarted` instance `Active`; it stayed `NotStarted` forever.
+
+**Definition.**
+- **SH-L373:** `Build()` copies the action and guard lists.
+- **SH-L374:** `InitialState` refuses a blank name.
+- **SH-L375:** builders refuse null delegates and reasons.
+- **SH-L387:** a transition out of a final state is refused, since it could never fire.
+
+**DI (SH-L378).** Each `AddWorkflowEngine` call replaces the earlier registrations, so one engine remains, the last
+call's. A null `configure` is refused.
+- `TryAdd` was rejected: it would silently drop an app's configured call made after a library default.
+
+**Diagrams.**
+- **SH-L380:** Mermaid uses generated state ids (`s0`, `s1`) labelled with the names, so no two states merge and any
+  name renders.
+- **SH-L381:** a blank description emits nothing.
+- **SH-L382:** DOT escapes backslashes and line breaks.
+
+**Model.**
+- **SH-L370:** an empty history restores as none.
+- **SH-L371:** an undefined status or an empty state is refused on restore.
+- **SH-L385:** saving null data is refused by name.
+
+**Interface (SH-L386).** `IWorkflowInstanceStore` declares `TData : class`.
+
+**Proof.** `Task179WorkflowLowFindingsTests` (9) and `Task179WorkflowModelTests` (3). Each fix broken in turn fails its
+own test: L367, L370, L371 (status and state), L373, L374, L375, L376, L377, L378, L380, L381, L382, L385, L387.
+- L378's first test passed with the plain overload broken, because the configured call replaced everything after it.
+  The test now also runs the other order and was re-proved.
+- SH-L386 is compile-time.
+
+Two older Mermaid tests asserted the name-as-id form and were updated to the ids.
+
+Regression: Birko.Workflow.Tests 90 of 90, Birko.Workflow.Stores.Tests 184 of 184 (the two importers). The solution
+builds, and the Birko.Sandbox consumer harness reports 0 failed. Symbio's only use is `AddWorkflowEngine`, unaffected.
+
+Respecced `workflow-state-machine`. Two requirement titles were rewritten because they asserted the old behaviour: the
+Mermaid identifiers, and the unchecked status cast.
+
+**Human test plan:** N/A — a library with no UI, fully covered by automated tests. A rendered Mermaid diagram can be
+checked in any Mermaid viewer, but the ids-with-labels form is standard `stateDiagram-v2`.
 
 ## Human test plan
 

@@ -7457,11 +7457,15 @@ ParseUngroupedAggregateResponse constructs `new TView()` unconditionally and onl
 
 The guard loop (lines 49-55) runs before the try block, so an exception from user guard code propagates raw out of FireAsync — no WorkflowActionException wrapping, no workflow name/instance id, no Faulted status — while an identical throw one phase later from an action is wrapped and faults the instance. GetPermittedTriggers line 143 invokes the same predicates unprotected, so a guard that throws on an unexpected payload turns a read-only 'what can I do' query into an unhandled exception.
 
+**Verdict: CONFIRMED — fixed by [[TASK-179]] (2026-12-30).** A throwing guard is a new `WorkflowGuardException` (workflow, instance, state, trigger, inner exception). The instance is left as it was: nothing ran, and a guard is a question, so it does not fault. 1 red without it.
+
 #### SH-L368 — ES SaveAsync doc claims CreateAsync mints its own _id; it actually keys on Guid
 
 `../Birko.Workflow.ElasticSearch/ElasticSearchWorkflowInstanceStore.cs:36`
 
 The <remarks> states "CreateAsync mints its own _id rather than keying on Guid, so the duplicate is silent" and that concurrent saves produce duplicate documents. AsyncElasticSearchStore.CreateCoreAsync line 111 indexes with `i => i.Id(data.Guid).Index(indexName)`, so the _id IS the instance id: a concurrent double-create overwrites (last-writer-wins lost update), it does not duplicate. The stated durability characteristic is the opposite of the code's, and the spec repeats it verbatim.
+
+**Verdict: OBSOLETE.** The Elasticsearch workflow store and its doc were deleted when the backends were consolidated into `Birko.Workflow.Stores` (STORY-029).
 
 #### SH-L369 — ElasticWorkflowInstanceModel.IndexName is dead configuration
 
@@ -7469,11 +7473,15 @@ The <remarks> states "CreateAsync mints its own _id rather than keying on Guid, 
 
 `public const string IndexName = "workflow-instances"` is never read anywhere in the repo (grep: one hit, its own declaration). The real index is ElasticSearchStoreHelper.ResolveIndexName(settings, typeof(T)) — Settings.IndexSettings or typeof(T).Name ("ElasticWorkflowInstanceModel"), never "workflow-instances". The identical const was deleted from the sibling BackgroundJobs.ElasticSearch model as CR-L023 for being "unused, misleading"; this one survived and the spec documents it as authoritative.
 
+**Verdict: OBSOLETE.** `ElasticWorkflowInstanceModel` was deleted with the Elasticsearch workflow package (STORY-029).
+
 #### SH-L370 — Six JSON models lack the empty-HistoryJson guard the XML model has
 
 `../Birko.Workflow.SQL/Models/WorkflowInstanceModel.cs:74`
 
 `s.Deserialize<List<StateChangeRecord>>(HistoryJson) ?? new List<...>()` only covers a JSON `null`; an empty or whitespace HistoryJson (a migration-inserted row, or a NOT NULL DEFAULT '' column) makes System.Text.Json throw JsonException, so ToInstance fails opaquely instead of using the documented empty-history fallback. XmlWorkflowInstanceModel.cs:81 added exactly this IsNullOrWhiteSpace guard as CR-M275; it was never back-ported to SQL/JSON/ES/Mongo/Raven/Cosmos.
+
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-179]] (2026-12-30).** One model remains after STORY-029. An empty or whitespace `HistoryJson` restores as no history. 1 red without it.
 
 #### SH-L371 — ToInstance validates Guid and payload but not CurrentState or the Status range
 
@@ -7481,11 +7489,15 @@ The <remarks> states "CreateAsync mints its own _id rather than keying on Guid, 
 
 `(WorkflowStatus)Status` is an unchecked cast, so a persisted 99 restores as an undefined enum the engine treats as neither Completed nor Faulted and accepts triggers on. CurrentState (line 79) is passed through unchecked although its default is string.Empty, so a row written without it restores an instance whose every FireAsync returns NotFound forever with no error — silent inertness. Both sit beside explicit fail-fast guards for Guid and DataJson, so the omission is asymmetric. Same in all seven models.
 
+**Verdict: CONFIRMED — fixed by [[TASK-179]] (2026-12-30).** `ToInstance` refuses a status that is not a `WorkflowStatus` and an empty `CurrentState`, by name. 2 red without it.
+
 #### SH-L372 — WorkflowInstance.History hands out the live mutable backing list
 
 `../Birko.Workflow/Execution/WorkflowInstance.cs:11`
 
 `public IReadOnlyList<StateChangeRecord> History => _history;` returns the List<StateChangeRecord> itself, so any consumer can `((List<StateChangeRecord>)instance.History).Clear()` and destroy the append-only audit trail that the internal AddHistoryRecord setter exists to protect. Returning _history.AsReadOnly() is the only way the stated append-only guarantee actually holds.
+
+**Verdict: ALREADY FIXED.** `History` returns a snapshot taken under a lock (`_history.ToArray()`).
 
 #### SH-L373 — Built definitions alias the builders' mutable action/guard lists
 
@@ -7493,11 +7505,15 @@ The <remarks> states "CreateAsync mints its own _id rather than keying on Guid, 
 
 StateBuilder.Build() passes _onEntryActions/_onExitActions (live List<> fields) straight into StateDefinition, and TransitionBuilder.Build() (line 36) does the same with _guards/_actions. Calling `.OnEntry(x)` or `.Guard(p)` on a builder after WorkflowBuilder.Build() therefore mutates the already-returned, supposedly immutable WorkflowDefinition — and since Build() can be called repeatedly, every definition from one builder shares those lists, so a later addition retroactively changes earlier definitions.
 
+**Verdict: CONFIRMED — fixed by [[TASK-179]] (2026-12-30).** `StateBuilder.Build` and `TransitionBuilder.Build` copy their lists. 1 red without it.
+
 #### SH-L374 — InitialState skips the null/whitespace validation its sibling declarations perform
 
 `../Birko.Workflow/Definition/WorkflowBuilder.cs:19`
 
 State(name) and Transition(trigger, from, to) each throw ArgumentException on null/empty/whitespace, but InitialState(state) assigns blindly. `InitialState(null!)` leaves _initialState null so Build() reports "InitialState must be set before building." — a diagnostic that flatly contradicts the call the author made; `InitialState("  ")` reports "InitialState '  ' is not defined as a state." Both send the author looking in the wrong place.
+
+**Verdict: CONFIRMED — fixed by [[TASK-179]] (2026-12-30).** `InitialState` refuses a blank name as `State` and `Transition` do. 1 red without it.
 
 #### SH-L375 — Builders accept null delegates and null guard reasons, deferring failure to fire time
 
@@ -7505,11 +7521,15 @@ State(name) and Transition(trigger, from, to) each throw ArgumentException on nu
 
 Guard(predicate, reason) and Action(action) (line 28), and StateBuilder.OnEntry/OnExit (lines 32/38), perform no null checks. A null predicate throws NullReferenceException from the guard loop (WorkflowEngine.cs:51) outside the try — raw and unwrapped; a null action throws inside the try and permanently Faults the instance for a wiring mistake; `Guard(p, null!)` puts a null into TransitionResult.DenialReasons, declared IReadOnlyList<string>, which the project's no-nullable-warnings rule forbids.
 
+**Verdict: CONFIRMED — fixed by [[TASK-179]] (2026-12-30).** `Guard` (predicate and reason), `Action`, `OnEntry` and `OnExit` refuse null by name. 1 red without it.
+
 #### SH-L376 — FireAsync does not validate trigger, definition, or distinguish a null instance
 
 `../Birko.Workflow/Execution/WorkflowEngine.cs:26`
 
 A null instance fails the `is not WorkflowInstance<TData>` pattern and is reported as ArgumentException "Instance must be created via WorkflowInstance<TData>.Create()." rather than ArgumentNullException — misdirecting the caller. A null definition throws NullReferenceException at line 40. A null or empty trigger is not rejected at all: it flows into FirstOrDefault and returns TransitionResult.NotFound, so a bug that loses the trigger reads as a legitimate 'no such transition' result, unlike WorkflowBuilder.Transition which rejects it.
+
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-179]] (2026-12-30).** A null instance was already an `ArgumentNullException` (`Mutable`). A null definition and trigger now are too, in the returned task as the other argument errors are. 1 red without it.
 
 #### SH-L377 — The engine never assigns Active, so a NotStarted instance stays NotStarted forever
 
@@ -7517,11 +7537,15 @@ A null instance fails the `is not WorkflowInstance<TData>` pattern and is report
 
 The only Status assignments in the engine are Completed (line 99) and Faulted (line 116); the check at 31-38 deliberately admits NotStarted. An instance restored with Status==NotStarted (also what a Status int column holds by default, since NotStarted==0) transitions through states, accumulates history and is re-saved still reporting NotStarted — so FindByStatusAsync(Active), the natural 'find in-flight workflows' query, silently omits it while FindByStatusAsync(NotStarted) returns instances that are demonstrably running.
 
+**Verdict: CONFIRMED — fixed by [[TASK-179]] (2026-12-30).** A transition makes a `NotStarted` instance `Active` (a final state still makes it `Completed`). `Create` already started instances `Active`; a restored row's default 0 stayed `NotStarted` for good. 1 red without it.
+
 #### SH-L378 — AddWorkflowEngine uses AddSingleton, not TryAdd, and never null-checks configure
 
 `../Birko.Workflow/Extensions/WorkflowServiceCollectionExtensions.cs:17`
 
 Both overloads unconditionally AddSingleton IWorkflowEngine and IWorkflowDiagramGenerator. Calling AddWorkflowEngine() and then AddWorkflowEngine(o => o.PublishStateChanges = true) — a library default plus an app override — leaves two IWorkflowEngine registrations where GetService silently returns the last, so whether state changes are published depends on registration order with no diagnostic. `configure(options)` at line 24 also throws NullReferenceException instead of ArgumentNullException for a null delegate.
+
+**Verdict: CONFIRMED — fixed by [[TASK-179]] (2026-12-30).** Not `TryAdd`, which would drop an app's configured call made after a library default: each call replaces the registrations, so one engine remains, the last call's. A null `configure` is refused. 1 red without it.
 
 #### SH-L379 — PublishStateChanges resolves subscribers from the captured root provider per state change
 
@@ -7529,11 +7553,15 @@ Both overloads unconditionally AddSingleton IWorkflowEngine and IWorkflowDiagram
 
 The singleton factory closes over `sp` (the root provider) and calls GetServices<Action<StateChangeRecord,string,Guid>>() on every transition. A subscriber registered Scoped makes GetServices throw InvalidOperationException from the root provider — and because the callback runs inside WorkflowEngine's try block (WorkflowEngine.cs:105), that DI misconfiguration is converted into a WorkflowActionException that rolls back CurrentState and permanently Faults the instance. Resolution also repeats per invocation on the hot path.
 
+**Verdict: CONFIRMED — documented ([[TASK-179]]).** A scoped subscriber cannot be resolved from the root provider; the failure is caught and recorded in `StateChangedSubscriberFailures`, and the transition stands. Resolving per scope would need a scope the engine does not have, so the registration rule is documented.
+
 #### SH-L380 — Mermaid escaping maps spaces to underscores, collapsing distinct states into one node
 
 `../Birko.Workflow/Visualization/MermaidDiagramGenerator.cs:36`  ·  _restates a first-pass finding_
 
 Escape(value) => value.Replace(" ", "_") is applied to state names and triggers, so states "In Review" and "In_Review" render as the same identifier and the diagram merges both states' edges into a single node. No other Mermaid-hostile character is escaped: a state name or trigger containing ':', '-->' or a quote produces invalid diagram source (a ':' in a name makes `A --> B : t` ambiguous).
+
+**Verdict: CONFIRMED — fixed by [[TASK-179]] (2026-12-30).** States are generated ids (`s0`, `s1`) labelled with their names, so any name renders as itself and two names never merge; a quote is `#quot;`. The two older tests asserting the name-as-id form were updated. 1 red without it.
 
 #### SH-L381 — Mermaid emits an empty-label statement for a whitespace-only description
 
@@ -7541,11 +7569,15 @@ Escape(value) => value.Replace(" ", "_") is applied to state names and triggers,
 
 The guard is `state.Description != null`, and EscapeDescription trims. `State("Draft").Description("")` or Description("  ") therefore emits the line `    Draft : ` with nothing after the colon, which is not a valid stateDiagram-v2 statement — one empty description makes the whole rendered diagram unparseable. The check should be string.IsNullOrWhiteSpace, matching the trimming the method already performs.
 
+**Verdict: CONFIRMED — fixed by [[TASK-179]] (2026-12-30).** A blank description emits no description line. 1 red without it.
+
 #### SH-L382 — DOT generator escapes quotes but not backslashes, and skips Mermaid's newline collapsing
 
 `../Birko.Workflow/Visualization/DotDiagramGenerator.cs:45`
 
 Escape(value) replaces only `"` with `\"`, leaving backslashes untouched, so a state name ending in one emits `"back\"` — the trailing backslash escapes the closing quote and the DOT source is unterminated; an embedded `\l`/`\n` is silently reinterpreted as a Graphviz label directive. Its sibling MermaidDiagramGenerator gained EscapeDescription (CR-L403) to collapse CR/LF in descriptions; the DOT label at line 22 passes the raw description through, so one generator sanitizes and the other does not.
+
+**Verdict: CONFIRMED — fixed by [[TASK-179]] (2026-12-30).** DOT escapes a backslash before a quote and collapses line breaks; each part of a label is escaped before the name/description break is added. 1 red without it.
 
 #### SH-L383 — History timestamps bypass the framework's IDateTimeProvider seam
 
@@ -7553,11 +7585,15 @@ Escape(value) replaces only `"` with `\"`, leaving backslashes untouched, so a s
 
 StateChangeRecord.OccurredAt is stamped with a hard-coded DateTime.UtcNow, as are CreatedAt/UpdatedAt in all seven models (e.g. WorkflowInstanceModel.cs:97-98). Birko.Time.Abstractions.IDateTimeProvider exists for this and is injected into the store decorators (TimestampStoreWrapper, AuditStoreWrapper), so the workflow subsystem is the odd one out: history ordering and UpdatedAt-descending Find* cannot be exercised deterministically, and a consumer on a logical clock gets two time sources in one save.
 
+**Verdict: CONFIRMED — waived ([[TASK-179]]).** Taking time from `IDateTimeProvider` would add a Birko.Time dependency to the engine and the store model: a design decision, not a fix. The store decorators already stamp the model's timestamps where one is composed.
+
 #### SH-L384 — SQL workflow model declares no index on the columns every Find* filters and orders by
 
 `../Birko.Workflow.SQL/Models/WorkflowInstanceModel.cs:18`
 
 WorkflowName, CurrentState, Status and UpdatedAt carry only [NamedField]; no [IndexedField] or class-level [CompositeIndex]. All three Find* methods filter on one of the first three and ORDER BY UpdatedAt DESC, so every query full-scans and sorts __WorkflowInstances — the table accumulating every instance of every workflow. The ElasticSearch sibling maps exactly these discriminators as Keyword/Number/Date for the same queries, so the intent is clear and only the relational backend lacks it.
+
+**Verdict: CONFIRMED — waived ([[TASK-179]]).** The model is backend-neutral (`IStoreFactory`, STORY-029), and the index attributes live in Birko.Data.SQL; declaring them would make Workflow.Stores depend on SQL. A portable index declaration (as `TagIndexes`) is a design decision for its own task.
 
 #### SH-L385 — A null payload surfaces as ArgumentNullException("value") from the serializer
 
@@ -7565,14 +7601,20 @@ WorkflowName, CurrentState, Status and UpdatedAt carry only [NamedField]; no [In
 
 WorkflowInstance<TData>.Create(definition, data) does not reject a null data (WorkflowInstance.cs:23 has no constraint or null check), so an instance with Data == null is constructible and drivable. The first SaveAsync hits `s.Serialize(instance.Data)`, and SystemJsonSerializer.Serialize<T> begins with ArgumentNullException.ThrowIfNull(value) — the caller gets ArgumentNullException with ParamName "value" from inside the serializer, naming neither the workflow, the instance id, nor which of Data/History was null. ToInstance guards the mirror case explicitly.
 
+**Verdict: CONFIRMED — fixed by [[TASK-179]] (2026-12-30).** Saving an instance with null `Data` is refused by name in `FromInstance` and `UpdateFromInstance`. 1 red without it.
+
 #### SH-L386 — IWorkflowInstanceStore<TData> omits the TData : class constraint every implementation requires
 
 `../Birko.Workflow/Core/IWorkflowInstanceStore.cs:9`
 
 The interface is declared `IWorkflowInstanceStore<TData>` with no constraint while all seven backends declare `where TData : class`. Code written generically against the interface (a service with an unconstrained TData resolving an IWorkflowInstanceStore<TData>) compiles against the abstraction but cannot be satisfied by any shipped implementation, and a struct payload is accepted by the contract yet unpersistable — the constraint belongs on the interface.
 
+**Verdict: CONFIRMED — fixed by [[TASK-179]] (2026-12-30).** The interface declares `where TData : class`, as every implementation does. A compile-time constraint, so no runtime test.
+
 #### SH-L387 — Build accepts transitions leaving a final state, which can never fire
 
 `../Birko.Workflow/Definition/WorkflowBuilder.cs:80`
 
 The validation loop checks only that FromState/ToState are declared states. Declaring `State("Closed").IsFinal()` plus `Transition("reopen", "Closed", "Draft")` builds successfully, and WorkflowDefinition.GetPermittedTriggers("Closed") reports "reopen" as available — but any instance in Closed has Status==Completed, so FireAsync throws WorkflowCompletedException at line 33 before transition lookup. The declared reopen path is unreachable configuration that the builder validates as sound and the definition API advertises.
+
+**Verdict: CONFIRMED — fixed by [[TASK-179]] (2026-12-30).** `Build()` refuses a transition leaving a final state. 1 red without it.

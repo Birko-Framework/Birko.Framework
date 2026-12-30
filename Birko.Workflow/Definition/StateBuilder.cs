@@ -31,12 +31,14 @@ public sealed class StateBuilder<TData>
 
     public StateBuilder<TData> OnEntry(Func<IWorkflowInstance<TData>, CancellationToken, Task> action)
     {
+        ArgumentNullException.ThrowIfNull(action); // TASK-179, SH-L375
         _onEntryActions.Add(action);
         return this;
     }
 
     public StateBuilder<TData> OnExit(Func<IWorkflowInstance<TData>, CancellationToken, Task> action)
     {
+        ArgumentNullException.ThrowIfNull(action); // TASK-179, SH-L375
         _onExitActions.Add(action);
         return this;
     }
@@ -49,7 +51,7 @@ public sealed class StateBuilder<TData>
             _name,
             _description,
             _isFinal,
-            _onEntryActions,
-            _onExitActions);
+            _onEntryActions.ToList(), // TASK-179, SH-L373: copies, so the builder used later cannot change a built definition
+            _onExitActions.ToList());
     }
 }

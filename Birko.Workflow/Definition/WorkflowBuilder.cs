@@ -18,6 +18,12 @@ public sealed class WorkflowBuilder<TData>
 
     public WorkflowBuilder<TData> InitialState(string state)
     {
+        // TASK-179, SH-L374: refused here, as State() and Transition() refuse a blank name; it surfaced at Build() as
+        // "InitialState must be set", which contradicted the call that set it.
+        if (string.IsNullOrWhiteSpace(state))
+        {
+            throw new ArgumentException("Initial state cannot be null or empty.", nameof(state));
+        }
         _initialState = state;
         return this;
     }
@@ -94,6 +100,12 @@ public sealed class WorkflowBuilder<TData>
             if (!stateNames.Contains(transition.ToState))
             {
                 throw new InvalidOperationException($"Transition trigger '{transition.Trigger}' references undefined ToState '{transition.ToState}'.");
+            }
+            // TASK-179, SH-L387: an instance in a final state is Completed and accepts no trigger, so a transition out of one
+            // could never fire, while GetPermittedTriggers on the definition listed it.
+            if (states.First(s => s.Name == transition.FromState).IsFinal)
+            {
+                throw new InvalidOperationException($"Transition trigger '{transition.Trigger}' leaves final state '{transition.FromState}', so it could never fire.");
             }
         }
 

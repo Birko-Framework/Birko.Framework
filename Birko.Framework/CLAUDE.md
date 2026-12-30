@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Workflow: guard failures named, NotStarted becomes Active, diagrams keep states apart (2026-12-30)
+[[TASK-179]]. A throwing guard is a `WorkflowGuardException` and the instance is untouched; a transition makes a
+`NotStarted` instance `Active`; a transition out of a final state is refused; `AddWorkflowEngine` replaces, not adds;
+Mermaid labels generated state ids with the names.
 ### Views: one paging answer, deep pages and unread intervals refused (2026-12-30)
 [[TASK-180]]. Every view store refuses a negative limit or offset (`ViewPaging.Require`) and answers a limit of 0 with no
 rows (MongoDB returned all); an Elasticsearch page past the result window is refused; `ToSqlInterval` refuses text it
