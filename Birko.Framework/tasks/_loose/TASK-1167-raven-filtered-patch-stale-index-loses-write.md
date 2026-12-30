@@ -37,6 +37,30 @@ does not reach this path.
 The async path is the same. Every filtered patch, and the portable read-modify-save fallback, reads through the same
 query.
 
+## Measurement so far (2026-12-30) — the mechanism above is a hypothesis, not confirmed
+
+Rule 54: a hypothesis that cannot be reproduced is recorded, not adopted.
+
+**Failures seen.**
+- 1 CI failure: `Sync_parallel_increments_are_not_lost`, 79 of 80.
+- 1 local failure, on the first run against a just-started container (1 m 24 s). The local run's message was not captured,
+  so which test failed there is not known.
+
+**Not reproduced.**
+- 5 warm local runs of `Task827PatchTests`.
+- 3 cycles of `docker restart` followed by `Task827PatchTests`, without any change.
+- A forced cold-index test (400 documents, then the first filtered `PropertyUpdate` and `Action` writes and a filtered
+  delete on fields never queried), 3 runs without any change.
+
+**A candidate fix was built and reverted** because nothing could show it working.
+- A protected `ReadWriteTargets` / `ReadWriteTargetsAsync` hook on the abstract bulk bases, used by `Update(filter, Action)`,
+  `UpdateAll(Action)`, `Delete(filter)`, `DeleteAll()` and RavenDB's `TryPatch`, defaulting to the ordinary read.
+- RavenDB overrides it with a query customized by `WaitForNonStaleResults(RavenIndexWait.Timeout)`. The wait is on the
+  write, as TASK-828 decided; reads are unchanged.
+
+**Next step:** capture the failure. Make CI's RavenDB job keep the failing run's server log or the query's `IsStale`, or
+loop the test on a fresh container until it fails with the stats printed. Only then fix.
+
 ## Acceptance criteria
 
 - [ ] A filtered write on RavenDB matches the documents a non-stale read would match: its matching query waits for
