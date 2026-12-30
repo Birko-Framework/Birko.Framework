@@ -44,6 +44,8 @@ namespace Birko.Data.Migrations.RavenDB.Context
 
         public bool CollectionExists(string name)
         {
+            // TASK-178, SH-L190 (documented): RavenDB has no empty collection; a collection is the documents that name it, so
+            // "exists" means "holds documents" here, and a purged collection answers false.
             // Actually check whether the named collection holds any documents (CR-H064: this used to
             // ignore `name` and unconditionally return true, breaking any "create only if missing"
             // caller). Collection statistics report per-collection document counts.
@@ -59,6 +61,17 @@ namespace Birko.Data.Migrations.RavenDB.Context
 
         public void DropIndex(string collectionName, string indexName)
         {
+            // TASK-178, SH-L189: a Raven index name is database-wide, so the index of that name may be over another collection.
+            // An index whose maps read none of this collection's documents is refused, not deleted; the collection name was
+            // ignored. A missing index stays a no-op.
+            var existing = _store.Maintenance.Send(new Raven.Client.Documents.Operations.Indexes.GetIndexOperation(indexName));
+            if (existing != null && existing.Maps.Count > 0
+                && !existing.Maps.Any(m => System.Text.RegularExpressions.Regex.IsMatch(
+                    m, @"\bdocs\." + System.Text.RegularExpressions.Regex.Escape(collectionName) + @"\b")))
+            {
+                throw new InvalidOperationException(
+                    $"Index '{indexName}' does not read collection '{collectionName}', so it is not dropped. Index names are database-wide in RavenDB.");
+            }
             _store.Maintenance.Send(new DeleteIndexOperation(indexName));
         }
 

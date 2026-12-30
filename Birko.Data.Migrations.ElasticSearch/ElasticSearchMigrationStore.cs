@@ -14,7 +14,6 @@ namespace Birko.Data.Migrations.ElasticSearch
     {
         private readonly ElasticClient _client;
         private readonly Settings.ElasticSearchMigrationSettings _settings;
-        private const string MigrationDocType = "_doc";
 
         /// <summary>
         /// Initializes a new instance of the ElasticSearchMigrationStore class.

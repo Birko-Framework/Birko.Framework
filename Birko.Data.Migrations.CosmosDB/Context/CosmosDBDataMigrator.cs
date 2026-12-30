@@ -251,7 +251,18 @@ public class CosmosDBDataMigrator : IDataMigrator
 
         if (tasks.Length > 0)
         {
-            System.Threading.Tasks.Task.WhenAll(tasks).GetAwaiter().GetResult();
+            var all = System.Threading.Tasks.Task.WhenAll(tasks);
+            try
+            {
+                all.GetAwaiter().GetResult();
+            }
+            catch when (all.Exception is { InnerExceptions.Count: > 1 } aggregate)
+            {
+                // TASK-178, SH-L180: every failure, not only the first. One failure is rethrown as itself, as before.
+                throw new AggregateException(
+                    $"{aggregate.InnerExceptions.Count} of {tasks.Length} documents could not be inserted into '{collection}'.",
+                    aggregate.InnerExceptions);
+            }
         }
     }
 

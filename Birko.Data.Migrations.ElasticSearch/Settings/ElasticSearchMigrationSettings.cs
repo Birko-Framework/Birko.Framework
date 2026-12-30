@@ -13,16 +13,8 @@ namespace Birko.Data.Migrations.ElasticSearch.Settings
         /// </summary>
         public string MigrationsIndex { get; set; } = "__migrations";
 
-        /// <summary>
-        /// Gets or sets whether migrations use index aliases for zero-downtime deployments.
-        /// Default is true.
-        /// </summary>
-        /// <remarks>
-        /// CR-L142: reserved / not yet wired — no alias logic exists in the store or schema builder today.
-        /// <see cref="NumberOfShards"/> / <see cref="NumberOfReplicas"/> are honored by the migrations-index
-        /// create; the data-collection schema builder does not yet receive these settings.
-        /// </remarks>
-        public bool UseAliases { get; set; } = true;
+        // TASK-178, SH-L183: UseAliases was removed; nothing read it. NumberOfShards / NumberOfReplicas below apply to the
+        // migrations index; data indices a migration creates keep 1 shard and 0 replicas (SH-L182, documented).
 
         /// <summary>
         /// Gets or sets the number of shards for created indices.

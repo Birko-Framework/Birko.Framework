@@ -13,7 +13,10 @@ namespace Birko.Data.Migrations
     public abstract class AbstractMigrationRunner : IMigrationRunner
     {
         private readonly List<IMigration> _migrations = new();
-        private bool _isInitialized;
+        // TASK-178, SH-L178: read across threads, and set under the gate so two concurrent initializations run the store's
+        // once; it was a plain flag tested and set outside any lock.
+        private volatile bool _isInitialized;
+        private readonly SemaphoreSlim _initGate = new(1, 1);
 
         /// <summary>
         /// Gets the migration store used to track state.
@@ -51,17 +54,17 @@ namespace Birko.Data.Migrations
         {
             if (migrations == null) return;
 
-            foreach (var migration in migrations)
+            // TASK-178, SH-L179: the whole batch is checked before any of it is added, so a refused batch leaves the
+            // registrations as they were (and sorted). It added the migrations before the duplicate, then threw past the sort.
+            var batch = migrations.Where(m => m != null).ToList();
+            foreach (var migration in batch)
             {
-                if (migration == null) continue;
-
-                if (_migrations.Any(m => m.Version == migration.Version))
+                if (_migrations.Any(m => m.Version == migration.Version) || batch.Count(m => m.Version == migration.Version) > 1)
                 {
                     throw new InvalidOperationException($"A migration with version {migration.Version} is already registered.");
                 }
-
-                _migrations.Add(migration);
             }
+            _migrations.AddRange(batch);
 
             // Sort by version
             _migrations.Sort((a, b) => a.Version.CompareTo(b.Version));
@@ -84,9 +87,17 @@ namespace Birko.Data.Migrations
         public void Initialize()
         {
             if (_isInitialized) return;
-
-            Store.Initialize();
-            _isInitialized = true;
+            _initGate.Wait();
+            try
+            {
+                if (_isInitialized) return;
+                Store.Initialize();
+                _isInitialized = true;
+            }
+            finally
+            {
+                _initGate.Release();
+            }
         }
 
         /// <summary>
@@ -140,10 +151,18 @@ namespace Birko.Data.Migrations
         public virtual async Task InitializeAsync(CancellationToken cancellationToken = default)
         {
             if (_isInitialized) return;
-
-            // Use the store's real async init instead of blocking on the sync path (CR-H054).
-            await Store.InitializeAsync(cancellationToken).ConfigureAwait(false);
-            _isInitialized = true;
+            await _initGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (_isInitialized) return;
+                // Use the store's real async init instead of blocking on the sync path (CR-H054).
+                await Store.InitializeAsync(cancellationToken).ConfigureAwait(false);
+                _isInitialized = true;
+            }
+            finally
+            {
+                _initGate.Release();
+            }
         }
 
         /// <summary>

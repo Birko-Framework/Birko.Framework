@@ -96,14 +96,13 @@ namespace Birko.Data.Migrations.MongoDB
             if (!collections.Any())
             {
                 _database.CreateCollection(collectionName);
-
-                // Create index on Version field
-                var collection = _database.GetCollection<MigrationDocument>(collectionName);
-                var keys = Builders<MigrationDocument>.IndexKeys.Ascending(d => d.Version);
-                collection.Indexes.CreateOne(new CreateIndexModel<MigrationDocument>(keys, new CreateIndexOptions { Unique = true }));
             }
 
+            // TASK-178, SH-L184: the unique index on Version is ensured every time, so a collection made without it (an older
+            // build, a restore) gets it. It was created only with the collection. CreateOne is idempotent for the same index.
             _collection = _database.GetCollection<MigrationDocument>(collectionName);
+            var keys = Builders<MigrationDocument>.IndexKeys.Ascending(d => d.Version);
+            _collection.Indexes.CreateOne(new CreateIndexModel<MigrationDocument>(keys, new CreateIndexOptions { Unique = true }));
         }
 
         /// <summary>

@@ -34,8 +34,9 @@ namespace Birko.Data.Migrations.MongoDB
             // TASK-722: checked before the base call reads it; a null client was a NullReferenceException (measured).
             : base(new MongoMigrationStore((mongoClient ?? throw new ArgumentNullException(nameof(mongoClient))).Database, settings))
         {
-            _client = mongoClient.Client ?? throw new ArgumentNullException(nameof(mongoClient));
-            _database = mongoClient.Database ?? throw new ArgumentNullException(nameof(mongoClient));
+            // TASK-178, SH-L185: named for what is missing; both blamed the client itself.
+            _client = mongoClient.Client ?? throw new ArgumentException("The MongoDBClient has no Client.", nameof(mongoClient));
+            _database = mongoClient.Database ?? throw new ArgumentException("The MongoDBClient has no Database.", nameof(mongoClient));
             _settings = settings ?? new Settings.MongoMigrationSettings();
         }
 
@@ -58,7 +59,8 @@ namespace Birko.Data.Migrations.MongoDB
             IClientSessionHandle? session = null;
             try
             {
-                if (_settings.UseSession && _client.Cluster.Description.Type == ClusterType.ReplicaSet)
+                // TASK-178, SH-L186: a sharded cluster runs multi-document transactions too (MongoDB 4.2+); it ran sessionless.
+                if (_settings.UseSession && _client.Cluster.Description.Type is ClusterType.ReplicaSet or ClusterType.Sharded)
                 {
                     session = _client.StartSession();
                     session.StartTransaction();

@@ -66,9 +66,24 @@ namespace Birko.Data.Migrations.SQL
         public override string Description => $"Create {_tables.Length} table(s) from their registered mappings.";
 
         /// <summary>Creates every table from its registered mapping. Idempotent (CREATE TABLE IF NOT EXISTS).</summary>
-        public override void Up(IMigrationContext context) => _connector.CreateTable(_tables);
+        // TASK-178, SH-L195: inside the runner's transaction. The connector opened its own connection, so the tables committed
+        // while the version row rolled back, and on SQLite the second connection waited on the runner's write lock.
+        public override void Up(IMigrationContext context)
+        {
+            using var boundary = Boundary(context);
+            _connector.CreateTable(_tables);
+        }
 
         /// <summary>Drops every table this migration created (no data preservation).</summary>
-        public override void Down(IMigrationContext context) => _connector.DropTable(_tables);
+        public override void Down(IMigrationContext context)
+        {
+            using var boundary = Boundary(context);
+            _connector.DropTable(_tables);
+        }
+
+        private IDisposable? Boundary(IMigrationContext context)
+            => context is Context.SqlMigrationContext sql
+                ? Context.SqlSchemaBuilder.EnterAmbientBoundary(_connector, sql.Connection, sql.Transaction)
+                : null;
     }
 }

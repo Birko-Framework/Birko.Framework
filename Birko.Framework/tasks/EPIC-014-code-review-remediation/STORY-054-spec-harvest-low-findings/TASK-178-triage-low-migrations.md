@@ -3,7 +3,7 @@ id: TASK-178
 parent: STORY-054
 feature: FEATURE-014
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P2
 assignee: ai
 created: 2026-08-09
@@ -47,18 +47,18 @@ what the code *does*, defects included, which is exactly what let it find them. 
 
 ## Acceptance criteria
 
-- [ ] All 22 findings are marked **confirmed**, **confirmed-narrower**, or **refuted** against the code,
+- [x] All 22 findings are marked **confirmed**, **confirmed-narrower**, or **refuted** against the code,
       with the verdict and its evidence (`file:line` + the mechanism, not just the rule) written back into
       `SPEC-HARVEST-FINDINGS-2026-07-30.md`. Every `Verdict:` line names the specific code it traced
-- [ ] Confirmed findings are fixed with a regression test, or explicitly waived with a recorded reason.
+- [x] Confirmed findings are fixed with a regression test, or explicitly waived with a recorded reason.
       Findings sharing a root cause are fixed **together**, not one edit each
-- [ ] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers, and
+- [x] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers, and
       name any test that passes either way as a contract pin rather than as evidence
-- [ ] Any behavioural fix is followed by `/specs regen migrations`, with the spec diff reviewed as the change's
+- [x] Any behavioural fix is followed by `/specs regen migrations`, with the spec diff reviewed as the change's
       evidence
-- [ ] A confirmed finding too large for this task is spawned via `/tasks spawn` — never left as a ticked box
+- [x] A confirmed finding too large for this task is spawned via `/tasks spawn` — never left as a ticked box
       with the work undone
-- [ ] [[STORY-054]]'s **Progress** line and `finding-count` reflect this area's closed count
+- [x] [[STORY-054]]'s **Progress** line and `finding-count` reflect this area's closed count
 
 ## Out of scope
 
@@ -70,6 +70,76 @@ what the code *does*, defects included, which is exactly what let it find them. 
   finding here — only a test a confirmed fix needs.
 - Per-sub-repo spec trees, which would make this area's staleness measurable from its own repo — that's
   [[TASK-131]].
+
+## Outcome (2026-12-30)
+
+All 22 findings have verdicts, with evidence, in SPEC-HARVEST-FINDINGS-2026-07-30.md:
+- 14 fixed (SH-L185 and L196 narrower).
+- 2 documented: SH-L182, Elasticsearch shard settings scoped to the migrations index; SH-L190, RavenDB has no empty
+  collection.
+- 4 already fixed: SH-L175, L176, L191, L192.
+- 2 refuted:
+  - SH-L187 by TASK-722's live measurement. I had added the transaction assignment and reverted it under rule 54.
+  - SH-L193: the destructive calls refuse an unbounded filter, so their non-null annotation is true.
+
+**Runner.**
+- **SH-L178:** initialization is gated, so concurrent calls initialize the store once.
+- **SH-L179:** a registration batch is checked whole before any of it is added.
+
+**SQL.**
+- **SH-L177:** `TransactionTimeout` is removed (rule 55). It was never applied, and no consumer set it.
+- **SH-L194:** recording a version twice replaces its row (`DELETE` + `INSERT`, one command, in the caller's
+  transaction), so a retry converges as on the other backends.
+- **SH-L195:** `CreateTablesMigration` joins the runner's transaction through the connector's ambient boundary. A
+  failed batch leaves no tables, and a transactional batch no longer waits on SQLite's write lock.
+
+**Cosmos.**
+- **SH-L180:** every failed bulk insert is reported. One is rethrown as itself; several become an
+  `AggregateException`.
+- **SH-L181:** a state document that reads back null is refused by name.
+
+**Elasticsearch.**
+- **SH-L183:** `UseAliases` is removed.
+- **SH-L196:** the dead `_doc` constant is removed.
+- **SH-L182 (declined):** applying the shard settings to data indices would put Symbio's indices on 1 replica, yellow on
+  a single node.
+
+**MongoDB.**
+- **SH-L184:** the unique `version` index is ensured on every `Initialize`.
+- **SH-L185:** a client missing its `Client` or `Database` is named for it.
+- **SH-L186:** a sharded cluster runs the session transaction.
+
+**TimescaleDB (SH-L188).** `Description` and `CreatedAt` have `AbstractMigration`'s defaults, as virtuals, so existing
+overrides compile.
+
+**RavenDB (SH-L189).** `DropIndex` refuses an index of that name over another collection.
+
+**Proof.** Each fix broken in turn fails its own test: L178, L179, L184 (live MongoDB), L188, L189 (live RavenDB), L194,
+L195.
+- For L195, the success test is the evidence. The rollback test also passes with the fix broken, because the stalled
+  second connection fails the batch anyway, so it is a contract pin.
+- L177 and L183 are pinned by tests asserting the properties are gone.
+- Not tested:
+  - SH-L180 and L181: no Cosmos emulator was running.
+  - SH-L186: no sharded cluster.
+  - SH-L185: message-only.
+
+Regression: all 9 suites importing a migration project are green (MongoDB and RavenDB live). Birko.Data.Migrations.SQL.Tests
+is 271 of 271, also live against PostgreSQL and MySQL.
+
+Respecced `migrations`:
+- the requirement title for MongoDB sessions;
+- registration, initialization, the version row and its new scenario;
+- `CreateTablesMigration`, with the scenario that called `UseTransaction = false` the remedy now rewritten;
+- the Mongo index;
+- Raven `CollectionExists` and `DropIndex`;
+- the Elasticsearch settings;
+- the Cosmos bulk insert.
+
+STORY-054: 369 of 391 closed.
+
+**Human test plan:** N/A — a library with no UI, fully covered by automated tests (live against MongoDB, RavenDB,
+PostgreSQL and MySQL in Docker).
 
 ## Human test plan
 

@@ -41,7 +41,13 @@ public class SqlMigrationSettingsTests
         settings.MigrationsTable.Should().Be("__Migrations");
         settings.Schema.Should().BeNull();
         settings.UseTransaction.Should().BeTrue();
-        settings.TransactionTimeout.Should().Be(30);
+    }
+
+    [Fact]
+    public void TransactionTimeout_is_gone()
+    {
+        // TASK-178 (SH-L177; rule 55): it was documented and never applied, so it was removed rather than left as a silent knob.
+        typeof(SqlMigrationSettings).GetProperty("TransactionTimeout").Should().BeNull();
     }
 
     [Fact]
@@ -51,14 +57,12 @@ public class SqlMigrationSettingsTests
         {
             MigrationsTable = "CustomMigrations",
             Schema = "dbo",
-            UseTransaction = false,
-            TransactionTimeout = 60
+            UseTransaction = false
         };
 
         settings.MigrationsTable.Should().Be("CustomMigrations");
         settings.Schema.Should().Be("dbo");
         settings.UseTransaction.Should().BeFalse();
-        settings.TransactionTimeout.Should().Be(60);
     }
 
     /// <summary>

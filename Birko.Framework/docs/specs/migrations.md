@@ -1,6 +1,6 @@
 ---
 area: migrations
-generated-at: 8849101dec280932b894b646263b820ab564615d
+generated-at: c2259a5991714439c8bca93b37c0a61fa3835da6
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Migrations.CosmosDB/Context/CosmosDBDataMigrator.cs
@@ -147,8 +147,9 @@ implemented."` when a subclass does not override it.
 The system SHALL accept migrations via `RegisterMigrations(params IMigration[])` or
 `RegisterMigrations(IEnumerable<IMigration>)`, SHALL ignore a null array/enumerable and null
 elements, SHALL throw `InvalidOperationException` when a migration whose `Version` is already
-registered is added, and SHALL keep the internal list sorted ascending by `Version` after every
-registration call.
+registered, or repeated within the call, is added, checking the whole call before adding any of it, so a refused call
+leaves the registrations as they were (TASK-178, SH-L179: the earlier elements stayed added and unsorted), and SHALL keep
+the internal list sorted ascending by `Version` after every registration call.
 
 #### Scenario: Duplicate version rejected
 
@@ -206,7 +207,8 @@ initialized. Call Initialize() first."` from `Migrate`, `MigrateAsync`, `Rollbac
 `GetPendingMigrations` and `GetAppliedMigrations` when neither `Initialize()` nor `InitializeAsync()`
 has completed. Both initialize methods SHALL be idempotent (returning immediately once the flag is
 set), `Initialize()` SHALL call `IMigrationStore.Initialize()`, and `InitializeAsync()` SHALL call
-`IMigrationStore.InitializeAsync(cancellationToken)`.
+`IMigrationStore.InitializeAsync(cancellationToken)` — once, however many callers initialize at the same time (TASK-178,
+SH-L178: the flag was tested and set with no lock, so concurrent calls each initialized the store).
 
 #### Scenario: Migrating without initializing
 
@@ -527,6 +529,13 @@ when the probe reports the table absent.
 - **Then** `Version`, `Name`, `Description` and `CreatedAt` are bound as `@Version`, `@Name`,
   `@Description`, `@CreatedAt` parameters, with `null` values converted to `DBNull.Value`
 
+#### Scenario: Recording a version twice keeps one row
+
+- **Given** a version already recorded
+- **When** `RecordMigration` records it again
+- **Then** its row is replaced (`DELETE` then `INSERT`, one command, in the caller's transaction), as the other backends'
+  stores replace theirs. A plain `INSERT` failed on the primary key (TASK-178, SH-L194)
+
 #### Scenario: Standalone store writes wrap themselves in a transaction
 
 - **Given** the public `IMigrationStore.RecordMigration(migration)` (no connection argument)
@@ -537,7 +546,8 @@ when the probe reports the table absent.
 ### Requirement: SQL migration table naming is configurable, and its rendering belongs to the connector
 
 The system SHALL default `SqlMigrationSettings.MigrationsTable` to `"__Migrations"`, `Schema` to
-`null`, `UseTransaction` to `true` and `TransactionTimeout` to `30`. `QualifiedTableName` SHALL be the
+`null` and `UseTransaction` to `true`; there is no `TransactionTimeout` (TASK-178, SH-L177: documented and never
+applied, so removed; a migration body sets `CommandTimeout` on its own commands). `QualifiedTableName` SHALL be the
 **unquoted** identity of the table: `MigrationsTable` alone when `Schema` is null or empty, and
 `"{Schema}.{MigrationsTable}"` otherwise (TASK-332; it replaced the ANSI-quoting `FullTableName`, and the
 settings class carries no quoting of its own). `SqlMigrationStore` SHALL require an `AbstractConnector`,
@@ -603,8 +613,10 @@ The system SHALL, on `Up`, call `AbstractConnector.CreateTable(Type[])` for the 
 and, on `Down`, call `AbstractConnector.DropTable(Type[])`. It SHALL throw `ArgumentNullException`
 for a null connector, a null `tables` enumerable or a null `name`. It SHALL default `version` to `1`
 and `name` to `"CreateTables"`, and SHALL report `Description` as `"Create {count} table(s) from
-their registered mappings."`. Because it provisions through the connector's own connection rather
-than the migration context's, it SHALL be run with `SqlMigrationSettings.UseTransaction = false`.
+their registered mappings."`. It SHALL run inside the runner's transaction: on a `SqlMigrationContext` it enters the
+connector's ambient boundary on that context's connection and transaction, so the tables commit or roll back with the
+version row (TASK-178, SH-L195: the connector opened its own connection, so a failed batch left the tables created and
+unrecorded, and on SQLite the second connection waited on the runner's write lock).
 
 #### Scenario: Default version and name
 
@@ -616,9 +628,8 @@ than the migration context's, it SHALL be run with `SqlMigrationSettings.UseTran
 #### Scenario: Connector-driven DDL under an outer transaction
 
 - **Given** `UseTransaction = true` and a single-writer SQLite database
-- **When** `CreateTablesMigration.Up` runs
-- **Then** the connector's separate connection contends with the runner transaction's write lock; the
-  documented remedy is to set `UseTransaction = false` for this migration
+- **When** a batch of `CreateTablesMigration` alone runs, and separately one followed by a failing migration
+- **Then** the first creates the tables and records the version; the second leaves neither the tables nor the version
 
 #### Scenario: Null tables argument
 
@@ -739,11 +750,11 @@ to_regclass(@table)` with `@table` bound to `connector.QualifiedIdentifier(table
   helper in the same class, and need not: Npgsql runs a command in its connection's open transaction (measured live;
   the harvest's suspicion did not reproduce, recorded)
 
-### Requirement: MongoDB migrations join a session transaction only on a replica set
+### Requirement: MongoDB migrations join a session transaction on a replica set or a sharded cluster
 
 The system SHALL start a client session and a transaction only when
-`MongoMigrationSettings.UseSession` is `true` (the default) **and**
-`client.Cluster.Description.Type == ClusterType.ReplicaSet`; otherwise it SHALL execute with a null
+`MongoMigrationSettings.UseSession` is `true` (the default) **and** the cluster type is `ClusterType.ReplicaSet` or
+`ClusterType.Sharded` (TASK-178, SH-L186: a sharded cluster ran sessionless); otherwise it SHALL execute with a null
 session. It SHALL construct a fresh `MongoMigrationContext(database, session)` per migration so the
 session flows into the schema builder and data migrator, SHALL commit the session after the loop,
 SHALL `AbortTransaction()` inside a swallowing `try/catch` on failure, and SHALL dispose the session
@@ -790,7 +801,8 @@ the store's previous session on dispose rather than clearing it.
 ### Requirement: The MongoDB migration store keeps one document per version, keyed by version
 
 The system SHALL create the collection named by `MongoMigrationSettings.MigrationsCollection`
-(default `"__migrations"`) when absent, together with a **unique ascending index** on `version`.
+(default `"__migrations"`) when absent, and SHALL ensure a **unique ascending index** on `version` every time, so a
+collection made without it gets it (TASK-178, SH-L184: the index was created only with the collection).
 `RecordMigration` SHALL upsert a document whose `_id` is the version rendered as a string.
 `RemoveMigration` SHALL `DeleteOne` by that `_id`. Every read/write SHALL lazily call `Initialize()`
 when the collection handle is still null.
@@ -1413,14 +1425,23 @@ none, and `DropCollection` deletes the bucket the exact-name lookup finds.
 - **Given** an existing Raven collection that currently has zero documents
 - **When** `CollectionExists(name)` is called
 - **Then** it returns `false`, because it reads `GetCollectionStatisticsOperation` and requires
-  `count > 0`
+  `count > 0`. RavenDB has no empty collection: a collection is the documents that name it (TASK-178, SH-L190, documented)
+
+#### Scenario: RavenDB DropIndex refuses an index over another collection
+
+- **Given** an index `ByName` created over `Customers`
+- **When** `DropIndex("Orders", "ByName")` is called, then `DropIndex("Customers", "ByName")`
+- **Then** the first throws `InvalidOperationException` and leaves the index; the second deletes it. Index names are
+  database-wide, and the collection name was ignored (TASK-178, SH-L189)
 
 #### Scenario: ElasticSearch collection settings ignore the migration settings
 
 - **Given** `ElasticSearchMigrationSettings.NumberOfShards = 5`
 - **When** a migration calls `context.Schema.CreateCollection("things")`
-- **Then** the index is still created with `NumberOfShards(1)` and `NumberOfReplicas(0)` — the schema
-  builder never receives the settings object
+- **Then** the index is still created with `NumberOfShards(1)` and `NumberOfReplicas(0)` — the settings name the
+  migrations index, as their documentation says. Applying them to data indices was declined: a consumer passing the
+  defaults (replicas 1) would get yellow indices on a single node (TASK-178, SH-L182). `UseAliases`, which nothing read,
+  is removed (SH-L183)
 
 ### Requirement: The data migrator's filter argument is a Mongo-style JSON object translated per backend
 
@@ -1746,7 +1767,8 @@ build one `BulkDescriptor`, validate the response, throw `InvalidOperationExcept
 force the target collection by setting the `@collection` metadata on each document in a
 `BulkInsert` operation. CosmosDB SHALL derive each item's id from an `"id"` key or a new `Guid`, build
 the partition key from the container's real partition-key property (falling back to the id), and issue
-all `CreateItemAsync` calls concurrently via `Task.WhenAll`. InfluxDB SHALL derive the measurement
+all `CreateItemAsync` calls concurrently via `Task.WhenAll`, reporting every failure: one failure is rethrown as itself,
+several as an `AggregateException` holding all of them (TASK-178, SH-L180: only the first surfaced). InfluxDB SHALL derive the measurement
 from a `_measurement` key (default `"migration_data"`), skip keys starting with `_` and the key
 `"time"`, and honour a `DateTime` `_time`/`time` value as the point timestamp; a document that yields
 no field (only string values, which become tags) SHALL be refused with `NotSupportedException` rather

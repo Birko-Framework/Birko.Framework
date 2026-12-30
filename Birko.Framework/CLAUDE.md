@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Migrations: CreateTables joins the transaction, versions re-record, dead settings removed (2026-12-30)
+[[TASK-178]]. `CreateTablesMigration` runs inside the runner's transaction; recording a SQL version twice replaces its row;
+`SqlMigrationSettings.TransactionTimeout` and `ElasticSearchMigrationSettings.UseAliases` (never read) are removed; Raven
+`DropIndex` refuses an index over another collection; initialization runs the store once under concurrency.
 ### Workflow: guard failures named, NotStarted becomes Active, diagrams keep states apart (2026-12-30)
 [[TASK-179]]. A throwing guard is a `WorkflowGuardException` and the instance is untouched; a transition makes a
 `NotStarted` instance `Active`; a transition out of a final state is refused; `AddWorkflowEngine` replaces, not adds;

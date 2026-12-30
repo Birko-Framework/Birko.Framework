@@ -28,11 +28,8 @@ namespace Birko.Data.Migrations.SQL.Settings
         /// </summary>
         public bool UseTransaction { get; set; } = true;
 
-        /// <summary>
-        /// Gets or sets the transaction timeout in seconds.
-        /// Default is 30 seconds.
-        /// </summary>
-        public int TransactionTimeout { get; set; } = 30;
+        // TASK-178, SH-L177: TransactionTimeout was removed. It was documented and never applied: a migration body creates its
+        // own commands, so a runner-wide timeout cannot reach them. Set CommandTimeout on those commands.
 
         /// <summary>
         /// The migrations table's <b>identity</b> — <c>Schema.Table</c> when a schema is set, otherwise

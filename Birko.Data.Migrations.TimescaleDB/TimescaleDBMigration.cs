@@ -182,10 +182,12 @@ namespace Birko.Data.Migrations.TimescaleDB
         public abstract string Name { get; }
 
         /// <inheritdoc/>
-        public abstract string Description { get; }
+        /// <summary>TASK-178, SH-L188: defaults to the name, as <c>AbstractMigration</c>'s; override for another description.</summary>
+        public virtual string Description => Name;
 
         /// <inheritdoc/>
-        public abstract DateTime CreatedAt { get; }
+        /// <summary>TASK-178, SH-L188: when the migration object was created, as <c>AbstractMigration</c>'s.</summary>
+        public virtual DateTime CreatedAt { get; } = DateTime.UtcNow;
 
         /// <summary>
         /// Applies the migration. Override to provide TimescaleDB-specific Up logic.

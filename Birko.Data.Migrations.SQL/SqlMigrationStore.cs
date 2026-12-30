@@ -457,7 +457,10 @@ namespace Birko.Data.Migrations.SQL
         {
             using var command = connection.CreateCommand();
             command.Transaction = transaction;
+            // TASK-178, SH-L194: recording a version twice replaces its row, as every other backend's store does, so a retry
+            // converges. A plain INSERT failed on the primary key. One command, inside the caller's transaction.
             command.CommandText = $@"
+                DELETE FROM {TableReference} WHERE {Quote("Version")} = @Version;
                 INSERT INTO {TableReference}
                 ({Quote("Version")}, {Quote("Name")}, {Quote("Description")}, {Quote("CreatedAt")})
                 VALUES (@Version, @Name, @Description, @CreatedAt);";
@@ -475,7 +478,10 @@ namespace Birko.Data.Migrations.SQL
         {
             using var command = connection.CreateCommand();
             command.Transaction = transaction;
+            // TASK-178, SH-L194: recording a version twice replaces its row, as every other backend's store does, so a retry
+            // converges. A plain INSERT failed on the primary key. One command, inside the caller's transaction.
             command.CommandText = $@"
+                DELETE FROM {TableReference} WHERE {Quote("Version")} = @Version;
                 INSERT INTO {TableReference}
                 ({Quote("Version")}, {Quote("Name")}, {Quote("Description")}, {Quote("CreatedAt")})
                 VALUES (@Version, @Name, @Description, @CreatedAt);";

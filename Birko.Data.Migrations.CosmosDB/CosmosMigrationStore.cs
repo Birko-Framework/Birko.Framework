@@ -147,7 +147,10 @@ public class CosmosMigrationStore : Data.Migrations.IMigrationStore
                 _settings.MigrationsDocumentId, new PartitionKey(_settings.MigrationsPartitionKey)
             ).GetAwaiter().GetResult();
 
-            if (!change(response.Resource)) return;
+            // TASK-178, SH-L181: a state item that reads back as null is refused by name; RecordMigration dereferenced it.
+            var state = response.Resource ?? throw new InvalidOperationException(
+                $"The migrations state document '{_settings.MigrationsDocumentId}' read back empty, so it cannot be updated.");
+            if (!change(state)) return;
 
             try
             {

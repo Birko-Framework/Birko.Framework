@@ -5951,11 +5951,15 @@ Directory.EnumerateFiles with AllDirectories throws when it hits an unreadable s
 
 FormatColumn appends " AUTOINCREMENT" detached from PRIMARY KEY (the PK is emitted as a separate table constraint at line 247). SQLite requires exactly `INTEGER PRIMARY KEY AUTOINCREMENT` adjacent, MySQL wants AUTO_INCREMENT, PostgreSQL SERIAL/IDENTITY, MSSql IDENTITY — so an isAutoIncrement field makes the fallback DDL invalid everywhere. SqLiteConnector.FieldDefinition:148 documents this exact trap and handles it; the migration fallback does not.
 
+**Verdict: ALREADY FIXED.** The connector-less fallback that emitted a bare `AUTOINCREMENT` was deleted; DDL goes through the connector's dialect.
+
 #### SH-L176 — Fallback DropIndex emits `DROP INDEX ... ON ...`, invalid on SQLite and PostgreSQL
 
 `../Birko.Data.Migrations.SQL/Context/SqlSchemaBuilder.cs:77`
 
 Without a connector, DropIndex emits `DROP INDEX IF EXISTS "IX" ON "T"` — MySQL/MSSql syntax. SQLite and PostgreSQL reject the ON clause, so the statement throws and the migration fails; the connector path (line 73) uses the dialect-correct DropIndexSql. Reachable whenever SqlMigrationContext is built with connector == null (its default).
+
+**Verdict: ALREADY FIXED.** The connector-less `DROP INDEX ... ON ...` fallback was deleted; `DropIndex` is per dialect (spec: "the non-portable fallback is gone").
 
 #### SH-L177 — SqlMigrationSettings.TransactionTimeout is plumbed and documented but never read
 
@@ -5963,11 +5967,15 @@ Without a connector, DropIndex emits `DROP INDEX IF EXISTS "IX" ON "T"` — MySQ
 
 TransactionTimeout (default 30) is not referenced anywhere in Birko.Data.Migrations.SQL — SqlMigrationRunner calls connection.BeginTransaction() with no timeout and no command sets CommandTimeout either. A consumer raising it for a long DDL migration gets no effect, silently.
 
+**Verdict: CONFIRMED — fixed by [[TASK-178]] (2026-12-30).** `TransactionTimeout` is removed (rule 55): it was documented and never applied, and a migration body creates its own commands, so a runner-wide timeout cannot reach them. No consumer set it. The settings test now pins its absence.
+
 #### SH-L178 — _isInitialized is a non-volatile flag read and written with no synchronization
 
 `../Birko.Data.Migrations/AbstractMigrationRunner.cs:16`
 
 Initialize() and the virtual InitializeAsync() both test-then-set `_isInitialized` outside any lock, and it is not volatile. Two concurrent InitializeAsync() calls both run Store.InitializeAsync (double CREATE TABLE / CreateContainerIfNotExists / bucket create), and EnsureInitialized can observe a stale false. Same pattern in RavenMigrationStore._initialized:25, CosmosMigrationStore._initialized:26, MongoMigrationStore._collection:20, InfluxMigrationStore._migrationsBucket:22.
+
+**Verdict: CONFIRMED — fixed by [[TASK-178]] (2026-12-30).** `_isInitialized` is volatile and set under a semaphore, so concurrent `Initialize` / `InitializeAsync` calls initialize the store once (8 concurrent calls: 1 store initialization). 1 red without it.
 
 #### SH-L179 — RegisterMigrations leaves partially-registered, unsorted state when it throws
 
@@ -5975,11 +5983,15 @@ Initialize() and the virtual InitializeAsync() both test-then-set `_isInitialize
 
 The duplicate-version check throws mid-loop, after earlier elements of the same array were already added to _migrations, and the `_migrations.Sort(...)` at line 67 is skipped by the exception. RegisterMigrations(new[]{ v7, v3dup }) therefore leaves v7 registered and the list out of order, so a caller that catches the InvalidOperationException and retries hits a second duplicate error for v7.
 
+**Verdict: CONFIRMED — fixed by [[TASK-178]] (2026-12-30).** The whole batch is checked, against the registrations and itself, before any of it is added. 1 red without it.
+
 #### SH-L180 — CosmosDB BulkInsert loses every failure but the first
 
 `../Birko.Data.Migrations.CosmosDB/Context/CosmosDBDataMigrator.cs:197`
 
 All CreateItemAsync calls are started eagerly and awaited via `Task.WhenAll(tasks).GetAwaiter().GetResult()`, which rethrows only the first exception of the AggregateException. If 50 of 1000 documents fail (409 conflict, 429 throttle), one error surfaces and the other 49 are discarded, so the caller cannot tell how much of the batch landed. ElasticSearchDataMigrator:132 explicitly reports item-level errors; Cosmos does not.
+
+**Verdict: CONFIRMED — fixed by [[TASK-178]] (2026-12-30).** Every failed insert is reported: one is rethrown as itself (its type is a contract, rule 9), several as an `AggregateException` holding all. Not tested live: no Cosmos emulator was running; the change is the exception handling around `Task.WhenAll`.
 
 #### SH-L181 — CosmosMigrationStore.RecordMigration dereferences a possibly-null Resource
 
@@ -5987,11 +5999,15 @@ All CreateItemAsync calls are started eagerly and awaited via `Task.WhenAll(task
 
 `var state = response.Resource; state.AppliedMigrations ??= ...` has no null guard, while GetAppliedVersions (line 91) and RemoveMigration (line 163) both use `state?.`. A state item that deserializes to null (schema drift, empty body) throws NullReferenceException instead of a diagnosable error, and the project bans nullable-warning suppressions of this kind.
 
+**Verdict: CONFIRMED — fixed by [[TASK-178]] (2026-12-30).** `UpdateState` refuses a state document that reads back null, by name, before any change dereferences it. Not tested live, as SH-L180.
+
 #### SH-L182 — ElasticSearch schema builder hardcodes 1 shard / 0 replicas, ignoring the settings
 
 `../Birko.Data.Migrations.ElasticSearch/Context/ElasticSearchSchemaBuilder.cs:25`
 
 CreateCollection always creates data indices with NumberOfShards(1)/NumberOfReplicas(0); ElasticSearchMigrationSettings.NumberOfShards/NumberOfReplicas are honoured only for the internal migrations index (ElasticSearchMigrationStore.cs:40) because the schema builder is never handed the settings object. A consumer configuring 5 shards silently gets 1, and shard count cannot be changed after creation.
+
+**Verdict: CONFIRMED — documented, not changed ([[TASK-178]]).** The settings' own documentation scopes NumberOfShards / NumberOfReplicas to the migrations index. Applying them to data indices would move Symbio's (which passes the defaults, replicas 1) to yellow on a single node; a separate data-index setting would be a feature.
 
 #### SH-L183 — ElasticSearchMigrationSettings.UseAliases is dead configuration
 
@@ -5999,11 +6015,15 @@ CreateCollection always creates data indices with NumberOfShards(1)/NumberOfRepl
 
 UseAliases (default true) is not read anywhere in Birko.Data.Migrations.ElasticSearch — its own XML doc concedes "reserved / not yet wired". A consumer that leaves it true expecting zero-downtime alias switching gets plain in-place index operations with no warning.
 
+**Verdict: CONFIRMED — fixed by [[TASK-178]] (2026-12-30).** `UseAliases` is removed (rule 55); nothing read it and no consumer set it. A test pins its absence.
+
 #### SH-L184 — MongoDB store creates the unique version index only when it creates the collection
 
 `../Birko.Data.Migrations.MongoDB/MongoMigrationStore.cs:54`
 
 The CreateIndexModel call sits inside the `if (!collections.Any())` branch. If the __migrations collection already exists without the index (created by an older build, by a restore, or by a manual insert), Initialize() takes the else path and the unique index on `version` is never created — duplicate version documents become possible and GetAppliedVersions silently returns duplicates.
+
+**Verdict: CONFIRMED — fixed by [[TASK-178]] (2026-12-30).** The unique `version` index is ensured on every `Initialize`, so an existing collection without it gets it (tested live on MongoDB). 1 red without it.
 
 #### SH-L185 — MongoMigrationRunner throws NullReferenceException instead of ArgumentNullException
 
@@ -6011,11 +6031,15 @@ The CreateIndexModel call sits inside the `if (!collections.Any())` branch. If t
 
 The base initializer evaluates `mongoClient.Database` before the constructor body's `?? throw new ArgumentNullException(nameof(mongoClient))` guards can run, so passing null yields an unhelpful NRE from the base call. The guards at lines 36-37 also both blame `mongoClient` when it is its Client/Database members that were null.
 
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-178]] (2026-12-30).** The null-client NRE was fixed at TASK-722. A client whose `Client` or `Database` is null is now named for what is missing; both blamed the client itself.
+
 #### SH-L186 — MongoDB uses a transaction only on a replica set, never on a sharded cluster
 
 `../Birko.Data.Migrations.MongoDB/MongoMigrationRunner.cs:60`
 
 The guard is `_client.Cluster.Description.Type == ClusterType.ReplicaSet`. MongoDB 4.2+ supports multi-document transactions on ClusterType.Sharded as well, so on a sharded deployment with UseSession = true the runner silently executes with a null session: a mid-batch failure leaves earlier migrations applied even though the deployment could have rolled them back.
+
+**Verdict: CONFIRMED — fixed by [[TASK-178]] (2026-12-30).** A sharded cluster starts the session transaction too. Not tested: no sharded cluster is available locally; a server that cannot run the transaction refuses at `StartTransaction`, loudly.
 
 #### SH-L187 — TimescaleDB introspection helpers omit the active transaction
 
@@ -6023,11 +6047,15 @@ The guard is `_client.Cluster.Description.Type == ClusterType.ReplicaSet`. Mongo
 
 IsHypertable and GetChunkInterval (line 175) discard the transaction from GetSqlConnection (`var (connection, _) = ...`) and never assign command.Transaction, unlike every DDL helper in the class and ExecuteScript at line 198. Under the default UseTransaction = true they read outside the migration's transaction, so a hypertable created earlier in the same batch is invisible to IsHypertable — and on a provider enforcing the pending-local-transaction rule the command throws InvalidOperationException.
 
+**Verdict: REFUTED by measurement (TASK-722).** Npgsql runs a command in its connection's open transaction whatever `command.Transaction` says; measured live and recorded in the spec. Unchanged (rule 54).
+
 #### SH-L188 — TimescaleDBMigration bypasses AbstractMigration, losing its metadata defaults
 
 `../Birko.Data.Migrations.TimescaleDB/TimescaleDBMigration.cs:22`
 
 It implements IMigration directly, so Description and CreatedAt are abstract: every TimescaleDB migration must hand-write `Description => Name` and `CreatedAt => DateTime.UtcNow`, and a subclass returning a fixed CreatedAt or an empty Description silently changes what SqlMigrationStore records. It also loses AbstractMigration's NotImplementedException default for Down, contradicting the framework's one-migration-base-class convention.
+
+**Verdict: CONFIRMED — fixed by [[TASK-178]] (2026-12-30).** `TimescaleDBMigration.Description` defaults to the name and `CreatedAt` to the creation time, as `AbstractMigration`'s; both are virtual, so existing overrides compile. Deriving from `AbstractMigration` was rejected: its `CreatedAt` is not virtual, so subclasses overriding it would break. 1 red without it.
 
 #### SH-L189 — RavenDB DropIndex ignores the collection name it is given
 
@@ -6035,11 +6063,15 @@ It implements IMigration directly, so Description and CreatedAt are abstract: ev
 
 `DropIndex(collectionName, indexName)` sends DeleteIndexOperation(indexName) and never uses collectionName, so a migration dropping index "ByName" on collection Orders also deletes the identically-named index defined over Customers. Index names are database-scoped in Raven, so the collectionName parameter is misleading rather than merely unused.
 
+**Verdict: CONFIRMED — fixed by [[TASK-178]] (2026-12-30).** `DropIndex` reads the index first and refuses one whose maps read none of the named collection's documents; a missing index stays a no-op (tested live on RavenDB). 1 red without it.
+
 #### SH-L190 — RavenDB CollectionExists reports false for an existing but empty collection
 
 `../Birko.Data.Migrations.RavenDB/Context/RavenDBSchemaBuilder.cs:46`
 
 It requires `count > 0` from GetCollectionStatisticsOperation, so a collection that has been created and then emptied answers false. A migration written as `if (!CollectionExists(x)) Seed(x)` re-seeds after a data purge, and the same neutral call means "container/table exists" on SQL/ES/Cosmos but "holds at least one document" here.
+
+**Verdict: CONFIRMED — documented ([[TASK-178]]).** RavenDB has no empty collection: a collection is the documents that name it, so "exists" is "holds documents". Documented in code and spec.
 
 #### SH-L191 — RavenDB uses two different filter translators for the same JSON dialect
 
@@ -6047,11 +6079,15 @@ It requires `count > 0` from GetCollectionStatisticsOperation, so a collection t
 
 UpdateDocuments/DeleteDocuments translate via ParseFilterToRql (raw RQL text with $pN parameters, line 131) while CountDocuments translates via ApplyFilterToQuery (IDocumentQuery.Where* calls). The two disagree on field-name handling — the RQL path interpolates the field name unescaped while the query path hands it to the driver — so CountDocuments and DeleteDocuments can select different documents for the same filterJson.
 
+**Verdict: ALREADY FIXED (TASK-152).** `ApplyFilterToQuery` uses the same terms as `ParseFilterToRql`.
+
 #### SH-L192 — RavenDB interpolates collection and field names straight into RQL
 
 `../Birko.Data.Migrations.RavenDB/Context/RavenDBSchemaBuilder.cs:74`
 
 RenameField builds `FROM '{collectionName}' UPDATE { this.{newName} = this.{oldName}; ... }` and DropCollection (line 34) builds `FROM '{name}'` with no escaping or validation, as does RavenDBDataMigrator.ParseFilterToRql:159 for field names. A name containing a quote or brace produces a malformed patch script — or, with a crafted name, a patch/delete over a different collection. CR-M114 parameterised the values but left the identifiers raw.
+
+**Verdict: ALREADY FIXED (TASK-640).** Collection names are escaped (`RqlCollection`) and field names held to an identifier path (`RqlField`) in every RQL text.
 
 #### SH-L193 — Nullability annotations diverge from runtime tolerance in the migrator contract
 
@@ -6059,11 +6095,15 @@ RenameField builds `FROM '{collectionName}' UPDATE { this.{newName} = this.{oldN
 
 IDataMigrator declares `string filterJson` (non-nullable) on UpdateDocuments/DeleteDocuments but `string? filterJson` on CountDocuments/CopyData, while every implementation explicitly tolerates null (SqlDataMigrator:142, MongoDataMigrator:112, CosmosDBDataMigrator:203). Separately SchemaField (../Birko.Data.Migrations.SQL/Context/SchemaField.cs:11) passes `null!` for AbstractField's PropertyInfo and leaves the non-nullable `Table` null, so GetSelectName(withName: true) or Write() would NRE on such a field.
 
+**Verdict: REFUTED (first half) / waived (second).** `UpdateDocuments` / `DeleteDocuments` refuse an unbounded filter (`MigrationFilter.RequireBounded`), so their non-nullable `filterJson` is true. `SchemaField` is internal and used only to render DDL, where `GetSelectName` and `Write` are never called; recorded, not changed.
+
 #### SH-L194 — SQL store INSERTs version rows while every other backend upserts
 
 `../Birko.Data.Migrations.SQL/SqlMigrationStore.cs:341`
 
 RecordMigration issues a plain INSERT against a Version PRIMARY KEY, so re-recording an already-applied version throws a duplicate-key DbException. MongoMigrationStore uses ReplaceOne with IsUpsert, ElasticSearch indexes by id, RavenDB and CosmosDB overwrite the dictionary entry. The same IMigrationStore.RecordMigration call is therefore idempotent on four backends and fatal on SQL — a retry after a partially-failed non-transactional batch fails on the version row rather than converging.
+
+**Verdict: CONFIRMED — fixed by [[TASK-178]] (2026-12-30).** The version row is `DELETE` then `INSERT` in one command in the caller's transaction, so re-recording a version converges as on the other backends. 1 red without it.
 
 #### SH-L195 — CreateTablesMigration provisions on a second connection, outside the transaction
 
@@ -6071,11 +6111,15 @@ RecordMigration issues a plain INSERT against a Version PRIMARY KEY, so re-recor
 
 Up/Down ignore the IMigrationContext entirely and call _connector.CreateTable/DropTable, which opens the connector's own connection. Under the default UseTransaction = true the DDL commits independently of the runner's transaction while the version row rolls back (so a failure leaves tables created but unrecorded), and on single-writer SQLite the second connection deadlocks against the runner's write lock. The remedy is in the remarks but nothing enforces it — no guard checks that a transaction is absent.
 
+**Verdict: CONFIRMED — fixed by [[TASK-178]] (2026-12-30).** `CreateTablesMigration` enters the connector's ambient boundary on the migration context's connection and transaction, so its DDL commits or rolls back with the version row. Tested both ways on SQLite (a transactional batch succeeds; a failed one leaves no table). 1 red without it.
+
 #### SH-L196 — Dead code in the SQL and ElasticSearch migration stores
 
 `../Birko.Data.Migrations.ElasticSearch/ElasticSearchMigrationStore.cs:17`
 
 `private const string MigrationDocType = "_doc"` is never referenced (mapping types were removed in ES 7). In ../Birko.Data.Migrations.SQL/SqlMigrationStore.cs:256-257, CreateMigrationsTable assigns `var schema = _settings.Schema;` and `var table = _settings.MigrationsTable;` and uses neither — only fullTableName. Both are harmless but signal a reader that provider/type handling exists where it does not.
+
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-178]] (2026-12-30).** The unused `MigrationDocType` constant is removed; the SQL store's unused locals were already gone.
 
 ### area: repository-contract
 
