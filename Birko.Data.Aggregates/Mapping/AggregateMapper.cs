@@ -27,6 +27,29 @@ public class AggregateMapper<T> : IAggregateMapper<T> where T : AbstractModel
                 nameof(definition));
     }
 
+    /// <summary>
+    /// TASK-177: places one relationship's children in the result, refusing what it cannot place truthfully.
+    /// SH-L074: a provider that returns null is refused by name ("no children" is an empty sequence); it was a
+    /// NullReferenceException. SH-L076: a one-to-one relationship with more than one child is refused; the first was kept
+    /// and the rest dropped, and the provider's order decided which. The children are read once (SH-L075).
+    /// </summary>
+    private static void Place(FlattenResult<T> result, RelationshipDescriptor relationship, IEnumerable<Data.Models.AbstractModel>? related)
+    {
+        var children = (related ?? throw new InvalidOperationException(
+            $"The data provider returned null for '{relationship.NavigationProperty}'. Return an empty sequence for no children.")).ToList();
+        if (relationship.Type == RelationshipType.OneToOne)
+        {
+            if (children.Count > 1)
+                throw new InvalidOperationException(
+                    $"'{relationship.NavigationProperty}' is one-to-one, but {children.Count} children reference root {result.RootGuid}. Make the foreign key unique, or map it as one-to-many.");
+            result.NestedSingles[relationship.NavigationProperty] = children.FirstOrDefault();
+        }
+        else
+        {
+            result.NestedCollections[relationship.NavigationProperty] = children;
+        }
+    }
+
     public FlattenResult<T> Flatten(T root, IRelatedDataProvider dataProvider)
     {
         if (root == null) throw new ArgumentNullException(nameof(root));
@@ -40,14 +63,7 @@ public class AggregateMapper<T> : IAggregateMapper<T> where T : AbstractModel
                 ? dataProvider.GetRelatedViaJunction(result.RootGuid, relationship)
                 : dataProvider.GetRelated(result.RootGuid, relationship);
 
-            if (relationship.Type == RelationshipType.OneToOne)
-            {
-                result.NestedSingles[relationship.NavigationProperty] = related.FirstOrDefault();
-            }
-            else
-            {
-                result.NestedCollections[relationship.NavigationProperty] = related;
-            }
+            Place(result, relationship, related);
         }
 
         return result;
@@ -68,14 +84,7 @@ public class AggregateMapper<T> : IAggregateMapper<T> where T : AbstractModel
                 ? await dataProvider.GetRelatedViaJunctionAsync(result.RootGuid, relationship, ct)
                 : await dataProvider.GetRelatedAsync(result.RootGuid, relationship, ct);
 
-            if (relationship.Type == RelationshipType.OneToOne)
-            {
-                result.NestedSingles[relationship.NavigationProperty] = related.FirstOrDefault();
-            }
-            else
-            {
-                result.NestedCollections[relationship.NavigationProperty] = related;
-            }
+            Place(result, relationship, related);
         }
 
         return result;
@@ -86,7 +95,7 @@ public class AggregateMapper<T> : IAggregateMapper<T> where T : AbstractModel
         if (roots == null) throw new ArgumentNullException(nameof(roots));
         if (dataProvider == null) throw new ArgumentNullException(nameof(dataProvider));
 
-        return roots.Select(root => Flatten(root, dataProvider));
+        return roots.Select(root => Flatten(root, dataProvider)).ToList(); // TASK-177, SH-L075: eager, as FlattenManyAsync
     }
 
     public async Task<IEnumerable<FlattenResult<T>>> FlattenManyAsync(

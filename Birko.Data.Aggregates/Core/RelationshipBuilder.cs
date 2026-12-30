@@ -48,6 +48,11 @@ public class RelationshipBuilder<TParent, TChild>
         Expression<Func<TJunction, object?>> childFk)
         where TJunction : Data.Models.AbstractModel
     {
+        // TASK-177, SH-L073: a junction makes a many-to-many relationship, which HasOne is not. It was rewritten silently, so
+        // GetSingle returned null for good and the children landed in the collections.
+        if (_descriptor.Type == RelationshipType.OneToOne)
+            throw new InvalidOperationException(
+                $"'{_descriptor.NavigationProperty}' was declared with HasOne, so it cannot go through a junction. Use HasMany(...).Through(...).");
         _descriptor.Type = RelationshipType.ManyToMany;
         _descriptor.JunctionType = typeof(TJunction);
         _descriptor.JunctionParentFk = ExpressionHelper.GetPropertyName(parentFk);

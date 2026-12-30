@@ -56,7 +56,8 @@ public enum SaveFilterBlockAction
     LogAsError,
 
     /// <summary>
-    /// Throw exception, fail sync
+    /// Throw an exception for the blocked item: it is recorded as that item's error (and fires <c>OnError</c>), the rest of the
+    /// run continues, and the result reports <c>Success = false</c>. TASK-177, SH-L056: this said "fail sync", which it never did.
     /// </summary>
     ThrowException,
 

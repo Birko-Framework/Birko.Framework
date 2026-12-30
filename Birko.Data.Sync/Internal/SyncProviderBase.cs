@@ -393,9 +393,10 @@ public abstract class SyncProviderBase<T, TKnowledge>
         SyncOptions options,
         SyncFilterOptions<T>? filterOptions)
     {
-        var localExists = localDict.TryGetValue(guid, out var localItem);
-        var remoteExists = remoteDict.TryGetValue(guid, out var remoteItem);
-        var hasKnowledge = knowledge.TryGetValue(guid, out var knowledgeItem);
+        // TASK-177, SH-L062: only the items are used; the three booleans these assigned were never read.
+        localDict.TryGetValue(guid, out var localItem);
+        remoteDict.TryGetValue(guid, out var remoteItem);
+        knowledge.TryGetValue(guid, out var knowledgeItem);
 
         var (action, winner, deleteOn, conflict) = DetermineSyncAction(
             guid, localItem, remoteItem, knowledgeItem, isInitialSync, options, filterOptions);
@@ -541,9 +542,12 @@ public abstract class SyncProviderBase<T, TKnowledge>
     /// <summary>
     /// Get UpdatedAt from entity
     /// </summary>
+    // TASK-177, SH-L064: resolved once per T, as the Guid property is; it was looked up on every call.
+    private static readonly System.Reflection.PropertyInfo? UpdatedAtProperty = typeof(T).GetProperty("UpdatedAt");
+
     protected DateTime? GetUpdatedAt(T entity)
     {
-        var prop = typeof(T).GetProperty("UpdatedAt");
+        var prop = UpdatedAtProperty;
         // Match both DateTime and DateTime? (CR-H098): the guard previously only matched non-nullable
         // DateTime, so any model with a nullable UpdatedAt returned null here — silently degrading
         // NewestWins to LocalWins. The `value as DateTime?` cast already handles both underlying types.
@@ -590,11 +594,32 @@ public abstract class SyncProviderBase<T, TKnowledge>
     /// </summary>
     protected void ReportProgress(SyncOptions options, SyncPhase phase, int totalItems, int processedItems)
     {
+        // A phase with no counters yet (detecting changes, a failure before any item): the totals only.
         options.OnProgress?.Invoke(new SyncProgress
         {
             Phase = phase,
             TotalItems = totalItems,
             ProcessedItems = processedItems
+        });
+    }
+
+    /// <summary>
+    /// TASK-177, SH-L057: progress with the run's counters. The callback received a fresh object with only the phase and the
+    /// totals, so created, updated, deleted, skipped, conflicts and errors always read 0.
+    /// </summary>
+    protected void ReportProgress(SyncOptions options, SyncPhase phase, SyncProgress counters)
+    {
+        options.OnProgress?.Invoke(new SyncProgress
+        {
+            Phase = phase,
+            TotalItems = counters.TotalItems,
+            ProcessedItems = counters.ProcessedItems,
+            CreatedItems = counters.CreatedItems,
+            UpdatedItems = counters.UpdatedItems,
+            DeletedItems = counters.DeletedItems,
+            SkippedItems = counters.SkippedItems,
+            Conflicts = counters.Conflicts,
+            Errors = counters.Errors,
         });
     }
 }

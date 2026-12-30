@@ -77,4 +77,11 @@ public class SyncResult
     /// Whether this was an initial sync
     /// </summary>
     public bool IsInitialSync { get; set; }
+
+    /// <summary>
+    /// Whether the run was cancelled before it finished (TASK-177, SH-L055). A cancelled run keeps what it wrote and its
+    /// knowledge; <see cref="Success"/> still answers only whether any item failed (CR-H099), so read both. A cancellation
+    /// that arrived inside an item is not recorded as that item's error.
+    /// </summary>
+    public bool Cancelled { get; set; }
 }

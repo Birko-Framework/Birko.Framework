@@ -122,9 +122,10 @@ public class AsyncSyncProvider<TStore, T, TKnowledge> : SyncProviderBase<T, TKno
 
             var localDict = BuildEntityDictionary(localItems, "local");
             var remoteDict = BuildEntityDictionary(remoteItems, "remote");
-            progress.TotalItems = localDict.Count + remoteDict.Count;
 
             var allGuids = SelectGuids(localDict, remoteDict, knowledge, isInitialSync, options, filterOptions);
+            // TASK-177, SH-L058: the entities this run considers, each once; local + remote counted one on both sides twice.
+            progress.TotalItems = allGuids.Count;
             var knowledgeUpdates = new List<TKnowledge>();
 
             // Process in batches
@@ -156,7 +157,7 @@ public class AsyncSyncProvider<TStore, T, TKnowledge> : SyncProviderBase<T, TKno
                     Errors = batchResult.Errors
                 });
 
-                ReportProgress(options, SyncPhase.ApplyingChanges, allGuids.Count, progress.ProcessedItems);
+                ReportProgress(options, SyncPhase.ApplyingChanges, progress); // TASK-177, SH-L057: with the counters
 
                 if (options.CancellationToken.IsCancellationRequested)
                     break;
@@ -213,7 +214,8 @@ public class AsyncSyncProvider<TStore, T, TKnowledge> : SyncProviderBase<T, TKno
             result.EndTime = DateTime.UtcNow;
             result.Duration = result.EndTime - result.StartTime;
 
-            ReportProgress(options, SyncPhase.Completed, allGuids.Count, progress.ProcessedItems);
+            result.Cancelled = options.CancellationToken.IsCancellationRequested; // TASK-177, SH-L055
+            ReportProgress(options, SyncPhase.Completed, progress); // TASK-177, SH-L057
 
             return result;
         }
@@ -402,6 +404,12 @@ public class AsyncSyncProvider<TStore, T, TKnowledge> : SyncProviderBase<T, TKno
                         effectiveRemote = await _remoteStore.ReadAsync(guid, options.CancellationToken).ConfigureAwait(false) ?? effectiveRemote;
                     knowledgeUpdates.Add(_knowledgeStore.CreateKnowledgeItem(guid, GetVersionHash(effectiveLocal), GetVersionHash(effectiveRemote), options));
                 }
+            }
+            catch (OperationCanceledException) when (options.CancellationToken.IsCancellationRequested)
+            {
+                // TASK-177, SH-L055: the caller cancelled. Not this item's failure: the batch stops here and the run reports
+                // Cancelled. It was recorded as "Failed to sync item", the same as a store error.
+                break;
             }
             catch (Exception ex)
             {

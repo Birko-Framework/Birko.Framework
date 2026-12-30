@@ -54,8 +54,9 @@ public class AsyncSyncKnowledgeStore : IAsyncSyncKnowledgeItemStore<SyncKnowledg
 
     public async Task<DateTime?> GetLastSyncTimeAsync(string scope, CancellationToken cancellationToken)
     {
-        var items = await _store.ReadAsync(x => x.Scope == scope, ct: cancellationToken).ConfigureAwait(false);
-        return items?.Any() == true ? items.Max(x => (DateTime?)x.LastSyncedAt) : null;
+        // TASK-177, SH-L067: read once; Any() then Max() enumerated a lazy result twice, running the query twice.
+        var items = (await _store.ReadAsync(x => x.Scope == scope, ct: cancellationToken).ConfigureAwait(false))?.ToList();
+        return items is { Count: > 0 } ? items.Max(x => (DateTime?)x.LastSyncedAt) : null;
     }
 
     public async Task<DateTime?> SetLastSyncTimeAsync(string scope, DateTime? lastSyncTime, CancellationToken cancellationToken)

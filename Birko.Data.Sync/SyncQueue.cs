@@ -198,7 +198,8 @@ public class SyncQueue
     }
 
     /// <summary>
-    /// Get queue key for scope with optional tenant
+    /// Get queue key for scope with optional tenant. <c>TenantSyncQueue</c> (Birko.Data.Sync.Tenant) calls it with the
+    /// tenant and passes the key to <see cref="EnqueueWithKeyAsync{T}"/> (TASK-177, SH-L065: the finding read only this class).
     /// </summary>
     protected virtual string GetQueueKey(string scope, Guid? tenantId)
     {
@@ -247,7 +248,8 @@ public class SyncQueue
     }
 
     /// <summary>
-    /// Clear all queues
+    /// Clears the waiting records <see cref="GetQueueLength"/> counts. It does not cancel or skip anything: an operation
+    /// already waiting still runs when its turn comes, and is no longer counted (TASK-177, SH-L066).
     /// </summary>
     public void Clear()
     {

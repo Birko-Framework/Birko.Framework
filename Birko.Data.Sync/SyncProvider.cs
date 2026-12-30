@@ -121,9 +121,10 @@ public class SyncProvider<TStore, T, TKnowledge> : SyncProviderBase<T, TKnowledg
 
             var localDict = BuildEntityDictionary(localItems, "local");
             var remoteDict = BuildEntityDictionary(remoteItems, "remote");
-            progress.TotalItems = localDict.Count + remoteDict.Count;
 
             var allGuids = SelectGuids(localDict, remoteDict, knowledge, isInitialSync, options, filterOptions);
+            // TASK-177, SH-L058: the entities this run considers, each once; local + remote counted one on both sides twice.
+            progress.TotalItems = allGuids.Count;
             var knowledgeUpdates = new List<TKnowledge>();
 
             // Process in batches
@@ -155,7 +156,7 @@ public class SyncProvider<TStore, T, TKnowledge> : SyncProviderBase<T, TKnowledg
                     Errors = batchResult.Errors
                 });
 
-                ReportProgress(options, SyncPhase.ApplyingChanges, allGuids.Count, progress.ProcessedItems);
+                ReportProgress(options, SyncPhase.ApplyingChanges, progress); // TASK-177, SH-L057: with the counters
 
                 if (options.CancellationToken.IsCancellationRequested)
                     break;
@@ -205,7 +206,8 @@ public class SyncProvider<TStore, T, TKnowledge> : SyncProviderBase<T, TKnowledg
             result.EndTime = DateTime.UtcNow;
             result.Duration = result.EndTime - result.StartTime;
 
-            ReportProgress(options, SyncPhase.Completed, allGuids.Count, progress.ProcessedItems);
+            result.Cancelled = options.CancellationToken.IsCancellationRequested; // TASK-177, SH-L055
+            ReportProgress(options, SyncPhase.Completed, progress); // TASK-177, SH-L057
 
             return result;
         }
@@ -392,6 +394,12 @@ public class SyncProvider<TStore, T, TKnowledge> : SyncProviderBase<T, TKnowledg
                     knowledgeUpdates.Add(_knowledgeStore.CreateKnowledgeItem(guid, GetVersionHash(effectiveLocal), GetVersionHash(effectiveRemote), options));
                 }
             }
+            catch (OperationCanceledException) when (options.CancellationToken.IsCancellationRequested)
+            {
+                // TASK-177, SH-L055: the caller cancelled. Not this item's failure: the batch stops here and the run reports
+                // Cancelled. It was recorded as "Failed to sync item", the same as a store error.
+                break;
+            }
             catch (Exception ex)
             {
                 // A failed conflict resolution arrives here too, reported once (TASK-647).
@@ -523,6 +531,7 @@ public class SyncProvider<TStore, T, TKnowledge> : SyncProviderBase<T, TKnowledg
     /// </summary>
     private IEnumerable<T> GetAllItems(TStore store, Expression<Func<T, bool>>? filter, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested(); // TASK-177, SH-L061: the token was taken and never read
         return EnforceFetchPredicate(store.Read(filter, null, null, null), filter);
     }
 }

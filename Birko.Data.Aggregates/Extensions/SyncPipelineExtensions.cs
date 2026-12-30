@@ -84,7 +84,7 @@ public static class SyncPipelineExtensions
         IEnumerable<FlattenResult<T>> aggregates,
         IRelatedDataProvider currentStateProvider) where T : AbstractModel
     {
-        return aggregates.SelectMany(aggregate => mapper.Expand(aggregate, currentStateProvider));
+        return aggregates.SelectMany(aggregate => mapper.Expand(aggregate, currentStateProvider)).ToList(); // TASK-177, SH-L075: eager, as the async twin
     }
 
     /// <summary>

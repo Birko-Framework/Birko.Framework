@@ -5025,11 +5025,15 @@ Enabled is a settable property and InvalidateCacheAsync returns before computing
 
 Store calls receive `options.CancellationToken`, so cancelling mid-item throws OperationCanceledException inside the per-item try and is recorded as a SyncError "Failed to sync item {guid}" with Operation = the action name, indistinguishable from a real store failure. The outer catch (line 228) likewise turns OperationCanceledException into a "Sync failed" error, while PreviewAsync deliberately rethrows it (line 90) — two entry points with opposite cancellation contracts.
 
+**Verdict: CONFIRMED — fixed by [[TASK-177]] (2026-12-31).** A cancellation inside an item stops the batch and is not recorded as that item's error, and `SyncResult.Cancelled` reports the run was cancelled; `Success` stays error-driven (CR-H099). 2 red without it (the catch and the flag).
+
 #### SH-L056 — SaveFilterBlockAction.ThrowException is documented as "fail sync" but only fails one item
 
 `../Birko.Data.Sync/Models/SyncFilterOptions.cs:61`
 
 The enum member's doc says "Throw exception, fail sync". HandleSaveFilterBlock (SyncProviderBase.cs:304) throws InvalidOperationException from inside CanSaveToLocal/CanSaveToRemote, which is called inside ProcessBatch's per-item try, so the exception is caught at SyncProvider.cs:346, recorded as one item error, and the run continues writing every remaining item. Nothing aborts.
+
+**Verdict: CONFIRMED — documented ([[TASK-177]]).** `ThrowException` fails the blocked item, which is recorded and reported, and the run continues with `Success = false`. Failing the whole run would also drop the knowledge of items already written (SH-H012), so the doc was corrected to the behaviour the spec already records.
 
 #### SH-L057 — OnProgress always reports zero counters and a zero total during change detection
 
@@ -5037,11 +5041,15 @@ The enum member's doc says "Throw exception, fail sync". HandleSaveFilterBlock (
 
 ReportProgress constructs a fresh `new SyncProgress { Phase, TotalItems, ProcessedItems }`, never passing the provider's accumulating `progress` object, so CreatedItems/UpdatedItems/DeletedItems/SkippedItems/Conflicts/Errors are always 0 in the callback. The DetectingChanges and Failed calls pass totalItems = 0 (SyncProvider.cs:118, :238), so PercentComplete is 0 for the whole detection phase — a caller cannot render meaningful progress.
 
+**Verdict: CONFIRMED — fixed by [[TASK-177]] (2026-12-31).** `ApplyingChanges` and `Completed` progress carry the run's counters. 1 red without it.
+
 #### SH-L058 — progress.TotalItems double-counts entities present on both sides
 
 `../Birko.Data.Sync/SyncProvider.cs:139`
 
 `progress.TotalItems = localDict.Count + remoteDict.Count` counts a Guid present on both sides twice, so for a fully overlapping sync of 10 entities the internal total is 20 and `SyncProgress.PercentComplete` caps at 50%. The value handed to OnProgress during ApplyingChanges is a different number (`allGuids.Count`, line 178), so the two totals disagree within one run. Same at AsyncSyncProvider.cs:140.
+
+**Verdict: CONFIRMED — fixed by [[TASK-177]] (2026-12-31).** `progress.TotalItems` is the number of entities the run considers, each once. 1 red without it.
 
 #### SH-L059 — ISyncKnowledgeItem.Metadata is never populated by any backend and never read
 
@@ -5049,11 +5057,15 @@ ReportProgress constructs a fresh `new SyncProgress { Phase, TotalItems, Process
 
 All seven CreateKnowledgeItem implementations (Sql, AsyncSql, Json, Xml, Mongo, Elastic) omit Metadata, and no code path in the capability reads it. It is persisted as null in every knowledge row of every backend, plus a mapped column/field in the SQL, ES, Mongo, JSON and XML schemas — plumbed and documented, wired to nothing.
 
+**Verdict: CONFIRMED — waived ([[TASK-177]]).** `Metadata` is a persisted field of the knowledge row; removing it changes stored schemas, and a consumer may write it. Recorded as an unused slot.
+
 #### SH-L060 — SyncOptions.SkipPreview is a dead option
 
 `../Birko.Data.Sync/Models/SyncOptions.cs:79`
 
 No code in SyncProvider, AsyncSyncProvider or SyncProviderBase reads SkipPreview; its own XML doc admits it is "not consulted by the provider". A caller setting it observes no behavioural difference, which the doc-comment reframes as intent rather than removing the surface.
+
+**Verdict: CONFIRMED — waived ([[TASK-177]]).** CR-L207 kept `SkipPreview` deliberately as a caller-side hint, and its doc says it is not consulted.
 
 #### SH-L061 — filterOptions and cancellationToken parameters are accepted and ignored
 
@@ -5061,11 +5073,15 @@ No code in SyncProvider, AsyncSyncProvider or SyncProviderBase reads SkipPreview
 
 DetermineSyncAction takes `SyncFilterOptions<T>? filterOptions` and never reads it; AnalyzeItem takes it only to forward it there. `SyncProvider.GetAllItems` (SyncProvider.cs:417) takes a CancellationToken and calls `store.Read(filter, null, null, null)` without it, so an already-cancelled token still performs both full store reads.
 
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-177]] (2026-12-31).** The sync `GetAllItems` throws for an already-cancelled token before reading. `DetermineSyncAction`'s unread `filterOptions` is a protected signature subclasses override; left.
+
 #### SH-L062 — AnalyzeItem computes three locals it never uses
 
 `../Birko.Data.Sync/Internal/SyncProviderBase.cs:227`
 
 `localExists`, `remoteExists` and `hasKnowledge` are assigned from the TryGetValue calls and never referenced; only the out-values are used. Dead code that suggests preview-specific logic which does not exist.
+
+**Verdict: CONFIRMED — fixed by [[TASK-177]] (2026-12-31).** The three unused locals in `AnalyzeItem` are gone. No behaviour change, so no test.
 
 #### SH-L063 — Dead branch in DetermineSyncAction's initial-sync arm
 
@@ -5073,11 +5089,15 @@ DetermineSyncAction takes `SyncFilterOptions<T>? filterOptions` and never reads 
 
 `if (!remoteExists && !localExists) return (SyncAction.Skip, ...);` is immediately followed by the identical unconditional `return (SyncAction.Skip, ...)` on line 56, so the test can never change the outcome.
 
+**Verdict: ALREADY FIXED.** `DetermineSyncAction`'s initial-sync arm now has one return after the create case.
+
 #### SH-L064 — GetUpdatedAt re-reflects on every call while the Guid property is cached
 
 `../Birko.Data.Sync/Internal/SyncProviderBase.cs:376`
 
 `typeof(T).GetProperty("UpdatedAt")` runs on every invocation — up to four times per item (GetNewest twice, GetVersionHash twice) — whereas the Guid PropertyInfo is resolved once in the constructor (line 20). Same class, two opposite caching decisions on the same kind of lookup.
+
+**Verdict: CONFIRMED — fixed by [[TASK-177]] (2026-12-31).** The `UpdatedAt` property is resolved once per `T`. No behaviour change, so no test.
 
 #### SH-L065 — SyncQueue's two-argument GetQueueKey overload is never invoked
 
@@ -5085,11 +5105,15 @@ DetermineSyncAction takes `SyncFilterOptions<T>? filterOptions` and never reads 
 
 `EnqueueAsync` (line 42) and `GetQueueLength` (line 159) both call the one-argument `GetQueueKey(scope)`. Nothing in the class calls `GetQueueKey(string, Guid?)`, so a subclass that overrides the tenant-aware overload to isolate tenants gets no isolation — its key is never used for enqueueing or for the queue-length lookup.
 
+**Verdict: REFUTED.** `TenantSyncQueue` (Birko.Data.Sync.Tenant) calls the two-argument `GetQueueKey` and passes the key to `EnqueueWithKeyAsync`; removing it broke that build. The overload's doc now says who calls it.
+
 #### SH-L066 — SyncQueue never disposes its SemaphoreSlim and Clear() discards in-flight bookkeeping
 
 `../Birko.Data.Sync/SyncQueue.cs:31`
 
 The SemaphoreSlim allocated in the constructor is never disposed and SyncQueue does not implement IDisposable. `Clear()` (line 183) empties `_queues` including records for operations currently awaiting or running, after which their DequeueNext returns null and the "Shouldn't reach here" fallback (line 80) runs the operation with no tracking. DequeueNext also pops the oldest record for the key, not the caller's own, so timings are attributed to the wrong QueuedSync.
+
+**Verdict: CONFIRMED-NARROWER — documented ([[TASK-177]]).** Since SH-M050 / M051, `Clear()` empties only the waiting records `GetQueueLength` counts, and running operations are unaffected; documented. The `SemaphoreSlim` holds nothing to dispose unless its wait handle is read.
 
 #### SH-L067 — SQL GetLastSyncTime executes its SELECT twice
 
@@ -5097,11 +5121,15 @@ The SemaphoreSlim allocated in the constructor is never disposed and SyncQueue d
 
 `items?.Any() == true ? items.Max(x => (DateTime?)x.LastSyncedAt) : null` enumerates the lazy connector sequence twice, so two full SELECTs over the scope run for one call. Every sync and preview begins with this call.
 
+**Verdict: CONFIRMED — fixed by [[TASK-177]] (2026-12-31).** `GetLastSyncTimeAsync` reads the scope once (a lazy result was enumerated by `Any` and again by `Max`). 1 red without it, against a counting lazy store.
+
 #### SH-L068 — Last-sync stamping is one write per row in four backends and one bulk write in two
 
 `../Birko.Data.Sync.ElasticSearch/Stores/AsyncElasticSyncKnowledgeStore.cs:33`
 
 AsyncElasticSyncKnowledgeStore, AsyncMongoSyncKnowledgeStore (33), SqlSyncKnowledgeStore (50) and AsyncSqlSyncKnowledgeStore (54) issue an Update per row inside the loop, while AsyncJsonSyncKnowledgeStore (59) and AsyncXmlSyncKnowledgeStore (37) issue a single bulk `UpdateAsync(items, ...)` with a `Count > 0` guard. All six stores expose the same bulk overload, so the divergence is unmotivated: a 10k-row scope costs 10k round trips on ES/Mongo/SQL and one on JSON/XML, and the four per-row loops have no empty-collection guard.
+
+**Verdict: ALREADY FIXED (SH-M068).** The one knowledge store writes the scope's rows back in one bulk update.
 
 #### SH-L069 — CosmosSyncKnowledgeItem.FromInterface mutates the object it was asked to map
 
@@ -5109,11 +5137,15 @@ AsyncElasticSyncKnowledgeStore, AsyncMongoSyncKnowledgeStore (33), SqlSyncKnowle
 
 When the input is already a CosmosSyncKnowledgeItem the method assigns `cosmosItem.TenantId = tenantId` and `cosmosItem.Guid ??= Guid.NewGuid()` on the caller's instance and returns it. A caller passing its own item to UpdateKnowledgeAsync has that item's tenant silently re-stamped and a Guid injected as a side effect of what the doc calls a build/map operation.
 
+**Verdict: OBSOLETE.** The seven per-backend sync packages were replaced by one `AsyncSyncKnowledgeStore` over `IStoreFactory` (TASK-1041); `CosmosSyncKnowledgeItem` is gone.
+
 #### SH-L070 — Cosmos knowledge batches surface only the first of several failures
 
 `../Birko.Data.Sync.CosmosDB/Stores/AsyncCosmosSyncKnowledgeStore.cs:106`
 
 `await Task.WhenAll(tasks)` (also 144, 180) rethrows only the first faulted task's exception, so when several upserts/deletes/replaces fail the remaining CosmosExceptions are never observed — the caller sees one failure and cannot tell how many rows were written. CosmosSyncKnowledgeStore.cs:89/127/163 additionally block on the batch with `.GetAwaiter().GetResult()`, which deadlocks under a SynchronizationContext, and neither store bounds the fan-out.
+
+**Verdict: OBSOLETE.** The seven per-backend sync packages were replaced by one `AsyncSyncKnowledgeStore` over `IStoreFactory` (TASK-1041); the Cosmos knowledge store is gone.
 
 #### SH-L071 — ElasticSyncKnowledgeItem.IndexName and Id/GenerateId are dead surface
 
@@ -5121,11 +5153,15 @@ When the input is already a CosmosSyncKnowledgeItem the method assigns `cosmosIt
 
 `public const string IndexName = "sync-knowledge"` is referenced nowhere — the store never passes it and the base store resolves the index elsewhere, so documents do not live in "sync-knowledge" (the same trap the file's own CR-L215 note documents for Mongo's CollectionName). The Id/docKey value produced by GenerateId (92) is written on every document but never queried or read by any code, so it neither identifies nor de-duplicates anything.
 
+**Verdict: OBSOLETE.** The seven per-backend sync packages were replaced by one `AsyncSyncKnowledgeStore` over `IStoreFactory` (TASK-1041); `ElasticSyncKnowledgeItem` is gone.
+
 #### SH-L072 — SqlSyncKnowledgeItem.Id is an increment field that is never written or read
 
 `../Birko.Data.Sync.Sql/Models/SqlSyncKnowledgeItem.cs:27`
 
 Every connector excludes `IsAutoincrement` fields from INSERT and UPDATE (`allFields.Where(f => !f.IsPrimary && !f.IsAutoincrement)`), CreateKnowledgeItem never assigns Id, and no code reads it. On MSSql/PostgreSQL/MySQL it is an unused identity column; on SQLite, FieldDefinition deliberately emits it as a plain column with no AUTOINCREMENT, so nothing ever populates it and it stays NULL for every row.
+
+**Verdict: OBSOLETE.** The seven per-backend sync packages were replaced by one `AsyncSyncKnowledgeStore` over `IStoreFactory` (TASK-1041); `SqlSyncKnowledgeItem` is gone.
 
 #### SH-L073 — Through() silently rewrites a HasOne into a many-to-many
 
@@ -5133,11 +5169,15 @@ Every connector excludes `IsAutoincrement` fields from INSERT and UPDATE (`allFi
 
 `Through<TJunction>` unconditionally sets `_descriptor.Type = RelationshipType.ManyToMany`, including on a descriptor created by HasOne. The navigation is thereafter flattened into NestedCollections instead of NestedSingles, so `GetSingle<TChild>(nav)` returns null forever and ExpandSingle is never reached — the declared cardinality is overridden with no error or warning.
 
+**Verdict: CONFIRMED — fixed by [[TASK-177]] (2026-12-31).** `Through()` on a `HasOne` is refused by name. 1 red without it.
+
 #### SH-L074 — Mapper dereferences the data provider's result without a null check
 
 `../Birko.Data.Aggregates/Mapping/AggregateMapper.cs:45`
 
 `related.FirstOrDefault()` and `result.NestedCollections[nav] = related` run on whatever IRelatedDataProvider.GetRelated returned. The interface declares a non-nullable `IEnumerable<AbstractModel>`, so a provider returning null (the natural "no children" implementation) produces a NullReferenceException inside Flatten rather than a validated error — while the same method null-checks root and dataProvider two lines earlier. Same at lines 40, 49, 68, 73, 77 and in Expand at 124-133.
+
+**Verdict: CONFIRMED — fixed by [[TASK-177]] (2026-12-31).** A provider returning null is refused by name (rule 22: no quiet fallback); an empty sequence is "no children". 1 red without it.
 
 #### SH-L075 — Sync flatten/expand helpers are lazy while their async twins are eager
 
@@ -5145,17 +5185,23 @@ Every connector excludes `IsAutoincrement` fields from INSERT and UPDATE (`allFi
 
 `ExpandManyFromSync` returns `aggregates.SelectMany(...)` and `AggregateMapper.FlattenMany` returns `roots.Select(...)`, so no provider call happens until the caller enumerates and every re-enumeration re-reads the whole aggregate from the store; FlattenManyAsync and ExpandManyFromSyncAsync materialise into a List and check cancellation per aggregate. The same API pair differs in when I/O happens, when exceptions surface, and whether cancellation is honoured.
 
+**Verdict: CONFIRMED — fixed by [[TASK-177]] (2026-12-31).** `FlattenMany` and `ExpandManyFromSync` read eagerly, as their async twins. 1 red without it.
+
 #### SH-L076 — OneToOne flattening silently discards extra matches
 
 `../Birko.Data.Aggregates/Mapping/AggregateMapper.cs:45`
 
 For a OneToOne relationship the provider's result is reduced with `related.FirstOrDefault()`. If the FK is not actually unique the surplus children are dropped with no error, and because the provider's ordering is unspecified, which child survives can change between runs — whereupon Expand emits a spurious Delete+Insert swap (ExpandSingle, line 185).
 
+**Verdict: CONFIRMED — fixed by [[TASK-177]] (2026-12-31).** A one-to-one relationship with more than one child is refused by name. 1 red without it.
+
 #### SH-L077 — FlattenResult accessors conflate "not flattened" with "empty" and "null"
 
 `../Birko.Data.Aggregates/Mapping/FlattenResult.cs:45`
 
 `GetCollection<TChild>` returns null when the navigation key is absent but an empty sequence when it is present and empty, so a caller must handle two null-ish states; `GetSingle<TChild>` returns null for "never flattened", "flattened as null" and "flattened as the wrong type" (`single as TChild`) — the last being exactly the silent-null failure CR-H040 fixed for collections by switching to OfType.
+
+**Verdict: CONFIRMED — waived ([[TASK-177]]).** The accessors' meanings (absent key is null, present and empty is empty) are an API shape; changing them breaks callers for no wrong answer. The two flatten refusals above now stop the ambiguous states at the source.
 
 ### area: entity-localization
 

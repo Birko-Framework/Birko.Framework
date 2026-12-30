@@ -1,6 +1,6 @@
 ---
 area: data-sync
-generated-at: 92de0dea328956d2b147b9d11a7427497d9bdc3a
+generated-at: 21580ca0b55ef115304300acb600667cc3c629ac
 generated-on: 2026-12-02
 sources:
   - ../Birko.Data.Aggregates/Core/AggregateDefinition.cs
@@ -528,7 +528,7 @@ effectiveRemote)`, where `IsReconciled(local, remote) => (local == null) == (rem
 The system SHALL treat a null `CanSaveToLocal`/`CanSaveToRemote` as "permitted", SHALL consult the predicate
 otherwise — for creates, updates and deletes alike, a delete consulting the filter of the side it removes
 from — and on a block SHALL apply `SyncFilterOptions.OnSaveFilterBlock`: `Skip` does nothing,
-`LogAsError` invokes `options.OnError` with a `SaveFilter` operation, `ThrowException` throws
+`LogAsError` invokes `options.OnError` with a `SaveFilter` operation, `ThrowException` (documented as failing the item, not the run, TASK-177, SH-L056) throws
 `InvalidOperationException`, and `MarkConflict` invokes `options.OnConflict` with a `ConflictInfo` carrying
 the block reason.
 
@@ -603,7 +603,15 @@ Guids whose action is not `Skip` first and then ascending Guid order; SHALL invo
 - **When** the batch loop observes the cancellation and breaks
 - **Then** in `SyncProvider` the knowledge collected so far is still persisted and `SetLastSyncTime` is still called, because its knowledge writes take no cancellation token
 - **And** in `AsyncSyncProvider` the same holds: `CreateAsync`, `UpdateAsync` and `SetLastSyncTimeAsync` are all passed `CancellationToken.None`, because the entity writes those rows describe have already happened and recording them is not optional
-- **And** `result.Success` is false because it is computed as `result.Errors.Count == 0` alone
+- **And** `result.Success` is false because it is computed as `result.Errors.Count == 0` alone, and `result.Cancelled` is
+  true (TASK-177, SH-L055: there was no field saying the run was cancelled)
+
+#### Scenario: A cancellation inside an item is not that item's error
+
+- **Given** a store write that observes the cancelled token while one item is applied
+- **When** the per-item catch receives the `OperationCanceledException`
+- **Then** the batch stops there and no `Failed to sync item` error is recorded; the run reports `Cancelled`. It was recorded
+  as the item's failure, indistinguishable from a store error (TASK-177, SH-L055)
 
 #### Scenario: A cancelled async run still records what it wrote
 
@@ -681,21 +689,18 @@ SHALL propagate to the caller rather than be reported as a conflict.
 - **When** the preview item is built
 - **Then** its `Reason` is `"Deleted locally"`; for an entity the remote side no longer holds it is `"Deleted remotely"`
 
-### Requirement: Progress callbacks carry a phase snapshot, not accumulated counters
+### Requirement: Progress callbacks carry the run's counters
 
-The system SHALL invoke `options.OnProgress` with a newly constructed `SyncProgress` populated only with
-`Phase`, `TotalItems` and `ProcessedItems`, leaving `CreatedItems`, `UpdatedItems`, `DeletedItems`,
-`SkippedItems`, `Conflicts` and `Errors` at their defaults, and SHALL report the phases
-`DetectingChanges` → `ApplyingChanges` → `Completed`, or `Failed` on an unhandled exception.
+The system SHALL invoke `options.OnProgress` with a new `SyncProgress` that, during `ApplyingChanges` and at `Completed`,
+copies the run's counters (`TotalItems`, `ProcessedItems`, `CreatedItems`, `UpdatedItems`, `DeletedItems`, `SkippedItems`,
+`Conflicts`, `Errors`), and SHALL report the phases `DetectingChanges` → `ApplyingChanges` → `Completed`, or `Failed` on an
+unhandled exception (TASK-177, SH-L057: the callback received only the phase and the totals, so every counter read 0).
 
-`ReportProgress` builds `new SyncProgress { Phase, TotalItems, ProcessedItems }`; the provider's internal
-`progress` object (which does accumulate) is never passed to the callback.
-
-#### Scenario: Counters are always zero in the callback
+#### Scenario: The counters reach the callback
 
 - **Given** an `OnProgress` handler and a run that creates 5 items
-- **When** `ApplyingChanges` progress is reported
-- **Then** the received `SyncProgress.CreatedItems` is 0 while `ProcessedItems` reflects the running count
+- **When** `ApplyingChanges` and `Completed` progress is reported
+- **Then** the received `SyncProgress.CreatedItems` matches the run's count
 
 #### Scenario: Failure phase is reported with zeroed totals
 
@@ -703,11 +708,12 @@ The system SHALL invoke `options.OnProgress` with a newly constructed `SyncProgr
 - **When** the outer catch runs
 - **Then** `ReportProgress(options, SyncPhase.Failed, 0, 0)` is invoked and the returned `SyncResult` has `Success = false` and a populated `Duration`
 
-#### Scenario: Overlapping entities inflate the internal total
+#### Scenario: Overlapping entities are counted once
 
 - **Given** 10 entities exist on both sides
-- **When** `Sync` sets `progress.TotalItems = localDict.Count + remoteDict.Count`
-- **Then** that internal total is 20 for 10 distinct Guids; the value surfaced to `OnProgress` during `ApplyingChanges` is `allGuids.Count` (10) instead
+- **When** `Sync` runs
+- **Then** `progress.TotalItems` is 10, the entities the run considers (`allGuids.Count`); it was local + remote, 20
+  (TASK-177, SH-L058)
 
 ### Requirement: Per-item failures are isolated and reported
 
@@ -868,7 +874,9 @@ that specific record when the run starts or when its wait is cancelled, so `GetQ
 
 - **Given** a subclass overriding the two-argument `GetQueueKey(scope, tenantId)`
 - **When** a tenant id `T` is supplied
-- **Then** the key is `"{scope}_{T}"`; with a null tenant it is the bare scope
+- **Then** the key is `"{scope}_{T}"`; with a null tenant it is the bare scope. `TenantSyncQueue` calls it and passes the key
+  to `EnqueueWithKeyAsync` (TASK-177: SH-L065 read only `SyncQueue` and found no caller). `Clear()` empties only the waiting
+  records `GetQueueLength` counts; an operation already waiting still runs (SH-L066, documented)
 
 ### Requirement: Aggregate definitions are declared fluently, and keyless or duplicate navigations are refused
 
@@ -892,11 +900,12 @@ relationship has neither a `ForeignKeyProperty` (from `Via`) nor a `JunctionType
 - **When** the definition is inspected
 - **Then** the descriptor has `Type = ManyToMany`, `JunctionType = typeof(ProductCategory)`, `JunctionParentFk = "ProductGuid"` and `JunctionChildFk = "CategoryGuid"`
 
-#### Scenario: Through applied to a HasOne overrides the declared cardinality
+#### Scenario: Through applied to a HasOne is refused
 
 - **Given** `HasOne(p => p.Primary).Through<Bridge>(j => j.ProductGuid, j => j.OtherGuid)`
-- **When** the definition is inspected
-- **Then** `Type` is `ManyToMany`, not `OneToOne`, so the mapper subsequently treats the navigation as a collection
+- **When** the definition is built
+- **Then** `InvalidOperationException` names the navigation. It was rewritten to `ManyToMany`, so `GetSingle` returned null
+  for good (TASK-177, SH-L073)
 
 #### Scenario: A non-property lambda is rejected
 
@@ -920,15 +929,19 @@ relationship has neither a `ForeignKeyProperty` (from `Via`) nor a `JunctionType
 
 The system SHALL, for each relationship of the definition, call
 `IRelatedDataProvider.GetRelatedViaJunction` for `ManyToMany` and `GetRelated` otherwise, SHALL store the
-result in `FlattenResult.NestedSingles` (taking `FirstOrDefault()`) for `OneToOne` and in
-`NestedCollections` for every other type, SHALL reject a null root or provider with
-`ArgumentNullException`, and SHALL reject a root with a null `Guid` with `ArgumentException`.
+result, read once, in `FlattenResult.NestedSingles` for `OneToOne` and in `NestedCollections` for every other type,
+SHALL refuse with `InvalidOperationException` a provider that returns null (an empty sequence is "no children"; SH-L074) and
+a `OneToOne` relationship with more than one child (SH-L076: the first was kept and the rest dropped), SHALL reject a null
+root or provider with `ArgumentNullException`, and SHALL reject a root with a null `Guid` with `ArgumentException`.
+`FlattenMany` and `ExpandManyFromSync` SHALL read eagerly, as their async twins do (TASK-177, SH-L075: they re-read the store
+on every enumeration).
 
-#### Scenario: A one-to-one relationship keeps only the first match
+#### Scenario: A one-to-one relationship with several matches is refused
 
 - **Given** a `OneToOne` relationship whose provider returns three child entities
 - **When** `Flatten` runs
-- **Then** `NestedSingles["DefaultImage"]` holds the first entity and the other two are discarded silently
+- **Then** `InvalidOperationException` names the navigation and the count; the first used to be kept and the other two
+  discarded silently (TASK-177, SH-L076)
 
 #### Scenario: A root without a Guid cannot be flattened
 
@@ -1091,9 +1104,10 @@ The system SHALL reject a null `entityType`, `entity` or `navigationProperty` wh
 
 ### Requirement: Reserved and unused option surface
 
-The system SHALL accept `SyncOptions.SkipPreview` without consulting it anywhere in the provider, and SHALL
-accept `SyncFilterOptions<T>` in `DetermineSyncAction` without reading it; the sync provider's
-`GetAllItems` SHALL likewise accept a `CancellationToken` and pass it to no store call.
+The system SHALL accept `SyncOptions.SkipPreview` without consulting it anywhere in the provider (CR-L207 kept it as a
+caller-side hint), and SHALL accept `SyncFilterOptions<T>` in `DetermineSyncAction` without reading it (a protected
+signature subclasses override). The sync provider's `GetAllItems` SHALL throw for an already-cancelled token before reading
+(TASK-177, SH-L061: the token was taken and never read).
 
 #### Scenario: SkipPreview has no effect on a run
 
@@ -1101,11 +1115,11 @@ accept `SyncFilterOptions<T>` in `DetermineSyncAction` without reading it; the s
 - **When** `Sync` runs with each
 - **Then** the results are identical — `Preview` and `Sync` are independent entry points
 
-#### Scenario: Synchronous fetch ignores the cancellation token
+#### Scenario: Synchronous fetch observes the cancellation token
 
 - **Given** an already-cancelled token in `options.CancellationToken`
 - **When** `SyncProvider.GetAllItems` runs
-- **Then** `store.Read(filter, null, null, null)` is invoked with no token, and cancellation is only observed at the next loop check
+- **Then** `OperationCanceledException` is thrown before the store is read (TASK-177, SH-L061)
 
 ### Requirement: Fetch predicates narrow each side independently
 
