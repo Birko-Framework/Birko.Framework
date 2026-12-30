@@ -6,17 +6,21 @@ namespace Birko.Data.Tagging;
 public sealed record TagDto(Guid Guid, string Name, string? Color, string? TagGroup);
 
 /// <summary>
-/// Service for managing tags and attaching/detaching them to/from entities.
-/// All operations are tenant-scoped. Note the division of labor: <see cref="TagServiceBase"/> stamps
-/// <c>TenantGuid</c> on every insert, but tenant isolation on READS is not enforceable at this layer —
-/// the abstract read hooks carry no tenant parameter, so each platform implementation MUST filter every
-/// read (by-id lookups included) to the ambient tenant. An implementation that forgets to filter leaks
-/// other tenants' tags. See the "Abstract data access" region in <see cref="TagServiceBase"/>.
+/// Service for managing tags and attaching/detaching them to/from entities, within the current tenant.
+/// <see cref="TagServiceBase"/> stamps <c>TenantGuid</c> on every insert and re-checks what its read hooks return: a tag
+/// loaded by id that belongs to another tenant throws <see cref="CrossTenantTagAccessException"/>, and another tenant's rows
+/// are dropped from a list (SH-H019). Implementations should still filter every read hook to the ambient tenant, for the
+/// query plan; the base no longer depends on it (TASK-186, SH-L097 corrected this summary, which said reads were unguarded).
 /// </summary>
 public interface ITagService
 {
     // ── Tag CRUD ──────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// Gets or creates the tenant's tag with this name (trimmed). When a tag of that name exists, it is returned as it is:
+    /// <paramref name="color"/> and <paramref name="group"/> are ignored, and the returned id is the existing tag's
+    /// (TASK-186, SH-L098). Use <see cref="UpdateTagAsync"/> to change an existing tag.
+    /// </summary>
     Task<TagDto> CreateTagAsync(string name, string? color = null, string? group = null, CancellationToken ct = default);
     Task<TagDto?> GetTagAsync(Guid tagId, CancellationToken ct = default);
     Task<IReadOnlyList<TagDto>> ListTagsAsync(CancellationToken ct = default);
@@ -37,7 +41,9 @@ public interface ITagService
     Task SetEntityTagsAsync(string entityType, Guid entityId, IReadOnlyList<Guid> tagIds, CancellationToken ct = default);
 
     /// <summary>
-    /// Attach tag by name — creates the tag if it doesn't exist yet (for quick-tag UX).
+    /// Attach tag by name — creates the tag if it doesn't exist yet (for quick-tag UX). An existing tag is attached as it is,
+    /// keeping its own colour (<paramref name="color"/> applies only to a tag this call creates), and a created tag has no
+    /// group (TASK-186, SH-L099).
     /// </summary>
     Task<TagDto> AttachTagByNameAsync(string entityType, Guid entityId, string tagName, string? color = null, CancellationToken ct = default);
 

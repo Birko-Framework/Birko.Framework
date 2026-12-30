@@ -296,6 +296,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Tagging: timestamps stamped, inputs refused by name, one registration (2026-12-30)
+[[TASK-186]]. `TagServiceBase` stamps tag `CreatedAt` / `UpdatedAt` (and `PrevUpdatedAt` on update); null inputs and a
+search limit below 1 are refused; an entity's duplicate links read their tag once; `AddTagService` uses `TryAddScoped`.
 ### Repositories destroy their store once (2026-12-30)
 [[TASK-193]]. Twenty backend repositories (MongoDB, InfluxDB, RavenDB, Cosmos DB, the SQL providers) destroyed their store a
 second time after the base had; their overrides are gone. `RepositoryLocator.Destroy` with null settings now finds what it

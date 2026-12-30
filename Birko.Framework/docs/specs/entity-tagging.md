@@ -1,6 +1,6 @@
 ---
 area: entity-tagging
-generated-at: 3b2faa4419475a2f1d44af23139bd43ec72b5b66
+generated-at: afd113a668bd386a3220a5515c1fe303e757353a
 generated-on: 2026-12-14
 sources:
   - ../Birko.Data.Tagging/Extensions/TaggingExtensions.cs
@@ -188,8 +188,9 @@ returns `null`, otherwise the tag projected to `TagDto`.
 ### Requirement: Tag listing and search delegate with a trimmed query
 
 The system SHALL, in `ListTagsAsync`, return every tag from `ListAllTagsAsync` projected to DTOs in the
-hook's own order, and SHALL, in `SearchTagsAsync`, pass `query.Trim()` and the caller's `limit` (default
-`20`) verbatim to `SearchTagsByNameAsync`, applying no additional filtering, ordering or truncation.
+hook's own order, and SHALL, in `SearchTagsAsync`, refuse a null `query` (`ArgumentNullException`) and a `limit` below 1
+(`ArgumentOutOfRangeException`; TASK-186, SH-L091 / SH-L092), then pass `query.Trim()` and the `limit` (default `20`) to
+`SearchTagsByNameAsync`, applying no additional filtering, ordering or truncation.
 
 #### Scenario: Search trims the query
 
@@ -198,18 +199,17 @@ hook's own order, and SHALL, in `SearchTagsAsync`, pass `query.Trim()` and the c
 - **Then** `SearchTagsByNameAsync("urg", 5, ct)` is invoked and its results are projected to DTOs
   unchanged in count and order
 
-#### Scenario: Nonsensical limit is passed through unchecked
+#### Scenario: A limit below one is refused
 
-- **Given** a caller invokes `SearchTagsAsync("urg", -1)`
-- **When** the call reaches the platform hook
-- **Then** `SearchTagsByNameAsync("urg", -1, ct)` is invoked — the base class validates neither the sign
-  nor an upper bound of `limit`
+- **Given** a caller invokes `SearchTagsAsync("urg", -1)` or `SearchTagsAsync("urg", 0)`
+- **When** the call is made
+- **Then** `ArgumentOutOfRangeException` for `limit` is thrown before the hook is called
 
 #### Scenario: Null query faults
 
 - **Given** any tenant state
 - **When** a caller invokes `SearchTagsAsync(null!)`
-- **Then** `query.Trim()` throws `NullReferenceException` before the hook is called
+- **Then** `ArgumentNullException` for `query` is thrown before the hook is called
 
 ### Requirement: Tag update is a partial patch; a blank name is refused and a taken name is refused
 
@@ -414,18 +414,17 @@ transaction.
 - **When** a caller invokes `SetEntityTagsAsync("Building", B, [])`
 - **Then** `ListAllTagsAsync` is not called — there is nothing to add, so nothing to validate
 
-### Requirement: Reading an entity's tags resolves each link individually and drops unresolvable ones
+### Requirement: Reading an entity's tags resolves each distinct tag once and drops unresolvable ones
 
 The system SHALL, in `GetEntityTagsAsync`, fetch the entity's links and then call `GetTagByIdAsync` once
-per link in link order, appending the DTO when the tag resolves and **silently skipping** the link when
-`GetTagByIdAsync` returns `null`.
+per **distinct** tag, in link order (TASK-186, SH-L094), appending the DTO when the tag resolves and **silently skipping**
+the link when `GetTagByIdAsync` returns `null`.
 
 #### Scenario: Entity with two resolvable tags
 
 - **Given** entity `("Building", B)` has links to `T1` then `T2`, both resolvable
 - **When** a caller invokes `GetEntityTagsAsync("Building", B)`
-- **Then** two DTOs are returned in link order, and `GetTagByIdAsync` was called twice — one query per
-  link, an N+1 read pattern
+- **Then** two DTOs are returned in link order, and `GetTagByIdAsync` was called twice, once per distinct tag
 
 #### Scenario: Entity with a dangling link
 
@@ -438,7 +437,7 @@ per link in link order, appending the DTO when the tag resolves and **silently s
 
 - **Given** entity `("Building", B)` has two links to tag `T1`
 - **When** a caller invokes `GetEntityTagsAsync("Building", B)`
-- **Then** the same tag appears **twice** in the returned list — the result is not deduplicated
+- **Then** the tag appears once and `GetTagByIdAsync` was called once (TASK-186, SH-L094)
 
 #### Scenario: Untagged entity
 
@@ -518,8 +517,8 @@ the grouping.
 ### Requirement: DTO projection requires a persisted identity
 
 The system SHALL project a `Tag` to the immutable `sealed record TagDto(Guid Guid, string Name, string?
-Color, string? TagGroup)` by dereferencing `t.Guid!.Value`, exposing neither `TenantGuid` nor any
-timestamp, and SHALL therefore throw when a tag whose inherited `Guid` is still `null` is projected.
+Color, string? TagGroup)` from the tag's Guid, exposing neither `TenantGuid` nor any timestamp, and SHALL refuse a tag
+whose `Guid` is null or empty with `InvalidOperationException` naming the tag and the hooks (TASK-186, SH-L088).
 
 #### Scenario: Projecting a persisted tag
 
@@ -533,8 +532,8 @@ timestamp, and SHALL therefore throw when a tag whose inherited `Guid` is still 
 - **Given** a platform whose `CreateTagInternalAsync` returns the `Tag` it was handed without the store
   having populated `Guid` (which defaults to `null` on `AbstractModel`)
 - **When** `CreateTagAsync` projects that result
-- **Then** `t.Guid!.Value` throws `InvalidOperationException` ("Nullable object must have a value") —
-  there is no null guard and no clearer diagnostic
+- **Then** `InvalidOperationException` names the tag and says a hook returned it without its Guid; it was
+  "Nullable object must have a value"
 
 ### Requirement: Tenant scoping is stamped on inserts and re-checked on every record the hooks return
 
@@ -639,32 +638,32 @@ failure mode.
 - **When** no tenant is in scope
 - **Then** it must throw, as its documented contract says (Symbio's does), so `Guid.Empty` is never stamped as a tenant
 
-### Requirement: Log-model timestamps are never populated by this layer
+### Requirement: A tag's log-model timestamps are stamped by this layer
 
-The system SHALL leave the `CreatedAt` / `UpdatedAt` (non-nullable `DateTime`) and `PrevUpdatedAt`
-(`DateTime?`) fields that `Tag` and `EntityTag` inherit from `AbstractLogModel` untouched — setting none
-of them on the records it constructs in `CreateTagAsync`, `AttachTagAsync` and `SetEntityTagsAsync`, and
-neither advancing `UpdatedAt` nor rolling `PrevUpdatedAt` in `UpdateTagAsync` — so every log field is
-whatever the platform hook or a store decorator around it supplies.
+The system SHALL set a new tag's `CreatedAt` and `UpdatedAt` to `GetUtcNow()` (a protected virtual, `DateTime.UtcNow` by
+default) in `CreateTagAsync`, and in `UpdateTagAsync` SHALL set `PrevUpdatedAt` to the loaded (stored) `UpdatedAt` and
+advance `UpdatedAt` to `GetUtcNow()` (TASK-186, SH-L090; tags used to persist with 0001-01-01). Entity-tag links are not
+stamped here. A store decorator around the hooks (a Timestamp wrapper) still applies its own stamps.
 
 #### Scenario: Inserted records carry default timestamps
 
 - **Given** a platform whose `CreateTagInternalAsync` persists the instance exactly as handed to it
 - **When** a caller invokes `CreateTagAsync("urgent")`
-- **Then** the record carries `TenantGuid = GetCurrentTenantId()` but `CreatedAt` and `UpdatedAt` at
-  `default(DateTime)` and `PrevUpdatedAt` at `null` — the base class stamps the tenant and no timestamp
+- **Then** the record carries `TenantGuid = GetCurrentTenantId()` and `CreatedAt` = `UpdatedAt` = the stamp time, with
+  `PrevUpdatedAt` null
 
-#### Scenario: Update does not advance UpdatedAt
+#### Scenario: Update advances UpdatedAt and keeps the previous one
 
-- **Given** a stored tag whose `CreatedAt` / `UpdatedAt` were populated by something outside this layer
+- **Given** a stored tag
 - **When** a caller invokes `UpdateTagAsync(tagId, name: "renamed")`
-- **Then** the instance handed to `UpdateTagInternalAsync` carries the same `UpdatedAt` and
-  `PrevUpdatedAt` it was loaded with, alongside the new `Name`
+- **Then** the instance handed to `UpdateTagInternalAsync` has `PrevUpdatedAt` = the `UpdatedAt` it was loaded with and a
+  new `UpdatedAt`, alongside the new `Name`
 
 ### Requirement: Scoped DI registration of the tag service
 
 The system SHALL provide `TaggingExtensions.AddTagService<TImpl>()` which registers `TImpl` as the
-`ITagService` implementation with **scoped** lifetime via `services.AddScoped<ITagService, TImpl>()` and
+`ITagService` implementation with **scoped** lifetime via `services.TryAddScoped<ITagService, TImpl>()` (TASK-186, SH-L100)
+and
 returns the same `IServiceCollection` for chaining, constraining `TImpl` to `class, ITagService`, and
 SHALL NOT register the `Tag` / `EntityTag` repositories the implementation depends on.
 
@@ -683,9 +682,8 @@ SHALL NOT register the `Tag` / `EntityTag` repositories the implementation depen
 - **Then** resolution fails with the container's missing-dependency error — the extension registers only
   the service itself
 
-#### Scenario: Repeated registration is not idempotent
+#### Scenario: Repeated registration keeps the first
 
 - **Given** `services.AddTagService<ImplA>()` followed by `services.AddTagService<ImplB>()`
 - **When** the descriptors are inspected
-- **Then** two `ITagService` descriptors exist (`AddScoped`, not `TryAddScoped`), and a single-service
-  resolution returns `ImplB` — the last registration wins while `IEnumerable<ITagService>` yields both
+- **Then** one `ITagService` descriptor exists, `ImplA`'s; the second call changes nothing

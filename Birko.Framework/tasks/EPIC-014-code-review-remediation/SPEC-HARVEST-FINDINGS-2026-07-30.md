@@ -5247,11 +5247,15 @@ The matched GUIDs become a single List<Guid> constant used in a Contains call, w
 
 `new(t.Guid!.Value, ...)` — Guid is `Guid?` defaulting to null on AbstractModel. If CreateTagInternalAsync returns the instance it was handed without the store assigning Guid (an easy slip, and the `!` suppresses the warning that would have flagged it), the caller gets "Nullable object must have a value" with no hint whether the tagging layer or the hook is at fault. AttachTagByNameAsync:164 repeats the same dereference on a tag from FindTagByNameAsync.
 
+**Verdict: CONFIRMED — fixed by [[TASK-186]] (2026-12-30).** `ToDto` and the attach-by-name path take the tag's id through `IdOf`, which refuses a missing or empty Guid with `InvalidOperationException` naming the tag and the hooks at fault, instead of `Guid!.Value`'s "Nullable object must have a value". 1 red without it.
+
 #### SH-L089 — Both read paths silently drop links whose tag does not resolve
 
 `../Birko.Data.Tagging/Services/TagService.cs:98`
 
 `if (tag is not null) tags.Add(...)` at 98 and `.Where(l => tagMap.ContainsKey(l.TagId))` at 193 discard any link whose tag is missing, with no log, no counter and no distinction between the three causes: the tag was deleted, the tag belongs to another tenant and the read hook filtered it, or the link was garbage from the unvalidated attach path. Dangling rows accumulate invisibly, and a tenant-filtering bug in GetTagByIdAsync presents to the user as 'my tags vanished' rather than as an error.
+
+**Verdict: CONFIRMED-NARROWER — waived ([[TASK-186]]).** Since SH-H019 a link to another tenant's tag throws `CrossTenantTagAccessException`, so the read paths skip only links whose tag no longer exists. `DeleteTagAsync` removes a tag's links before the tag, so a dangling link arises only from a failed delete or data written around the service; skipping it is the right answer for a tag list.
 
 #### SH-L090 — The base stamps TenantGuid on inserts but never the AbstractLogModel timestamps
 
@@ -5259,11 +5263,15 @@ The matched GUIDs become a single List<Guid> constant used in a Contains call, w
 
 Tag and EntityTag extend AbstractLogModel (non-nullable CreatedAt/UpdatedAt, PrevUpdatedAt), yet the initializers at 39-45, 108-114 and 140-146 set none of them, and UpdateTagAsync (73-77) saves without advancing UpdatedAt or rolling PrevUpdatedAt. Unless the implementation composes TimestampStoreWrapper, every tag persists with CreatedAt = UpdatedAt = 0001-01-01 forever, making the log fields useless for sorting or audit. The class takes responsibility for one cross-cutting field and silently not the other, and nothing documents that a timestamp decorator is required.
 
+**Verdict: CONFIRMED — fixed by [[TASK-186]] (2026-12-30).** The base stamps `CreatedAt` / `UpdatedAt` on create (a protected virtual `GetUtcNow`), and on update sets `PrevUpdatedAt` to the stored `UpdatedAt` before advancing it. A composed Timestamp decorator still overwrites them as before. 1 red without the stamps.
+
 #### SH-L091 — Non-nullable string and collection parameters throw NullReferenceException, not ArgumentNullException
 
 `../Birko.Data.Tagging/Services/TagService.cs:36`
 
 `name.Trim()` (36, 42), `query.Trim()` (64), `tagName.Trim()` (151), `tagIds.ToHashSet()` (128) and `entityIds.Count` (173) are all unguarded. A caller passing null — easy from a deserialized request DTO with the property absent — gets an NRE from inside the tagging layer with no parameter name, instead of the ArgumentNullException the rest of the framework raises (e.g. TenantStoreWrapper's ctor). The project bans CS86xx warnings, so the absence of any guard means the null path was never considered rather than deliberately delegated.
+
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-186]] (2026-12-30).** Names were already refused through `RequireName` (TASK-166). `query`, `tagIds` and `entityIds` are now refused with `ArgumentNullException` naming them. 1 red without the checks.
 
 #### SH-L092 — SearchTagsAsync forwards an unvalidated limit to the backend
 
@@ -5271,11 +5279,15 @@ Tag and EntityTag extend AbstractLogModel (non-nullable CreatedAt/UpdatedAt, Pre
 
 `SearchTagsByNameAsync(query.Trim(), limit, ct)` passes the caller's int through with no sign or upper-bound check. Zero silently returns nothing (indistinguishable from 'no matches'), and a negative value diverges per backend: LINQ-to-objects Take(-1) yields empty, SQL `TOP (-1)` / `LIMIT -1` is a syntax or range error on MSSQL and MySQL, and an ElasticSearch `size: -1` is rejected. int.MaxValue turns an autocomplete call into a full-table read. The base is the only shared place this could be clamped.
 
+**Verdict: CONFIRMED — fixed by [[TASK-186]] (2026-12-30).** `SearchTagsAsync` refuses a limit below 1 with `ArgumentOutOfRangeException`, so no backend sees zero or a negative limit. 1 red without it.
+
 #### SH-L093 — ListTagsAsync is unbounded with no paging hook anywhere in the contract
 
 `../Birko.Data.Tagging/Services/TagService.cs:58`
 
 ListAllTagsAsync(ct) materialises every tag for the tenant and projects all of them (58-59); ITagService offers no skip/take or PagedResult variant, unlike Birko.Data.Patterns' IPagedRepository which exists for exactly this. A tenant with tens of thousands of free-form tags (which the unvalidated blank-name creates at 42 make easy to produce) turns any tag-picker render into a full-collection read.
+
+**Verdict: CONFIRMED — waived ([[TASK-186]]).** A paged tag listing is a new API on the interface; a feature, not a fix.
 
 #### SH-L094 — GetEntityTagsAsync issues one tag query per link where its batch sibling deduplicates
 
@@ -5283,11 +5295,15 @@ ListAllTagsAsync(ct) materialises every tag for the tenant and projects all of t
 
 The loop at 95-99 calls GetTagByIdAsync once per link with no Distinct, so an entity with duplicate links queries the same tag repeatedly and returns it repeatedly; GetEntityTagsBatchAsync:179 does `Select(l => l.TagId).Distinct()` for the identical problem. Two sibling methods on one class with different query amplification, and neither exposes a batch tag-load hook, so even the 'batch' path is one round trip per distinct tag.
 
+**Verdict: CONFIRMED — fixed by [[TASK-186]] (2026-12-30).** `GetEntityTagsAsync` looks each distinct tag up once, as the batch read does; duplicate links no longer repeat the query or the tag. 1 red without the `Distinct`.
+
 #### SH-L095 — Attach, detach and delete report success indistinguishably from doing nothing
 
 `../Birko.Data.Tagging/Services/TagService.cs:121`
 
 DetachTagAsync returns void whether it deleted a link or found none (117-122); DeleteTagAsync returns silently when the tag is absent or was filtered out by the implementation's tenant scoping (83); AttachTagAsync returns early on the already-attached path (106). A caller — or an API layer choosing between 204 and 404 — cannot distinguish 'done' from 'target did not exist' from 'the tenant filter hid it', so a cross-tenant delete attempt and a successful delete look identical to the client.
+
+**Verdict: CONFIRMED-NARROWER — waived ([[TASK-186]]).** Attaching a missing tag now throws `TagNotFoundException` (TASK-147). Detach and delete stay idempotent by design (deleting what is gone is done); returning whether anything changed would change the interface for every caller.
 
 #### SH-L096 — ITaggable is dead: nothing in the library references it and no API is generic over it
 
@@ -5295,11 +5311,15 @@ DetachTagAsync returns void whether it deleted a link or found none (117-122); D
 
 The static-abstract `TagEntityType` is the one piece of type safety the design offers, yet neither ITagService nor TagServiceBase mentions ITaggable and there is no `where T : ITaggable` overload — every entity-facing method takes entityType as a raw string (TagService.cs:91, 103, 117, 124, 149, 170). The declared discriminator and the value actually passed are never connected, which is what makes the un-normalized entityType a silent failure. CLAUDE.md and README document it as a component while it is unreachable from the service API.
 
+**Verdict: CONFIRMED — waived ([[TASK-186]]).** `ITaggable` is unused by the service. Generic overloads over it are a feature; removing it would break consumers that implement it.
+
 #### SH-L097 — ITagService doc opens with "All operations are tenant-scoped", which the same class contradicts
 
 `../Birko.Data.Tagging/Services/ITagService.cs:10`
 
 Line 10 asserts blanket tenant scoping, then lines 11-14 walk it back to inserts only, and the code confirms the walk-back (no tenant comparison anywhere in TagServiceBase). A reader who stops at the first sentence — the part that shows as IntelliSense's summary line — concludes the layer isolates tenants. The safe claim and the unsafe claim sit in one comment, with the unsafe one first.
+
+**Verdict: CONFIRMED, and stale in the other direction — fixed by [[TASK-186]] (2026-12-30).** The summary said reads were unguarded, which stopped being true at SH-H019: the base re-checks every hook. It now says what the base guards and what implementations should still do.
 
 #### SH-L098 — CreateTagAsync is a get-or-create but neither its name nor its interface doc says so
 
@@ -5307,11 +5327,15 @@ Line 10 asserts blanket tenant scoping, then lines 11-14 walk it back to inserts
 
 The declaration at 20 has no XML doc at all, while SetEntityTagsAsync and AttachTagByNameAsync below it do. Nothing tells a caller that a matching trimmed name short-circuits the insert (TagService.cs:36-37), that their color/group will be ignored, or that the returned Id may be an existing tag's — so code that calls CreateTagAsync in a loop to seed a colour palette silently ends up with the first colour on every duplicate name.
 
+**Verdict: CONFIRMED — fixed by [[TASK-186]] (2026-12-30).** `CreateTagAsync` is documented as get-or-create: an existing tag is returned as it is, with colour and group ignored.
+
 #### SH-L099 — AttachTagByNameAsync ignores color on the hit path and never forwards a group
 
 `../Birko.Data.Tagging/Services/TagService.cs:151`
 
 When FindTagByNameAsync hits, lines 164-165 attach and return the stored tag with its existing colour, discarding the caller's `color`; on the miss path line 159 calls CreateTagAsync(tagName, color, ct: ct), leaving group null even for a tag whose name clearly belongs to a group. The interface doc (ITagService.cs:40-42) says only 'creates the tag if it doesn't exist yet', so a quick-tag UI passing a colour per call gets it applied or dropped depending on prior state, with no way to tell which happened.
+
+**Verdict: CONFIRMED-NARROWER — documented ([[TASK-186]]).** `AttachTagByNameAsync` is documented: an existing tag keeps its colour, and a created one has no group. Adding a group parameter would change the interface.
 
 #### SH-L100 — AddTagService uses AddScoped rather than TryAddScoped
 
@@ -5319,11 +5343,15 @@ When FindTagByNameAsync hits, lines 164-165 attach and return the stored tag wit
 
 Calling AddTagService twice (a common outcome when two composition-root modules both wire tagging) registers two ITagService descriptors. Single-service resolution silently takes the last, while IEnumerable<ITagService> yields both — so a later registration can override an earlier deliberate one with no diagnostic. Other Birko registration helpers of this shape use TryAdd for exactly this reason.
 
+**Verdict: CONFIRMED — fixed by [[TASK-186]] (2026-12-30).** `AddTagService` uses `TryAddScoped`, so a second call keeps the first registration. 1 red without it.
+
 #### SH-L101 — TaggingExtensions doc states a registration-order requirement that does not exist
 
 `../Birko.Data.Tagging/Extensions/TaggingExtensions.cs:9`
 
 "Call this after registering repositories for Tag and EntityTag" — DI descriptor order is irrelevant to resolution, so the instruction is unenforceable and implies that following it guarantees the repositories are present. A consumer who calls AddTagService last and registers no repositories still compiles and still fails at first resolution inside a request scope. The helper cannot validate the dependency it documents (it does not know TImpl's constructor), so the comment gives false assurance where a real check is impossible.
+
+**Verdict: CONFIRMED — fixed by [[TASK-186]] (2026-12-30).** The doc no longer claims a registration order; it says the implementation's dependencies must be registered, in any order.
 
 ### area: event-bus-and-messaging
 

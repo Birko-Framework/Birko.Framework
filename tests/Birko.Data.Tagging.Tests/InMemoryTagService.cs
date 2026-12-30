@@ -55,6 +55,14 @@ public sealed class InMemoryTagService : TagServiceBase
     /// Seeds a tag exactly as given, tenant included — the only way to simulate a data-access hook that
     /// forgot its tenant filter and handed the base class another tenant's row.
     /// </summary>
+    /// <summary>TASK-186: plants a link as stored, duplicates included, bypassing the attach path's de-duplication.</summary>
+    public void SeedLink(EntityTag link)
+    {
+        link.Guid ??= Guid.NewGuid();
+        if (link.TenantGuid == Guid.Empty) link.TenantGuid = _tenant;
+        _links.Add(link);
+    }
+
     public void SeedForeignTag(Tag tag)
     {
         tag.Guid ??= Guid.NewGuid();
@@ -63,6 +71,9 @@ public sealed class InMemoryTagService : TagServiceBase
 
     /// <summary>This service's ambient tenant, so tests can assert against it.</summary>
     public Guid Tenant => _tenant;
+
+    /// <summary>TASK-186: the stored tag, as the store holds it.</summary>
+    public Tag Stored(Guid id) => _tags.Single(t => t.Guid == id);
 
     protected override Task<Tag> CreateTagInternalAsync(Tag tag, CancellationToken ct)
     {

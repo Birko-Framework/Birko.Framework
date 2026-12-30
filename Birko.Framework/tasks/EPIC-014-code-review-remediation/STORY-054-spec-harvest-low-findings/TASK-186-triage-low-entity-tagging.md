@@ -3,7 +3,7 @@ id: TASK-186
 parent: STORY-054
 feature: FEATURE-014
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P2
 assignee: ai
 created: 2026-08-09
@@ -47,18 +47,18 @@ what the code *does*, defects included, which is exactly what let it find them. 
 
 ## Acceptance criteria
 
-- [ ] All 14 findings are marked **confirmed**, **confirmed-narrower**, or **refuted** against the code,
+- [x] All 14 findings are marked **confirmed**, **confirmed-narrower**, or **refuted** against the code,
       with the verdict and its evidence (`file:line` + the mechanism, not just the rule) written back into
       `SPEC-HARVEST-FINDINGS-2026-07-30.md`. Every `Verdict:` line names the specific code it traced
-- [ ] Confirmed findings are fixed with a regression test, or explicitly waived with a recorded reason.
+- [x] Confirmed findings are fixed with a regression test, or explicitly waived with a recorded reason.
       Findings sharing a root cause are fixed **together**, not one edit each
-- [ ] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers, and
+- [x] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers, and
       name any test that passes either way as a contract pin rather than as evidence
-- [ ] Any behavioural fix is followed by `/specs regen entity-tagging`, with the spec diff reviewed as the change's
+- [x] Any behavioural fix is followed by `/specs regen entity-tagging`, with the spec diff reviewed as the change's
       evidence
-- [ ] A confirmed finding too large for this task is spawned via `/tasks spawn` — never left as a ticked box
+- [x] A confirmed finding too large for this task is spawned via `/tasks spawn` — never left as a ticked box
       with the work undone
-- [ ] [[STORY-054]]'s **Progress** line and `finding-count` reflect this area's closed count
+- [x] [[STORY-054]]'s **Progress** line and `finding-count` reflect this area's closed count
 
 ## Out of scope
 
@@ -70,6 +70,39 @@ what the code *does*, defects included, which is exactly what let it find them. 
   finding here — only a test a confirmed fix needs.
 - Per-sub-repo spec trees, which would make this area's staleness measurable from its own repo — that's
   [[TASK-131]].
+
+## Outcome (2026-12-30)
+
+All 14 findings have verdicts, with evidence, in SPEC-HARVEST-FINDINGS-2026-07-30.md: 10 fixed or documented, 4 waived.
+The service was reworked after the harvest (SH-H019's tenant re-checks, TASK-147, TASK-166), so several findings were
+narrower than filed.
+
+**Fixed.**
+- **SH-L088:** a tag returned without its id is refused by name.
+- **SH-L090:** the base stamps tag timestamps on create, and `PrevUpdatedAt` / `UpdatedAt` on update.
+- **SH-L091 (narrower):** null `query`, `tagIds` and `entityIds` are refused by name.
+- **SH-L092:** a search limit below 1 is refused.
+- **SH-L094:** an entity's duplicate links read their tag once.
+- **SH-L097:** the interface summary now matches the SH-H019 guard. It said reads were unguarded.
+- **SH-L098:** get-or-create is documented.
+- **SH-L099 (narrower):** attach-by-name's colour and group behaviour is documented.
+- **SH-L100:** `TryAddScoped`.
+- **SH-L101:** no false registration-order claim.
+
+**Waived.**
+- SH-L089 (narrower): foreign tags now throw, and only missing tags are skipped.
+- SH-L093: paging is a feature.
+- SH-L095 (narrower): attaching a missing tag throws; detach and delete stay idempotent.
+- SH-L096: removing or generalising `ITaggable` is a feature or a break.
+
+**Proof.** `Task186TaggingLowFindingsTests`, 5 tests. Each fix broken in turn fails its own test: L088, L090, L091,
+L092, L094, L100. The documentation fixes need no test. The test double gained `SeedLink` and `Stored`. Tagging suite 55
+of 55; no other project and no consumer under C:\Source imports the tagging service.
+
+Respecced `entity-tagging`: search refusals, distinct-tag reads (two requirement titles and their scenarios rewritten,
+because they asserted the old behaviour), DTO identity, timestamps, registration. STORY-054: 269 of 391 closed.
+
+**Human test plan:** N/A — a library with no UI, fully covered by automated tests.
 
 ## Human test plan
 

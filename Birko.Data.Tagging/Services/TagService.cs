@@ -51,6 +51,12 @@ public abstract class TagServiceBase : ITagService
     /// <summary>The ambient tenant's name, stamped as <see cref="ITenant.TenantName"/> (TASK-166). Null by default.</summary>
     protected virtual string? GetCurrentTenantName() => null;
 
+    /// <summary>
+    /// TASK-186, SH-L090: the time the base stamps on a tag's <c>CreatedAt</c> / <c>UpdatedAt</c>. Tags were persisted with
+    /// 0001-01-01 unless the implementation composed a Timestamp decorator (which, if present, still overwrites these).
+    /// </summary>
+    protected virtual DateTime GetUtcNow() => DateTime.UtcNow;
+
     // ── Input and hook-result checks (TASK-166) ──────────────────────────
 
     /// <summary>SH-M089: a blank name is refused, never stored as an unnamed tag. Returns it trimmed.</summary>
@@ -172,10 +178,13 @@ public abstract class TagServiceBase : ITagService
         var existing = await FindOwnedTagByNameAsync(trimmed, ct);
         if (existing is not null) return ToDto(existing);
 
+        var now = GetUtcNow();
         var tag = new Tag
         {
             TenantGuid = GetCurrentTenantId(),
             TenantName = GetCurrentTenantName(),
+            CreatedAt = now,
+            UpdatedAt = now,
             Name = trimmed,
             Color = NullIfBlank(color),
             TagGroup = NullIfBlank(group),
@@ -210,6 +219,8 @@ public abstract class TagServiceBase : ITagService
 
     public async Task<IReadOnlyList<TagDto>> SearchTagsAsync(string query, int limit = 20, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(query); // SH-L091
+        if (limit < 1) throw new ArgumentOutOfRangeException(nameof(limit), limit, "A search returns at least one tag."); // SH-L092
         var tags = OwnedOnly(await SearchTagsByNameAsync(query.Trim(), limit, ct), t => t.TenantGuid);
         return tags.Select(ToDto).ToList();
     }
@@ -234,6 +245,8 @@ public abstract class TagServiceBase : ITagService
         }
         if (color is not null) tag.Color = NullIfBlank(color);
         if (group is not null) tag.TagGroup = NullIfBlank(group);
+        tag.PrevUpdatedAt = tag.UpdatedAt; // SH-L090: the tag was just read from the store, so this is the stored time
+        tag.UpdatedAt = GetUtcNow();
 
         try
         {
@@ -268,11 +281,12 @@ public abstract class TagServiceBase : ITagService
         RequireEntityType(entityType);
         var links = OwnedOnly(await GetEntityTagLinksAsync(entityType, entityId, ct), l => l.TenantGuid);
         var tags = new List<TagDto>();
-        foreach (var link in links)
+        // SH-L094: one lookup per distinct tag, as the batch read does; duplicate links used to repeat the query and the tag.
+        foreach (var tagId in links.Select(l => l.TagGuid).Distinct())
         {
             // By-identity, so it throws: a link that survived the tenant filter yet points at another
             // tenant's tag is corrupt data, not a row to skip quietly.
-            var tag = await LoadOwnedTagAsync(link.TagGuid, ct);
+            var tag = await LoadOwnedTagAsync(tagId, ct);
             if (tag is not null) tags.Add(ToDto(tag));
         }
         return tags;
@@ -341,6 +355,7 @@ public abstract class TagServiceBase : ITagService
     {
         RequireEntityType(entityType);
         var links = OwnedOnly(await GetEntityTagLinksAsync(entityType, entityId, ct), l => l.TenantGuid);
+        ArgumentNullException.ThrowIfNull(tagIds); // SH-L091
         var currentTagIds = links.Select(l => l.TagGuid).ToHashSet();
         var desiredTagIds = tagIds.ToHashSet();
         var toAdd = desiredTagIds.Where(id => !currentTagIds.Contains(id)).ToList();
@@ -388,7 +403,7 @@ public abstract class TagServiceBase : ITagService
         }
 
         // Found through the owned by-name lookup, or just created for this tenant: no second lookup (TASK-147).
-        await AttachOwnedTagAsync(entityType, entityId, tag.Guid!.Value, ct);
+        await AttachOwnedTagAsync(entityType, entityId, IdOf(tag), ct);
         return ToDto(tag);
     }
 
@@ -398,6 +413,7 @@ public abstract class TagServiceBase : ITagService
         string entityType, IReadOnlyList<Guid> entityIds, CancellationToken ct = default)
     {
         RequireEntityType(entityType);
+        ArgumentNullException.ThrowIfNull(entityIds); // SH-L091
         if (entityIds.Count == 0)
             return new Dictionary<Guid, IReadOnlyList<TagDto>>();
 
@@ -444,5 +460,14 @@ public abstract class TagServiceBase : ITagService
 
     // ── Mapping ──────────────────────────────────────────────────────────
 
-    private static TagDto ToDto(Tag t) => new(t.Guid!.Value, t.Name, t.Color, t.TagGroup);
+    private static TagDto ToDto(Tag t) => new(IdOf(t), t.Name, t.Color, t.TagGroup);
+
+    /// <summary>
+    /// SH-L088: a tag's id, refused by name when a hook returned the tag without one. It was <c>Guid!.Value</c>, which threw
+    /// "Nullable object must have a value" with no hint that the create or read hook was at fault.
+    /// </summary>
+    private static Guid IdOf(Tag t)
+        => t.Guid is Guid id && id != Guid.Empty
+            ? id
+            : throw new InvalidOperationException($"The tag '{t.Name}' came back from a hook without its Guid; CreateTagInternalAsync and the read hooks must return it.");
 }
