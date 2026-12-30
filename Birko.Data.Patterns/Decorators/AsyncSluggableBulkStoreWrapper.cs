@@ -38,21 +38,21 @@ public class AsyncSluggableBulkStoreWrapper<TStore, T> : AsyncSluggableStoreWrap
             var batchSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var item in items)
             {
-                await ResolveSlugAsync(item, excludeId: null, batchSlugs, ct);
+                await ResolveSlugAsync(item, excludeId: null, batchSlugs, ct).ConfigureAwait(false);
                 batchSlugs.Add(item.Slug!);
             }
             try
             {
                 // TASK-694: a savepoint only while this attempt can still be retried; a null store runs the write as is.
-                await Birko.Data.Stores.RetryableWrite.RunAsync(attempt < MaxSlugAttempts ? _innerStore : null, () => _innerStore.CreateAsync(items, storeDelegate, ct), ct);
+                await Birko.Data.Stores.RetryableWrite.RunAsync(attempt < MaxSlugAttempts ? _innerStore : null, () => _innerStore.CreateAsync(items, storeDelegate, ct), ct).ConfigureAwait(false);
                 return;
             }
             catch (Birko.Data.Exceptions.StoreUniqueViolationException violation) when (attempt < MaxSlugAttempts)
             {
                 // TASK-632: retried only while nothing of the batch is stored (a store whose collection create is not
                 // atomic may have written a prefix, which a retry would create twice) and a slug is what collided.
-                if (await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => AnyStoredAsync(items, ct), violation)
-                    || !await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => AnySlugHeldAsync(items, ct), violation)) throw;
+                if (await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => AnyStoredAsync(items, ct), violation).ConfigureAwait(false)
+                    || !await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => AnySlugHeldAsync(items, ct), violation).ConfigureAwait(false)) throw;
             }
         }
     }
@@ -60,14 +60,14 @@ public class AsyncSluggableBulkStoreWrapper<TStore, T> : AsyncSluggableStoreWrap
     private async Task<bool> AnyStoredAsync(IReadOnlyList<T> items, CancellationToken ct)
     {
         var guids = items.Where(i => i.Guid != null).Select(i => i.Guid).ToList();
-        return guids.Count > 0 && await _innerStore.CountAsync(x => guids.Contains(x.Guid), ct) > 0;
+        return guids.Count > 0 && await _innerStore.CountAsync(x => guids.Contains(x.Guid), ct).ConfigureAwait(false) > 0;
     }
 
     private async Task<bool> AnySlugHeldAsync(IReadOnlyList<T> items, CancellationToken ct)
     {
         foreach (var item in items)
         {
-            if (await SlugHeldAsync(item.Slug, item.Guid, ct)) return true;
+            if (await SlugHeldAsync(item.Slug, item.Guid, ct).ConfigureAwait(false)) return true;
         }
         return false;
     }
@@ -86,19 +86,19 @@ public class AsyncSluggableBulkStoreWrapper<TStore, T> : AsyncSluggableStoreWrap
             var batchSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var item in items)
             {
-                await ResolveSlugAsync(item, item.Guid, batchSlugs, ct);
+                await ResolveSlugAsync(item, item.Guid, batchSlugs, ct).ConfigureAwait(false);
                 batchSlugs.Add(item.Slug!);
             }
             try
             {
                 // TASK-694: a savepoint only while this attempt can still be retried; a null store runs the write as is.
-                await Birko.Data.Stores.RetryableWrite.RunAsync(attempt < MaxSlugAttempts ? _innerStore : null, () => _innerStore.UpdateAsync(items, storeDelegate, ct), ct);
+                await Birko.Data.Stores.RetryableWrite.RunAsync(attempt < MaxSlugAttempts ? _innerStore : null, () => _innerStore.UpdateAsync(items, storeDelegate, ct), ct).ConfigureAwait(false);
                 return;
             }
             catch (Birko.Data.Exceptions.StoreUniqueViolationException violation) when (attempt < MaxSlugAttempts)
             {
                 // An update is idempotent, so a partly applied batch is safe to write again (TASK-632).
-                if (!await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => AnySlugHeldAsync(items, ct), violation)) throw;
+                if (!await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => AnySlugHeldAsync(items, ct), violation).ConfigureAwait(false)) throw;
             }
         }
     }

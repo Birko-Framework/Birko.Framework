@@ -191,6 +191,28 @@ using (AuditSuppression.Begin())
 An update that also sets an ordinary column is stamped. The scope reaches every update inside it, an edit included,
 so keep it around the non-edit write; prefer the attribute or the flag.
 
+### Imports and system jobs
+
+Two more scopes keep values the caller set, for the cases where the decorators' own stamp would be wrong:
+
+```csharp
+// An import keeps the source system's CreatedAt / UpdatedAt on create (a time left at its default is still stamped).
+using (TimestampImportScope.Begin())
+{
+    await store.CreateAsync(importedInvoices);
+}
+
+// A background job stamps its own principal; a CreatedBy / UpdatedBy left null is stamped with the current user.
+using (AuditPrincipalScope.Begin())
+{
+    await store.CreateAsync(new Report { CreatedBy = SystemUsers.Scheduler, UpdatedBy = SystemUsers.Scheduler });
+}
+```
+
+Outside these scopes the decorators always stamp: the clock on create, and the current user even when nobody is
+authenticated, so an anonymous write cannot choose its own `CreatedBy`. On update, `PrevUpdatedAt` is the **stored**
+`UpdatedAt`, read before the write, not the value on the object you pass in.
+
 ## Default Constraint
 
 Enforces that only one entity in a store can have `IsDefault = true` at a time.

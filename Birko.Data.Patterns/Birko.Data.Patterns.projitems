@@ -58,6 +58,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Decorators\AsyncAuditBulkStoreWrapper.cs" />
     <!-- Decorators: Timestamp -->
     <Compile Include="$(MSBuildThisFileDirectory)Decorators\TimestampStoreWrapper.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Decorators\TimestampStamp.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Decorators\TimestampBulkStoreWrapper.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Decorators\AsyncTimestampStoreWrapper.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Decorators\AsyncTimestampBulkStoreWrapper.cs" />

@@ -35,8 +35,8 @@ public class AsyncAuditBulkStoreWrapper<TStore, T> : AsyncAuditStoreWrapper<TSto
         var userId = _auditContext.CurrentUserGuid;
         return _innerStore.CreateAsync(data.Select(item =>
         {
-            item.CreatedBy = userId;
-            item.UpdatedBy = userId;
+            item.CreatedBy = AuditPrincipalScope.Resolve(item.CreatedBy, userId);
+            item.UpdatedBy = AuditPrincipalScope.Resolve(item.UpdatedBy, userId);
             return item;
         }).ToList(), storeDelegate, ct);
     }
@@ -47,27 +47,35 @@ public class AsyncAuditBulkStoreWrapper<TStore, T> : AsyncAuditStoreWrapper<TSto
         var userId = _auditContext.CurrentUserGuid;
         return _innerStore.UpdateAsync(data.Select(item =>
         {
-            item.UpdatedBy = userId;
+            item.UpdatedBy = AuditPrincipalScope.Resolve(item.UpdatedBy, userId);
             return item;
         }).ToList(), storeDelegate, ct);
     }
 
     public Task UpdateAsync(Expression<Func<T, bool>> filter, Action<T> updateAction, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(updateAction); // SH-L305: refused at the boundary, not as a NullReferenceException inside
         if (AuditSuppression.IsActive) return _innerStore.UpdateAsync(filter, updateAction, ct); // TASK-677
         var userId = _auditContext.CurrentUserGuid;
         return _innerStore.UpdateAsync(filter, item =>
         {
+            // The item is the store's: its UpdatedBy is the stored one, so in AuditPrincipalScope only a value the action
+            // itself wrote is the caller's (TASK-187, SH-L308).
+            var stored = item.UpdatedBy;
             updateAction(item);
-            item.UpdatedBy = userId;
+            item.UpdatedBy = AuditPrincipalScope.Resolve(item.UpdatedBy != stored ? item.UpdatedBy : null, userId);
         }, ct);
     }
 
     public Task UpdateAsync(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(updates); // SH-L305: refused at the boundary, not as a NullReferenceException inside
         // TASK-677: a write that is not an edit (NotAnEdit, [NotAuditedField] columns only, a suppression scope).
         if (updates.IsExemptFromStamping) return _innerStore.UpdateAsync(filter, updates, ct);
         // SH-M322 (TASK-159): stamp a copy; the caller's update is theirs.
+        // TASK-187 (SH-L308): inside AuditPrincipalScope an update that sets UpdatedBy itself keeps it.
+        if (AuditPrincipalScope.IsActive && updates.Assignments.Any(x => x.PropertyInfo?.Name == nameof(IAuditable.UpdatedBy)))
+            return _innerStore.UpdateAsync(filter, updates, ct);
         updates = updates.Clone().Set(x => x.UpdatedBy, _auditContext.CurrentUserGuid);
         return _innerStore.UpdateAsync(filter, updates, ct);
     }

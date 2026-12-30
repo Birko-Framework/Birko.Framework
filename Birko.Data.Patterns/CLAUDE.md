@@ -66,6 +66,11 @@ The `PropertyUpdate` overloads ask `PropertyUpdate.IsExemptFromStamping`, the on
 and `Action<T>` overloads ask `AuditSuppression.IsActive` (an entity update writes every column, so the attribute and
 the flag do not apply to it). Tenant scoping and soft delete are unchanged. `Task677NotAnEditTests` (Tenant.Tests).
 
+TASK-187 (the user's decisions, 2026-12-30): `TimestampImportScope` keeps a create's caller-set times (imports);
+`AuditPrincipalScope` keeps a caller-set `CreatedBy` / `UpdatedBy` (a job's system principal), and in a filtered action only
+a value the action wrote. On update `PrevUpdatedAt` is the stored `UpdatedAt` (one read, batched for bulk), via
+`TimestampStamp`. `Task187DecoratorLowFindingsTests` (Composition.Tests).
+
 ### Paging
 - `PagedResult<T>` - Sealed class with `Items`, `TotalCount`, `Page`, `PageSize`
   - Computed: `TotalPages`, `HasNextPage`, `HasPreviousPage`

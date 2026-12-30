@@ -30,9 +30,7 @@ public class TimestampBulkStoreWrapper<TStore, T> : TimestampStoreWrapper<TStore
         var now = _clock.UtcNow;
         _innerStore.Create(data.Select(item =>
         {
-            item.CreatedAt = now;
-            item.UpdatedAt = now;
-            item.PrevUpdatedAt = null;
+            TimestampStamp.OnCreate(item, now);
             return item;
         }).ToList(), storeDelegate);
     }
@@ -41,28 +39,38 @@ public class TimestampBulkStoreWrapper<TStore, T> : TimestampStoreWrapper<TStore
     {
         if (AuditSuppression.IsActive) { _innerStore.Update(data, storeDelegate); return; } // TASK-677
         var now = _clock.UtcNow;
-        _innerStore.Update(data.Select(item =>
-        {
-            item.PrevUpdatedAt = item.UpdatedAt;
-            item.UpdatedAt = now;
-            return item;
-        }).ToList(), storeDelegate);
+        var items = data.ToList();
+        var stored = StoredUpdatedAt(items);
+        foreach (var item in items)
+            TimestampStamp.OnUpdate(item, item.Guid is Guid id && stored.TryGetValue(id, out var at) ? at : null, now);
+        _innerStore.Update(items, storeDelegate);
+    }
+
+    /// <summary>SH-L300: the stored UpdatedAt of every entity in one read.</summary>
+    private Dictionary<Guid, DateTime> StoredUpdatedAt(List<T> items)
+    {
+        var ids = items.Where(x => x?.Guid != null).Select(x => x.Guid).ToList();
+        return ids.Count == 0
+            ? new Dictionary<Guid, DateTime>()
+            : _innerStore.Read(x => ids.Contains(x.Guid), null, null, null).Where(x => x.Guid != null).ToDictionary(x => x.Guid!.Value, x => x.UpdatedAt);
     }
 
     public void Update(Expression<Func<T, bool>> filter, Action<T> updateAction)
     {
+        ArgumentNullException.ThrowIfNull(updateAction); // SH-L305: refused at the boundary, not as a NullReferenceException inside
         if (AuditSuppression.IsActive) { _innerStore.Update(filter, updateAction); return; } // TASK-677
         var now = _clock.UtcNow;
         _innerStore.Update(filter, item =>
         {
+            var stored = item.UpdatedAt; // the item is the store's, read before the action can change it (SH-L300)
             updateAction(item);
-            item.PrevUpdatedAt = item.UpdatedAt;
-            item.UpdatedAt = now;
+            TimestampStamp.OnUpdate(item, stored, now);
         });
     }
 
     public void Update(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates)
     {
+        ArgumentNullException.ThrowIfNull(updates); // SH-L305: refused at the boundary, not as a NullReferenceException inside
         // TASK-677: a write that is not an edit (NotAnEdit, [NotAuditedField] columns only, a suppression scope).
         if (updates.IsExemptFromStamping) { _innerStore.Update(filter, updates); return; }
         // SH-M322 (TASK-159): stamp a copy; the caller's update is theirs.

@@ -28,14 +28,14 @@ public class AuditStoreWrapper<TStore, T> : IStore<T>, IStoreWrapper<T>
 
     public Guid Create(T data, StoreDataDelegate<T>? storeDelegate = null)
     {
-        data.CreatedBy = _auditContext.CurrentUserGuid;
-        data.UpdatedBy = _auditContext.CurrentUserGuid;
+        data.CreatedBy = AuditPrincipalScope.Resolve(data.CreatedBy, _auditContext.CurrentUserGuid);
+        data.UpdatedBy = AuditPrincipalScope.Resolve(data.UpdatedBy, _auditContext.CurrentUserGuid);
         return _innerStore.Create(data, storeDelegate);
     }
 
     public void Update(T data, StoreDataDelegate<T>? storeDelegate = null)
     {
-        if (!AuditSuppression.IsActive) data.UpdatedBy = _auditContext.CurrentUserGuid; // TASK-677
+        if (!AuditSuppression.IsActive) data.UpdatedBy = AuditPrincipalScope.Resolve(data.UpdatedBy, _auditContext.CurrentUserGuid); // TASK-677
         _innerStore.Update(data, storeDelegate);
     }
 

@@ -568,6 +568,7 @@ areas:
     sources:
       - ../Birko.Data.Stores/ISoftDeleteStoreWrapper.cs
       - ../Birko.Data.Stores/AuditSuppression.cs # TASK-677: what the Audit / Timestamp decorators leave unstamped
+      - ../Birko.Data.Stores/StampingScopes.cs # TASK-187: AuditPrincipalScope, TimestampImportScope
       - ../Birko.Data.Patterns/Decorators/*.cs
       - ../Birko.Data.Patterns/Concurrency/*.cs
       - ../Birko.Data.Patterns/Models/*.cs

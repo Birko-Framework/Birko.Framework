@@ -33,6 +33,7 @@ public static class StoreWrapperBuilder
         Func<IAsyncBulkStore<T>, ITenantContext, IAsyncBulkStore<T>>? tenantWrapperFactory = null)
         where T : AbstractModel, new()
     {
+        ArgumentNullException.ThrowIfNull(rawStore); // SH-L302: Build(null) returned null, or a TargetInvocationException
         // SH-M334 (TASK-159), rule 55: the builder has no versioned link (VersionedStoreWrapper is single-entity, not a bulk
         // store), so an IVersioned model got a chain that never checked or bumped Version, and nothing said so.
         if (typeof(Birko.Data.Patterns.Concurrency.IVersioned).IsAssignableFrom(typeof(T)))
@@ -87,7 +88,9 @@ public static class StoreWrapperBuilder
         if (tenantContext is not null && typeof(ITenant).IsAssignableFrom(typeof(T)))
         {
             store = tenantWrapperFactory is not null
-                ? tenantWrapperFactory(store, tenantContext)
+                // SH-L303: a factory that answers null (nothing registered in a container) is refused here, by name.
+                ? tenantWrapperFactory(store, tenantContext) ?? throw new InvalidOperationException(
+                    $"tenantWrapperFactory returned null for {typeof(T).Name}: it must return the tenant-scoped store.")
                 : Wrap(typeof(AsyncTenantBulkStoreWrapper<,>), store, tenantContext, tenantMode);
         }
 
@@ -121,13 +124,31 @@ public static class StoreWrapperBuilder
         var ctorArgs = new object?[args.Length + 1];
         ctorArgs[0] = store;
         Array.Copy(args, 0, ctorArgs, 1, args.Length);
-        return (IAsyncBulkStore<T>)Activator.CreateInstance(closed, ctorArgs)!;
+        return Construct<T>(closed, ctorArgs);
+    }
+
+    /// <summary>
+    /// SH-L304: constructs a decorator and lets its own exception out (an <see cref="ArgumentNullException"/> naming the
+    /// argument, say), not the <see cref="TargetInvocationException"/> reflection wraps it in.
+    /// </summary>
+    private static IAsyncBulkStore<T> Construct<T>(Type closed, object?[] args)
+        where T : AbstractModel, new()
+    {
+        try
+        {
+            return (IAsyncBulkStore<T>)Activator.CreateInstance(closed, args)!;
+        }
+        catch (System.Reflection.TargetInvocationException ex) when (ex.InnerException != null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
+            throw;
+        }
     }
 
     private static IAsyncBulkStore<T> WrapSingle<T>(Type wrapperType, IAsyncBulkStore<T> store)
         where T : AbstractModel, new()
     {
         var closed = wrapperType.MakeGenericType(typeof(IAsyncBulkStore<T>), typeof(T));
-        return (IAsyncBulkStore<T>)Activator.CreateInstance(closed, store)!;
+        return Construct<T>(closed, new object?[] { store });
     }
 }

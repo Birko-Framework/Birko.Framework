@@ -29,20 +29,14 @@ public class TimestampStoreWrapper<TStore, T> : IStore<T>, IStoreWrapper<T>
 
     public Guid Create(T data, StoreDataDelegate<T>? storeDelegate = null)
     {
-        var now = _clock.UtcNow;
-        data.CreatedAt = now;
-        data.UpdatedAt = now;
-        data.PrevUpdatedAt = null;
+        TimestampStamp.OnCreate(data, _clock.UtcNow);
         return _innerStore.Create(data, storeDelegate);
     }
 
     public void Update(T data, StoreDataDelegate<T>? storeDelegate = null)
     {
         if (!AuditSuppression.IsActive) // TASK-677
-        {
-            data.PrevUpdatedAt = data.UpdatedAt;
-            data.UpdatedAt = _clock.UtcNow;
-        }
+            TimestampStamp.OnUpdate(data, data.Guid is Guid id ? _innerStore.Read(id)?.UpdatedAt : null, _clock.UtcNow);
         _innerStore.Update(data, storeDelegate);
     }
 

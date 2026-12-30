@@ -1,6 +1,6 @@
 ---
 area: store-decorator-composition
-generated-at: e5c864b7ddff496c9719811b6aed60a7a688b7e3
+generated-at: d663da783a645b0f29e2cfa3dfb9bb9f4dc13b82
 generated-on: 2026-12-29
 sources:
   - ../Birko.CQRS.EventSourcing/CommandCauseBehavior.cs
@@ -56,6 +56,7 @@ sources:
   - ../Birko.Data.Patterns/Decorators/SoftDeleteFilter.cs
   - ../Birko.Data.Patterns/Decorators/SoftDeleteStoreWrapper.cs
   - ../Birko.Data.Patterns/Decorators/TimestampBulkStoreWrapper.cs
+  - ../Birko.Data.Patterns/Decorators/TimestampStamp.cs
   - ../Birko.Data.Patterns/Decorators/TimestampStoreWrapper.cs
   - ../Birko.Data.Patterns/Models/IAuditContext.cs
   - ../Birko.Data.Patterns/Models/IAuditable.cs
@@ -64,6 +65,7 @@ sources:
   - ../Birko.Data.Patterns/Models/ISoftDeletable.cs
   - ../Birko.Data.Stores/AuditSuppression.cs
   - ../Birko.Data.Stores/ISoftDeleteStoreWrapper.cs
+  - ../Birko.Data.Stores/StampingScopes.cs
   - ../Birko.Telemetry/AsyncInstrumentedBulkStoreWrapper.cs
   - ../Birko.Telemetry/AsyncInstrumentedStoreWrapper.cs
   - ../Birko.Telemetry/InstrumentedBulkStoreWrapper.cs
@@ -348,8 +350,10 @@ top-level exception.
 ### Requirement: Timestamp stamping on single-entity writes
 
 The system SHALL, on create, set `CreatedAt` and `UpdatedAt` to a single reading of `_clock.UtcNow` and set
-`PrevUpdatedAt` to null; and on update, SHALL copy the entity's current `UpdatedAt` into `PrevUpdatedAt`
-before overwriting `UpdatedAt` with `_clock.UtcNow`. Deletes SHALL pass through unstamped.
+`PrevUpdatedAt` to null — except inside `TimestampImportScope` (TASK-187, SH-L309, the user's decision), where the times the
+caller set are kept and only a time left at its default is stamped. On update it SHALL set `PrevUpdatedAt` to the **stored**
+`UpdatedAt`, read from the inner store before the write (TASK-187, SH-L300, the user's decision; it was the caller's
+in-memory value), before overwriting `UpdatedAt` with `_clock.UtcNow`. Deletes SHALL pass through unstamped.
 
 #### Scenario: Create overwrites caller-supplied timestamps
 
@@ -359,9 +363,17 @@ before overwriting `UpdatedAt` with `_clock.UtcNow`. Deletes SHALL pass through 
 
 #### Scenario: Update chains the previous timestamp
 
-- **Given** an entity whose `UpdatedAt` is `2026-05-05T08:00:00Z`
+- **Given** a stored entity whose `UpdatedAt` is `2026-05-05T08:00:00Z`, updated from a copy whose `UpdatedAt` was never set
+  (a DTO)
 - **When** `AsyncTimestampStoreWrapper.UpdateAsync(data)` is called with a clock reading `2026-05-05T09:00:00Z`
-- **Then** `PrevUpdatedAt` becomes `2026-05-05T08:00:00Z` and `UpdatedAt` becomes `2026-05-05T09:00:00Z`
+- **Then** `PrevUpdatedAt` becomes `2026-05-05T08:00:00Z` (the stored value) and `UpdatedAt` becomes `2026-05-05T09:00:00Z`
+
+#### Scenario: An import keeps the source times
+
+- **Given** `using (TimestampImportScope.Begin())` and a new entity whose `CreatedAt` is `2019-03-01`
+- **When** it is created
+- **Then** `CreatedAt` stays `2019-03-01`; outside the scope, or inside `AuditSuppression`, which still stamps creates, it would
+  be the clock's time
 
 #### Scenario: Delete is not timestamped
 
@@ -372,7 +384,8 @@ before overwriting `UpdatedAt` with `_clock.UtcNow`. Deletes SHALL pass through 
 ### Requirement: Timestamp stamping on bulk and filter-based writes
 
 The system SHALL read `_clock.UtcNow` once per bulk or filter-based call and apply that single value to
-every affected entity, SHALL apply the caller's `Action<T>` BEFORE computing `PrevUpdatedAt`/`UpdatedAt`, and
+every affected entity, SHALL capture the stored `UpdatedAt` before applying the caller's `Action<T>` and stamp after it
+(bulk entity updates read the stored values in one query), and
 SHALL — on the `PropertyUpdate<T>` overload only — append an `UpdatedAt` assignment to a clone of the caller's
 `PropertyUpdate<T>` without maintaining `PrevUpdatedAt`. Bulk create and update SHALL materialize the stamped
 projection into a list once before handing it to the inner store.
@@ -387,7 +400,8 @@ projection into a list once before handing it to the inner store.
 
 - **Given** a caller action `item => item.UpdatedAt = DateTime.MinValue`
 - **When** `TimestampBulkStoreWrapper.Update(filter, action)` is invoked
-- **Then** the action runs first, so `PrevUpdatedAt` captures `DateTime.MinValue` (the value the action just wrote) rather than the value that was in storage, and `UpdatedAt` is then set to the batch `now`
+- **Then** `PrevUpdatedAt` holds the value that was in storage, captured before the action ran (SH-L300), and `UpdatedAt` is
+  then set to the batch `now`
 
 #### Scenario: PropertyUpdate path leaves PrevUpdatedAt untouched
 
@@ -399,12 +413,15 @@ projection into a list once before handing it to the inner store.
 
 - **Given** `TimestampBulkStoreWrapper.Update(items)` where `items` is a lazily enumerable source
 - **When** the inner store enumerates the sequence it receives twice
-- **Then** the mutation lambda has run exactly once per entity, because the projection was materialized with `ToList()` before the inner call, so `PrevUpdatedAt` holds the entity's prior `UpdatedAt` and `UpdatedAt` the batch `now`
+- **Then** each entity was stamped exactly once, because the items were materialized with `ToList()` before the inner call, so
+  `PrevUpdatedAt` holds the entity's stored `UpdatedAt` and `UpdatedAt` the batch `now`
 
 ### Requirement: Audit stamping
 
 The system SHALL set both `CreatedBy` and `UpdatedBy` to `_auditContext.CurrentUserGuid` on create, set only
-`UpdatedBy` on update (leaving `CreatedBy` as-is), and SHALL NOT stamp anything on delete.
+`UpdatedBy` on update (leaving `CreatedBy` as-is), and SHALL NOT stamp anything on delete. Inside `AuditPrincipalScope`
+(TASK-187, SH-L308, the user's decision) a value the caller set is kept and a null one stamped; outside it the current user
+always wins, so an anonymous write cannot choose its own `CreatedBy`.
 
 #### Scenario: Create stamps both audit fields
 
@@ -423,6 +440,13 @@ The system SHALL set both `CreatedBy` and `UpdatedBy` to `_auditContext.CurrentU
 - **Given** an `IAuditContext` whose `CurrentUserGuid` is null
 - **When** an entity is created through the audit decorator
 - **Then** `CreatedBy` and `UpdatedBy` are both set to null, overwriting any value the caller had assigned
+
+#### Scenario: A job stamps a system principal inside the principal scope
+
+- **Given** `using (AuditPrincipalScope.Begin())` and an entity whose `CreatedBy` is a system principal, with nobody authenticated
+- **When** it is created
+- **Then** `CreatedBy` and `UpdatedBy` keep the system principal; a filtered action that does not set `UpdatedBy` is stamped with
+  the current user, since the stored value is not the caller's
 
 #### Scenario: Delete is not audited
 

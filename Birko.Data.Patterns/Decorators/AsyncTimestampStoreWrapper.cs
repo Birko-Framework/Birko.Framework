@@ -31,21 +31,18 @@ public class AsyncTimestampStoreWrapper<TStore, T> : IAsyncStore<T>, IStoreWrapp
 
     public Task<Guid> CreateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
-        var now = _clock.UtcNow;
-        data.CreatedAt = now;
-        data.UpdatedAt = now;
-        data.PrevUpdatedAt = null;
+        TimestampStamp.OnCreate(data, _clock.UtcNow);
         return _innerStore.CreateAsync(data, storeDelegate, ct);
     }
 
-    public Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+    public async Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         if (!AuditSuppression.IsActive) // TASK-677
         {
-            data.PrevUpdatedAt = data.UpdatedAt;
-            data.UpdatedAt = _clock.UtcNow;
+            var stored = data.Guid is Guid id ? await _innerStore.ReadAsync(id, ct).ConfigureAwait(false) : null;
+            TimestampStamp.OnUpdate(data, stored?.UpdatedAt, _clock.UtcNow);
         }
-        return _innerStore.UpdateAsync(data, storeDelegate, ct);
+        await _innerStore.UpdateAsync(data, storeDelegate, ct).ConfigureAwait(false);
     }
 
     public Task DeleteAsync(T data, CancellationToken ct = default) => _innerStore.DeleteAsync(data, ct);
@@ -53,7 +50,7 @@ public class AsyncTimestampStoreWrapper<TStore, T> : IAsyncStore<T>, IStoreWrapp
     public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         // TASK-555: the create-or-update decision has one producer; an unstored Guid is created, not lost.
-        return await StoreSave.SaveAsync(data, storeDelegate, CreateAsync, UpdateAsync, ct);
+        return await StoreSave.SaveAsync(data, storeDelegate, CreateAsync, UpdateAsync, ct).ConfigureAwait(false);
     }
 
     public Task InitAsync(CancellationToken ct = default) => _innerStore.InitAsync(ct);

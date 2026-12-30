@@ -6773,11 +6773,15 @@ CLAUDE.md § Conventions states "All stores implement: IStore, IAsyncStore, IBul
 
 `data.PrevUpdatedAt = data.UpdatedAt;` reads the field on the object handed in, not the stored value. Updating an entity built from a DTO that never populated UpdatedAt writes PrevUpdatedAt = default(DateTime) = 0001-01-01, and updating a stale copy writes a value that was never the stored UpdatedAt. Consumers using PrevUpdatedAt as a change-detection or sync watermark read something corresponding to no prior write. Same at TimestampStoreWrapper.cs:41 and both bulk projections (TimestampBulkStoreWrapper.cs:45, AsyncTimestampBulkStoreWrapper.cs:47).
 
+**Verdict: CONFIRMED — fixed by [[TASK-187]] (2026-12-30), the user's decision: PrevUpdatedAt is the stored UpdatedAt.** The four Timestamp decorators now read the stored value before an entity update (one read per entity, one batched read per bulk update); a filtered `Action<T>` update captures the store's value before the action runs. Measured: an entity built from a DTO recorded the stored time, not 0001-01-01, and a stale copy the stored time, not its own. 1 red with the caller's value restored. A filtered `PropertyUpdate` does not move PrevUpdatedAt (a column-to-column assignment is not portable); unchanged.
+
 #### SH-L301 — Versioned wrappers implement only IStoreWrapper, not IStoreWrapper<T>, unlike every other decorator
 
 `../Birko.Data.Patterns/Concurrency/VersionedStoreWrapper.cs:15`
 
 `VersionedStoreWrapper<T> : IStore<T>, IStoreWrapper` and AsyncVersionedStoreWrapper.cs:17 likewise, while all ten decorators in Birko.Data.Patterns.Decorators declare IStoreWrapper<T> and expose GetInnerStoreAs<TInner>(). Chain-walking helpers that branch on IStoreWrapper<T> (StoreExtensions.IsStoreOfType) classify a versioned link differently from every other link, and typed inner-store access is unavailable on exactly these two wrappers.
+
+**Verdict: CONFIRMED — fixed by [[TASK-187]] (2026-12-30).** `VersionedStoreWrapper` / `AsyncVersionedStoreWrapper` implement `IStoreWrapper<T>` with `GetInnerStoreAs<TInner>()`, as every other decorator. The test reaches the inner store through `IStoreWrapper<T>`; not run with the interface removed.
 
 #### SH-L302 — StoreWrapperBuilder does not null-check rawStore and can return null through a non-nullable type
 
@@ -6785,11 +6789,15 @@ CLAUDE.md § Conventions states "All stores implement: IStore, IAsyncStore, IBul
 
 `IAsyncBulkStore<T> store = rawStore;` with no guard. For a T implementing no marker, Build(null) returns null from a method declared to return non-nullable IAsyncBulkStore<T> and the NullReferenceException surfaces at the first CRUD call, far from the wiring site. For a T implementing markers it instead surfaces as TargetInvocationException from Activator. Two different failures for one input, neither an ArgumentNullException, while every decorator constructor in this area does guard its inner store.
 
+**Verdict: CONFIRMED — fixed by [[TASK-187]] (2026-12-30).** `StoreWrapperBuilder.Build` refuses a null `rawStore` with `ArgumentNullException`. 1 red without it.
+
 #### SH-L303 — tenantWrapperFactory's return value is used unvalidated as the chain link
 
 `../Birko.Data.Composition/StoreWrapperBuilder.cs:77`
 
 `store = tenantWrapperFactory(store, tenantContext);` with no null check. A factory returning null (easy when the wrapper is resolved from a container that has nothing registered) makes store null; if further decorators follow, Activator throws TargetInvocationException wrapping ArgumentNullException("innerStore"), and if none follow, Build hands back null through a non-nullable return. The delegate's own return type is non-nullable so no compiler diagnostic fires at the factory.
+
+**Verdict: CONFIRMED — fixed by [[TASK-187]] (2026-12-30).** A `tenantWrapperFactory` that returns null is refused at the build with `InvalidOperationException` naming the factory. 1 red without it.
 
 #### SH-L304 — Reflection construction wraps decorator ArgumentNullExceptions in TargetInvocationException
 
@@ -6797,11 +6805,15 @@ CLAUDE.md § Conventions states "All stores implement: IStore, IAsyncStore, IBul
 
 `Activator.CreateInstance(closed, ctorArgs)` (also line 117) surfaces any constructor exception as TargetInvocationException. The decorators' validation contract, ArgumentNullException naming innerStore / clock / auditContext, therefore does not hold when the chain is assembled through the builder, the only supported composition path. Callers catching ArgumentNullException around Build never match and the parameter name is lost at the top level.
 
+**Verdict: CONFIRMED — fixed by [[TASK-187]] (2026-12-30).** Every decorator the builder constructs by reflection goes through `Construct`, which rethrows a constructor's own exception (`ExceptionDispatchInfo`) instead of the `TargetInvocationException` around it. By inspection: with SH-L302 and SH-L303 refusing the null inputs first, no builder input now reaches a throwing constructor.
+
 #### SH-L305 — Bulk Audit/Timestamp filter overloads do not null-check updates or updateAction
 
 `../Birko.Data.Patterns/Decorators/AuditBulkStoreWrapper.cs:58`
 
 `Update(filter, PropertyUpdate<T> updates)` calls `updates.Set(...)` immediately, so a null updates throws NullReferenceException from inside the decorator instead of ArgumentNullException at the boundary; `Update(filter, Action<T> updateAction)` (line 48) captures the delegate into a closure that NREs later inside the inner store's callback, with a stack trace pointing at the inner store. Same in AsyncAuditBulkStoreWrapper.cs:50/60, TimestampBulkStoreWrapper.cs:51/62, AsyncTimestampBulkStoreWrapper.cs:53/64. Every constructor here guards its arguments; the methods do not.
+
+**Verdict: CONFIRMED — fixed by [[TASK-187]] (2026-12-30).** The bulk Audit and Timestamp filter overloads (sync and async) refuse a null `updateAction` / `updates` with `ArgumentNullException` at their entry. 1 red without the checks.
 
 #### SH-L306 — Decorators mutate the caller's entity before the inner write, so a failed write leaves it stamped
 
@@ -6809,11 +6821,15 @@ CLAUDE.md § Conventions states "All stores implement: IStore, IAsyncStore, IBul
 
 `Delete(T)` sets `data.DeletedAt = _clock.UtcNow` and then calls `_innerStore.Update(data)`. If the inner update throws, the caller still holds an object that reports itself deleted, and any later Save persists that. Same pattern for Timestamp (CreatedAt/UpdatedAt/PrevUpdatedAt), Audit (CreatedBy/UpdatedBy) and Sluggable (Slug): all mutate in place with no copy and no rollback, so an entity that failed to persist is indistinguishable from one that did.
 
+**Verdict: CONFIRMED-NARROWER — waived ([[TASK-187]]).** The decorators do stamp the caller's entity before the inner write. Those fields (`CreatedAt`, `UpdatedBy`, `DeletedAt`, `Slug`) belong to the entity, and callers read them after a save, as they read an assigned `Guid`. Rule 27 forbids persisting a value that belongs elsewhere (a translation over a base column), which this is not. Copying and rolling back on failure would change what every caller sees after a successful save, to cover a failed one.
+
 #### SH-L307 — SlugGenerator.EnsureUnique has no attempt cap and an unchecked suffix counter
 
 `../Birko.Data.Patterns/Decorators/SlugGenerator.cs:76`
 
 `while (isSlugTaken(slug)) { suffix++; slug = $"{baseSlug}-{suffix}"; }` issues one store round trip per iteration with no maximum, so N existing colliding slugs cost N+1 reads per entity (O(N^2) across a bulk create), and a predicate that always answers true loops until suffix overflows int, wrapping negative and producing slugs like "widget--2147483648". EnsureUniqueAsync (line 53) is identical and takes no CancellationToken, so the loop cannot be cancelled between probes.
+
+**Verdict: CONFIRMED — fixed by [[TASK-187]] (2026-12-30).** `SlugGenerator` gives up after `MaxAttempts` (10 000) with `InvalidOperationException`, so the suffix can no longer overflow, and `EnsureUniqueAsync` takes a `CancellationToken`, observed between probes (the async Sluggable decorator passes its own). 1 red with the token check removed. The cap's test cannot run without the cap: it would not terminate.
 
 #### SH-L308 — Audit create overwrites a caller-supplied CreatedBy with null when no user is authenticated
 
@@ -6821,11 +6837,15 @@ CLAUDE.md § Conventions states "All stores implement: IStore, IAsyncStore, IBul
 
 `data.CreatedBy = _auditContext.CurrentUserId; data.UpdatedBy = _auditContext.CurrentUserId;` runs unconditionally, and IAuditContext.CurrentUserId is documented as null when no user is authenticated. A background job, migration or seeding path that deliberately stamps a system principal has that value replaced with null, with no opt-out and no preserve-if-set branch. Same at AsyncAuditStoreWrapper.cs:33-34 and in both bulk Create projections.
 
+**Verdict: CONFIRMED — fixed by [[TASK-187]] (2026-12-30), the user's decision: an explicit scope.** Outside a scope the Audit decorators still stamp the current user (an anonymous write cannot choose its own `CreatedBy`). Inside `AuditPrincipalScope.Begin()` they keep a `CreatedBy` / `UpdatedBy` the caller set, and stamp a null one with the current user; in a filtered action only a value the action wrote counts as the caller's. 2 red (the scope ignored; the stored value taken for the caller's).
+
 #### SH-L309 — Timestamp decoration is unconditional with no opt-out, so imports cannot preserve original timestamps
 
 `../Birko.Data.Composition/StoreWrapperBuilder.cs:52`
 
 `if (typeof(ITimestamped).IsAssignableFrom(typeof(T)))` matches every AbstractLogModel descendant because AbstractLogModel implements ILogEntity, which extends ITimestamped. The decorator's Create then overwrites CreatedAt/UpdatedAt and nulls PrevUpdatedAt (AsyncTimestampBulkStoreWrapper.cs:35-37). A migration or replication write that must carry the source system's CreatedAt cannot, short of holding the raw store, and the builder exposes no flag to skip it, unlike Audit/Tenant/EventSourcing which are at least gated on a context argument.
+
+**Verdict: CONFIRMED — fixed by [[TASK-187]] (2026-12-30), the user's decision: a separate import scope.** Inside `TimestampImportScope.Begin()` a create keeps the times the caller set, and stamps a time left at its default. `AuditSuppression` is unchanged: it still stamps creates (TASK-677, the user's decision of 2026-11-28), pinned in the same test. 1 red with the scope ignored.
 
 #### SH-L310 — Non-Latin slug sources normalize to empty, collapsing every such entity onto item/item-2/item-3
 
@@ -6833,17 +6853,23 @@ CLAUDE.md § Conventions states "All stores implement: IStore, IAsyncStore, IBul
 
 InvalidChars is `[^a-z0-9\-]` and is applied after diacritic stripping, so Cyrillic, Greek, CJK, Hebrew and Arabic titles reduce to string.Empty and EnsureUnique substitutes the fallback "item". A catalogue with non-Latin names gets item, item-2, item-3 ... with no transliteration hook and a linear number of uniqueness probes per insert. Normalize's doc ("URL-friendly slug") gives no hint that whole scripts are dropped rather than transliterated.
 
+**Verdict: CONFIRMED — waived ([[TASK-187]]).** Non-Latin titles do normalize to the fallback `item` with numbered suffixes. Transliteration is a feature (which scheme, which scripts), not a fix. The caller already controls the outcome: `Slug` set on the entity is used as the source, and `GetSlugSource()` can return a transliterated title.
+
 #### SH-L311 — TestDateTimeProvider mutates its clock field with no synchronization or volatile
 
 `../Birko.Time.Abstractions/Providers/TestDateTimeProvider.cs:10`
 
 `private DateTimeOffset _current;` is written by SetTime (line 26) and Advance (line 34) and read by UtcNow/OffsetUtcNow/Today, with no lock, no volatile and no Interlocked. DateTimeOffset is a multi-field struct so the write is not atomic; a test that advances the clock from one thread while a decorator under test reads _clock.UtcNow from another can observe a torn value. This is the injected clock for every decorator in the area and its docs advertise freezing/advancing during a run.
 
+**Verdict: CONFIRMED — fixed by [[TASK-187]] (2026-12-30).** `TestDateTimeProvider` reads and writes its value under a lock. The concurrency test is a contract pin: a torn `DateTimeOffset` read is not reproducible on x64, so it passes either way.
+
 #### SH-L312 — Decorator awaits omit ConfigureAwait(false) while the store bases they wrap use it
 
 `../Birko.Data.Patterns/Concurrency/AsyncVersionedStoreWrapper.cs:46`
 
 `await _inner.ReadAsync(data.Guid ?? Guid.Empty, ct)` and line 55's update capture the synchronization context, as do SaveAsync's awaits at 62/65 and every await in AsyncAuditStoreWrapper.SaveAsync (50/54), AsyncDefaultStoreWrapper (43-157), AsyncSluggableBulkStoreWrapper (35-56) and AsyncSoftDeleteStoreWrapper (68/72). AbstractAsyncBulkStore uses ConfigureAwait(false) throughout, so the decorator layer diverges from the bases it wraps: the classic resume-on-captured-context hazard for a library called from a UI context.
+
+**Verdict: CONFIRMED — fixed by [[TASK-187]] (2026-12-30).** Every await in the async decorators (`Birko.Data.Patterns` Concurrency and Decorators) carries `ConfigureAwait(false)`: 55 added. By inspection.
 
 ### area: tenant-isolation
 

@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Birko.Data.Patterns.Decorators;
@@ -39,10 +40,26 @@ public static class SlugGenerator
     /// <param name="baseSlug">Normalized slug to check.</param>
     /// <param name="isSlugTaken">Returns true if the given slug is already in use (caller handles excludeId logic).</param>
     /// <param name="fallback">Fallback slug if baseSlug is empty.</param>
+    /// <summary>
+    /// SH-L307: how many suffixes are tried before giving up. Without a cap, a predicate that always answers "taken" looped
+    /// until the counter overflowed into negative suffixes, one store round trip per attempt.
+    /// </summary>
+    public const int MaxAttempts = 10_000;
+
+    private static string Next(string baseSlug, ref int suffix)
+    {
+        if (suffix >= MaxAttempts)
+            throw new InvalidOperationException(
+                $"No free slug for '{baseSlug}' after {MaxAttempts} attempts. Give the entity a more specific slug source.");
+        suffix++;
+        return $"{baseSlug}-{suffix}";
+    }
+
     public static async Task<string> EnsureUniqueAsync(
         string baseSlug,
         Func<string, Task<bool>> isSlugTaken,
-        string fallback = "item")
+        string fallback = "item",
+        CancellationToken ct = default)
     {
         if (string.IsNullOrEmpty(baseSlug))
             baseSlug = fallback;
@@ -50,10 +67,10 @@ public static class SlugGenerator
         var slug = baseSlug;
         var suffix = 1;
 
-        while (await isSlugTaken(slug))
+        while (await isSlugTaken(slug).ConfigureAwait(false))
         {
-            suffix++;
-            slug = $"{baseSlug}-{suffix}";
+            ct.ThrowIfCancellationRequested();
+            slug = Next(baseSlug, ref suffix);
         }
 
         return slug;
@@ -75,8 +92,7 @@ public static class SlugGenerator
 
         while (isSlugTaken(slug))
         {
-            suffix++;
-            slug = $"{baseSlug}-{suffix}";
+            slug = Next(baseSlug, ref suffix);
         }
 
         return slug;

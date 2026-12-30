@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Decorators: stored PrevUpdatedAt, AuditPrincipalScope, TimestampImportScope (2026-12-30)
+[[TASK-187]] (the user's decisions). `PrevUpdatedAt` is the stored `UpdatedAt`, read before the write. `AuditPrincipalScope`
+keeps a caller's `CreatedBy` / `UpdatedBy` (a job's system principal); `TimestampImportScope` keeps an import's times on
+create. Outside them nothing changes; `AuditSuppression` still stamps creates.
 ### Filter translation: ModelsByGuid refuses null, no side effects at normalization (2026-12-30)
 [[TASK-189]] (13 low findings). `ModelsByGuid(null)` throws (it meant every row). The normalizer no longer evaluates a
 discarded ternary branch; cancellation propagates there and from Elasticsearch's `ParseFilterQuery`. Raw ORDER BY keys in

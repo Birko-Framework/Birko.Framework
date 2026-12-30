@@ -29,8 +29,8 @@ public class AuditBulkStoreWrapper<TStore, T> : AuditStoreWrapper<TStore, T>, IB
         var userId = _auditContext.CurrentUserGuid;
         _innerStore.Create(data.Select(item =>
         {
-            item.CreatedBy = userId;
-            item.UpdatedBy = userId;
+            item.CreatedBy = AuditPrincipalScope.Resolve(item.CreatedBy, userId);
+            item.UpdatedBy = AuditPrincipalScope.Resolve(item.UpdatedBy, userId);
             return item;
         }).ToList(), storeDelegate);
     }
@@ -41,27 +41,35 @@ public class AuditBulkStoreWrapper<TStore, T> : AuditStoreWrapper<TStore, T>, IB
         var userId = _auditContext.CurrentUserGuid;
         _innerStore.Update(data.Select(item =>
         {
-            item.UpdatedBy = userId;
+            item.UpdatedBy = AuditPrincipalScope.Resolve(item.UpdatedBy, userId);
             return item;
         }).ToList(), storeDelegate);
     }
 
     public void Update(Expression<Func<T, bool>> filter, Action<T> updateAction)
     {
+        ArgumentNullException.ThrowIfNull(updateAction); // SH-L305: refused at the boundary, not as a NullReferenceException inside
         if (AuditSuppression.IsActive) { _innerStore.Update(filter, updateAction); return; } // TASK-677
         var userId = _auditContext.CurrentUserGuid;
         _innerStore.Update(filter, item =>
         {
+            // The item is the store's: its UpdatedBy is the stored one, so in AuditPrincipalScope only a value the action
+            // itself wrote is the caller's (TASK-187, SH-L308).
+            var stored = item.UpdatedBy;
             updateAction(item);
-            item.UpdatedBy = userId;
+            item.UpdatedBy = AuditPrincipalScope.Resolve(item.UpdatedBy != stored ? item.UpdatedBy : null, userId);
         });
     }
 
     public void Update(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates)
     {
+        ArgumentNullException.ThrowIfNull(updates); // SH-L305: refused at the boundary, not as a NullReferenceException inside
         // TASK-677: a write that is not an edit (NotAnEdit, [NotAuditedField] columns only, a suppression scope).
         if (updates.IsExemptFromStamping) { _innerStore.Update(filter, updates); return; }
         // SH-M322 (TASK-159): stamp a copy; the caller's update is theirs.
+        // TASK-187 (SH-L308): inside AuditPrincipalScope an update that sets UpdatedBy itself keeps it.
+        if (AuditPrincipalScope.IsActive && updates.Assignments.Any(x => x.PropertyInfo?.Name == nameof(IAuditable.UpdatedBy)))
+        { _innerStore.Update(filter, updates); return; }
         updates = updates.Clone().Set(x => x.UpdatedBy, _auditContext.CurrentUserGuid);
         _innerStore.Update(filter, updates);
     }

@@ -47,15 +47,15 @@ public class AsyncSluggableStoreWrapper<TStore, T> : IAsyncStore<T>, IStoreWrapp
     {
         for (var attempt = 1; ; attempt++)
         {
-            await ResolveSlugAsync(data, excludeId: null, ct: ct);
+            await ResolveSlugAsync(data, excludeId: null, ct: ct).ConfigureAwait(false);
             try
             {
                 // TASK-694: a savepoint only while this attempt can still be retried; a null store runs the write as is.
-                return await Birko.Data.Stores.RetryableWrite.RunAsync(attempt < MaxSlugAttempts ? _innerStore : null, () => _innerStore.CreateAsync(data, storeDelegate, ct), ct);
+                return await Birko.Data.Stores.RetryableWrite.RunAsync(attempt < MaxSlugAttempts ? _innerStore : null, () => _innerStore.CreateAsync(data, storeDelegate, ct), ct).ConfigureAwait(false);
             }
             catch (Birko.Data.Exceptions.StoreUniqueViolationException violation) when (attempt < MaxSlugAttempts)
             {
-                if (!await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => SlugHeldAsync(data.Slug, data.Guid, ct), violation)) throw;
+                if (!await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => SlugHeldAsync(data.Slug, data.Guid, ct), violation).ConfigureAwait(false)) throw;
             }
         }
     }
@@ -64,16 +64,16 @@ public class AsyncSluggableStoreWrapper<TStore, T> : IAsyncStore<T>, IStoreWrapp
     {
         for (var attempt = 1; ; attempt++)
         {
-            await ResolveSlugAsync(data, data.Guid, ct: ct);
+            await ResolveSlugAsync(data, data.Guid, ct: ct).ConfigureAwait(false);
             try
             {
                 // TASK-694: a savepoint only while this attempt can still be retried; a null store runs the write as is.
-                await Birko.Data.Stores.RetryableWrite.RunAsync(attempt < MaxSlugAttempts ? _innerStore : null, () => _innerStore.UpdateAsync(data, storeDelegate, ct), ct);
+                await Birko.Data.Stores.RetryableWrite.RunAsync(attempt < MaxSlugAttempts ? _innerStore : null, () => _innerStore.UpdateAsync(data, storeDelegate, ct), ct).ConfigureAwait(false);
                 return;
             }
             catch (Birko.Data.Exceptions.StoreUniqueViolationException violation) when (attempt < MaxSlugAttempts)
             {
-                if (!await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => SlugHeldAsync(data.Slug, data.Guid, ct), violation)) throw;
+                if (!await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => SlugHeldAsync(data.Slug, data.Guid, ct), violation).ConfigureAwait(false)) throw;
             }
         }
     }
@@ -84,7 +84,7 @@ public class AsyncSluggableStoreWrapper<TStore, T> : IAsyncStore<T>, IStoreWrapp
     public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         // TASK-555: the create-or-update decision has one producer; an unstored Guid is created, not lost.
-        return await StoreSave.SaveAsync(data, storeDelegate, CreateAsync, UpdateAsync, ct);
+        return await StoreSave.SaveAsync(data, storeDelegate, CreateAsync, UpdateAsync, ct).ConfigureAwait(false);
     }
 
     public Task InitAsync(CancellationToken ct = default) => _innerStore.InitAsync(ct);
@@ -107,17 +107,17 @@ public class AsyncSluggableStoreWrapper<TStore, T> : IAsyncStore<T>, IStoreWrapp
                     return true;
                 if (data.IsReservedSlug(slug))
                     return true;
-                var existing = await SlugProbe.ReadAsync(BuildSlugFilter(slug, excludeId), ct);
+                var existing = await SlugProbe.ReadAsync(BuildSlugFilter(slug, excludeId), ct).ConfigureAwait(false);
                 // SH-M326 (TASK-159): ANY other row holding the slug, asked in the filter. Reading one row and comparing its
                 // Guid answered "free" whenever the store happened to return this row, so an existing duplicate survived.
                 return existing is not null;
             },
-            fallback: "item");
+            fallback: "item", ct: ct).ConfigureAwait(false);
     }
 
     /// <summary>Whether a row other than <paramref name="excludeId"/> now holds <paramref name="slug"/>.</summary>
     protected async Task<bool> SlugHeldAsync(string? slug, Guid? excludeId, CancellationToken ct)
-        => !string.IsNullOrEmpty(slug) && await SlugProbe.ReadAsync(BuildSlugFilter(slug, excludeId), ct) is not null;
+        => !string.IsNullOrEmpty(slug) && await SlugProbe.ReadAsync(BuildSlugFilter(slug, excludeId), ct).ConfigureAwait(false) is not null;
 
     /// <summary>
     /// Where the slug probe asks: beneath a soft-delete decorator, because a soft-deleted row keeps its slug until it is

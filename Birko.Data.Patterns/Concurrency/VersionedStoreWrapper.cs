@@ -12,7 +12,7 @@ namespace Birko.Data.Patterns.Concurrency;
 /// and checks the version before updates to detect conflicts.
 /// </summary>
 /// <typeparam name="T">The type of entity, must implement <see cref="IVersioned"/>.</typeparam>
-public class VersionedStoreWrapper<T> : IStore<T>, IStoreWrapper
+public class VersionedStoreWrapper<T> : IStore<T>, IStoreWrapper<T>
     where T : AbstractModel, IVersioned
 {
     private readonly IStore<T> _inner;
@@ -75,4 +75,7 @@ public class VersionedStoreWrapper<T> : IStore<T>, IStoreWrapper
     }
 
     public object? GetInnerStore() => _inner;
+
+    /// <summary>SH-L301: typed access to the inner store, as every other decorator offers.</summary>
+    public TInner? GetInnerStoreAs<TInner>() where TInner : class => _inner as TInner;
 }

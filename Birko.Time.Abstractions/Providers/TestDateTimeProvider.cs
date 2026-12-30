@@ -7,6 +7,8 @@ namespace Birko.Time;
 /// </summary>
 public sealed class TestDateTimeProvider : IDateTimeProvider
 {
+    // SH-L311: a DateTimeOffset write is not atomic, and the clock is advanced from tests while decorators read it.
+    private readonly object _gate = new();
     private DateTimeOffset _current;
 
     public TestDateTimeProvider(DateTimeOffset? initialTime = null)
@@ -14,16 +16,16 @@ public sealed class TestDateTimeProvider : IDateTimeProvider
         _current = initialTime ?? new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
     }
 
-    public DateTime UtcNow => _current.UtcDateTime;
-    public DateTimeOffset OffsetUtcNow => _current;
-    public DateOnly Today => DateOnly.FromDateTime(_current.UtcDateTime);
+    public DateTime UtcNow { get { lock (_gate) return _current.UtcDateTime; } }
+    public DateTimeOffset OffsetUtcNow { get { lock (_gate) return _current; } }
+    public DateOnly Today { get { lock (_gate) return DateOnly.FromDateTime(_current.UtcDateTime); } }
 
     /// <summary>
     /// Sets the clock to a specific time.
     /// </summary>
     public void SetTime(DateTimeOffset time)
     {
-        _current = time;
+        lock (_gate) _current = time;
     }
 
     /// <summary>
@@ -31,6 +33,6 @@ public sealed class TestDateTimeProvider : IDateTimeProvider
     /// </summary>
     public void Advance(TimeSpan duration)
     {
-        _current = _current.Add(duration);
+        lock (_gate) _current = _current.Add(duration);
     }
 }

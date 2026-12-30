@@ -14,7 +14,7 @@ namespace Birko.Data.Patterns.Concurrency;
 /// and checks the version before updates to detect conflicts.
 /// </summary>
 /// <typeparam name="T">The type of entity, must implement <see cref="IVersioned"/>.</typeparam>
-public class AsyncVersionedStoreWrapper<T> : IAsyncStore<T>, IStoreWrapper
+public class AsyncVersionedStoreWrapper<T> : IAsyncStore<T>, IStoreWrapper<T>
     where T : AbstractModel, IVersioned
 {
     private readonly IAsyncStore<T> _inner;
@@ -43,7 +43,7 @@ public class AsyncVersionedStoreWrapper<T> : IAsyncStore<T>, IStoreWrapper
     // store to include the expected version in its update predicate (WHERE Version = @v / $match).
     public async Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
-        var existing = await _inner.ReadAsync(data.Guid ?? Guid.Empty, ct);
+        var existing = await _inner.ReadAsync(data.Guid ?? Guid.Empty, ct).ConfigureAwait(false);
         // CR-M125: a missing row is a conflict (not a silent pass) — previously a null read skipped the
         // version check entirely and the write proceeded with data.Version++, a lost-update window.
         // SH-M435 (TASK-159): a missing row is NOT FOUND, the contract every store's Update keeps (TASK-555) and the one
@@ -63,7 +63,7 @@ public class AsyncVersionedStoreWrapper<T> : IAsyncStore<T>, IStoreWrapper
         data.Version++;
         try
         {
-            await _inner.UpdateAsync(data, storeDelegate, ct);
+            await _inner.UpdateAsync(data, storeDelegate, ct).ConfigureAwait(false);
         }
         catch
         {
@@ -75,8 +75,11 @@ public class AsyncVersionedStoreWrapper<T> : IAsyncStore<T>, IStoreWrapper
     public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         // TASK-555: the create-or-update decision has one producer; an unstored Guid is created, not lost.
-        return await StoreSave.SaveAsync(data, storeDelegate, CreateAsync, UpdateAsync, ct);
+        return await StoreSave.SaveAsync(data, storeDelegate, CreateAsync, UpdateAsync, ct).ConfigureAwait(false);
     }
 
     public object? GetInnerStore() => _inner;
+
+    /// <summary>SH-L301: typed access to the inner store, as every other decorator offers.</summary>
+    public TInner? GetInnerStoreAs<TInner>() where TInner : class => _inner as TInner;
 }

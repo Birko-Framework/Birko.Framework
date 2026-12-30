@@ -87,26 +87,26 @@ public class AsyncDefaultStoreWrapper<TStore, T> : IAsyncBulkStore<T>, IStoreWra
         {
             if (chosen != null)
             {
-                await UnsetOtherDefaultsAsync(null, ct: ct);
+                await UnsetOtherDefaultsAsync(null, ct: ct).ConfigureAwait(false);
             }
             items.ForEach(Mark);
             try
             {
                 // TASK-694: a savepoint only while this write can still be retried (a default being promoted); a null store runs it as is.
-                await Birko.Data.Stores.RetryableWrite.RunAsync(attempt < MaxDefaultAttempts && chosen != null ? _innerStore : null, () => _innerStore.CreateAsync(items, storeDelegate, ct), ct);
+                await Birko.Data.Stores.RetryableWrite.RunAsync(attempt < MaxDefaultAttempts && chosen != null ? _innerStore : null, () => _innerStore.CreateAsync(items, storeDelegate, ct), ct).ConfigureAwait(false);
                 return;
             }
             catch (Birko.Data.Exceptions.StoreUniqueViolationException violation) when (attempt < MaxDefaultAttempts && chosen != null)
             {
                 // Retried only while nothing of the batch is stored: a non-atomic collection create may have written a prefix.
-                if (await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => AnyStoredAsync(items, ct), violation)
-                    || !await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => OtherDefaultStoredAsync(chosen.Guid, ct), violation)) throw;
+                if (await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => AnyStoredAsync(items, ct), violation).ConfigureAwait(false)
+                    || !await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => OtherDefaultStoredAsync(chosen.Guid, ct), violation).ConfigureAwait(false)) throw;
             }
         }
     }
 
     public Task UpdateAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
-        => PromoteAsync(data, async () => { await _innerStore.UpdateAsync(data, storeDelegate, ct); return data.Guid ?? Guid.Empty; }, ct);
+        => PromoteAsync(data, async () => { await _innerStore.UpdateAsync(data, storeDelegate, ct).ConfigureAwait(false); return data.Guid ?? Guid.Empty; }, ct);
 
     public async Task UpdateAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
@@ -117,19 +117,19 @@ public class AsyncDefaultStoreWrapper<TStore, T> : IAsyncBulkStore<T>, IStoreWra
         {
             if (chosen != null)
             {
-                await UnsetOtherDefaultsAsync(chosen.Guid, batch, ct);
+                await UnsetOtherDefaultsAsync(chosen.Guid, batch, ct).ConfigureAwait(false);
             }
             items.ForEach(Mark);
             try
             {
                 // TASK-694: a savepoint only while this write can still be retried (a default being promoted); a null store runs it as is.
-                await Birko.Data.Stores.RetryableWrite.RunAsync(attempt < MaxDefaultAttempts && chosen != null ? _innerStore : null, () => _innerStore.UpdateAsync(DefaultLast(items), storeDelegate, ct), ct);
+                await Birko.Data.Stores.RetryableWrite.RunAsync(attempt < MaxDefaultAttempts && chosen != null ? _innerStore : null, () => _innerStore.UpdateAsync(DefaultLast(items), storeDelegate, ct), ct).ConfigureAwait(false);
                 return;
             }
             catch (Birko.Data.Exceptions.StoreUniqueViolationException violation) when (attempt < MaxDefaultAttempts && chosen != null)
             {
                 // An update is idempotent, so a partly applied batch is safe to write again.
-                if (!await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => OtherDefaultStoredAsync(chosen.Guid, ct), violation)) throw;
+                if (!await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => OtherDefaultStoredAsync(chosen.Guid, ct), violation).ConfigureAwait(false)) throw;
             }
         }
     }
@@ -144,30 +144,30 @@ public class AsyncDefaultStoreWrapper<TStore, T> : IAsyncBulkStore<T>, IStoreWra
         {
             if (data.IsDefault)
             {
-                await UnsetOtherDefaultsAsync(data.Guid, ct: ct);
+                await UnsetOtherDefaultsAsync(data.Guid, ct: ct).ConfigureAwait(false);
             }
             Mark(data);
             try
             {
                 // TASK-694: a savepoint only while this write can still be retried (a default being promoted); a null store runs it as is.
-                return await Birko.Data.Stores.RetryableWrite.RunAsync(attempt < MaxDefaultAttempts && data.IsDefault ? _innerStore : null, write, ct);
+                return await Birko.Data.Stores.RetryableWrite.RunAsync(attempt < MaxDefaultAttempts && data.IsDefault ? _innerStore : null, write, ct).ConfigureAwait(false);
             }
             catch (Birko.Data.Exceptions.StoreUniqueViolationException violation) when (attempt < MaxDefaultAttempts && data.IsDefault)
             {
-                if (!await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => OtherDefaultStoredAsync(data.Guid, ct), violation)) throw;
+                if (!await Birko.Data.Exceptions.StoreException.ProbeAfterRefusalAsync(() => OtherDefaultStoredAsync(data.Guid, ct), violation).ConfigureAwait(false)) throw;
             }
         }
     }
 
     private async Task<bool> OtherDefaultStoredAsync(Guid? guid, CancellationToken ct)
         => (guid == null
-            ? await _innerStore.ReadAsync(e => e.IsDefault, null, 1, null, ct)
-            : await _innerStore.ReadAsync(e => e.IsDefault && e.Guid != guid, null, 1, null, ct)).Any();
+            ? await _innerStore.ReadAsync(e => e.IsDefault, null, 1, null, ct).ConfigureAwait(false)
+            : await _innerStore.ReadAsync(e => e.IsDefault && e.Guid != guid, null, 1, null, ct).ConfigureAwait(false)).Any();
 
     private async Task<bool> AnyStoredAsync(List<T> items, CancellationToken ct)
     {
         var guids = items.Where(i => i.Guid != null).Select(i => i.Guid).ToList();
-        return guids.Count > 0 && await _innerStore.CountAsync(x => guids.Contains(x.Guid), ct) > 0;
+        return guids.Count > 0 && await _innerStore.CountAsync(x => guids.Contains(x.Guid), ct).ConfigureAwait(false) > 0;
     }
 
     public async Task UpdateAsync(Expression<Func<T, bool>> filter, Action<T> updateAction, CancellationToken ct = default)
@@ -175,7 +175,7 @@ public class AsyncDefaultStoreWrapper<TStore, T> : IAsyncBulkStore<T>, IStoreWra
         // SH-M329/M330 (TASK-159): one collection write, as the sync twin does (atomic on SQL, TASK-629). One write per row
         // left an arbitrary prefix updated on a failure, and every matched row the action made default stayed default.
         RequireFilter(filter, "update");
-        var items = (await _innerStore.ReadAsync(filter, null, null, null, ct)).ToList();
+        var items = (await _innerStore.ReadAsync(filter, null, null, null, ct).ConfigureAwait(false)).ToList();
         foreach (var item in items)
         {
             updateAction(item);
@@ -183,7 +183,7 @@ public class AsyncDefaultStoreWrapper<TStore, T> : IAsyncBulkStore<T>, IStoreWra
         if (items.Count > 0)
         {
             // TASK-632: the collection update keeps one default, unsets the rest, keeps the marker and retries.
-            await UpdateAsync(items, storeDelegate: null, ct);
+            await UpdateAsync(items, storeDelegate: null, ct).ConfigureAwait(false);
         }
     }
 
@@ -204,7 +204,7 @@ public class AsyncDefaultStoreWrapper<TStore, T> : IAsyncBulkStore<T>, IStoreWra
     public async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
         // TASK-555: the create-or-update decision has one producer; an unstored Guid is created, not lost.
-        return await PromoteAsync(data, () => StoreSave.SaveAsync(data, storeDelegate, _innerStore.CreateAsync, _innerStore.UpdateAsync, ct), ct);
+        return await PromoteAsync(data, () => StoreSave.SaveAsync(data, storeDelegate, _innerStore.CreateAsync, _innerStore.UpdateAsync, ct), ct).ConfigureAwait(false);
     }
 
     public Task InitAsync(CancellationToken ct = default) => _innerStore.InitAsync(ct);
@@ -230,7 +230,7 @@ public class AsyncDefaultStoreWrapper<TStore, T> : IAsyncBulkStore<T>, IStoreWra
     protected async Task UnsetOtherDefaultsAsync(Guid? excludeGuid, HashSet<Guid?>? alsoExcludeGuids = null, CancellationToken ct = default)
     {
         // SH-M324 (TASK-159): a null exclusion excludes nothing; see the sync twin.
-        var allDefaults = await _innerStore.ReadAsync(e => e.IsDefault, orderBy: null, limit: null, offset: null, ct);
+        var allDefaults = await _innerStore.ReadAsync(e => e.IsDefault, orderBy: null, limit: null, offset: null, ct).ConfigureAwait(false);
         var others = allDefaults.Where(e => excludeGuid == null || e.Guid != excludeGuid);
         if (alsoExcludeGuids != null)
         {
@@ -248,6 +248,6 @@ public class AsyncDefaultStoreWrapper<TStore, T> : IAsyncBulkStore<T>, IStoreWra
             item.IsDefault = false;
             Mark(item);
         }
-        await _innerStore.UpdateAsync(toUpdate, storeDelegate: null, ct);
+        await _innerStore.UpdateAsync(toUpdate, storeDelegate: null, ct).ConfigureAwait(false);
     }
 }

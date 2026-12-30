@@ -36,39 +36,43 @@ public class AsyncTimestampBulkStoreWrapper<TStore, T> : AsyncTimestampStoreWrap
         var now = _clock.UtcNow;
         return _innerStore.CreateAsync(data.Select(item =>
         {
-            item.CreatedAt = now;
-            item.UpdatedAt = now;
-            item.PrevUpdatedAt = null;
+            TimestampStamp.OnCreate(item, now);
             return item;
         }).ToList(), storeDelegate, ct);
     }
 
-    public Task UpdateAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+    public async Task UpdateAsync(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
     {
-        if (AuditSuppression.IsActive) return _innerStore.UpdateAsync(data, storeDelegate, ct); // TASK-677
+        if (AuditSuppression.IsActive) { await _innerStore.UpdateAsync(data, storeDelegate, ct).ConfigureAwait(false); return; } // TASK-677
         var now = _clock.UtcNow;
-        return _innerStore.UpdateAsync(data.Select(item =>
-        {
-            item.PrevUpdatedAt = item.UpdatedAt;
-            item.UpdatedAt = now;
-            return item;
-        }).ToList(), storeDelegate, ct);
+        var items = data.ToList();
+        // SH-L300: the stored UpdatedAt of every entity, in one read.
+        var ids = items.Where(x => x?.Guid != null).Select(x => x.Guid).ToList();
+        var stored = ids.Count == 0
+            ? new Dictionary<Guid, DateTime>()
+            : (await _innerStore.ReadAsync(x => ids.Contains(x.Guid), null, null, null, ct).ConfigureAwait(false))
+                .Where(x => x.Guid != null).ToDictionary(x => x.Guid!.Value, x => x.UpdatedAt);
+        foreach (var item in items)
+            TimestampStamp.OnUpdate(item, item.Guid is Guid id && stored.TryGetValue(id, out var at) ? at : null, now);
+        await _innerStore.UpdateAsync(items, storeDelegate, ct).ConfigureAwait(false);
     }
 
     public Task UpdateAsync(Expression<Func<T, bool>> filter, Action<T> updateAction, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(updateAction); // SH-L305: refused at the boundary, not as a NullReferenceException inside
         if (AuditSuppression.IsActive) return _innerStore.UpdateAsync(filter, updateAction, ct); // TASK-677
         var now = _clock.UtcNow;
         return _innerStore.UpdateAsync(filter, item =>
         {
+            var stored = item.UpdatedAt; // the item is the store's, read before the action can change it (SH-L300)
             updateAction(item);
-            item.PrevUpdatedAt = item.UpdatedAt;
-            item.UpdatedAt = now;
+            TimestampStamp.OnUpdate(item, stored, now);
         }, ct);
     }
 
     public Task UpdateAsync(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(updates); // SH-L305: refused at the boundary, not as a NullReferenceException inside
         // TASK-677: a write that is not an edit (NotAnEdit, [NotAuditedField] columns only, a suppression scope).
         if (updates.IsExemptFromStamping) return _innerStore.UpdateAsync(filter, updates, ct);
         // SH-M322 (TASK-159): stamp a copy; the caller's update is theirs.

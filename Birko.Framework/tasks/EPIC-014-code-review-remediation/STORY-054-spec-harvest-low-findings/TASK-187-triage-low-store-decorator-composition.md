@@ -3,7 +3,7 @@ id: TASK-187
 parent: STORY-054
 feature: FEATURE-014
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P2
 assignee: ai
 created: 2026-08-09
@@ -47,18 +47,18 @@ what the code *does*, defects included, which is exactly what let it find them. 
 
 ## Acceptance criteria
 
-- [ ] All 13 findings are marked **confirmed**, **confirmed-narrower**, or **refuted** against the code,
+- [x] All 13 findings are marked **confirmed**, **confirmed-narrower**, or **refuted** against the code,
       with the verdict and its evidence (`file:line` + the mechanism, not just the rule) written back into
       `SPEC-HARVEST-FINDINGS-2026-07-30.md`. Every `Verdict:` line names the specific code it traced
-- [ ] Confirmed findings are fixed with a regression test, or explicitly waived with a recorded reason.
+- [x] Confirmed findings are fixed with a regression test, or explicitly waived with a recorded reason.
       Findings sharing a root cause are fixed **together**, not one edit each
-- [ ] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers, and
+- [x] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers, and
       name any test that passes either way as a contract pin rather than as evidence
-- [ ] Any behavioural fix is followed by `/specs regen store-decorator-composition`, with the spec diff reviewed as the change's
+- [x] Any behavioural fix is followed by `/specs regen store-decorator-composition`, with the spec diff reviewed as the change's
       evidence
-- [ ] A confirmed finding too large for this task is spawned via `/tasks spawn` — never left as a ticked box
+- [x] A confirmed finding too large for this task is spawned via `/tasks spawn` — never left as a ticked box
       with the work undone
-- [ ] [[STORY-054]]'s **Progress** line and `finding-count` reflect this area's closed count
+- [x] [[STORY-054]]'s **Progress** line and `finding-count` reflect this area's closed count
 
 ## Out of scope
 
@@ -70,6 +70,48 @@ what the code *does*, defects included, which is exactly what let it find them. 
   finding here — only a test a confirmed fix needs.
 - Per-sub-repo spec trees, which would make this area's staleness measurable from its own repo — that's
   [[TASK-131]].
+
+## Outcome (2026-12-30)
+
+All 13 findings have verdicts, with evidence, in SPEC-HARVEST-FINDINGS-2026-07-30.md: 11 fixed and 2 waived. Three of the
+fixes are the user's decisions (asked 2026-12-30).
+
+**The user's decisions.**
+- **SH-L300: read the stored value.** `PrevUpdatedAt` is the stored `UpdatedAt`, read before the write: one read per entity
+  update, one batched read per bulk update. A filtered `Action<T>` captures the store's value before the action runs.
+- **SH-L308: an explicit scope.** `AuditPrincipalScope.Begin()` keeps a caller-set `CreatedBy` / `UpdatedBy` (a job's
+  system principal); outside it the current user always wins, so an anonymous write cannot choose its own `CreatedBy`.
+- **SH-L309: a separate import scope.** `TimestampImportScope.Begin()` keeps a create's caller-set times. `AuditSuppression`
+  is unchanged (it still stamps creates, per the 2026-11-28 decision), and the test pins that.
+
+**Other fixes.**
+- **SH-L301:** the versioned wrappers implement `IStoreWrapper<T>`.
+- **SH-L302 / SH-L303:** the builder refuses a null raw store and a null tenant-factory result.
+- **SH-L304:** the builder rethrows a decorator constructor's own exception, not `TargetInvocationException`.
+- **SH-L305:** the bulk Audit / Timestamp filter overloads refuse nulls at the boundary.
+- **SH-L307:** the slug search is capped at `MaxAttempts` and takes a `CancellationToken`.
+- **SH-L311:** the test clock is locked.
+- **SH-L312:** `ConfigureAwait(false)` throughout the async decorators (55).
+
+**Waived:** SH-L306 (the stamped fields belong to the entity, and callers read them after a save; rule 27 is about values
+that belong elsewhere) and SH-L310 (transliteration is a feature; the caller controls the slug source).
+
+**Proof.** `Task187DecoratorLowFindingsTests`, 9 tests (Composition). Each fix broken in turn fails its own test:
+- L302, L303, L305, L307's token, L300: 1 each.
+- L308: 2 (the scope ignored; the stored value taken for the caller's).
+- L309: 1.
+
+Not counted as evidence:
+- The L307 cap cannot be run without itself: the loop would not end.
+- L311 is a contract pin: a torn read does not reproduce on x64.
+- L301 was not run with the interface removed.
+- L304 and L312 are fixed by inspection.
+
+Solution build green; all 122 test projects that import Birko.Data.Stores, Birko.Data.Patterns, Birko.Data.Composition or Birko.Time.Abstractions pass (live suites skip without their servers).
+
+Respecced `store-decorator-composition`: create and update stamping (the stored PrevUpdatedAt, the import scope), the
+Action-path scenario, which asserted the old behaviour, rewritten, and the audit scope. Docs: docs/patterns.md
+("Imports and system jobs"), the Birko.Data.Patterns CLAUDE.md, Recent Updates. STORY-054: 211 of 391 closed.
 
 ## Human test plan
 
