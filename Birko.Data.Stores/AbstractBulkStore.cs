@@ -83,6 +83,7 @@ namespace Birko.Data.Stores
         /// <inheritdoc />
         public virtual void Update(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates)
         {
+            ArgumentNullException.ThrowIfNull(updates); // SH-L029: refused at the entry, not as a NullReferenceException later
             RequireFilter(filter, "update");
             RequireBoundedFilter(filter, "update");
             // SH-M032 (TASK-170): with nothing to assign, every matched row was still rewritten, so UpdatedAt, audit
@@ -114,6 +115,7 @@ namespace Birko.Data.Stores
         /// </summary>
         public virtual void UpdateAll(PropertyUpdate<T> updates)
         {
+            ArgumentNullException.ThrowIfNull(updates); // SH-L029: refused at the entry, not as a NullReferenceException later
             if (updates.Assignments.Count == 0) return; // SH-M032 (TASK-170)
             UpdateAll(entity => updates.ApplyTo(entity));
         }

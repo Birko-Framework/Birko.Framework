@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Bulk filter operations: null updates refused, setter-less properties refused, SQL methods virtual (2026-12-30)
+[[TASK-190]] (13 low findings). A null `PropertyUpdate` throws `ArgumentNullException` at every entry; `Set` / `Increment` /
+`Compute` refuse a property with no setter (SQL used to write it, portable stores threw). The SQL bulk stores' `Aggregate`
+and collection methods are virtual.
 ### Store contract: locator eviction, layer lookup, one delegate name (2026-12-29)
 [[TASK-182]] (19 low findings). `StoreLocator` refuses settings with an empty id and gains `Evict` / `Clear` (never Destroy);
 `GetUnwrappedStore<T, TStore>` finds a decorator mid-chain, as `IsStoreOfType` does. Async members' `processDelegate` is now

@@ -170,3 +170,41 @@ public class Task182StoreLocatorClearTests
         StoreLocator.GetStore<InMemoryStore<TestModel>, PasswordSettings>(settings).Should().NotBeSameAs(first);
     }
 }
+
+/// <summary>
+/// TASK-190 (bulk-filter-operations, portable path): SH-L029, a null update is refused at the entry, not per entity inside
+/// the read-modify-save loop; SH-L036, a property with no setter is refused where the update is built.
+/// </summary>
+public class Task190PortableBulkFilterTests
+{
+    public class WithComputed : Birko.Data.Models.AbstractModel
+    {
+        public string? Name { get; set; }
+        public string Upper => Name?.ToUpperInvariant() ?? "";
+        public int Count { get; }
+        public decimal Total { get; }
+    }
+
+    [Fact]
+    public async Task A_null_update_is_refused_at_the_entry()
+    {
+        var store = new InMemoryStore<TestModel>();
+        store.Create(new TestModel { Name = "a" });
+        ((Action)(() => store.Update(x => x.Name == "a", (PropertyUpdate<TestModel>)null!))).Should().Throw<ArgumentNullException>().WithParameterName("updates");
+        ((Action)(() => store.UpdateAll((PropertyUpdate<TestModel>)null!))).Should().Throw<ArgumentNullException>();
+
+        var async = new AsyncInMemoryStore<TestModel>();
+        await ((Func<Task>)(() => async.UpdateAsync(x => x.Name == "a", (PropertyUpdate<TestModel>)null!))).Should().ThrowAsync<ArgumentNullException>();
+        await ((Func<Task>)(() => async.UpdateAllAsync((PropertyUpdate<TestModel>)null!))).Should().ThrowAsync<ArgumentNullException>();
+    }
+
+    [Fact]
+    public void A_property_with_no_setter_is_refused_by_Set_Increment_and_Compute()
+    {
+        var update = new PropertyUpdate<WithComputed>();
+        ((Action)(() => update.Set(x => x.Upper, "X"))).Should().Throw<ArgumentException>().WithMessage("*has none*");
+        ((Action)(() => update.Increment(x => x.Count, 1))).Should().Throw<ArgumentException>().WithMessage("*has none*");
+        ((Action)(() => update.Compute(x => x.Total, x => x.Total + 1))).Should().Throw<ArgumentException>().WithMessage("*has none*");
+        update.Set(x => x.Name, "ok");
+    }
+}

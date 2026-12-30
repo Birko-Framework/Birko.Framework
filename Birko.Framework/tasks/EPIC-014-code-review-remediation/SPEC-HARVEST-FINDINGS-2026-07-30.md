@@ -4773,11 +4773,15 @@ The CR-L033 comment justifies dropping Delay by asserting 'the enqueue pipeline 
 
 The class summary states 'Uses Template Method pattern - concrete stores override *Core methods', and every other operation has a virtual *Core. Aggregate (166) and AsyncDataBaseBulkStore.AggregateAsync (223) are non-virtual with the connector call inlined, so a provider needing different GROUP BY handling (e.g. TimescaleDB time_bucket) cannot override anything - only re-declare with `new`, which dispatch through IAggregatableStore<T> will not see.
 
+**Verdict: CONFIRMED — fixed by [[TASK-190]] (2026-12-30).** `DataBaseBulkStore.Aggregate` and `AsyncDataBaseBulkStore.AggregateAsync` were non-virtual. Both are now `virtual`, and a subclass's override is reached through `IAggregatableStore<T>` / `IAsyncAggregatableStore<T>` (`Task190BulkFilterLowFindingsTests`, SQLite). Measured: with `virtual` removed, the test project does not compile (`CS0506`). No provider re-declared them with `new` (solution build: no CS0108/CS0114 on them).
+
 #### SH-L026 — SQL bulk stores make the public collection methods non-virtual while the abstract bases make them virtual
 
 `../Birko.Data.SQL/Stores/DataBaseBulkStore.cs:33`
 
 Read(filter,...) 33, Create(IEnumerable) 66, Update(IEnumerable) 84 and Delete(IEnumerable) 134 are non-virtual, while Read() 48 and ReadFirst 54 in the same class are virtual, and AbstractBulkStore declares all of them virtual (19/31/43/56/85). Async mirrors it (35/93/117/182 vs 75/81). A decorator or test double deriving from the SQL store cannot intercept the collection entry points on one hierarchy and can on the other, for one IBulkStore<T> contract.
+
+**Verdict: CONFIRMED — fixed by [[TASK-190]] (2026-12-30).** `Read(filter, orderBy, limit, offset)`, `Create(IEnumerable)`, `Update(IEnumerable)`, `Delete(IEnumerable)` and their async twins on the SQL bulk stores are now `virtual`, as on the abstract bases. An override of `Create(IEnumerable)` is reached through `IBulkStore<T>` (same test).
 
 #### SH-L027 — Sync store's Connector is annotated non-nullable yet null-checked here; the async store declares it nullable
 
@@ -4785,11 +4789,15 @@ Read(filter,...) 33, Create(IEnumerable) 66, Update(IEnumerable) 84 and Delete(I
 
 DataBaseStore declares `public DB Connector { get; protected set; } = null!` (DataBaseStore.cs:29) - a non-nullable annotation backed by a null suppression - while AsyncDataBaseStore declares `DB?` (line 31). The bulk store null-checks it at 116/155/169 and uses `Connector?.` at 44, so the code contradicts its own annotation, and a consumer writing `store.Connector.Insert(...)` gets no nullable diagnostic for exactly the unconfigured state these guards exist for.
 
+**Verdict: CONFIRMED-NARROWER — waived ([[TASK-190]]).** The annotation mismatch holds (`DataBaseStore.cs:33` `DB Connector = null!`, `AsyncDataBaseStore.cs:36` `DB?`). The unconfigured state it would diagnose is already refused at run time: every public operation passes the init gate, and `InitCore` / `InitCoreAsync` throw `InvalidOperationException` ("has no database connector") since [[TASK-170]] (SH-M031; `DataBaseStore.cs:139`, `AsyncDataBaseStore.cs:167`). The `Connector == null` guards after the gate are therefore unreachable through the public members. Aligning the annotation would add a nullable warning at every `Connector.` use for a state that cannot get that far.
+
 #### SH-L028 — table.Name is dereferenced from LoadTable, which returns a null-suppressed value
 
 `../Birko.Data.SQL/Stores/DataBaseBulkStore.cs:118`
 
 DataBase.LoadTable returns `table!` and ComputeTable returns null when the type carries no [Table]/[TableAttribute] (DataBase_Table.cs:60-79). Update(filter, PropertyUpdate) uses it unguarded at line 130 (`table.Name`), as does AsyncDataBaseBulkStore.cs:163/176/178, so an unattributed model fails with a NullReferenceException from inside the store instead of the TableAttributeException LoadTables raises for the same mistake.
+
+**Verdict: CONFIRMED — already fixed by [[TASK-154]] (SH-M222).** `DataBase.LoadTable` now throws `TableAttributeException` naming the type (`DataBase_Table.cs:91`), and `TryLoadTable` answers null for callers to whom that is legitimate.
 
 #### SH-L029 — No null guards on the updates/filter arguments of the filter-based write overloads
 
@@ -4797,11 +4805,15 @@ DataBase.LoadTable returns `table!` and ComputeTable returns null when the type 
 
 `updates.Assignments.Count` dereferences updates with no check, so Update(filter, null!) throws NullReferenceException after EnsureInitialized has already provisioned the table (same at AsyncDataBaseBulkStore.cs:161). The portable path is worse: AbstractBulkStore.cs:70 captures `updates` in a lambda, so the NRE surfaces per-entity inside the read-modify-save loop, after the read. Neither throws ArgumentNullException at the entry point.
 
+**Verdict: CONFIRMED — fixed by [[TASK-190]] (2026-12-30).** `updates` is refused with `ArgumentNullException` at every entry: `AbstractBulkStore.Update(filter, updates)` / `UpdateAll`, the async twins, and the SQL stores' shared `UpdateInternal` / `UpdateInternalAsync`, before the store initializes. 2 red (portable and SQL) with the guards removed.
+
 #### SH-L030 — ApplyTo throws InvalidCastException for a non-member selector
 
 `../Birko.Data.Stores/PropertyUpdate.cs:42`  ·  _restates a first-pass finding_
 
 `(MemberExpression)property.Body` is an unchecked cast, so `Set(x => x.Compute(), v)` - accepted at compile time because Set takes any Expression<Func<T,TProperty>> - fails at update time with InvalidCastException from deep inside the store rather than at the Set() call site with a meaningful ArgumentException. Set (line 25) validates nothing, not even a null property expression. Re-confirmed as reported.
+
+**Verdict: CONFIRMED — already fixed by [[TASK-170]] (SH-M026).** `Set` requires a direct access to a top-level property of `T` and throws `ArgumentException` at the call (`PropertyUpdate.cs:84`); `ApplyTo` no longer casts.
 
 #### SH-L031 — AsyncDataBaseBulkStore omits ConfigureAwait(false) on every await after the init gate
 
@@ -4809,11 +4821,15 @@ DataBase.LoadTable returns `table!` and ComputeTable returns null when the type 
 
 EnsureInitializedAsync is awaited with ConfigureAwait(false) but the following `await ReadCoreAsync(...)` is not (same at 77, 99, 112, 123, 136, 146, 150, 176, 178, 187, 199, 211, 213, 232), while AbstractAsyncBulkStore uses ConfigureAwait(false) throughout. Under a synchronization context every continuation hops back to the captured context - the classic sync-over-async deadlock and per-item throughput hazard. Re-confirmed as reported.
 
+**Verdict: CONFIRMED — fixed by [[TASK-190]] (2026-12-30).** Every await in `AsyncDataBaseBulkStore` now carries `ConfigureAwait(false)`: 21 added, including two `(await …).ToList()` forms. By inspection: a captured context cannot be observed without one.
+
 #### SH-L032 — Dead null check: Connector.Select is an iterator method and can never return null
 
 `../Birko.Data.SQL/Stores/AsyncDataBaseBulkStore.cs:69`
 
 `if (results == null) return Enumerable.Empty<T>();` guards the result of `Task.Run(() => Connector!.Select(...))`. Every Select overload in AbstractConnector_Select.cs is a `yield return` iterator, so it returns a non-null enumerable even for a null table set (it yield-breaks). The branch is unreachable and misrepresents 'no rows' as a possible null, as does the sync ReadCore's `?? Enumerable.Empty<T>()` (DataBaseBulkStore.cs:44).
+
+**Verdict: CONFIRMED — fixed by [[TASK-190]] (2026-12-30).** The `?.` after `Select(...)` and the async read's null branch are removed: `Select` is an iterator and never null. The sync read keeps `Connector?.` / `??` for a missing connector, which the init gate already refuses (SH-L027). By inspection: the branch was unreachable.
 
 #### SH-L033 — Filter-based update and portable delete materialise the whole match set with ToList and no concurrency guard
 
@@ -4821,11 +4837,15 @@ EnsureInitializedAsync is awaited with ConfigureAwait(false) but the following `
 
 `Read(filter, null, null, null).ToList()` (76, 99; AbstractAsyncBulkStore 117, 146; DataBaseBulkStore 104; AsyncDataBaseBulkStore 146) loads every matching entity into memory with no limit, batching or streaming, so a filter matching a large table is bounded only by RAM. It is also a read-then-write with no version check: a row modified by another writer between the read and `Update(item)` is overwritten wholesale.
 
+**Verdict: CONFIRMED-NARROWER — waived ([[TASK-190]]).** `Update(filter, Action<T>)` and the portable delete read the matches whole and write each back with no version check, as stated. That is the documented contract of the `Action<T>` form: CLAUDE.md § Conventions sends native, atomic changes to `PropertyUpdate<T>`, which the SQL, MongoDB and Elasticsearch stores translate to one statement, and a counter to `Increment`. Streaming or versioning the action form would be a new feature, not a fix.
+
 #### SH-L034 — Bulk Read overloads omit the orderBy parameter from their XML docs
 
 `../Birko.Data.Stores/IBulkStore.cs:23`
 
 The doc block for `Read(filter, orderBy, limit, offset)` documents filter, limit and offset but not orderBy (IBulkStore.cs:23-29); IAsyncBulkStore.cs:25-33 has the same gap. With <GenerateDocumentationFile> in a consumer aggregator this is CS1573 on the primary bulk-read contract, and it leaves the one parameter whose semantics are genuinely ambiguous (property name vs column name) undocumented.
+
+**Verdict: CONFIRMED — fixed by [[TASK-190]] (2026-12-30).** `IBulkStore.Read` and `IAsyncBulkStore.ReadAsync` now document `orderBy` (by entity property; the store maps it to its own field or column).
 
 #### SH-L035 — PropertyUpdate's Assignments and ApplyTo are internal, so an out-of-assembly store cannot translate or apply it
 
@@ -4833,17 +4853,23 @@ The doc block for `Read(filter, orderBy, limit, offset)` documents filter, limit
 
 The class doc says 'Platforms can translate these to native operations (SQL SET, MongoDB $set, etc.)', but Assignments (16) and ApplyTo (36) are `internal`, reaching only stores compiled into the same assembly as Birko.Data.Stores. The documented consumer pattern allows splitting aggregators, and a store in a second aggregator sees a PropertyUpdate<T> it can neither read nor apply, making Update(filter, updates) unimplementable there.
 
+**Verdict: CONFIRMED-NARROWER — waived ([[TASK-190]]).** `Assignments` and `ApplyTo` are internal. Birko ships source-only shared projects, and a store implements `IStore<T>` from `Birko.Data.Stores`, so every store compiled from a project that imports the store contract sees them; all 9 framework projects that translate assignments do. Only a store compiled in a separate assembly that reaches `Birko.Data.Stores` through another aggregator is cut off. Making the assignment model public would freeze it as API, and it has changed twice this year (TASK-498, the `Compute` form).
+
 #### SH-L036 — ApplyTo throws on a getter-only property while the SQL path writes the column successfully
 
 `../Birko.Data.Stores/PropertyUpdate.cs:45`
 
 `prop?.SetValue(entity, value)` throws ArgumentException ('Property set method not found') for a property with no accessible setter, whereas the SQL native path resolves it through LoadField and emits a valid `SET Col = @SETCol`. The same PropertyUpdate succeeds on SQL and throws on every portable backend - the mirror image of the non-PropertyInfo case, which throws on SQL and no-ops portably.
 
+**Verdict: CONFIRMED — fixed by [[TASK-190]] (2026-12-30).** `Set`, `Increment` and `Compute` now refuse a property with no setter at the call, with `ArgumentException`. Before, SQL wrote the column while every portable store threw on applying the update. 1 red with the check removed.
+
 #### SH-L037 — ReadFirst routes through a different *Core than the bulk read and cannot express an ordering
 
 `../Birko.Data.Stores/AbstractBulkStore.cs:52`
 
 ReadFirst calls base.Read(filter), i.e. the single-result ReadCore(filter) - a separate abstract member from ReadCore(filter, orderBy, limit, offset). A concrete store must implement both and nothing keeps them consistent (soft-delete handling, tenant scoping, join set). The doc promises 'the first entity matching', but with no ORDER BY the row is whatever the backend yields first and the API cannot pass an order. Same at AbstractAsyncBulkStore.cs:81, DataBaseBulkStore.cs:58, AsyncDataBaseBulkStore.cs:85.
+
+**Verdict: CONFIRMED-NARROWER — waived ([[TASK-190]]).** `ReadFirst` is the single-result `Read(filter)` of `IStore<T>` under a name the bulk overload cannot hide (CLAUDE.md § Conventions), so it uses that `*Core` by design. Keeping the single and bulk reads consistent is the store-crud contract every provider is tested against. An ordered `ReadFirst` would add a parameter to an interface every decorator implements, a new feature rather than a fix; `Read(filter, orderBy, 1)` already expresses it.
 
 ### area: caching
 

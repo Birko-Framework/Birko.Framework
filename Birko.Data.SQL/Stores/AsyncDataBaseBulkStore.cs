@@ -33,7 +33,7 @@ namespace Birko.Data.SQL.Stores
         #region Bulk Read Operations
 
         /// <inheritdoc />
-        public async Task<IEnumerable<T>> ReadAsync(
+        public virtual async Task<IEnumerable<T>> ReadAsync(
             Expression<Func<T, bool>>? filter,
             OrderBy<T>? orderBy = null,
             int? limit = null,
@@ -41,7 +41,7 @@ namespace Birko.Data.SQL.Stores
             CancellationToken ct = default)
         {
             await EnsureInitializedAsync(ct).ConfigureAwait(false);
-            return await ReadCoreAsync(filter, orderBy, limit, offset, ct);
+            return await ReadCoreAsync(filter, orderBy, limit, offset, ct).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -69,14 +69,14 @@ namespace Birko.Data.SQL.Stores
 
             // SH-M024 (TASK-170): Select is an iterator, so Task.Run only built it and the query ran later, on the caller's
             // thread, outside its try/catch. It is enumerated inside the task now.
-            var results = await Task.Run(() => Connector!.Select(typeof(T), filter as LambdaExpression, orderBy?.ToDictionary(), limit, offset)?.OfType<T>().ToList(), ct);
-            return results ?? (IEnumerable<T>)Enumerable.Empty<T>();
+            // SH-L032: Select is an iterator and never null, so no null branch.
+            return await Task.Run(() => (IEnumerable<T>)Connector!.Select(typeof(T), filter as LambdaExpression, orderBy?.ToDictionary(), limit, offset).OfType<T>().ToList(), ct).ConfigureAwait(false);
         }
 
         /// <inheritdoc />
         public virtual async Task<IEnumerable<T>> ReadAsync(CancellationToken ct = default)
         {
-            return await ReadAsync(null, null, null, null, ct);
+            return await ReadAsync(null, null, null, null, ct).ConfigureAwait(false);
         }
 
         /// <inheritdoc />
@@ -124,7 +124,7 @@ namespace Birko.Data.SQL.Stores
         }
 
         /// <inheritdoc />
-        public async Task CreateAsync(
+        public virtual async Task CreateAsync(
             IEnumerable<T> data,
             StoreDataDelegate<T>? storeDelegate = null,
             CancellationToken ct = default)
@@ -132,7 +132,7 @@ namespace Birko.Data.SQL.Stores
             await EnsureInitializedAsync(ct).ConfigureAwait(false);
             try
             {
-                await AtomicallyAsync(() => CreateCoreAsync(data, storeDelegate, ct), ct);
+                await AtomicallyAsync(() => CreateCoreAsync(data, storeDelegate, ct), ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (DuplicateCreate.IsDuplicate(Connector, ex))
             {
@@ -152,7 +152,7 @@ namespace Birko.Data.SQL.Stores
         {
             foreach (var item in data.Where(x => x != null))   // TASK-714
             {
-                await CreateAsync(item, storeDelegate, ct);
+                await CreateAsync(item, storeDelegate, ct).ConfigureAwait(false);
             }
         }
 
@@ -182,7 +182,7 @@ namespace Birko.Data.SQL.Stores
         /// (the store's boundary, or the caller's unit of work): a failure part-way leaves nothing written. Not retried,
         /// since a stream is read once.
         /// </summary>
-        public async Task CreateAsync(
+        public virtual async Task CreateAsync(
             IAsyncEnumerable<T> data,
             StoreDataDelegate<T>? storeDelegate = null,
             CancellationToken ct = default)
@@ -190,7 +190,7 @@ namespace Birko.Data.SQL.Stores
             await EnsureInitializedAsync(ct).ConfigureAwait(false);
             try
             {
-                await AtomicallyAsync(() => CreateCoreAsync(data, storeDelegate, ct), ct);
+                await AtomicallyAsync(() => CreateCoreAsync(data, storeDelegate, ct), ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (DuplicateCreate.IsDuplicate(Connector, ex))
             {
@@ -223,7 +223,7 @@ namespace Birko.Data.SQL.Stores
         }
 
         /// <inheritdoc />
-        public async Task UpdateAsync(
+        public virtual async Task UpdateAsync(
             IEnumerable<T> data,
             StoreDataDelegate<T>? storeDelegate = null,
             CancellationToken ct = default)
@@ -231,7 +231,7 @@ namespace Birko.Data.SQL.Stores
             await EnsureInitializedAsync(ct).ConfigureAwait(false);
             try
             {
-                await AtomicallyAsync(() => UpdateCoreAsync(data, storeDelegate, ct), ct);
+                await AtomicallyAsync(() => UpdateCoreAsync(data, storeDelegate, ct), ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not Birko.Data.Exceptions.StoreUniqueViolationException && IsDuplicateKeyException(ex))
             {
@@ -254,7 +254,7 @@ namespace Birko.Data.SQL.Stores
             {
                 try
                 {
-                    await UpdateAsync(item, storeDelegate, ct);
+                    await UpdateAsync(item, storeDelegate, ct).ConfigureAwait(false);
                 }
                 catch (EntityNotFoundException ex)
                 {
@@ -279,13 +279,13 @@ namespace Birko.Data.SQL.Stores
             // rewritten, thrown=NONE, while this same store's Delete(filter) and
             // Update(filter, PropertyUpdate) both refused it at the connector.
             RequireBoundedFilter(filter, "update", "UpdateAllAsync(updateAction)");
-            var items = (await ReadAsync(filter, null, null, null, ct)).ToList();
+            var items = (await ReadAsync(filter, null, null, null, ct).ConfigureAwait(false)).ToList();
             foreach (var item in items)
             {
                 updateAction(item);
                 // SH-M434 (TASK-170): a row deleted after the read no longer matches the filter, so it is skipped, as a
                 // SQL UPDATE … WHERE skips it. Throwing left the earlier rows written and the later ones not.
-                try { await UpdateAsync(item, ct: ct); }
+                try { await UpdateAsync(item, ct: ct).ConfigureAwait(false); }
                 catch (Exceptions.EntityNotFoundException) { }
             }
         }
@@ -297,7 +297,7 @@ namespace Birko.Data.SQL.Stores
             CancellationToken ct = default)
         {
             RequireFilter(filter, "update");
-            await UpdateInternalAsync(filter, updates, SQL.DataBase.IsExplicitAllRows(filter as LambdaExpression), ct);
+            await UpdateInternalAsync(filter, updates, SQL.DataBase.IsExplicitAllRows(filter as LambdaExpression), ct).ConfigureAwait(false);
         }
 
         /// <inheritdoc cref="DataBaseBulkStore{DB, T}.UpdateAll(PropertyUpdate{T})"/>
@@ -313,12 +313,12 @@ namespace Birko.Data.SQL.Stores
         /// </summary>
         public virtual async Task UpdateAllAsync(Action<T> updateAction, CancellationToken ct = default)
         {
-            var items = (await ReadAsync(null, null, null, null, ct)).ToList();
+            var items = (await ReadAsync(null, null, null, null, ct).ConfigureAwait(false)).ToList();
             foreach (var item in items)
             {
                 updateAction(item);
                 // SH-M434 (TASK-170): a row deleted after the read is skipped, as in the filtered overload.
-                try { await UpdateAsync(item, ct: ct); }
+                try { await UpdateAsync(item, ct: ct).ConfigureAwait(false); }
                 catch (Exceptions.EntityNotFoundException) { }
             }
         }
@@ -330,9 +330,9 @@ namespace Birko.Data.SQL.Stores
             if (Connector == null) return;
             using var _tx = EnterTransactionScope();
             if (AsyncConnector != null)
-                await AsyncConnector.DeleteAllAsync(typeof(T), ct);
+                await AsyncConnector.DeleteAllAsync(typeof(T), ct).ConfigureAwait(false);
             else
-                await Task.Run(() => Connector!.DeleteAll(typeof(T)), ct);
+                await Task.Run(() => Connector!.DeleteAll(typeof(T)), ct).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -385,6 +385,7 @@ namespace Birko.Data.SQL.Stores
             bool allowAllRows,
             CancellationToken ct = default)
         {
+            ArgumentNullException.ThrowIfNull(updates); // SH-L029: refused at the entry, not as a NullReferenceException later
             await EnsureInitializedAsync(ct).ConfigureAwait(false);
             if (Connector == null || updates.Assignments.Count == 0) return;
             using var _tx = EnterTransactionScope();
@@ -396,18 +397,18 @@ namespace Birko.Data.SQL.Stores
             var (fields, values) = PropertyUpdateSqlTranslator.Translate(updates, Connector);
             var conditions = SQL.DataBase.ParseConditionExpression(filter as LambdaExpression);
             if (AsyncConnector != null)
-                await AsyncConnector.UpdateAsync(table.Name, fields, values, conditions, true, ct, allowAllRows);
+                await AsyncConnector.UpdateAsync(table.Name, fields, values, conditions, true, ct, allowAllRows).ConfigureAwait(false);
             else
-                await Task.Run(() => Connector!.Update(table.Name, fields, values, conditions, true, allowAllRows), ct);
+                await Task.Run(() => Connector!.Update(table.Name, fields, values, conditions, true, allowAllRows), ct).ConfigureAwait(false);
         }
 
         /// <inheritdoc />
-        public async Task DeleteAsync(
+        public virtual async Task DeleteAsync(
             IEnumerable<T> data,
             CancellationToken ct = default)
         {
             await EnsureInitializedAsync(ct).ConfigureAwait(false);
-            await AtomicallyAsync(() => DeleteCoreAsync(data, ct), ct);
+            await AtomicallyAsync(() => DeleteCoreAsync(data, ct), ct).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -419,7 +420,7 @@ namespace Birko.Data.SQL.Stores
         {
             foreach (var item in data.Where(x => x != null))   // TASK-714
             {
-                await DeleteAsync(item, ct);
+                await DeleteAsync(item, ct).ConfigureAwait(false);
             }
         }
 
@@ -431,16 +432,16 @@ namespace Birko.Data.SQL.Stores
             RequireFilter(filter, "delete");
             if (SQL.DataBase.IsExplicitAllRows(filter as LambdaExpression))
             {
-                await DeleteAllAsync(ct);
+                await DeleteAllAsync(ct).ConfigureAwait(false);
                 return;
             }
             await EnsureInitializedAsync(ct).ConfigureAwait(false);
             if (Connector == null) return;
             using var _tx = EnterTransactionScope();
             if (AsyncConnector != null)
-                await AsyncConnector.DeleteAsync(typeof(T), filter as LambdaExpression, ct);
+                await AsyncConnector.DeleteAsync(typeof(T), filter as LambdaExpression, ct).ConfigureAwait(false);
             else
-                await Task.Run(() => Connector!.Delete(typeof(T), filter as LambdaExpression), ct);
+                await Task.Run(() => Connector!.Delete(typeof(T), filter as LambdaExpression), ct).ConfigureAwait(false);
         }
 
         #endregion
@@ -450,7 +451,8 @@ namespace Birko.Data.SQL.Stores
         /// <summary>
         /// Executes an aggregation query using SQL GROUP BY.
         /// </summary>
-        public async Task<IReadOnlyList<AggregateResult>> AggregateAsync(
+        /// <remarks>SH-L025: virtual, so a provider with its own GROUP BY handling can override it.</remarks>
+        public virtual async Task<IReadOnlyList<AggregateResult>> AggregateAsync(
             AggregateQuery<T> query,
             CancellationToken ct = default)
         {

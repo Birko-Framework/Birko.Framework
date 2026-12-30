@@ -121,6 +121,7 @@ namespace Birko.Data.Stores
             PropertyUpdate<T> updates,
             CancellationToken ct = default)
         {
+            ArgumentNullException.ThrowIfNull(updates); // SH-L029: refused at the entry, not as a NullReferenceException later
             RequireFilter(filter, "update");
             RequireBoundedFilter(filter, "update");
             // SH-M032 (TASK-170): nothing to assign rewrote every matched row anyway (UpdatedAt, audit, versions).
@@ -177,6 +178,7 @@ namespace Birko.Data.Stores
         /// <inheritdoc cref="AbstractBulkStore{T}.UpdateAll(PropertyUpdate{T})"/>
         public virtual Task UpdateAllAsync(PropertyUpdate<T> updates, CancellationToken ct = default)
         {
+            ArgumentNullException.ThrowIfNull(updates); // SH-L029: refused at the entry, not as a NullReferenceException later
             if (updates.Assignments.Count == 0) return Task.CompletedTask; // SH-M032 (TASK-170)
             return UpdateAllAsync(entity => updates.ApplyTo(entity), ct);
         }

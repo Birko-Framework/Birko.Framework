@@ -31,7 +31,7 @@ namespace Birko.Data.SQL.Stores
         #region Bulk Read Operations
 
         /// <inheritdoc />
-        public IEnumerable<T> Read(Expression<Func<T, bool>>? filter = null, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null)
+        public virtual IEnumerable<T> Read(Expression<Func<T, bool>>? filter = null, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null)
         {
             EnsureInitialized();
             return ReadCore(filter, orderBy, limit, offset);
@@ -46,7 +46,8 @@ namespace Birko.Data.SQL.Stores
             // SH-M025 (TASK-170): materialised. The connector's Select is an iterator that holds its connection and
             // reader open until enumeration ends, so handing it out leaked a pooled connection on an abandoned
             // enumerator, and ran any write inside `foreach (var x in store.Read(f))` against a live reader.
-            return Connector?.Select(typeof(T), filter as LambdaExpression, orderBy?.ToDictionary(), limit, offset)?.OfType<T>().ToList()
+            // SH-L032: Select is an iterator and never null; a missing connector is refused by the init gate (SH-L027).
+            return Connector?.Select(typeof(T), filter as LambdaExpression, orderBy?.ToDictionary(), limit, offset).OfType<T>().ToList()
                 ?? (IEnumerable<T>)Enumerable.Empty<T>();
         }
 
@@ -69,7 +70,7 @@ namespace Birko.Data.SQL.Stores
         #region Bulk Write Operations
 
         /// <inheritdoc />
-        public void Create(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null)
+        public virtual void Create(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null)
         {
             EnsureInitialized();
             try
@@ -124,7 +125,7 @@ namespace Birko.Data.SQL.Stores
         }
 
         /// <inheritdoc />
-        public void Update(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null)
+        public virtual void Update(IEnumerable<T> data, StoreDataDelegate<T>? storeDelegate = null)
         {
             EnsureInitialized();
             try
@@ -260,6 +261,7 @@ namespace Birko.Data.SQL.Stores
         /// </summary>
         private void UpdateInternal(Expression<Func<T, bool>>? filter, PropertyUpdate<T> updates, bool allowAllRows)
         {
+            ArgumentNullException.ThrowIfNull(updates); // SH-L029: refused at the entry, not as a NullReferenceException later
             EnsureInitialized();
             if (Connector == null || updates.Assignments.Count == 0) return;
             using var _tx = EnterTransactionScope();
@@ -274,7 +276,7 @@ namespace Birko.Data.SQL.Stores
         }
 
         /// <inheritdoc />
-        public void Delete(IEnumerable<T> data)
+        public virtual void Delete(IEnumerable<T> data)
         {
             EnsureInitialized();
             Atomically(() => DeleteCore(data));
@@ -314,7 +316,8 @@ namespace Birko.Data.SQL.Stores
         /// <summary>
         /// Executes a synchronous aggregation query using SQL GROUP BY.
         /// </summary>
-        public IReadOnlyList<AggregateResult> Aggregate(AggregateQuery<T> query)
+        /// <remarks>SH-L025: virtual, so a provider with its own GROUP BY handling can override it.</remarks>
+        public virtual IReadOnlyList<AggregateResult> Aggregate(AggregateQuery<T> query)
         {
             EnsureInitialized();
             if (Connector == null) return Array.Empty<AggregateResult>();

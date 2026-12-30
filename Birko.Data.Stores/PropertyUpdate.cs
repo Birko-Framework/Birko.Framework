@@ -81,9 +81,10 @@ namespace Birko.Data.Stores
             // SH-M026 (TASK-170): `Set(x => x.Owner.Name, v)` resolved the leaf alone, so SQL wrote T's own Name column
             // while the portable path threw. Like Increment, only a top-level property of T (a conversion allowed).
             var body = property.Body is UnaryExpression { NodeType: ExpressionType.Convert } convert ? convert.Operand : property.Body;
-            if (body is not MemberExpression { Member: PropertyInfo, Expression: ParameterExpression })
+            if (body is not MemberExpression { Member: PropertyInfo setTarget, Expression: ParameterExpression })
                 throw new ArgumentException(
                     $"Set needs a direct access to a top-level property of {typeof(T).Name}; '{property}' is not one.", nameof(property));
+            RequireSetter(setTarget, "Set", property);
 
             var assignment = new SetAssignment(property, value);
             RefuseConflict(assignment, set => false, increment => true, computed => true);
@@ -125,6 +126,8 @@ namespace Birko.Data.Stores
                     + "because the providers would resolve only the leaf.",
                     nameof(property));
             }
+
+            RequireSetter(info, "Increment", property);
 
             if (!IncrementableTypes.Contains(typeof(TProperty)))
             {
@@ -171,9 +174,10 @@ namespace Birko.Data.Stores
 
         private PropertyUpdate<T> AddComputed(LambdaExpression property, Expression<Func<T, decimal>> value)
         {
-            if (property.Body is not MemberExpression { Member: PropertyInfo, Expression: ParameterExpression })
+            if (property.Body is not MemberExpression { Member: PropertyInfo computeTarget, Expression: ParameterExpression })
                 throw new ArgumentException(
                     $"Compute needs a direct access to a top-level property of {typeof(T).Name}; '{property}' is not one.", nameof(property));
+            RequireSetter(computeTarget, "Compute", property);
             if (value == null) throw new ArgumentNullException(nameof(value));
 
             var assignment = new ComputedAssignment(property, ComputedValue.From(value));
@@ -223,6 +227,18 @@ namespace Birko.Data.Stores
                     computed => computed.Value.Evaluate(entity));
                 prop.SetValue(entity, value);
             }
+        }
+
+        /// <summary>
+        /// SH-L036: a property with no setter is refused where the update is built. The SQL path wrote its column while every
+        /// portable store threw when applying it, so one update succeeded on one backend and failed on the others.
+        /// </summary>
+        private static void RequireSetter(PropertyInfo property, string verb, LambdaExpression expression)
+        {
+            if (property.SetMethod == null)
+                throw new ArgumentException(
+                    $"{verb} needs a property with a setter; {typeof(T).Name}.{property.Name} has none, so only the SQL stores could "
+                    + "write it.", expression.Parameters.Count > 0 ? "property" : nameof(expression));
         }
 
         private void RefuseConflict(PropertyAssignment added, Func<SetAssignment, bool> conflictsWithSet,

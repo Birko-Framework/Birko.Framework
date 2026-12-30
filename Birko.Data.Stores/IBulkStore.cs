@@ -23,6 +23,7 @@ namespace Birko.Data.Stores
         /// Reads entities matching the specified filter with optional pagination.
         /// </summary>
         /// <param name="filter">Optional filter expression to match entities.</param>
+        /// <param name="orderBy">Optional ordering, by entity property (the store maps it to its own field or column).</param>
         /// <param name="limit">Maximum number of entities to return.</param>
         /// <param name="offset">Number of entities to skip.</param>
         /// <returns>A collection of matching entities.</returns>

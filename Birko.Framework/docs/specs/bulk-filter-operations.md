@@ -1,6 +1,6 @@
 ---
 area: bulk-filter-operations
-generated-at: fb3521307a75afbda9a5e4ecc86a0c01ecce4161
+generated-at: 9b9129c293968ea60f08178e879451285a8579c3
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Core/Exceptions/WholeTableWriteException.cs
@@ -557,7 +557,10 @@ assigns `checked(current + delta)` in the property's own type, and a computed se
 property SHALL throw rather than be skipped. `Set` SHALL refuse, when it is **declared**, any selector that is
 not a direct access to a top-level property of `T` — a single `Convert` over one is allowed — with
 `ArgumentException` for the `property` parameter (TASK-170, SH-M026), so the reflection refusals of `ApplyTo`
-below are no longer reachable through the public builder. `Clone()` SHALL return a new `PropertyUpdate<T>`
+below are no longer reachable through the public builder. `Set`, `Increment` and `Compute` SHALL also refuse a
+property with no setter, with `ArgumentException` (TASK-190, SH-L036: SQL wrote its column while every portable store threw
+on applying it). Every filter-based and all-rows `PropertyUpdate` overload, portable and SQL, SHALL refuse a null update
+with `ArgumentNullException` for `updates` at its entry, before the store initializes (SH-L029). `Clone()` SHALL return a new `PropertyUpdate<T>`
 holding the same assignments in the same order, and the same `NotAnEdit` mark (TASK-677), so a caller (a decorator
 adding its own assignment) can extend a copy without mutating the instance it was given (TASK-159).
 
@@ -1988,8 +1991,8 @@ which it did not while only the iterator's construction was offloaded. Reaching 
 
 - **Given** an `AsyncDataBaseBulkStore<DB,T>` with a non-null `Connector` and a null `AsyncConnector`
 - **When** `ReadAsync(filter, …, ct)` is called
-- **Then** `Task.Run(() => Connector!.Select(…)?.OfType<T>().ToList(), ct)` is awaited, a null result maps to
-  `Enumerable.Empty<T>()`, and a non-null result is the materialised list — like the `AsyncConnector` branch,
+- **Then** `Task.Run(() => Connector!.Select(…).OfType<T>().ToList(), ct)` is awaited and its materialised list is
+  returned (`Select` is an iterator and never null, so there is no null branch, SH-L032) — like the `AsyncConnector` branch,
   every row is read before the method returns, inside the task, so a query failure surfaces from the awaited
   call rather than later on the caller's thread. No shipped SQL connector reaches this branch: all four are
   `AbstractAsyncConnector`
@@ -2049,13 +2052,14 @@ aggregate select, the async one falling back to the synchronous aggregate when t
 - **Then** `AsyncConnector.SelectAggregateAsync(typeof(T), query, ct)` is enumerated with
   `await foreach` and the rows are returned as a read-only list
 
-### Requirement: Overridability differs between the abstract bases and the SQL bulk stores
+### Requirement: The bulk public methods are virtual on the abstract bases and the SQL bulk stores alike
 
 The system SHALL declare the bulk public methods `virtual` and the `*Core` methods `abstract` on
-`AbstractBulkStore<T>` / `AbstractAsyncBulkStore<T>`, whereas on `DataBaseBulkStore<DB,T>` /
-`AsyncDataBaseBulkStore<DB,T>` the collection-facing public methods `Read(filter,…)`,
-`Create(IEnumerable…)`, `Update(IEnumerable…)`, `Delete(IEnumerable…)` (and their async twins) SHALL
-be non-virtual while their `*Core` counterparts are `virtual` with a working default.
+`AbstractBulkStore<T>` / `AbstractAsyncBulkStore<T>`; on `DataBaseBulkStore<DB,T>` / `AsyncDataBaseBulkStore<DB,T>`
+the collection-facing public methods `Read(filter,…)`, `Create(IEnumerable…)`, `Update(IEnumerable…)`,
+`Delete(IEnumerable…)` and `Aggregate` (and their async twins) SHALL be `virtual` too (TASK-190, SH-L025, SH-L026; they
+were non-virtual, so a subclass or test double could intercept them on one hierarchy and not the other), with their
+`*Core` counterparts `virtual` with a working default.
 
 #### Scenario: A concrete abstract-base store must supply every core
 
@@ -2064,12 +2068,18 @@ be non-virtual while their `*Core` counterparts are `virtual` with a working def
 - **Then** it must implement `CreateCore`, `ReadCore`, `UpdateCore` and `DeleteCore`, because all four
   are abstract
 
-#### Scenario: A SQL-derived store customises behaviour only through Core
+#### Scenario: A SQL-derived store overrides a collection method or aggregation
+
+- **Given** a store deriving from `SQLiteStore<T>` that overrides `Create(IEnumerable<T>)` and `Aggregate`
+- **When** it is called through `IBulkStore<T>` and `IAggregatableStore<T>`
+- **Then** both overrides run
+
+#### Scenario: A SQL-derived store can still customise through Core
 
 - **Given** a store deriving from `DataBaseBulkStore<DB,T>`
 - **When** it needs different bulk-read behaviour
-- **Then** it must override `ReadCore(filter, orderBy, limit, offset)` — the public
-  `Read(filter, orderBy, limit, offset)` is not declared virtual and cannot be overridden
+- **Then** it can override `ReadCore(filter, orderBy, limit, offset)`, which every public read reaches, or the
+  public `Read(filter, orderBy, limit, offset)` itself
 
 #### Scenario: The filter-based write overloads remain overridable on SQL stores
 
