@@ -4,6 +4,38 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-23 — An agent's command sandbox reaches every run tool, and a tool's own is never erased
+
+[[TASK-1124]], [[TASK-1125]], from the spec regen. A `run_command` tool added with `AddTool` after `CommandSandbox` was set
+ran unconfined, and a rebuild overwrote a tool's own sandbox with the agent's (null by default). A tool now runs under
+`EffectiveSandbox`: the agent's while set, else its own. DraCode was not exposed and needs no change.
+
+---
+
+## 2026-12-23 — Danger and warning badges have a full-hue edge; the desktop badge gains those variants
+
+[[TASK-1118]] (the user's decision after a preview: a border, no glyph). `--b-badge-{danger,warning}-border` =
+`var(--b-color-danger / -warning)` in tokens.json, so each theme gets its own hue. Web: an inset ring on the badges, the
+sync chips and `b-stat`'s negative chip. Desktop: `BBadgeDanger` / `BBadgeWarning` on `BBadge`, same size.
+
+---
+
+## 2026-12-22 — BIRKO_WEB_SRC names the Web checkout; BIRKO_SRC stays the Framework one
+
+[[TASK-468]] (the user's call: every repo now). A frontend `build.js` reads `BIRKO_WEB_SRC`, else the `Web` bucket beside
+`BIRKO_SRC`, else walks up; a Framework path is never taken as Web, so one exported `BIRKO_SRC=…/Framework` serves both
+builds. Six identical resolver copies (Playground, DraCode, gameshow-app, Presenter, Symbio, WorkoutTracker).
+
+---
+
+## 2026-12-22 — BLevelMeter: a segmented level meter with adjustable zones
+
+[[TASK-672]] (the user's decision, FEATURE-015 D18: of BardStudio's DJ controls only the meter moves in). `Level` /
+`PeakLevel` 0–1, `SegmentCount`, `Orientation`; `Zones` of `LevelZone { Start, Brush }`, any number (default green /
+yellow / red from the theme). Read as a read-only level. The web has it too: `b-level-meter` ([[TASK-1114]]).
+
+---
+
 ## 2026-12-22 — Every focusable Birko.Xaml control shows the keyboard focus ring
 
 [[TASK-103]] (the user's decision, FEATURE-015 D17). The web's ring (`BFocusRing`, now generated to AXAML) drawn 2px

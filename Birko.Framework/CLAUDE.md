@@ -381,22 +381,6 @@ sum over the count, not `AVG` over doubles. A connector-less migration view refu
 [[TASK-1148]], [[TASK-1149]], from DraCode. A device code is decided once and exchanged once (`Redeemed`), through
 `IDeviceCodeStore.TryUpdateIfStatusAsync`. Device `ApproveAsync` and `HandleAuthorizeAsync` / `HandleConsentAsync` take
 the user's scopes and narrow the code to them; `ResolveUserScopes` supplies them, and while unset both routes refuse.
-### An agent's command sandbox reaches every run tool, and a tool's own is never erased (2026-12-23)
-[[TASK-1124]], [[TASK-1125]], from the spec regen. A `run_command` tool added with `AddTool` after `CommandSandbox` was set
-ran unconfined, and a rebuild overwrote a tool's own sandbox with the agent's (null by default). A tool now runs under
-`EffectiveSandbox`: the agent's while set, else its own. DraCode was not exposed and needs no change.
-### Danger and warning badges have a full-hue edge; the desktop badge gains those variants (2026-12-23)
-[[TASK-1118]] (the user's decision after a preview: a border, no glyph). `--b-badge-{danger,warning}-border` =
-`var(--b-color-danger / -warning)` in tokens.json, so each theme gets its own hue. Web: an inset ring on the badges, the
-sync chips and `b-stat`'s negative chip. Desktop: `BBadgeDanger` / `BBadgeWarning` on `BBadge`, same size.
-### BIRKO_WEB_SRC names the Web checkout; BIRKO_SRC stays the Framework one (2026-12-22)
-[[TASK-468]] (the user's call: every repo now). A frontend `build.js` reads `BIRKO_WEB_SRC`, else the `Web` bucket beside
-`BIRKO_SRC`, else walks up; a Framework path is never taken as Web, so one exported `BIRKO_SRC=…/Framework` serves both
-builds. Six identical resolver copies (Playground, DraCode, gameshow-app, Presenter, Symbio, WorkoutTracker).
-### BLevelMeter: a segmented level meter with adjustable zones (2026-12-22)
-[[TASK-672]] (the user's decision, FEATURE-015 D18: of BardStudio's DJ controls only the meter moves in). `Level` /
-`PeakLevel` 0–1, `SegmentCount`, `Orientation`; `Zones` of `LevelZone { Start, Brush }`, any number (default green /
-yellow / red from the theme). Read as a read-only level. The web has it too: `b-level-meter` ([[TASK-1114]]).
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh
