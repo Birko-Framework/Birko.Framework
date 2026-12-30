@@ -105,8 +105,11 @@
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}"
                   CornerRadius="{TemplateBinding CornerRadius}" />
+          <!-- TASK-1169: the closed box uses the item template too (SelectionBoxItemTemplate falls back to ItemTemplate);
+               without it the selection showed its ToString(). -->
           <ContentControl Grid.Column="0" Margin="{TemplateBinding Padding}"
                           Content="{TemplateBinding SelectionBoxItem}"
+                          ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                           Foreground="{TemplateBinding Foreground}"
                           VerticalAlignment="Center" />
           <Path Grid.Column="1" Width="10" Height="6" Margin="0,0,10,0"
