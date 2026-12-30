@@ -6057,11 +6057,15 @@ Up/Down ignore the IMigrationContext entirely and call _connector.CreateTable/Dr
 
 `DataBaseRepository(IStore<TModel>? store) : base(null)` is annotated "base constructor handles null by creating default", but AbstractViewModelRepository's constructor only does Store = store (AbstractViewModelRepository.cs:54). Passing an explicit null therefore yields a store-less repository: reads return default, Count 0, Create Guid.Empty, writes silent no-ops. Identical comment and behaviour in AsyncDataBaseRepository.cs:63.
 
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-193]] (2026-12-30).** The comment was wrong, and is corrected in both SQL view-model repositories. The silent no-ops it implied are gone: every write on a store-less repository refuses with `InvalidOperationException` (`NoStore`).
+
 #### SH-L198 — Async bulk ReadAsync returns IAsyncEnumerable but materializes the whole result set first
 
 `../Birko.Data.ViewModel/Repositories/AbstractAsyncBulkViewModelRepository.cs:85`
 
 `var models = await BulkStore.ReadAsync(filter, null, limit, offset, ct);` completes the entire underlying read before the first yield return, so the IAsyncEnumerable signature promises streaming the implementation does not provide: with no limit the full table is buffered, and LoadInstance hashes and retains every row in _modelHash before the consumer sees element one. A consumer that breaks after N items has already paid for all of them.
+
+**Verdict: CONFIRMED — waived ([[TASK-193]]).** The async bulk read materializes the store's result before yielding. Streaming needs a streaming read on the store contract, which returns a completed collection (`Task<IEnumerable<T>>`); the repository cannot stream what the store hands it whole. A feature, not a fix.
 
 #### SH-L199 — Settings-keyed create/destroy keys diverge when settings or GetId() is null
 
@@ -6069,11 +6073,15 @@ Up/Down ignore the IMigrationContext entirely and call _connector.CreateTable/Dr
 
 GetRepository<TRepository,TSettings>(settings) keys on `settings?.GetId() ?? string.Empty` (103), but Destroy<TRepository,TSettings>(settings) forwards settings?.GetId() unchanged and Destroy<TRepository>(key) resolves a null key to typeof(TRepository).FullName (158). For null settings — or any ISettings whose GetId() returns null — creation caches under "" while destruction looks under the repository's FullName, finds nothing, and silently leaves the instance cached.
 
+**Verdict: CONFIRMED — fixed by [[TASK-193]] (2026-12-30).** `Destroy<TRepository, TSettings>(settings)` now keys as `GetRepository<TRepository, TSettings>` does (`settings?.GetId() ?? string.Empty`); with null settings it looked under the type name and destroyed nothing. 1 red with the old key.
+
 #### SH-L200 — IViewModelCreateRepository lacks the ILoadable<TModel> constraint every sibling declares
 
 `../Birko.Data.ViewModel/Repositories/IViewModelRepository.cs:53`
 
 IViewModelCreateRepository<T,TModel> constrains only TModel : AbstractModel, while IViewModelReadRepository (33), IViewModelUpdateRepository (74), IViewModelDeleteRepository (94) and the aggregate IViewModelRepository (122) all also require T : Models.ILoadable<TModel>. A create-only ViewModel repository can therefore be declared over a T that cannot be loaded from TModel — a constraint set inconsistent within one interface family.
+
+**Verdict: CONFIRMED — fixed by [[TASK-193]] (2026-12-30).** `IViewModelCreateRepository<T, TModel>` requires `T : ILoadable<TModel>`, as its siblings do. The solution builds, so no implementer relied on the gap.
 
 #### SH-L201 — AddOnInit/RemoveOnInit take a non-nullable hook they null-check at runtime
 
@@ -6081,11 +6089,15 @@ IViewModelCreateRepository<T,TModel> constrains only TModel : AbstractModel, whi
 
 AddOnInit(SQL.Connectors.InitConnector onInit) tests onInit != null (43/53) although the parameter is not annotated nullable, so the documented "a null hook is ignored" behaviour is unreachable from nullable-enabled callers without CS8625 — which the project's no-nullable-warnings rule forbids. Same in AsyncDataBaseRepository.cs:74/85 and in the interface declaration IDataBaseRepository.cs:14-15.
 
+**Verdict: CONFIRMED — fixed by [[TASK-193]] (2026-12-30).** `AddOnInit` / `RemoveOnInit` take `InitConnector?` on the interface and both SQL view-model repositories, matching the documented "a null hook is ignored". The build is the check.
+
 #### SH-L202 — ViewModel LoadFrom overloads are null-tolerant but declare non-nullable parameters
 
 `../Birko.Data.Core/ViewModels/ModelViewModel.cs:26`
 
 LoadFrom(IGuidEntity data) and LoadFrom(ModelViewModel data) wrap their bodies in `if (data != null)` while declaring the parameter non-nullable (26, 34); same in LogViewModel.cs:56/67 and AbstractLogViewModel.cs:68/79. The tolerated null is part of the observable contract (the repositories' LoadInstance path relies on nothing being thrown) but a nullable-enabled caller passing a TModel? gets CS8604, which the project bans.
+
+**Verdict: CONFIRMED — fixed by [[TASK-193]] (2026-12-30).** The six null-tolerant `LoadFrom` overloads (`ModelViewModel`, `LogViewModel`, `AbstractLogViewModel`) declare nullable parameters. The build is the check.
 
 #### SH-L203 — ReadMode is declared only on the async ViewModel interface
 
@@ -6093,11 +6105,15 @@ LoadFrom(IGuidEntity data) and LoadFrom(ModelViewModel data) wrap their bodies i
 
 IAsyncViewModelRepository declares `bool ReadMode { get; set; }` (IAsyncViewModelRepository.cs:136) but IViewModelRepository declares nothing, even though AbstractViewModelRepository implements it as a public virtual property (31) and every sync write enforces it (186/209/235 plus all six bulk overloads). A caller holding the sync interface can be rejected with InvalidOperationException("Repository is in Read Mode") yet has no way to read or clear the flag that caused it.
 
+**Verdict: REFUTED (stale).** `ReadMode` no longer exists on any repository or interface; it was removed after the harvest.
+
 #### SH-L204 — AsyncDataBaseRepository implements no interface, so its SQL surface is class-only
 
 `../Birko.Data.SQL.ViewModel/Repositories/AsyncDataBaseRepository.cs:25`
 
 The sync family exposes Connector/AddOnInit/RemoveOnInit through IDataBaseRepository<TConnector,TViewModel,TModel>, but AsyncDataBaseRepository derives only from AbstractAsyncBulkViewModelRepository and declares no interface, so DataBaseStore, Connector, AddOnInit and RemoveOnInit are reachable only through the concrete type. Registration or substitution against an abstraction is impossible for the async half.
+
+**Verdict: CONFIRMED — waived ([[TASK-193]]).** An async counterpart of `IDataBaseRepository` would be a new public interface, a feature. The async repository's SQL surface is reachable on the concrete type, where every caller holds it today.
 
 #### SH-L205 — ReadOne extension's four type parameters cannot be inferred, so its defaults are unusable
 
@@ -6105,11 +6121,15 @@ The sync family exposes Connector/AddOnInit/RemoveOnInit through IDataBaseReposi
 
 ReadOne<TRepository,TConnector,TViewModel,TModel> can infer only TRepository (from the receiver) and TModel (only from a non-null IFilter<TModel>); C# never infers type arguments from constraints, so TConnector and TViewModel must always be spelled out: repo.ReadOne<MyRepo, SqLiteConnector, MyVm, MyModel>(filter). The `filter = null` / `orderByExpr = null` defaults therefore cannot be used, and the natural repo.ReadOne(filter) form the signature suggests does not compile.
 
+**Verdict: CONFIRMED — waived ([[TASK-193]]).** `ReadOne`'s type parameters cannot be inferred, as stated. Making them inferable changes the extension's signature for every caller; the repository's own `Read` methods are the inferable path.
+
 #### SH-L206 — Model repository Create(null) throws NRE while Save(null) returns Guid.Empty
 
 `../Birko.Data.Repositories/AbstractRepository.cs:53`
 
 Create forwards straight to Store.Create(data) with no null check, and DataBaseStore.CreateCore does `data.Guid ??= Guid.NewGuid()` (DataBaseStore.cs:113) — NullReferenceException. Save reaches AbstractStore.Save, which returns Guid.Empty for null data (AbstractStore.cs:135-138), so two adjacent repository methods answer the same bad input with an exception versus a success-looking sentinel. Update/Delete forward null too, and the outcome varies per backend (ES returns early, SQL dereferences).
+
+**Verdict: CONFIRMED-NARROWER — waived ([[TASK-193]]).** `Create(null)` no longer throws `NullReferenceException`: the store refuses null with `ArgumentNullException` (TASK-714). `Save(null)` returning `Guid.Empty` is the store contract's one save rule (`StoreSave`), specced as never throwing on null; changing it is a contract decision, not this finding's.
 
 ### area: schema-index-and-ddl
 

@@ -51,6 +51,7 @@ namespace Birko.Data.Repositories
     /// <typeparam name="T">The type of view model.</typeparam>
     /// <typeparam name="TModel">The type of data model.</typeparam>
     public interface IViewModelCreateRepository<T, TModel>
+        where T : Models.ILoadable<TModel> // SH-L200, as every sibling interface
         where TModel : Models.AbstractModel
     {
         /// <summary>

@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Repositories destroy their store once (2026-12-30)
+[[TASK-193]]. Twenty backend repositories (MongoDB, InfluxDB, RavenDB, Cosmos DB, the SQL providers) destroyed their store a
+second time after the base had; their overrides are gone. `RepositoryLocator.Destroy` with null settings now finds what it
+created.
 ### Schema: index and column mis-declarations refused by name (2026-12-30)
 [[TASK-192]]. One index named by both `[IndexedField]` and `[CompositeIndex]`, or two properties on one column, fail table
 load naming them. A text, geo or hashed index field is refused (SQL; geo and hashed on Elasticsearch), never built plain.

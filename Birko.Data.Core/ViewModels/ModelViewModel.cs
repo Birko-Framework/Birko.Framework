@@ -23,7 +23,7 @@ namespace Birko.Data.ViewModels
             }
         }
 
-        public void LoadFrom(IGuidEntity data)
+        public void LoadFrom(IGuidEntity? data)
         {
             if (data != null)
             {
@@ -31,7 +31,7 @@ namespace Birko.Data.ViewModels
             }
         }
 
-        public void LoadFrom(ModelViewModel data)
+        public void LoadFrom(ModelViewModel? data)
         {
             if (data != null)
             {

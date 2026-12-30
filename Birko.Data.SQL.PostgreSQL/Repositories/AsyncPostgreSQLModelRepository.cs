@@ -80,10 +80,5 @@ namespace Birko.Data.SQL.Repositories
             await Task.Run(() => Connector.CreateTable(new[] { typeof(T) }), ct).ConfigureAwait(false);
         }
 
-        public override async Task DestroyAsync(CancellationToken ct = default)
-        {
-            await base.DestroyAsync(ct);
-            await DropAsync(ct);
-        }
     }
 }

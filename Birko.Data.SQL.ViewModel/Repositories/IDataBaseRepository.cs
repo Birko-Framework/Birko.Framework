@@ -11,7 +11,7 @@ namespace Birko.Data.SQL.Repositories
         where TViewModel : Models.ILoadable<TModel>
     {
         TConnector? Connector { get; }
-        void AddOnInit(SQL.Connectors.InitConnector onInit);
-        void RemoveOnInit(SQL.Connectors.InitConnector onInit);
+        void AddOnInit(SQL.Connectors.InitConnector? onInit);
+        void RemoveOnInit(SQL.Connectors.InitConnector? onInit);
     }
 }

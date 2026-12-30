@@ -53,10 +53,5 @@ namespace Birko.Data.InfluxDB.Repositories
             InfluxDBStore?.Destroy();
         }
 
-        public override void Destroy()
-        {
-            base.Destroy();
-            Drop();
-        }
     }
 }

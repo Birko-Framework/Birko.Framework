@@ -64,12 +64,4 @@ public class AsyncCosmosDBModelRepository<T> : Data.Repositories.AbstractAsyncBu
         return CosmosStore?.IsHealthy() ?? false;
     }
 
-    public override async Task DestroyAsync(CancellationToken ct = default)
-    {
-        await base.DestroyAsync(ct);
-        if (CosmosStore != null)
-        {
-            await CosmosStore.DestroyAsync(ct);
-        }
-    }
 }

@@ -92,13 +92,4 @@ public class AsyncRavenDBRepository<TViewModel, TModel> : Data.Repositories.Abst
         return RavenDBStore?.IsHealthy() ?? false;
     }
 
-    /// <inheritdoc />
-    public override async Task DestroyAsync(CancellationToken ct = default)
-    {
-        await base.DestroyAsync(ct);
-        if (RavenDBStore != null)
-        {
-            await RavenDBStore.DestroyAsync(ct);
-        }
-    }
 }

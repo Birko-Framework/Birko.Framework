@@ -60,7 +60,8 @@ namespace Birko.Data.SQL.Repositories
                     "Store must be of type AsyncDataBaseBulkStore<TConnector, TModel> or a wrapper around it (e.g., AsyncTenantBulkStoreWrapper).",
                     nameof(store));
             }
-            // Set the store after validation - base constructor handles null by creating default
+            // Set the store after validation. A null store leaves the repository without one, and every write then refuses with
+            // InvalidOperationException (NoStore); nothing creates a default (SH-L197 corrected this comment).
             if (store != null)
             {
                 Store = store;
@@ -71,7 +72,7 @@ namespace Birko.Data.SQL.Repositories
         /// Registers an init hook on the underlying store, for parity with the sync
         /// <c>DataBaseRepository.AddOnInit</c> (CR-L199). Works through wrappers via the unwrapping store.
         /// </summary>
-        public virtual void AddOnInit(SQL.Connectors.InitConnector onInit)
+        public virtual void AddOnInit(SQL.Connectors.InitConnector? onInit)
         {
             if (onInit != null)
             {
@@ -82,7 +83,7 @@ namespace Birko.Data.SQL.Repositories
         /// <summary>
         /// Removes an init hook from the underlying store (parity with the sync repository, CR-L199).
         /// </summary>
-        public virtual void RemoveOnInit(SQL.Connectors.InitConnector onInit)
+        public virtual void RemoveOnInit(SQL.Connectors.InitConnector? onInit)
         {
             if (onInit != null)
             {

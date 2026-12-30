@@ -1,6 +1,6 @@
 ---
 area: backend-store-implementations
-generated-at: df7af87c0f6a0442548dd1099c538f19cf17db7b
+generated-at: 7818ef080a05e10ab80a4be65e4f1c955f91cdcb
 generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
@@ -1126,18 +1126,18 @@ an update threw not-found and a delete did nothing).
 - **When** its first call is a bulk create
 - **Then** the stored entities are loaded first, and every batch file still holds its entities after the save
 
-### Requirement: Backend repositories destroy their store twice
+### Requirement: Backend repositories destroy their store once
 
-The system SHALL, in the MongoDB, InfluxDB, Cosmos DB, RavenDB, SQLite, PostgreSQL, MySQL and SQL Server repositories,
-override `DestroyAsync` (and `Destroy` on the sync MongoDB and InfluxDB repositories) to call the base, which destroys
-the store, and then destroy or drop the unwrapped store a second time. The TimescaleDB repository no longer does this.
+The MongoDB, InfluxDB, Cosmos DB, RavenDB, SQLite, PostgreSQL, MySQL and SQL Server repositories SHALL NOT override
+`Destroy` / `DestroyAsync`: the base destroys the store, through decorators that all forward it, once. They used to call the
+base and then destroy or drop the unwrapped store a second time (TASK-193, SH-L392, SH-T696-23; the TimescaleDB repository
+had already stopped).
 
-#### Scenario: Destroying a RavenDB repository
+#### Scenario: Destroying a repository
 
-- **Given** an `AsyncRavenDBModelRepository<T>`
-- **When** `DestroyAsync()` is called
-- **Then** the database delete runs once through the base and again on the unwrapped store
-  (`AsyncRavenDBModelRepository.cs:69-72`)
+- **Given** a MongoDB model repository over a store that counts its destroys
+- **When** `Destroy()` is called
+- **Then** the store is destroyed once (it was twice)
 
 ### Requirement: Each SQL provider has one store factory, chosen by configuration
 

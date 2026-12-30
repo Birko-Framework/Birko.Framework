@@ -58,13 +58,5 @@ namespace Birko.Data.InfluxDB.Repositories
             }
         }
 
-        public override async Task DestroyAsync(CancellationToken ct = default)
-        {
-            await base.DestroyAsync(ct);
-            if (InfluxDBStore != null)
-            {
-                await DropAsync(ct);
-            }
-        }
     }
 }

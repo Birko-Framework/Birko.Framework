@@ -75,11 +75,5 @@ namespace Birko.Data.MongoDB.Repositories
             MongoDBStore?.Destroy();
         }
 
-        /// <inheritdoc />
-        public override void Destroy()
-        {
-            base.Destroy();
-            Drop();
-        }
     }
 }

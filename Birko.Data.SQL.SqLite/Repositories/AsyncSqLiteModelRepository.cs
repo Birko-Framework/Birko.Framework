@@ -91,13 +91,5 @@ namespace Birko.Data.SQL.Repositories
             return 0;
         }
 
-        public override async Task DestroyAsync(CancellationToken ct = default)
-        {
-            await base.DestroyAsync(ct);
-            if (Connector != null)
-            {
-                await DropAsync(ct);
-            }
-        }
     }
 }

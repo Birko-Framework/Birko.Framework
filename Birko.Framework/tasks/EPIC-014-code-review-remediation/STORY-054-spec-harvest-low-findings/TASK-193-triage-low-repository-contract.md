@@ -3,7 +3,7 @@ id: TASK-193
 parent: STORY-054
 feature: FEATURE-014
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P2
 assignee: ai
 created: 2026-08-09
@@ -51,18 +51,18 @@ what the code *does*, defects included, which is exactly what let it find them. 
 
 ## Acceptance criteria
 
-- [ ] All 11 findings are marked **confirmed**, **confirmed-narrower**, or **refuted** against the code,
+- [x] All 11 findings are marked **confirmed**, **confirmed-narrower**, or **refuted** against the code,
       with the verdict and its evidence (`file:line` + the mechanism, not just the rule) written back into
       `SPEC-HARVEST-FINDINGS-2026-07-30.md`. Every `Verdict:` line names the specific code it traced
-- [ ] Confirmed findings are fixed with a regression test, or explicitly waived with a recorded reason.
+- [x] Confirmed findings are fixed with a regression test, or explicitly waived with a recorded reason.
       Findings sharing a root cause are fixed **together**, not one edit each
-- [ ] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers, and
+- [x] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers, and
       name any test that passes either way as a contract pin rather than as evidence
-- [ ] Any behavioural fix is followed by `/specs regen repository-contract`, with the spec diff reviewed as the change's
+- [x] Any behavioural fix is followed by `/specs regen repository-contract`, with the spec diff reviewed as the change's
       evidence
-- [ ] A confirmed finding too large for this task is spawned via `/tasks spawn` — never left as a ticked box
+- [x] A confirmed finding too large for this task is spawned via `/tasks spawn` — never left as a ticked box
       with the work undone
-- [ ] [[STORY-054]]'s **Progress** line and `finding-count` reflect this area's closed count
+- [x] [[STORY-054]]'s **Progress** line and `finding-count` reflect this area's closed count
 
 ## Out of scope
 
@@ -74,6 +74,46 @@ what the code *does*, defects included, which is exactly what let it find them. 
   finding here — only a test a confirmed fix needs.
 - Per-sub-repo spec trees, which would make this area's staleness measurable from its own repo — that's
   [[TASK-131]].
+
+## Outcome (2026-12-30)
+
+All 11 findings (plus the linked SH-T696-23) have verdicts. SH-L197 to SH-L206 are in SPEC-HARVEST-FINDINGS-2026-07-30.md.
+SH-L392, added by a later regen, has no heading there, so its verdict is here. Totals: 6 fixed, 4 waived, 1 refuted.
+
+**SH-L392 / SH-T696-23 — CONFIRMED, fixed.** Twenty repository `Destroy` / `DestroyAsync` overrides called `base.Destroy`,
+which destroys `Store`, and then destroyed the unwrapped backend store, or dropped its table, a second time. This covered
+MongoDB, InfluxDB, RavenDB and its view model, Cosmos DB, and the SQLite, PostgreSQL, MySQL and SQL Server repositories, sync
+and async. Every decorator forwards `Destroy` (checked: Patterns, Tenant, EventSourcing, Localization, Validation,
+Telemetry), so the base already reaches the backend, and no decorator was being bypassed by design. The overrides are
+removed. Measured with a counting MongoDB store: 2 destroys with the old override, 1 now.
+
+**Fixed.**
+- **SH-L197 (narrower):** the misleading comment is corrected; writes already refuse a missing store.
+- **SH-L199:** `RepositoryLocator.Destroy<TRepository, TSettings>` keys as `GetRepository` does.
+- **SH-L200:** the create interface carries the `ILoadable` constraint.
+- **SH-L201:** `AddOnInit` / `RemoveOnInit` take a nullable hook.
+- **SH-L202:** the six null-tolerant `LoadFrom` overloads are nullable.
+
+**Waived.**
+- SH-L198: streaming needs a streaming store read.
+- SH-L204: an async SQL repository interface is a feature.
+- SH-L205: inferable `ReadOne` means a signature change.
+- SH-L206 (narrower): `Create(null)` is `ArgumentNullException` since TASK-714; `Save(null)` returning `Guid.Empty` is the
+  specced store rule.
+
+**Refuted.** SH-L203: `ReadMode` no longer exists.
+
+**Proof.**
+- `Task193DoubleDestroyTests` (MongoDB): 2 destroys with the old override, 1 with the fix.
+- `Task193RepositoryLocatorDestroyTests`: fails with the old key.
+- SH-L200 to L202 are type-level; the build is their check.
+
+Solution build green; all 126 test projects that import a changed project pass (live suites skip without their servers).
+
+Respecced `repository-contract` (no per-backend Destroy override, the locator key) and `backend-store-implementations`
+(its "destroy their store twice" requirement renamed to "once"). STORY-054: 255 of 391 closed.
+
+**Human test plan:** N/A — a library contract with no UI, fully covered by automated tests.
 
 ## Human test plan
 

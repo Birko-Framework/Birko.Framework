@@ -95,14 +95,5 @@ namespace Birko.Data.MongoDB.Repositories
             }
         }
 
-        /// <inheritdoc />
-        public override async Task DestroyAsync(CancellationToken ct = default)
-        {
-            await base.DestroyAsync(ct);
-            if (MongoDBStore != null)
-            {
-                await DropAsync(ct);
-            }
-        }
     }
 }

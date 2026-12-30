@@ -217,7 +217,8 @@ namespace Birko.Data.Repositories
             where TRepository : IBaseRepository
             where TSettings : Configuration.ISettings
         {
-            Destroy<TRepository>(settings?.GetId());
+            // SH-L199: the key GetRepository<TRepository, TSettings> caches under; a null id fell to the type name instead.
+            Destroy<TRepository>(settings?.GetId() ?? string.Empty);
         }
 
         #endregion

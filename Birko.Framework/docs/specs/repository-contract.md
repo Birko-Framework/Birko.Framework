@@ -1,6 +1,6 @@
 ---
 area: repository-contract
-generated-at: 54addc355543669d12f992ac9f285501cea174c3
+generated-at: 7818ef080a05e10ab80a4be65e4f1c955f91cdcb
 generated-on: 2026-12-23
 amended-on: 2026-11-06
 amended-by: "TASK-453/454 by hand, to match the code: the ViewModel change tracker and ReadMode removed, the unchanged-save skip, the hidden-row refusal. Not a regen."
@@ -258,9 +258,9 @@ as the single-result accessor, forwarding to `IBulkStore<T>.ReadFirst` /
 
 ### Requirement: Bulk repositories must not destroy their store twice
 
-The system SHALL NOT override `Destroy`/`DestroyAsync` in the bulk repository subclasses, because
-`BulkStore` is the same instance as `Store` (`Store as IAsyncBulkStore<T>`) and the base
-implementation already destroys it.
+The system SHALL NOT override `Destroy`/`DestroyAsync` in the bulk repository subclasses, nor in any per-backend
+repository, because `BulkStore` is the same instance as `Store` (`Store as IAsyncBulkStore<T>`), every decorator forwards
+`Destroy` to its inner store, and the base implementation already destroys the backend through them.
 
 #### Scenario: DestroyAsync destroys the single store once
 
@@ -276,17 +276,13 @@ implementation already destroys it.
 - **Then** only the base `AbstractAsyncViewModelRepository.DestroyAsync` runs, calling
   `Store.DestroyAsync(ct)` once
 
-#### Scenario: Several per-backend repositories still destroy their store twice
+#### Scenario: Per-backend repositories destroy their store once
 
-- **Given** a `MongoDBModelRepository`, `MongoDBRepository`, `AsyncMongoDBModelRepository`,
-  `AsyncMongoDBRepository`, any of the four InfluxDB repositories, `AsyncRavenDBModelRepository`,
-  `AsyncRavenDBRepository` or `AsyncCosmosDBModelRepository`
+- **Given** any MongoDB, InfluxDB, RavenDB, Cosmos DB, SQLite, PostgreSQL, MySQL or SQL Server repository
 - **When** `Destroy()` / `await DestroyAsync()` is called
-- **Then** the override first runs `base.Destroy()` / `base.DestroyAsync(ct)` — which destroys `Store` —
-  and then destroys the unwrapped backend store (`MongoDBStore`, `InfluxDBStore`, `RavenDBStore`,
-  `CosmosStore`) a second time, directly or through `Drop()` / `DropAsync(ct)`; when `Store` is that
-  backend store undecorated, the same instance is destroyed twice. The sync `RavenDBModelRepository`,
-  `RavenDBRepository` and `CosmosDBModelRepository` do not override and destroy once
+- **Then** only the base implementation runs, destroying `Store` once. Twenty of them used to destroy the unwrapped backend
+  store, or drop its table, a second time after `base` had (TASK-193, SH-L392, SH-T696-23); measured with a counting
+  MongoDB store, 2 destroys before and 1 after
 
 ### Requirement: Destroy forwards to the store, which for the SQL family drops the table
 
@@ -408,7 +404,9 @@ repository type and pointing at the store-injecting overloads.
 ### Requirement: RepositoryLocator.Destroy removes the entry under the lock and disposes outside it
 
 The system SHALL, in `Destroy<TRepository>(key)`, resolve the key as
-`key ?? typeof(TRepository).FullName ?? string.Empty`, capture and remove the cached repository inside
+`key ?? typeof(TRepository).FullName ?? string.Empty` — and `Destroy<TRepository, TSettings>(settings)` SHALL pass
+`settings?.GetId() ?? string.Empty`, the key `GetRepository<TRepository, TSettings>` caches under (TASK-193, SH-L199: a null
+id fell to the type name and destroyed nothing) — capture and remove the cached repository inside
 the lock, prune the key bucket when it becomes empty, and call `repository.Destroy()` *after*
 releasing the lock; and SHALL return silently when the cache, the key or the type is absent. When the
 destroyed repository has a recorded store, the system SHALL also evict, under the same lock, every other

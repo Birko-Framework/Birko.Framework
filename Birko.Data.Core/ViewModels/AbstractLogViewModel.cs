@@ -65,7 +65,7 @@ namespace Birko.Data.ViewModels
             }
         }
 
-        public virtual void LoadFrom(ILogEntity data)
+        public virtual void LoadFrom(ILogEntity? data)
         {
             if (data != null)
             {
@@ -76,7 +76,7 @@ namespace Birko.Data.ViewModels
             }
         }
 
-        public virtual void LoadFrom(AbstractLogViewModel data)
+        public virtual void LoadFrom(AbstractLogViewModel? data)
         {
             if (data != null)
             {
