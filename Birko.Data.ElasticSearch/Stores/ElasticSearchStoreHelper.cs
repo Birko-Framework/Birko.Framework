@@ -96,7 +96,10 @@ namespace Birko.Data.ElasticSearch.Stores
             }
 
             // TASK-1024: explicit IndexSettings win; otherwise the type's [Table] name, else its class name (StorageName.Of).
-            string indexName = settings.IndexSettings?.FirstOrDefault(x => x.TypeName == type.FullName)?.Name ?? Birko.Data.Models.StorageName.Of(type);
+            // TASK-183: an IndexSettings with no Name uses the default too. Name defaults to empty now (SH-L260), and `??` let the
+            // empty name through as the index name; live CI caught it (Task851, two indexes of one type became one).
+            var declared = settings.IndexSettings?.FirstOrDefault(x => x.TypeName == type.FullName)?.Name;
+            string indexName = string.IsNullOrEmpty(declared) ? Birko.Data.Models.StorageName.Of(type) : declared;
             return SanitizeIndexName($"{settings.Name}_{indexName}");
         }
 

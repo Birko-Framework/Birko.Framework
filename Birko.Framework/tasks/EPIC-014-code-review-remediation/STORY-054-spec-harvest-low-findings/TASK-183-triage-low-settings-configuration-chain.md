@@ -107,6 +107,13 @@ Respecced `settings-configuration-chain`: two requirement titles rewritten, beca
 refusal, connection-string keys, default ports, UseBinaryImport and the Redis host and index. STORY-054: 287 of 391
 closed.
 
+**Follow-up after CI (2026-12-30).** Live CI on `339753ad` failed one Elasticsearch test (`Task851PerIndexTermsLimitTests`).
+SH-L260's empty `IndexSettings.Name` default passed through `ElasticSearchStoreHelper.ResolveIndexName`'s `?? StorageName`,
+so an unnamed index setting named its index with the empty string. An empty name now falls back as null did. A unit test was
+added; it fails with the fix removed. The live Elasticsearch suite passes 869 of 869 against a local container. Symbio
+reported 5 of 6,019 tests failing on `339753ad`, all from one test class that opened one SQLite file as both
+`PasswordSettings` and `SqLiteSettings`. That is the SH-L250 refusal working as intended, and Symbio fixed its test.
+
 **Human test plan:** N/A — a library with no UI, fully covered by automated tests (the COPY path against a live
 PostgreSQL in Docker).
 

@@ -6597,7 +6597,7 @@ Token (line 23) and Organization (line 28) are `string` = `null!`; only the para
 
 IndexSettings (line 18), IndexSettings.TypeName (line 34) and IndexSettings.Name (line 40) are non-nullable but initialized to `null!`, so the annotation is false for any default-constructed instance — consumers such as ElasticSearchStoreHelper.cs:32 defensively use `?.`, which is the tell. Separately the XML doc on MaxResultWindow states "Default is 10,000" while the property is `int?` defaulting to null; the 10,000 is the server default, not a value this object supplies.
 
-**Verdict: CONFIRMED — fixed by [[TASK-183]] (2026-12-30).** ElasticSearch `IndexSettings` defaults to an empty list and `TypeName` / `Name` to empty; `MaxResultWindow`'s doc says null uses the process-wide 10,000.
+**Verdict: CONFIRMED — fixed by [[TASK-183]] (2026-12-30).** ElasticSearch `IndexSettings` defaults to an empty list and `TypeName` / `Name` to empty; `MaxResultWindow`'s doc says null uses the process-wide 10,000. The index-name fallback treats an empty `Name` as unset (a live-CI follow-up).
 
 #### SH-L261 — RemoteSettings' constructor coerces nothing for username, unlike every provider constructor
 
