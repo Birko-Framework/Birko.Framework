@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Views: one paging answer, deep pages and unread intervals refused (2026-12-30)
+[[TASK-180]]. Every view store refuses a negative limit or offset (`ViewPaging.Require`) and answers a limit of 0 with no
+rows (MongoDB returned all); an Elasticsearch page past the result window is refused; `ToSqlInterval` refuses text it
+cannot parse; a repeated sort property keeps its first direction; a view property written twice is refused.
 ### Rules and validation: unsupported rules refused, context reaches rules (2026-12-30)
 [[TASK-181]]. A custom `IRule` is refused by both engines; fields resolve past a hidden base property; `true` no longer
 matches an enum member; `CustomRule<T>` refuses another type; `ValidateWithContext` and a context `Must` reach `Items`.

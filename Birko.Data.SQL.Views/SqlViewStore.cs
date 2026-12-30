@@ -46,6 +46,7 @@ public class SqlViewStore<TView> : IViewStore<TView> where TView : class, new()
         int? offset = null,
         CancellationToken ct = default)
     {
+        Birko.Data.Views.ViewPaging.Require(limit, offset); // TASK-180 (SH-L356, SH-L358): one paging answer on every view store
         ct.ThrowIfCancellationRequested();
 
         var conditions = ParseFilter(filter);
@@ -61,7 +62,7 @@ public class SqlViewStore<TView> : IViewStore<TView> where TView : class, new()
                 .SelectAsync(_sqlView, CreateTransformFunction(), conditions, orderFields, limit, offset, ct)
                 .ConfigureAwait(false))
             {
-                if (item is TView view) list.Add(view);
+                list.Add((TView)item); // TASK-180, SH-L362: as the sync path's Cast<TView>(); the transform makes a TView
             }
             return list;
         }

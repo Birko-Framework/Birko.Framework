@@ -341,6 +341,20 @@ public class AggregateViewDdlTests : IDisposable
     }
 
     [Fact]
+    public void Negative_paging_is_refused_and_a_zero_limit_is_no_rows()
+    {
+        // TASK-180 (SH-L356, SH-L358): the shared paging guard, on the SQL view store.
+        var connector = Seed();
+        var definition = TwoSumsDefinition(PortableViewQueryMode.Persistent);
+        connector.CreateView(SqlViewTranslator.Translate(definition));
+        var store = new SqlViewStore<AvTwoSumsView>(connector, definition);
+
+        var negative = () => store.QueryAsync(null, null, null, -1).GetAwaiter().GetResult();
+        negative.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("offset");
+        store.QueryAsync(null, null, 0, null).GetAwaiter().GetResult().Should().BeEmpty();
+    }
+
+    [Fact]
     public void Two_aggregates_of_the_same_function_round_trip_to_their_own_values()
     {
         // The assertion that distinguishes "both columns exist" from "both columns are correct". Amount and

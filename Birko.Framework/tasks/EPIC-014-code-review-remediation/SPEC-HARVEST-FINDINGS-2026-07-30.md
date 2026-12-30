@@ -7295,11 +7295,15 @@ README.md:20 lists the dependency as 'Birko.Data.Core (AbstractModel, ILoadable)
 
 `GetValue<TVal>` is unconstrained, so for a value type `TVal?` resolves to plain DateTime and the `return default` path yields DateTime.MinValue, implicitly widened to the DateTime? return type. The documented "if present" semantics are unreachable: a caller cannot distinguish an un-bucketed row from a genuine MinValue bucket.
 
+**Verdict: CONFIRMED — fixed by [[TASK-180]] (2026-12-30).** `GetBucketTime` reads `GetValue<DateTime?>`, so an absent bucket is null rather than `DateTime.MinValue`. 1 red without it.
+
 #### SH-L348 — AggregateHelper never observes its CancellationToken
 
 `../Birko.Data.Stores/AggregateHelper.cs:36`
 
 LinqAggregateAsync accepts `ct` and returns Task.FromResult, but never calls ThrowIfCancellationRequested — not before `filtered.ToList()` (line 47, which materializes the whole source), nor inside the per-group aggregate loop. Cancelling an aggregation over a large in-memory store has no effect; the parameter is dead.
+
+**Verdict: CONFIRMED — fixed by [[TASK-180]] (2026-12-30).** `LinqAggregateAsync` throws for a cancelled token before reading the source. 1 red without it.
 
 #### SH-L349 — AggregateMath.TruncateToBucket divides by bucketTicks with no zero guard
 
@@ -7307,11 +7311,15 @@ LinqAggregateAsync accepts `ct` and returns Task.FromResult, but never calls Thr
 
 `(dt.Ticks / bucketTicks) * bucketTicks` throws DivideByZeroException when bucketTicks is 0, which is exactly what TimeIntervalParser.Parse returns for an unparseable interval. AggregateHelper guards with `bucketTicks > 0`, but the method is public and is the documented bucketing entry point for other providers, so any caller that forwards a parsed interval directly crashes instead of degrading.
 
+**Verdict: CONFIRMED — fixed by [[TASK-180]] (2026-12-30).** `TruncateToBucket` refuses a bucket of 0 or less by name. 1 red without it.
+
 #### SH-L350 — ApplyOrderingAndPaging treats limit 0 as "no rows" while MongoViewStore treats it as "all rows"
 
 `../Birko.Data.Stores/AggregateHelper.cs:159`
 
 `if (limit.HasValue) results.Take(limit.Value)` makes Limit = 0 (or negative) return an empty list, whereas MongoViewStore.BuildQueryStages only emits `$limit` for `limit > 0` (line 111) and so returns every document for the same argument. Ordering also sorts boxed values through Comparer<object>.Default, which throws ArgumentException for any non-IComparable value.
+
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-180]] (2026-12-30).** The comparer half was already fixed (`AggregateMath.ValueComparer`). Paging now has one answer: a negative offset or limit is refused in `ApplyOrderingAndPaging` and every view store (`ViewPaging.Require`), and a limit of 0 is no rows everywhere, MongoDB included. 1 red without it.
 
 #### SH-L351 — ToSqlInterval passes an unparsed interval string through verbatim for embedding in SQL
 
@@ -7319,11 +7327,15 @@ LinqAggregateAsync accepts `ct` and returns Task.FromResult, but never calls Thr
 
 When Parse yields Zero (unrecognised unit, wrong locale, arbitrary text) the original string is returned unchanged for the caller to interpolate into a SQL interval literal (its documented purpose for TimescaleDB time_bucket / date_trunc). Nothing validates the string, so a caller-supplied TimeBucketInterval reaches the SQL text unescaped and unquoted.
 
+**Verdict: CONFIRMED — fixed by [[TASK-180]] (2026-12-30).** `ToSqlInterval` refuses text it cannot parse with the parser's own `Refusal` (rule 34: the answer is a value it produced). No framework code calls it; the TimescaleDB path already refused (TASK-913). 1 red without it.
+
 #### SH-L352 — OrderBy.ToDictionary collapses repeated properties and loses documented sort priority
 
 `../Birko.Data.Stores/OrderBy.cs:76`
 
 Fields is an ordered list, but ToDictionary() (and SqlViewStore.TranslateOrderBy, line 144) projects it into a Dictionary<string,bool>. `By(o => o.Total).ThenByDescending(o => o.Total)` silently becomes a single descending sort, and every consumer that renders `orderFields.Select(...)` (AbstractConnectorBase line 558) depends on Dictionary enumeration order, which is not a contractual ordering — multi-level sort priority is not guaranteed to survive.
+
+**Verdict: CONFIRMED — fixed by [[TASK-180]] (2026-12-30).** `ToDictionary` keeps a repeated property's first direction, since a later sort on it only orders rows tied on it. The SQL bulk stores and `CachedAsyncDataBaseBulkStore` read it. 1 red without it.
 
 #### SH-L353 — ViewMapRegistry's definition dictionary is a plain Dictionary with no synchronization
 
@@ -7331,11 +7343,15 @@ Fields is an ordered list, but ToDictionary() (and SqlViewStore.TranslateOrderBy
 
 `_definitions` is a `Dictionary<Type, ViewDefinition>` mutated by Register/RegisterFromAssembly and read by GetDefinition/HasDefinition/GetAll. The type is designed as a shared registry (the ModelMapRegistry pattern, normally a DI singleton); a Register concurrent with a lookup can corrupt the buckets or throw InvalidOperationException mid-enumeration. The sibling caches in this family (_viewCache, _fieldsCache) were converted to ConcurrentDictionary for exactly this reason (CR-H094).
 
+**Verdict: CONFIRMED — fixed by [[TASK-180]] (2026-12-30).** The registry holds a `ConcurrentDictionary`. Not unit-tested: a torn `Dictionary` cannot be reproduced on demand (rule 54); the change is a type swap with the same API.
+
 #### SH-L354 — RegisterFromAssembly aborts the whole scan when one mapping type has no public parameterless constructor
 
 `../Birko.Data.Views/ViewMapRegistry.cs:38`
 
 `Activator.CreateInstance(entry.MappingType)` throws MissingMethodException for an IViewMapping<> implementation with only a parameterized constructor, and the loop has no try/catch, so every mapping after it in the enumeration is left unregistered. The method goes to some length to tolerate unloadable types (GetLoadableTypes, CR-L240) but not uninstantiable ones; subsequent GetDefinition calls then return null and callers fall back to "view not registered".
+
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-180]] (2026-12-30).** Since TASK-847 the scan names a mapping that throws; a missing parameterless constructor was a `MissingMethodException`, which escaped unnamed. It is now an `InvalidOperationException` naming the mapping. The scan still stops, by design: skipping would lose a mapping silently (rule 22). 1 red without it.
 
 #### SH-L355 — ClampWindowSize returns Size 0 past the result window, so a deep page silently reads as end-of-data
 
@@ -7343,11 +7359,15 @@ Fields is an ordered list, but ToDictionary() (and SqlViewStore.TranslateOrderBy
 
 For `from >= 10000` the clamp yields `size = 0`, and ExecuteSimpleQueryAsync issues that request unchanged: ES returns zero documents and the store returns an empty enumerable with no error. A caller paging beyond max_result_window concludes the view is exhausted rather than learning the window was exceeded; there is no signal to switch to search_after/scroll.
 
+**Verdict: CONFIRMED — fixed by [[TASK-180]] (2026-12-30).** An offset at or past `max_result_window` is refused before any request; it returned an empty page. The partial clamp below the window is unchanged (CR-L118). 1 red without it.
+
 #### SH-L356 — A negative offset is forwarded to ElasticSearch as From
 
 `../Birko.Data.ElasticSearch.Views/ElasticSearchViewStore.cs:108`
 
 `var from = offset ?? 0;` then `From = from`. ClampWindowSize normalises only its own local copy (line 424), so `QueryAsync(offset: -5)` sends `from: -5` and ES rejects the search; the store then reports it as "ElasticSearch view query failed". Mongo (offset > 0 guard) and Cosmos LINQ silently ignore the same input, so the three backends give three different answers.
+
+**Verdict: CONFIRMED — fixed by [[TASK-180]] (2026-12-30).** A negative limit or offset is refused by name on every view store. 1 red without it.
 
 #### SH-L357 — Two aggregates with the same function and source field collide in the ES aggregation dictionary
 
@@ -7355,11 +7375,15 @@ For `from >= 10000` the clamp yields `size = 0`, and ExecuteSimpleQueryAsync iss
 
 BuildAggregationName is `{function}_{SourceProperty ?? "all"}`, which ignores ViewProperty. A definition with `Sum(o.Total → v.GrossTotal)` and `Sum(o.Total → v.NetTotal)`, or two Counts (both "count_all"), produces the same key twice and `metricAggregations.Add` (line 177) throws ArgumentException at query time. StoreAggregationHelper.BuildMetricAggregations has the same collision on ResolvedAlias (line 45). The builder never checks ViewProperty/alias uniqueness.
 
+**Verdict: ALREADY FIXED.** The metric aggregations are named by position (`m0`, `m1`), so two of one function over one field no longer collide.
+
 #### SH-L358 — MongoViewStore silently ignores limit <= 0 and offset < 0 instead of honouring or rejecting them
 
 `../Birko.Data.MongoDB.Views/MongoViewStore.cs:111`
 
 `$limit` is emitted only for `limit > 0` and `$skip` only for `offset > 0`. QueryAsync(limit: 0) returns EVERY matching document — the opposite of AggregateHelper.ApplyOrderingAndPaging, which returns none for the same value — and a negative offset is dropped while ES forwards it to the server. A caller computing limit arithmetically (page size 0) gets an unbounded result set from a paged API.
+
+**Verdict: CONFIRMED — fixed by [[TASK-180]] (2026-12-30).** MongoDB answers a limit of 0 with no rows and refuses a negative limit or offset, as the other stores do. 2 red without it.
 
 #### SH-L359 — MongoViewManager.EnsureAsync dereferences definition with no null check and never observes ct
 
@@ -7367,11 +7391,15 @@ BuildAggregationName is `{function}_{SourceProperty ?? "all"}`, which ignores Vi
 
 `definition.QueryMode` on line 32 throws NullReferenceException for a null definition, whereas ElasticSearchViewManager and RavenViewManager both throw ArgumentNullException(nameof(definition)) first. It is also the only EnsureAsync in the five that never calls ct.ThrowIfCancellationRequested. Same gap in SqlViewManager.EnsureAsync (line 26), which does check ct but not the definition.
 
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-180]] (2026-12-30).** The null check was already fixed (TASK-1140), and `SqlViewManager` already observed the token. `MongoViewManager.EnsureAsync` now does. 1 red without it.
+
 #### SH-L360 — Raven GroupBy fallback emits a reduce key the map never projected
 
 `../Birko.Data.RavenDB.Views/RavenViewTranslator.cs:248`
 
 FindViewPropertyForGroupBy returns `grp.PropertyName` when no field selector matches (the exact shape ViewDefinitionBuilder.Build permits — grouped-but-not-selected). The reduce then reads `result.Status` / `Status = g.Key` for a field BuildSelectFields never emitted, producing an index Raven rejects at PutIndexesOperation with an opaque compilation error, where SqlViewTranslator rejects the same definition up front with an explanatory NotSupportedException.
+
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-180]] (2026-12-30).** Unreachable through the builder, which refuses a group key nobody selects (TASK-151). By rule 53 the fallback now refuses instead of emitting a key the map never projected. 1 red without it.
 
 #### SH-L361 — Raven map skips Sum/Min/Max clauses with a null SourceProperty while the reduce still references them
 
@@ -7379,11 +7407,15 @@ FindViewPropertyForGroupBy returns `grp.PropertyName` when no field selector mat
 
 BuildSelectFields guards `if (agg.SourceProperty != null)` for Sum/Min/Max/Avg and emits nothing otherwise, but BuildReduceExpression unconditionally emits `g.Sum(x => x.{ViewProperty})` for those functions (lines 208-226). A ViewDefinition constructed directly (the type's constructor is internal but reachable in-assembly, and no validation forbids it) yields an index whose reduce references a field the map does not project.
 
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-180]] (2026-12-30).** Unreachable through the builder (every Sum, Min and Max names a source). The map now refuses a missing source instead of skipping it (rule 53). 1 red without it.
+
 #### SH-L362 — SqlViewStore's sync path throws on a non-TView row where the async path silently skips it
 
 `../Birko.Data.SQL.Views/SqlViewStore.cs:66`
 
 The AbstractAsyncConnector path filters with `if (item is TView view)`, discarding anything else without a trace; the fallback path (line 71) uses `.Cast<TView>()`, which throws InvalidCastException for the same row. The same view, same data and same filter therefore behave differently depending only on whether the injected connector happens to derive from AbstractAsyncConnector.
+
+**Verdict: CONFIRMED — fixed by [[TASK-180]] (2026-12-30).** The async path casts as the sync path does, so both throw for a non-`TView` row. The transform makes a `TView`, so this is consistency for a case that should not occur; no test can produce one.
 
 #### SH-L363 — SqlViewTranslator silently drops an aggregate when FunctionField.CreateFunctionField returns null
 
@@ -7391,11 +7423,15 @@ The AbstractAsyncConnector path filters with `if (item is TView view)`, discardi
 
 Both aggregate branches are wrapped in `if (functionField != null) { view.AddField(...) }` with no else. CreateFunctionField returns `functionField!` (declared non-nullable but actually null for any function name outside COUNT/AVG/SUM/MIN/MAX), so the aggregate column vanishes from the view and the view property stays at its default — the opposite of the fail-fast discipline the surrounding CR-L201 code deliberately adopts.
 
+**Verdict: CONFIRMED — fixed by [[TASK-180]] (2026-12-30).** Fixed at the producer: `FunctionField.CreateFunctionField` refuses a function it does not build, instead of returning null behind a non-nullable signature, and the translator's null guards are gone. 1 red without it.
+
 #### SH-L364 — ViewDefinitionBuilder never checks that view property targets are unique across fields and aggregates
 
 `../Birko.Data.Views/ViewDefinitionBuilder.cs:190`
 
 ValidateAggregates only checks existence and numeric type per clause. Two aggregates targeting the same ViewProperty, or two Select calls mapping different source properties onto one view property, build without complaint and then fail differently per backend: SQL silently keeps the first (View.AddField dedup), ES throws ArgumentException from AggregationDictionary.Add, Mongo emits two $project keys for the same name (a BSON duplicate-key error).
+
+**Verdict: CONFIRMED — fixed by [[TASK-180]] (2026-12-30).** `Build()` refuses a view property written by more than one selector or aggregate. 1 red without it.
 
 #### SH-L365 — ES ungrouped aggregate query always returns exactly one TView, even when nothing matched
 
@@ -7403,11 +7439,15 @@ ValidateAggregates only checks existence and numeric type per clause. Two aggreg
 
 ParseUngroupedAggregateResponse constructs `new TView()` unconditionally and only assigns metrics that have a value, so a global aggregate over a filter matching zero documents returns one row of defaults. QueryFirstAsync therefore never returns null for such a view (contradicting its "or null" contract) and a caller cannot distinguish "no data" from "sum is 0".
 
+**Verdict: REFUTED by the user's decision (TASK-886).** An ungrouped aggregate answers one row, also over no rows (Count 0, Sum 0, the others null), on every provider. MongoDB pads its empty `$group` for that reason, and Elasticsearch agrees.
+
 #### SH-L366 — ParseGroupedBuckets declares the composite key out-parameter as non-nullable string
 
 `../Birko.Data.ElasticSearch/Aggregation/StoreAggregationHelper.cs:292`
 
 `bucket.Key.TryGetValue(field, out string keyValue)` binds a non-nullable string to a value the composite source may return as null, which is the CS8600 family the project bans; the sibling call in ParseAggregateResponse (line 225) correctly uses `out string? keyValue`. ElasticSearchViewStore.cs:238 repeats the non-nullable form.
+
+**Verdict: ALREADY FIXED.** Both composite-key reads use `out string? keyValue`.
 
 ### area: workflow-state-machine
 

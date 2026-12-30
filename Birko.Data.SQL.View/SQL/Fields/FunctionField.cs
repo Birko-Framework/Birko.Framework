@@ -242,13 +242,13 @@ namespace Birko.Data.SQL.Fields
                 }
             }
 
-            if (functionField != null)
-            {
-                functionField.IsAggregate = true;
-                functionField.SourceType = ClrTypeOf(sourceField);
-            }
-
-            return functionField!;
+            // TASK-180, SH-L363: a function this producer does not build is refused; it returned null behind a non-nullable
+            // signature, and the view translator dropped the aggregate column without a word.
+            if (functionField == null)
+                throw new NotSupportedException($"'{functionName}' is not a SQL aggregate function a view can carry (COUNT, SUM, AVG, MIN, MAX).");
+            functionField.IsAggregate = true;
+            functionField.SourceType = ClrTypeOf(sourceField);
+            return functionField;
         }
 
         private static FunctionField CreateTypedFunctionField(

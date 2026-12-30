@@ -142,8 +142,7 @@ public static class SqlViewTranslator
                         + "column to count them by. (TASK-887)");
                 }
 
-                var countField = FunctionField.CreateFunctionField(viewProp, sqlFuncName, firstField);
-                if (countField != null)
+                var countField = FunctionField.CreateFunctionField(viewProp, sqlFuncName, firstField); // never null (TASK-180)
                 {
                     // Keyed by the VIEW PROPERTY, not by countField.Name (the SQL function name). TASK-129:
                     // two aggregates of the same function on one table both keyed "COUNT" meant the second
@@ -166,8 +165,7 @@ public static class SqlViewTranslator
                         $"View aggregate '{agg.ViewProperty}' references unmapped source property '{agg.SourceType.Name}.{agg.SourceProperty}'.");
                 }
 
-                var functionField = FunctionField.CreateFunctionField(viewProp, sqlFuncName, sourceField);
-                if (functionField != null)
+                var functionField = FunctionField.CreateFunctionField(viewProp, sqlFuncName, sourceField); // never null (TASK-180)
                 {
                     // Keyed by the view property — see the COUNT(*) branch above (TASK-129).
                     view.AddField(table.Name, table.Type, functionField, viewProp.Name);

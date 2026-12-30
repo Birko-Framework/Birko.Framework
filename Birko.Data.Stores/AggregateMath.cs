@@ -16,6 +16,10 @@ namespace Birko.Data.Stores
         /// </summary>
         public static DateTime TruncateToBucket(DateTime dt, long bucketTicks)
         {
+            // TASK-180, SH-L349: refused by name; 0 is what TimeIntervalParser.Parse returns for text it cannot read, and it
+            // was a DivideByZeroException.
+            if (bucketTicks <= 0)
+                throw new ArgumentOutOfRangeException(nameof(bucketTicks), bucketTicks, "A time bucket is longer than zero.");
             return new DateTime((dt.Ticks / bucketTicks) * bucketTicks, dt.Kind);
         }
 

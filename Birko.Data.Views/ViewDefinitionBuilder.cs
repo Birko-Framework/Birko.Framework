@@ -206,6 +206,16 @@ public class ViewDefinitionBuilder<TView> where TView : class
 
         ValidateAggregates();
 
+        // TASK-180, SH-L364: a view property is written by one selector or one aggregate. Two on one property built, and each
+        // backend answered differently: SQL kept the first, Elasticsearch threw, the others overwrote.
+        var duplicate = _fields.Select(f => f.ViewProperty).Concat(_aggregates.Select(a => a.ViewProperty))
+            .GroupBy(p => p, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1);
+        if (duplicate != null)
+        {
+            throw new InvalidOperationException(
+                $"View property '{duplicate.Key}' on '{typeof(TView).Name}' is written {duplicate.Count()} times. Map each view property once.");
+        }
+
         var hints = _hints != null
             ? new Dictionary<string, object>(_hints)
             : new Dictionary<string, object>();

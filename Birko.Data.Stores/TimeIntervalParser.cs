@@ -68,8 +68,9 @@ namespace Birko.Data.Stores
                 return $"{(int)ts.TotalSeconds} seconds";
             }
 
-            // Pass through as-is for human-readable format already in SQL-compatible form
-            return interval;
+            // TASK-180, SH-L351: refused. The text was returned as it came, for a caller to put into SQL, so text this parser
+            // could not read reached the statement unchecked (rule 34: the API's answer is a value it produced, never the input).
+            throw Refusal(interval, nameof(interval));
         }
     }
 }

@@ -128,6 +128,7 @@ public class CosmosViewStore<TView> : IViewStore<TView> where TView : class, new
         int? offset = null,
         CancellationToken ct = default)
     {
+        Birko.Data.Views.ViewPaging.Require(limit, offset); // TASK-180 (SH-L356, SH-L358): one paging answer on every view store
         RequireComputable();
         filter = Birko.Data.Expressions.SpanContains.Rewrite(filter);
 

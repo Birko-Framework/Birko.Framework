@@ -23,6 +23,7 @@
     <!-- Configuration -->
     <Compile Include="$(MSBuildThisFileDirectory)IViewMapping.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ViewMapRegistry.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ViewPaging.cs" />
     <!-- Store & Manager -->
     <Compile Include="$(MSBuildThisFileDirectory)IViewStore.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)IViewManager.cs" />

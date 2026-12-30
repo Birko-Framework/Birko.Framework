@@ -45,6 +45,10 @@ public class MongoViewStore<TView> : IViewStore<TView> where TView : class, new(
         int? offset = null,
         CancellationToken ct = default)
     {
+        // TASK-180, SH-L358: a negative limit or offset is refused and a limit of 0 is no rows, as the other view stores
+        // answer. $limit is only emitted for a positive limit, so 0 returned every document.
+        ViewPaging.Require(limit, offset);
+        if (limit == 0) return Array.Empty<TView>();
         var pipeline = BuildQueryStages(filter, orderBy, offset, limit);
         var results = await ExecutePipelineAsync(pipeline, ct).ConfigureAwait(false);
         return results.Select(DeserializeView);

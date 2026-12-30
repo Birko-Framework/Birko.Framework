@@ -43,6 +43,8 @@ namespace Birko.Data.Stores
         /// <summary>
         /// Gets the bucket_time value if present (for time-bucketed queries).
         /// </summary>
-        public DateTime? GetBucketTime() => GetValue<DateTime>("bucket_time");
+        /// <remarks>TASK-180, SH-L347: read as <c>DateTime?</c>, so an absent bucket is null; read as <c>DateTime</c> it was
+        /// <c>DateTime.MinValue</c>, which a caller could not tell from a real bucket.</remarks>
+        public DateTime? GetBucketTime() => GetValue<DateTime?>("bucket_time");
     }
 }

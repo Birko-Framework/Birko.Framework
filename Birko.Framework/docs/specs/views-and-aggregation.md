@@ -1,6 +1,6 @@
 ---
 area: views-and-aggregation
-generated-at: 8849101dec280932b894b646263b820ab564615d
+generated-at: 92db23fcbff8afa66f5941d255f7678526fa773a
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.CosmosDB.Views/CosmosViewManager.cs
@@ -318,6 +318,13 @@ function is `Sum` or `Avg`. `Count`, `Min` and `Max` may target any property typ
 - **When** `Sum<Order,decimal>(o => o.Total, v => v.Total)` is built
 - **Then** an `InvalidOperationException` is thrown: "View property 'Total' not found on '<TView>'."
 
+#### Scenario: Two writers of one view property are refused
+
+- **Given** `Sum(o => o.Total, v => v.Sum)` and `Sum(o => o.Net, v => v.Sum)`, or two selectors onto one view property
+- **When** `Build()` runs
+- **Then** an `InvalidOperationException` names the view property and how many times it is written (TASK-180, SH-L364: SQL
+  kept the first, Elasticsearch threw, the others overwrote)
+
 #### Scenario: Sum onto a non-numeric view property
 
 - **Given** `TView.Label` is a `string`
@@ -346,7 +353,10 @@ non-interface types implementing `IViewMapping<>` and registers each. An excepti
 constructor, its `Configure` or the builder's `Build` SHALL arrive as an `InvalidOperationException` reading "View
 mapping '<mapping FullName>' failed in <its constructor | Configure | Build>: <original message>", the original as
 `InnerException` with its type and stack (TASK-847); `Register<TView>` SHALL let the exception through as itself, and
-mappings scanned before the failing one stay registered. Lookups
+mappings scanned before the failing one stay registered. A scanned mapping with no public parameterless constructor
+SHALL arrive as an `InvalidOperationException` naming the mapping and saying so (TASK-180, SH-L354: a raw
+`MissingMethodException` named nothing). The definitions SHALL be held in a `ConcurrentDictionary`, so a registry shared
+through DI can be read while a late `Register` runs (SH-L353). Lookups
 (`GetDefinition`, `HasDefinition`) SHALL return `null` / `false` for an unregistered type
 rather than throwing.
 
@@ -711,11 +721,12 @@ before each operation; and SHALL materialize each row by reading reader columns
 - **When** the transform function runs
 - **Then** field *i* reads reader column *i* for `i < min(tableFields.Length, reader.FieldCount)` — the mapping is by ordinal, not by column name, and surplus reader columns are ignored
 
-#### Scenario: Non-TView rows are dropped on the async path but throw on the sync path
+#### Scenario: A non-TView row throws on both paths
 
 - **Given** a select that yields an object that is not a `TView`
-- **When** the async path runs
-- **Then** the item is skipped by the `item is TView` test; on the synchronous path the same object causes `.Cast<TView>()` to throw `InvalidCastException`
+- **When** either path runs
+- **Then** `InvalidCastException` is thrown. The async path skipped it while the sync path threw (TASK-180, SH-L362); the
+  transform function makes a `TView`, so neither is expected
 
 #### Scenario: A non-null filter is resolved against the view's own fields
 
@@ -1477,8 +1488,9 @@ than an error — a silently wrong answer, not a failure.
 The system SHALL build the base pipeline once at construction and apply query-time stages —
 `$match` from the rendered `Builders<TView>.Filter.Where(filter)`, `$sort` from
 `OrderBy<TView>`, `$skip` and `$limit` — over the *view's* field shape, prepending the base
-pipeline only on the on-the-fly path. `$skip` SHALL be emitted only for an offset strictly
-greater than zero and `$limit` only for a limit strictly greater than zero. `CountAsync`
+pipeline only on the on-the-fly path. A negative limit or offset SHALL be refused and a limit of 0 SHALL answer no rows
+without a query (TASK-180, SH-L358: 0 returned every document); `$skip` is emitted for a positive offset and `$limit` for a
+positive limit. `CountAsync`
 SHALL append `$count: "count"` and return `0` when the pipeline yields no document.
 The filter SHALL first pass `NullOrderingFold.Rewrite`, so an ordering against `null` is false as in C#
 (TASK-867: MongoDB's `$gte: null` matched the null rows). Before a row is deserialized, each string
@@ -1490,17 +1502,17 @@ collection created with a default collation still governs the view's `$match`, `
 and `$sort` (the store's `Aggregate` runs with the simple collation; TASK-909, the view half open as
 TASK-912).
 
-#### Scenario: Limit of zero is ignored
+#### Scenario: A limit of zero is no rows
 
 - **Given** `QueryAsync(filter, null, limit: 0, offset: 0)`
-- **When** the stages are built
-- **Then** neither `$skip` nor `$limit` is added, so the query returns every matching document rather than none
+- **When** it runs
+- **Then** no rows are returned and no pipeline runs; it returned every matching document (TASK-180, SH-L358)
 
-#### Scenario: Negative offset is ignored
+#### Scenario: A negative offset is refused
 
 - **Given** `QueryAsync(filter, null, null, offset: -5)`
-- **When** the stages are built
-- **Then** no `$skip` stage is emitted
+- **When** it runs
+- **Then** `ArgumentOutOfRangeException` names `offset`; it was dropped
 
 #### Scenario: Count over an empty result
 
@@ -1704,11 +1716,12 @@ helper, counting the non-null values only (TASK-906). The reduce SHALL sum `Coun
 - **When** the reduce is built
 - **Then** every `field.ViewProperty` becomes part of the group key
 
-#### Scenario: A GroupBy field with no matching selector falls back to its source name
+#### Scenario: A GroupBy field with no matching selector is refused
 
-- **Given** `GroupBy<Order>(o => o.Status)` where no field selector maps `Order.Status` (only reachable when constructed outside the builder, which now refuses an unselected GroupBy)
+- **Given** `GroupBy<Order>(o => o.Status)` where no field selector maps `Order.Status` (only reachable when constructed outside the builder, which refuses an unselected GroupBy)
 - **When** `FindViewPropertyForGroupBy` resolves it
-- **Then** the raw property name `"Status"` is used as the reduce key, which must coincidentally match a name the map emitted
+- **Then** an `InvalidOperationException` names the field. It fell back to the raw property name, a reduce key the map never
+  emitted (TASK-180, SH-L360, rule 53); a Sum, Min or Max with no source property is refused the same way (SH-L361)
 
 ### Requirement: RavenDB view store execution
 
@@ -1866,11 +1879,19 @@ check when that field is a `.keyword` sub-field (TASK-907: a `min` aggregation o
 - **When** the arguments are `(from: 0, limit: null)`, `(from: 9500, limit: 1000)` and `(from: 10000, limit: 100)`
 - **Then** the results are `10000`, `500` and `0` respectively; a negative `from` is treated as `0` for the clamp calculation
 
-#### Scenario: A negative offset still reaches ElasticSearch
+#### Scenario: A page at or past the result window is refused
 
-- **Given** `QueryAsync(offset: -5)` on a non-aggregate view
-- **When** the search request is built
-- **Then** `From = -5` (only the local copy inside `ClampWindowSize` is normalised), so ElasticSearch receives an invalid `from`
+- **Given** `QueryAsync(offset: 10000)` on a non-aggregate view
+- **When** the query runs
+- **Then** `InvalidOperationException` names `max_result_window`, before any request. It asked for 0 rows and returned an
+  empty page, read as the end of the data (TASK-180, SH-L355)
+
+#### Scenario: Negative paging is refused before any request
+
+- **Given** `QueryAsync(offset: -5)` or `QueryAsync(limit: -1)` on any view store
+- **When** the query runs
+- **Then** `ArgumentOutOfRangeException` names the argument (`ViewPaging.Require`). Elasticsearch received `from: -5` and
+  MongoDB dropped it (TASK-180, SH-L356, SH-L358)
 
 #### Scenario: An untranslatable filter is not widened to match-all
 
@@ -2409,6 +2430,8 @@ implementation for stores without native support: it SHALL compile and apply `Fi
 SHALL resolve every group-by field, aggregate source property and time column
 case-insensitively against `T`'s public instance properties, throwing `ArgumentException`
 ("Aggregate {role} '{name}' is not a property of {T}.") for a name that resolves to nothing.
+A cancelled token SHALL be observed before the source is read (TASK-180, SH-L348), and `ApplyOrderingAndPaging` SHALL
+refuse a negative offset or limit, a limit of 0 being no rows (SH-L350).
 A query with nothing to aggregate SHALL be refused by `ThrowIfNothingToAggregate` before the source is read (TASK-886;
 it used to answer one `AggregateResult` per source item). An ungrouped query (`IsGrouped` false) SHALL be one group of
 every filtered row, so over no rows it still answers one row with no key columns (Count 0, Sum 0, Avg / Min / Max
@@ -2590,7 +2613,8 @@ runs, rather than failing in the driver (TASK-833).
 ### Requirement: Pure aggregate computation
 
 The system SHALL compute aggregates over boxed values in `AggregateMath`:
-`TruncateToBucket` floors a `DateTime` to a multiple of `bucketTicks` preserving its `Kind`;
+`TruncateToBucket` floors a `DateTime` to a multiple of `bucketTicks` preserving its `Kind`, and refuses a `bucketTicks` of
+0 or less with `ArgumentOutOfRangeException` (TASK-180, SH-L349: a DivideByZeroException);
 `ComputeSum` and `ComputeAvg` throw `NotSupportedException` for a non-numeric underlying
 (non-nullable) property type — checked before the values, so even for an empty list —
 `ComputeSum` returns 0 in its result type for an empty value list (TASK-886, the user's decision: it used to be `null`),
@@ -2691,11 +2715,11 @@ missing, the value is `null`, or the conversion throws.
 - **When** `GetValue<int>("label")` is called
 - **Then** `0` is returned and no exception escapes
 
-#### Scenario: Missing bucket_time yields default(DateTime), not null
+#### Scenario: Missing bucket_time yields null
 
 - **Given** a row produced by an un-bucketed aggregation, so no `bucket_time` key exists
 - **When** `GetBucketTime()` is called
-- **Then** `DateTime.MinValue` is returned wrapped in the `DateTime?` return type — never a `null` — because the unconstrained `TVal?` of `GetValue<DateTime>` resolves to `DateTime`
+- **Then** `null` is returned. It read `GetValue<DateTime>`, so `DateTime.MinValue` (TASK-180, SH-L347)
 
 ### Requirement: Expression-based sort specification
 
@@ -2703,8 +2727,9 @@ The system SHALL build an `OrderBy<T>` only through the static factories
 `By`, `ByDescending` and `ByName` — the constructor is private — each starting a fresh
 single-field specification, with `ThenBy` / `ThenByDescending` appending further fields in
 call order, and `ThenByName(propertyName, descending = false)` appending a field by name with
-no property check, as `ByName` starts one. `ToDictionary()` SHALL project the fields to property-name → descending, so
-repeated sorts on the same property collapse to the last one.
+no property check, as `ByName` starts one. `ToDictionary()` SHALL project the fields to property-name → descending in
+order, a repeated property keeping its FIRST direction: a later sort on it only orders rows the first left tied, which are
+equal on it (TASK-180, SH-L352: the last one won, so `By(Total).ThenByDescending(Total)` sorted descending).
 
 #### Scenario: Multi-level sort preserves order
 
@@ -2724,11 +2749,11 @@ repeated sorts on the same property collapse to the last one.
 - **When** `Fields` is read
 - **Then** it contains `OrderByField("Created", true)` followed by `OrderByField("Guid", false)`, and `ThenByName` returns the same instance
 
-#### Scenario: Duplicate property collapses in ToDictionary
+#### Scenario: A repeated property keeps its first direction
 
 - **Given** `OrderBy<Order>.By(o => o.Total).ThenByDescending(o => o.Total)`
 - **When** `ToDictionary()` is called
-- **Then** the result has one entry, `["Total"] = true`
+- **Then** the result has one entry, `["Total"] = false`
 
 ### Requirement: Shared sort application
 
@@ -2767,8 +2792,8 @@ The system SHALL parse an interval string culture-invariantly, by first attempti
 minute(s)/m/min/mins, hour(s)/h/hr/hrs and day(s)/d case-insensitively, and SHALL return
 `TimeSpan.Zero` — never throw — for a null, whitespace, unrecognised-unit or otherwise
 unparseable input. `ToSqlInterval` SHALL render a parsed non-zero span as the largest whole
-unit among days, hours, minutes, seconds, and SHALL pass the original string through
-unchanged when parsing yields zero.
+unit among days, hours, minutes, seconds, and SHALL refuse input that parses to zero with `Refusal`'s
+`ArgumentException` (TASK-180, SH-L351: the original string was returned for a caller to put into SQL; rule 34).
 
 #### Scenario: Human-readable and TimeSpan forms both parse
 
@@ -2800,11 +2825,11 @@ unchanged when parsing yields zero.
 - **When** `ToSqlInterval` runs
 - **Then** `"1 hours"` and `"1 days"` are returned — the remainder is discarded
 
-#### Scenario: Unparseable input is passed through to SQL verbatim
+#### Scenario: Unparseable input is refused
 
-- **Given** the input `"1 week"`
+- **Given** the input `"1 week"`, or text carrying SQL
 - **When** `ToSqlInterval` runs
-- **Then** `Parse` yields zero and the original string `"1 week"` is returned unchanged for the caller to embed
+- **Then** `ArgumentException` names `interval`; the text was returned unchanged for a caller to embed
 
 ### Requirement: Paged view result container
 

@@ -93,7 +93,9 @@ namespace Birko.Data.Stores
             var dict = new Dictionary<string, bool>();
             foreach (var field in _fields)
             {
-                dict[field.PropertyName] = field.Descending;
+                // TASK-180, SH-L352: the first sort on a property decides; a later one on the same property only orders rows
+                // the first left tied, which are equal on it. Overwriting turned By(Total).ThenByDescending(Total) descending.
+                dict.TryAdd(field.PropertyName, field.Descending);
             }
             return dict;
         }

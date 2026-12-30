@@ -133,10 +133,9 @@ public static class RavenViewTranslator
                 case AggregateFunction.Sum:
                 case AggregateFunction.Min:
                 case AggregateFunction.Max:
-                    if (agg.SourceProperty != null)
-                    {
-                        parts.Add($"{agg.ViewProperty} = {sourceAlias}.{agg.SourceProperty}");
-                    }
+                    // TASK-180, SH-L361: the builder never makes one without a source; skipped, the reduce still read the
+                    // field the map did not emit. Refused (rule 53).
+                    parts.Add($"{agg.ViewProperty} = {sourceAlias}.{agg.SourceProperty ?? throw MissingSource(agg)}");
                     break;
                 case AggregateFunction.Avg:
                     if (agg.SourceProperty != null)
@@ -327,6 +326,9 @@ public static class RavenViewTranslator
         return $"g.Any(x => {value} != null) ? g.Where(x => {value} != null).{function}(x => {value}) : null";
     }
 
+    private static InvalidOperationException MissingSource(AggregateClause agg)
+        => new($"Aggregate {agg.Function} on '{agg.ViewProperty}' names no source property.");
+
     private static string FindViewPropertyForGroupBy(GroupByClause grp, ViewDefinition definition)
     {
         // Try to find a matching field selector
@@ -338,7 +340,9 @@ public static class RavenViewTranslator
             }
         }
 
-        // Fallback: use the property name directly
-        return grp.PropertyName;
+        // TASK-180, SH-L360: ViewDefinitionBuilder refuses a group key nobody selects (TASK-151), so this is unreachable
+        // through it. It returned the source property name, a reduce key the map never emitted; it refuses now (rule 53).
+        throw new InvalidOperationException(
+            $"GroupBy field '{grp.PropertyName}' is not selected into a view property, so the index cannot reduce by it.");
     }
 }

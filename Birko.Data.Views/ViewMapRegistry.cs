@@ -11,7 +11,8 @@ namespace Birko.Data.Views;
 /// </summary>
 public class ViewMapRegistry
 {
-    private readonly Dictionary<Type, ViewDefinition> _definitions = new();
+    // TASK-180, SH-L353: concurrent, as a registry shared through DI is read while a late Register runs.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Type, ViewDefinition> _definitions = new();
 
     /// <summary>Register a single view mapping.</summary>
     public void Register<TView>(IViewMapping<TView> mapping) where TView : class
@@ -90,18 +91,24 @@ public class ViewMapRegistry
             throw new InvalidOperationException(
                 $"View mapping '{mappingType.FullName}' failed in {stage}: {thrown.Message}", thrown);
         }
+        catch (MissingMethodException missing)
+        {
+            // TASK-180, SH-L354: named, so the scan's failure says which mapping lacks a public parameterless constructor.
+            throw new InvalidOperationException(
+                $"View mapping '{mappingType.FullName}' has no public parameterless constructor, so it cannot be discovered.", missing);
+        }
     }
 
     /// <summary>Get the view definition for a view type. Returns null if not registered.</summary>
     public ViewDefinition? GetDefinition<TView>() where TView : class
     {
-        return _definitions.GetValueOrDefault(typeof(TView));
+        return _definitions.TryGetValue(typeof(TView), out var definition) ? definition : null;
     }
 
     /// <summary>Get the view definition for a view type. Returns null if not registered.</summary>
     public ViewDefinition? GetDefinition(Type viewType)
     {
-        return _definitions.GetValueOrDefault(viewType);
+        return _definitions.TryGetValue(viewType, out var definition) ? definition : null;
     }
 
     /// <summary>Check if a view definition is registered.</summary>

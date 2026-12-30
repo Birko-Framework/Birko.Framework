@@ -37,6 +37,7 @@ namespace Birko.Data.Stores
             where T : Models.AbstractModel
         {
             query.ThrowIfNothingToAggregate();
+            ct.ThrowIfCancellationRequested(); // TASK-180, SH-L348: the token was accepted and never read
 
             var filtered = source;
 
@@ -174,6 +175,9 @@ namespace Birko.Data.Stores
                     results = ordered.ToList();
             }
 
+            // TASK-180, SH-L350: a negative offset or limit is refused, as every view store refuses it; a limit of 0 is no rows.
+            if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset), offset, "An offset is 0 or more.");
+            if (limit < 0) throw new ArgumentOutOfRangeException(nameof(limit), limit, "A limit is 0 or more.");
             var skip = offset ?? 0;
             if (skip > 0) results = results.Skip(skip).ToList();
             if (limit.HasValue) results = results.Take(limit.Value).ToList();

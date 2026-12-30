@@ -44,6 +44,7 @@ public class RavenViewStore<TView> : IViewStore<TView> where TView : class
         int? offset = null,
         CancellationToken ct = default)
     {
+        Birko.Data.Views.ViewPaging.Require(limit, offset); // TASK-180 (SH-L356, SH-L358): one paging answer on every view store
         // TASK-867: the store's translator pre-pass, so a null ordering is folded to false as C# has it (RQL matched the
         // non-null rows); a filter that folds to false entirely matches nothing, and RavenDB refuses a constant predicate.
         filter = Birko.Data.RavenDB.Expressions.RavenFilterRewriter.Rewrite(filter);

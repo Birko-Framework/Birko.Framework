@@ -31,6 +31,7 @@ public class MongoViewManager : IViewManager
     {
         // TASK-1140: refused by name, as the RavenDB, Elasticsearch and Cosmos DB managers refuse it (it was a NullReferenceException).
         if (definition == null) throw new ArgumentNullException(nameof(definition));
+        ct.ThrowIfCancellationRequested(); // TASK-180, SH-L359: as the other four managers
         if (definition.QueryMode == Birko.Data.Views.ViewQueryMode.OnTheFly)
         {
             return;

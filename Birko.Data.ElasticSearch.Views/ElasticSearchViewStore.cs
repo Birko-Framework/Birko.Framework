@@ -113,6 +113,7 @@ public class ElasticSearchViewStore<TView> : IViewStore<TView> where TView : cla
         CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
+        ViewPaging.Require(limit, offset); // TASK-180, SH-L356
 
         if (Grouped)
         {
@@ -177,6 +178,11 @@ public class ElasticSearchViewStore<TView> : IViewStore<TView> where TView : cla
         CancellationToken ct)
     {
         var from = offset ?? 0;
+        // TASK-180, SH-L355: a page that starts at or past the result window has nothing Elasticsearch will return; it was a
+        // request for 0 rows, read back as the end of the data. Refused by name.
+        if (from >= MaxResultWindow)
+            throw new InvalidOperationException(
+                $"Offset {from} is at or past Elasticsearch's max_result_window ({MaxResultWindow}); page with a filter on a sort key instead.");
         var searchRequest = new SearchRequest(_indexName)
         {
             // CR-L118: clamp Size so From + Size stays within the ES default max_result_window (10000);
@@ -634,9 +640,11 @@ public class ElasticSearchViewStore<TView> : IViewStore<TView> where TView : cla
     /// Clamps the effective page size so that <c>From + Size</c> stays within the ElasticSearch default
     /// <c>max_result_window</c> (10000). Returns 0 once the offset is at or past the window (CR-L118).
     /// </summary>
+    private const int MaxResultWindow = 10000;
+
     internal static int ClampWindowSize(int from, int? limit)
     {
-        const int maxResultWindow = 10000;
+        const int maxResultWindow = MaxResultWindow;
         var size = limit ?? maxResultWindow;
         if (from < 0)
         {
