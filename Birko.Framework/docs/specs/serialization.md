@@ -1,6 +1,6 @@
 ---
 area: serialization
-generated-at: 68f61837dea790423448a28fadd28ef2bf8b14cb
+generated-at: 1a36dc20fa7191246a18a1e3acb6fd7567a15649
 generated-on: 2026-12-15
 sources:
   - ../Birko.Serialization.MessagePack/MessagePackBinarySerializer.cs
@@ -169,17 +169,20 @@ re-application of the defaults:
 - **When** a `Deserialize` overload reads a document with a `<!DOCTYPE …>`
 - **Then** the reader uses the caller's settings object, whose .NET defaults are `DtdProcessing.Prohibit` with no resolver, so the read fails; only settings that set `DtdProcessing.Parse` or a resolver turn DTD processing on
 
-#### Scenario: Protobuf offers no per-instance configuration
+#### Scenario: Protobuf serializes with the type model it was given
 
-- **Given** two `ProtobufBinarySerializer` instances
-- **When** each serializes the same value
-- **Then** the results are identical, because both call the static `ProtoBuf.Serializer` facade; the only way to influence behaviour is to mutate protobuf-net's process-global default type model
+- **Given** `new ProtobufBinarySerializer(model)` where `model` is a `RuntimeTypeModel` on which an unannotated type was registered
+- **When** a value of that type is serialized and read back
+- **Then** it round-trips through `model`, and protobuf-net's process-wide default model is untouched; with no model the
+  serializer uses `RuntimeTypeModel.Default` (TASK-191, SH-L247)
 
 #### Scenario: YAML ignores keys with no matching member
 
 - **Given** a default-constructed `YamlDotNetSerializer` and YAML text carrying a key not present on `T`
 - **When** `Deserialize<T>(yaml)` is called
-- **Then** the extra key is ignored, because the default deserializer is built with `IgnoreUnmatchedProperties()`; no other implementation configures an equivalent, so their behaviour follows their own library's default and is not normalised
+- **Then** the extra key is ignored, because the default deserializer is built with `IgnoreUnmatchedProperties()`, as the
+  class remarks say, with how to get a strict reader (TASK-191, SH-L248); no other implementation configures an
+  equivalent, so their behaviour follows their own library's default and is not normalised
 
 ### Requirement: Null-valued properties are written by both JSON implementations
 
@@ -352,8 +355,9 @@ The system SHALL NOT close or dispose a `Stream` passed by the caller. `Newtonso
 `YamlDotNetSerializer` SHALL construct their `StreamWriter` / `StreamReader` with `leaveOpen: true`.
 `SystemJsonSerializer` SHALL pass the stream to System.Text.Json, which does not own it. `MessagePackBinarySerializer` and `ProtobufBinarySerializer` SHALL hand the
 stream straight to their library. `SystemXmlSerializer` SHALL create its `XmlWriter` / `XmlReader`
-from `_writerSettings` / `_readerSettings`, neither of which sets `CloseOutput` / `CloseInput` in the
-constructor defaults — so stream ownership follows whatever settings object is in use.
+from `_writerSettings` / `_readerSettings`. The writer settings are a copy of the caller's (or the defaults) with
+`CloseOutput` always off, and with BOM-free UTF-8 in place of an encoding that would write a byte-order mark or is null
+(TASK-191, SH-L240, SH-L244), so a caller's settings can neither close the stream nor bring back a BOM.
 
 #### Scenario: A stream survives consecutive writes
 
@@ -361,11 +365,11 @@ constructor defaults — so stream ownership follows whatever settings object is
 - **When** `Serialize(stream, a)` is called and then `Serialize(stream, b)`
 - **Then** the second call succeeds, because the first `StreamWriter` was created with `leaveOpen: true`
 
-#### Scenario: Caller-supplied XML settings can close the stream
+#### Scenario: Caller-supplied XML settings cannot close the stream
 
-- **Given** `new SystemXmlSerializer(new XmlWriterSettings { CloseOutput = true })`
+- **Given** `new SystemXmlSerializer(new XmlWriterSettings { Indent = true, CloseOutput = true })`
 - **When** `Serialize(stream, value)` returns and its `using var xmlWriter` is disposed
-- **Then** the caller's stream is closed — the implementation does not defend against this
+- **Then** the caller's stream is still open, and neither it nor `SerializeToBytes` starts with `EF BB BF`
 
 ### Requirement: Text is written without a byte-order mark and read strictly
 

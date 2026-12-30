@@ -296,6 +296,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Serialization: XML settings copied safely, Protobuf takes a type model (2026-12-30)
+[[TASK-191]]. Caller `XmlWriterSettings` can no longer bring back a BOM or close your stream. `ProtobufBinarySerializer(model)`
+serializes with your `TypeModel`, leaving protobuf-net's shared default alone. YAML's lenient reader is now documented.
 ### Specifications and paging: composites compose, page size capped at 1000 (2026-12-30)
 [[TASK-188]]. `And` / `Or` / `Not` return `Specification<T>`; null operands and null `ToExpression()` refused. The paging
 wrappers cap the page size (`maxPageSize`, default 1000, the user's decision); `PagedResult` copies its items.

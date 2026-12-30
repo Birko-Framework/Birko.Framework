@@ -95,7 +95,16 @@ byte[] bytes = serializer.SerializeToBytes(myObject);
 var result = serializer.DeserializeFromBytes<MyType>(bytes);
 ```
 
-**Requirement:** Types must be annotated with `[ProtoContract]` and `[ProtoMember]` attributes.
+**Requirement:** Types must be annotated with `[ProtoContract]` and `[ProtoMember]` attributes, or registered on a type
+model you pass in. That keeps the registration to your serializer, without changing protobuf-net's process-wide default
+model that every other user shares:
+
+```csharp
+var model = RuntimeTypeModel.Create();
+model.Add(typeof(LegacyDto), false).Add(1, nameof(LegacyDto.Name));
+ISerializer serializer = new ProtobufBinarySerializer(model);
+```
+
 
 ```csharp
 [ProtoContract]

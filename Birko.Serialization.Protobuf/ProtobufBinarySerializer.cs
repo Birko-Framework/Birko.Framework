@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using ProtoBuf;
+using ProtoBuf.Meta;
 
 namespace Birko.Serialization.Protobuf
 {
@@ -15,6 +16,17 @@ namespace Birko.Serialization.Protobuf
     /// </remarks>
     public class ProtobufBinarySerializer : ISerializer
     {
+        private readonly TypeModel _model;
+
+        /// <summary>
+        /// TASK-191, SH-L247: the type model to serialize with, so a consumer can register a type without changing protobuf-net's
+        /// process-wide default model, which every other user shares. <see cref="RuntimeTypeModel.Default"/> unless given.
+        /// </summary>
+        public ProtobufBinarySerializer(TypeModel? model = null)
+        {
+            _model = model ?? RuntimeTypeModel.Default;
+        }
+
         public string ContentType => "application/x-protobuf";
 
         /// <summary>SH-M273: the string overloads return base64 text, not raw protobuf.</summary>
@@ -63,41 +75,41 @@ namespace Birko.Serialization.Protobuf
             ArgumentNullException.ThrowIfNull(data);
             ArgumentNullException.ThrowIfNull(type);
             using var stream = new MemoryStream(data);
-            return Serializer.Deserialize(type, stream);
+            return _model.Deserialize(type, stream);
         }
 
         public T? DeserializeFromBytes<T>(byte[] data)
         {
             ArgumentNullException.ThrowIfNull(data);
             using var stream = new MemoryStream(data);
-            return Serializer.Deserialize<T>(stream);
+            return _model.Deserialize<T>(stream);
         }
 
         public void Serialize(Stream stream, object? value)
         {
             ArgumentNullException.ThrowIfNull(stream);
             ArgumentNullException.ThrowIfNull(value);
-            Serializer.NonGeneric.Serialize(stream, value);
+            _model.Serialize(stream, value);
         }
 
         public void Serialize<T>(Stream stream, T value)
         {
             ArgumentNullException.ThrowIfNull(stream);
             ArgumentNullException.ThrowIfNull(value);
-            Serializer.Serialize(stream, value);
+            _model.Serialize<T>(stream, value);
         }
 
         public object? Deserialize(Stream stream, Type type)
         {
             ArgumentNullException.ThrowIfNull(stream);
             ArgumentNullException.ThrowIfNull(type);
-            return Serializer.Deserialize(type, stream);
+            return _model.Deserialize(type, stream);
         }
 
         public T? Deserialize<T>(Stream stream)
         {
             ArgumentNullException.ThrowIfNull(stream);
-            return Serializer.Deserialize<T>(stream);
+            return _model.Deserialize<T>(stream);
         }
 
         // CR-M245 / CR-L363: protobuf-net has no async API, so these run synchronously, without Task.Run. SH-M269: a

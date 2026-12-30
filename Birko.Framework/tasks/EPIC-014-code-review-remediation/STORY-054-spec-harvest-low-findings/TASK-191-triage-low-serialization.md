@@ -3,7 +3,7 @@ id: TASK-191
 parent: STORY-054
 feature: FEATURE-014
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P2
 assignee: ai
 created: 2026-08-09
@@ -47,18 +47,18 @@ what the code *does*, defects included, which is exactly what let it find them. 
 
 ## Acceptance criteria
 
-- [ ] All 10 findings are marked **confirmed**, **confirmed-narrower**, or **refuted** against the code,
+- [x] All 10 findings are marked **confirmed**, **confirmed-narrower**, or **refuted** against the code,
       with the verdict and its evidence (`file:line` + the mechanism, not just the rule) written back into
       `SPEC-HARVEST-FINDINGS-2026-07-30.md`. Every `Verdict:` line names the specific code it traced
-- [ ] Confirmed findings are fixed with a regression test, or explicitly waived with a recorded reason.
+- [x] Confirmed findings are fixed with a regression test, or explicitly waived with a recorded reason.
       Findings sharing a root cause are fixed **together**, not one edit each
-- [ ] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers, and
+- [x] Each regression test is **red-verified**: reverting the fix fails it. Report the split as numbers, and
       name any test that passes either way as a contract pin rather than as evidence
-- [ ] Any behavioural fix is followed by `/specs regen serialization`, with the spec diff reviewed as the change's
+- [x] Any behavioural fix is followed by `/specs regen serialization`, with the spec diff reviewed as the change's
       evidence
-- [ ] A confirmed finding too large for this task is spawned via `/tasks spawn` — never left as a ticked box
+- [x] A confirmed finding too large for this task is spawned via `/tasks spawn` — never left as a ticked box
       with the work undone
-- [ ] [[STORY-054]]'s **Progress** line and `finding-count` reflect this area's closed count
+- [x] [[STORY-054]]'s **Progress** line and `finding-count` reflect this area's closed count
 
 ## Out of scope
 
@@ -70,6 +70,41 @@ what the code *does*, defects included, which is exactly what let it find them. 
   finding here — only a test a confirmed fix needs.
 - Per-sub-repo spec trees, which would make this area's staleness measurable from its own repo — that's
   [[TASK-131]].
+
+## Outcome (2026-12-30)
+
+All 10 findings have verdicts, with evidence, in SPEC-HARVEST-FINDINGS-2026-07-30.md: 5 fixed (one of them by
+documenting), 4 waived and 1 refuted by measurement.
+
+**Fixed.**
+- **SH-L240 / SH-L244:** `SystemXmlSerializer` copies a caller's `XmlWriterSettings`. It replaces an encoding that would
+  write a byte-order mark, or a null one, with BOM-free UTF-8, and always turns `CloseOutput` off.
+- **SH-L247:** `ProtobufBinarySerializer` takes an optional protobuf-net `TypeModel`, so a consumer can register a type
+  without changing the process-wide default.
+- **SH-L249:** the YAML remarks' crefs name the YamlDotNet interfaces.
+- **SH-L248 (documented):** the YAML remarks now state the lenient reader and how to get a strict one. The default is kept:
+  strict would fail every load with keys a consumer does not model.
+
+**Waived.**
+- SH-L241 and SH-L242: real async I/O for libraries with no async API means buffering whole payloads; CR-M243 accepted
+  the synchronous bodies.
+- SH-L243: a string has no encoding; the declaration names the default one.
+- SH-L246: a format-to-serializer resolver is a feature, and an ambiguous one.
+
+**Refuted.** SH-L245, measured: `XmlSerializer` never returns null for a non-nullable value type. A nil `int` root is
+refused by the serializer itself, and a nil struct comes back as the default struct. A first fix passed the same test
+without itself, so it was reverted; the test stays as a pin.
+
+**Proof.** `Task191SerializationLowFindingsTests`, 4 tests. Each fix broken in turn fails its own test:
+- SH-L240: 2 breaks (`CloseOutput` left as given; the BOM rule removed);
+- SH-L244: 1;
+- SH-L247: 1.
+
+`A_nil_root_reads_as_default_for_a_value_type` is a contract pin. Serialization suite 169 of 169; solution build green;
+all 105 test projects that import Birko.Serialization, its Protobuf or YAML serializer pass (live suites skip without their servers).
+
+Respecced `serialization`: the stream-ownership requirement and its scenario (now: cannot close), the Protobuf model,
+the YAML leniency. Docs: docs/serialization.md (the type model). STORY-054: 234 of 391 closed.
 
 ## Human test plan
 

@@ -6367,11 +6367,15 @@ The ConcurrentDictionary is keyed by provider with OidcProviderOptions.JwksUri e
 
 `Encoding = new UTF8Encoding(false)` lives only in the `writerSettings ?? …` fallback (25). `XmlWriterSettings.Encoding` defaults to preamble-emitting `Encoding.UTF8`, so `new SystemXmlSerializer(new XmlWriterSettings{Indent=true})` makes `SerializeToBytes` (86, 97) and `Serialize(Stream,…)` (127, 137) emit `EF BB BF` while the string overloads stay BOM-free — the very stream-vs-string asymmetry the class fixed for the declaration. The same wholesale replacement lets `CloseOutput=true` reach `XmlWriter.Create`, so `using var xmlWriter` closes the caller's stream.
 
+**Verdict: CONFIRMED — fixed by [[TASK-191]] (2026-12-30).** A caller's `XmlWriterSettings` are now copied, and the copy writes BOM-free UTF-8 whenever its encoding would emit a byte-order mark (the `Encoding.UTF8` default) or is null; `CloseOutput` is always off. Measured: `new XmlWriterSettings { Indent = true, CloseOutput = true }` no longer brings back the BOM on the byte and stream overloads or closes the caller's stream. 2 red (the BOM rule removed; `CloseOutput` left as given).
+
 #### SH-L241 — XML/Protobuf/YAML async members do all their blocking work before returning the Task
 
 `../Birko.Serialization/Xml/SystemXmlSerializer.cs:163`
 
 The async members of SystemXmlSerializer (163-201), ProtobufBinarySerializer (117-146) and YamlDotNetSerializer (132-158) check the token once, then run the whole synchronous serialize/deserialize — including every blocking Stream.Write/Read — on the calling thread before returning `Task.CompletedTask`/`Task.FromResult`. `await SerializeAsync(...)` on a request thread blocks for the entire payload, and a token cancelled one instruction after the check has no effect, so the members advertise async semantics they do not provide.
+
+**Verdict: CONFIRMED — waived ([[TASK-191]]).** XML, Protobuf and YAML have no async API, so their async members run the synchronous work in the returned `Task`; [[CR-M243]] accepted that ("sync-over-Task is acceptable") and added the cancellation check. Real async I/O would mean buffering the whole payload in memory before an async write (and after an async read), a memory-for-thread trade-off for large exports, not a fix.
 
 #### SH-L242 — Newtonsoft SerializeAsync performs blocking stream writes; only the final flush is awaited
 
@@ -6379,11 +6383,15 @@ The async members of SystemXmlSerializer (163-201), ProtobufBinarySerializer (11
 
 `SerializeAsync`/`SerializeAsync<T>` call `serializer.Serialize(jsonWriter, value)` synchronously (134, 147) over a StreamWriter with a 1024-byte buffer (131, 144), so every kilobyte triggers a blocking `Stream.Write` on the caller's thread; only `await jsonWriter.FlushAsync(cancellationToken)` (135, 148) is asynchronous. For a large payload on a slow stream this is sync-over-async on a request thread, and the token is unobservable for all but the last flush.
 
+**Verdict: CONFIRMED — waived ([[TASK-191]]), as SH-L241.** Newtonsoft's serializer writes synchronously through its writer, and only the flush is asynchronous; avoiding it means buffering the payload, the same trade-off.
+
 #### SH-L243 — XML string overloads declare an encoding the returned string does not have
 
 `../Birko.Serialization/Xml/SystemXmlSerializer.cs:46`
 
 `EncodedStringWriter` (46, 56, 211-216) forces the `<?xml … encoding="…"?>` declaration to name `_writerSettings.Encoding` (utf-8 by default) on a value that is a UTF-16 .NET string. The declaration is then correct only if the caller happens to persist the string as UTF-8: `File.WriteAllText(path, serializer.Serialize(v), Encoding.Unicode)` yields a document whose declaration contradicts its bytes and which strict parsers reject. The usual remedy for string output — OmitXmlDeclaration on that path — is not applied; line 28 hard-codes `OmitXmlDeclaration = false`.
+
+**Verdict: CONFIRMED-NARROWER — waived ([[TASK-191]]).** A .NET string has no encoding; the declaration names the one it is written as by default (UTF-8, as the byte and stream overloads produce), so a string persisted as UTF-8 is correct. Persisting it as UTF-16 is the caller's choice; one who needs no declaration sets `OmitXmlDeclaration`.
 
 #### SH-L244 — EncodedStringWriter takes a non-nullable Encoding from a settable-to-null property
 
@@ -6391,11 +6399,15 @@ The async members of SystemXmlSerializer (163-201), ProtobufBinarySerializer (11
 
 `EncodedStringWriter(Encoding encoding)` (214) declares the parameter non-nullable and stores it in a non-nullable field, but its only call sites pass `_writerSettings.Encoding` (46, 56). `XmlWriterSettings.Encoding` has no null validation, so `new SystemXmlSerializer(new XmlWriterSettings { Encoding = null! })` puts null into a non-nullable field and makes the `Encoding` override hand null to `XmlWriter.Create`. The project bans CS8600-CS8625; this is exactly the annotation gap that ban exists to catch.
 
+**Verdict: CONFIRMED — fixed by [[TASK-191]] (2026-12-30), with SH-L240.** A null encoding in the caller's settings becomes BOM-free UTF-8 in the copy, so `EncodedStringWriter` never receives null. 1 red without it.
+
 #### SH-L245 — XML's (T?) cast turns a nil document into NullReferenceException for value-type T
 
 `../Birko.Serialization/Xml/SystemXmlSerializer.cs:78`
 
 `Deserialize<T>`, `DeserializeFromBytes<T>`, `Deserialize<T>(Stream)` and `DeserializeAsync<T>` cast with `(T?)serializer.Deserialize(xmlReader)` (78, 119, 156, 200). For an unconstrained T the compiler emits `unbox.any T`, so when `XmlSerializer.Deserialize` returns null — as it does for an `xsi:nil="true"` root — and T is a value type, the call throws NullReferenceException instead of yielding `default(T)`, despite the declared `T?` promising a null result is representable. STJ and Newtonsoft return `default(T)` for the equivalent input.
+
+**Verdict: REFUTED (measured by [[TASK-191]]).** `XmlSerializer` never returns null for a non-nullable value type: a nil `int` root is refused by the serializer itself ("There is an error in XML document"), and a nil struct root comes back as the default struct. So `(T?)` never unboxes null. A first fix was reverted because the old cast passes the same test, which stays as a pin.
 
 #### SH-L246 — SerializationFormat is a label nothing in the area can resolve to an implementation
 
@@ -6403,11 +6415,15 @@ The async members of SystemXmlSerializer (163-201), ProtobufBinarySerializer (11
 
 The enum is exposed via `ISerializer.Format` (ISerializer.cs:22) and every impl returns a hard-coded member, but no file in the area holds a factory, registry, DI extension or switch mapping a `SerializationFormat` to an `ISerializer` — it can only be read, never used to select or validate one. It also cannot discriminate the two JSON impls (both `Json` + `application/json`) whose wire formats differ, so even a hand-written selector on it would be ambiguous. Plumbed and documented configuration with no consumer.
 
+**Verdict: CONFIRMED — waived ([[TASK-191]]).** `SerializationFormat` is a label for diagnostics and negotiation beside `ContentType`. A resolver from format to serializer is a feature, and an ambiguous one (two JSON serializers with different wire formats), not a defect.
+
 #### SH-L247 — ProtobufBinarySerializer exposes no configuration surface at all
 
 `../Birko.Serialization.Protobuf/ProtobufBinarySerializer.cs:16`
 
 The type has no constructor and no fields; all sixteen members dispatch to the static `ProtoBuf.Serializer` facade. The other five impls all take optional configuration (JsonSerializerOptions, JsonSerializerSettings, MessagePackSerializerOptions, Xml*Settings, YamlDotNet ISerializer/IDeserializer), so the abstraction's replaceable-configuration shape has a hole: the only lever — e.g. registering an unannotated type — is mutating protobuf-net's process-global default RuntimeTypeModel, shared with every other consumer in the process.
+
+**Verdict: CONFIRMED — fixed by [[TASK-191]] (2026-12-30).** `ProtobufBinarySerializer` takes an optional protobuf-net `TypeModel` (`RuntimeTypeModel.Default` unless given), and every member serializes through it. A consumer can register an unannotated type on its own model without touching the process-wide default. 1 red with the model ignored.
 
 #### SH-L248 — YAML's default deserializer silently ignores keys with no matching member
 
@@ -6415,11 +6431,15 @@ The type has no constructor and no fields; all sixteen members dispatch to the s
 
 The default `_yamlDeserializer` is built with `.IgnoreUnmatchedProperties()` (34), overriding YamlDotNet's own throw-on-unmatched default. The class doc (12-13) targets 'configuration files, CI manifests', where a misspelled key is precisely the failure a strict reader is wanted for: the property silently keeps its default and the load reports success. The opt-in is not mentioned in the remarks (17 lists only 'camelCase naming, default scalar style'), so a caller must read the constructor to find it.
 
+**Verdict: CONFIRMED-NARROWER — documented ([[TASK-191]]).** The default deserializer is lenient by design, and is kept: making it strict would fail every load of a file with keys a consumer does not model. The class remarks now say so, and how to get a strict reader (pass a deserializer built without `IgnoreUnmatchedProperties`).
+
 #### SH-L249 — YamlDotNetSerializer's class remark points its ISerializer cref at the wrong interface
 
 `../Birko.Serialization.Yaml/YamlDotNetSerializer.cs:17`
 
 The remarks say "pass custom <see cref="ISerializer"/> / <see cref="IDeserializer"/> via the constructor" (17-18). Inside `namespace Birko.Serialization.Yaml` with `using YamlDotNet.Serialization;` present, `ISerializer` matches both `Birko.Serialization.ISerializer` (enclosing namespace, and the interface this class implements) and `YamlDotNet.Serialization.ISerializer`; the cref is ambiguous (CS0419) and reads as the Birko one, while the ctor params at 26-27 are explicitly YamlDotNet's — which is why every other reference in the file is fully qualified.
+
+**Verdict: CONFIRMED — fixed by [[TASK-191]] (2026-12-30).** The remarks' crefs name `YamlDotNet.Serialization.ISerializer` / `IDeserializer`, the types the constructor takes.
 
 ### area: settings-configuration-chain
 

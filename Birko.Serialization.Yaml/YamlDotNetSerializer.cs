@@ -13,8 +13,12 @@ namespace Birko.Serialization.Yaml
     /// </summary>
     /// <remarks>
     /// Requires NuGet package: YamlDotNet.
-    /// Default: camelCase naming, default scalar style; pass custom <see cref="ISerializer"/> /
-    /// <see cref="IDeserializer"/> via the constructor to override.
+    /// Default: camelCase naming, default scalar style, and a <b>lenient</b> reader: a key with no matching member is ignored
+    /// (<c>IgnoreUnmatchedProperties</c>), so a misspelled key leaves its member at its default and the load still succeeds.
+    /// For a strict reader of configuration, pass a deserializer built without it. Pass a custom
+    /// <see cref="YamlDotNet.Serialization.ISerializer"/> / <see cref="YamlDotNet.Serialization.IDeserializer"/> via the
+    /// constructor to override either (TASK-191: SH-L248 documented the leniency, SH-L249 named the YamlDotNet interfaces the
+    /// crefs meant).
     /// </remarks>
     public class YamlDotNetSerializer : Birko.Serialization.ISerializer
     {

@@ -34,17 +34,28 @@ namespace Birko.Serialization.Xml
 
         public SystemXmlSerializer(XmlWriterSettings? writerSettings = null, XmlReaderSettings? readerSettings = null)
         {
-            _writerSettings = writerSettings ?? new XmlWriterSettings
-            {
-                Indent = false,
-                OmitXmlDeclaration = false,
-                Encoding = new UTF8Encoding(false)
-            };
+            _writerSettings = WriterSettings(writerSettings);
             _readerSettings = readerSettings ?? new XmlReaderSettings
             {
                 DtdProcessing = DtdProcessing.Prohibit,
                 XmlResolver = null
             };
+        }
+
+        /// <summary>
+        /// TASK-191, SH-L240 / SH-L244: the settings every write uses. A caller's settings are copied, never shared. Their
+        /// encoding is the BOM-free UTF-8 this class writes by default whenever it would otherwise emit a byte-order mark or is
+        /// null (XmlWriterSettings defaults to <c>Encoding.UTF8</c>, which writes one, so passing <c>new XmlWriterSettings { Indent
+        /// = true }</c> brought the BOM back on the stream and byte overloads only). <c>CloseOutput</c> is always off: the stream
+        /// overloads write to the caller's stream, which is the caller's to close.
+        /// </summary>
+        private static XmlWriterSettings WriterSettings(XmlWriterSettings? given)
+        {
+            var settings = given?.Clone() ?? new XmlWriterSettings { Indent = false, OmitXmlDeclaration = false };
+            if (settings.Encoding is null || settings.Encoding.GetPreamble().Length > 0 && settings.Encoding is UTF8Encoding)
+                settings.Encoding = new UTF8Encoding(false);
+            settings.CloseOutput = false;
+            return settings;
         }
 
         public string ContentType => "application/xml";
