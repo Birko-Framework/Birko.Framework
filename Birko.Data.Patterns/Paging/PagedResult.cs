@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 
@@ -31,7 +32,8 @@ public sealed class PagedResult<T>
     /// <summary>
     /// Total number of pages.
     /// </summary>
-    public int TotalPages => PageSize > 0 ? (int)Math.Ceiling((double)TotalCount / PageSize) : 0;
+    // SH-L276: in long arithmetic and capped at int.MaxValue; the double-to-int cast went negative past int range.
+    public int TotalPages => PageSize > 0 ? (int)Math.Min(int.MaxValue, (TotalCount + PageSize - 1) / PageSize) : 0;
 
     /// <summary>
     /// Whether there is a next page.
@@ -45,7 +47,8 @@ public sealed class PagedResult<T>
 
     public PagedResult(IReadOnlyList<T> items, long totalCount, int page, int pageSize)
     {
-        Items = items;
+        // SH-L275: refused when null, and copied, so the page cannot change behind its read-only face.
+        Items = (items ?? throw new ArgumentNullException(nameof(items))).ToArray();
         TotalCount = totalCount;
         Page = page;
         PageSize = pageSize;
@@ -55,5 +58,5 @@ public sealed class PagedResult<T>
     /// Creates an empty paged result.
     /// </summary>
     public static PagedResult<T> Empty(int page = 1, int pageSize = 20)
-        => new([], 0, page, pageSize);
+        => new([], 0, Math.Max(1, page), Math.Max(1, pageSize)); // SH-L277: clamped as the paging wrappers clamp
 }

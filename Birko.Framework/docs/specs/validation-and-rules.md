@@ -1,6 +1,6 @@
 ---
 area: validation-and-rules
-generated-at: c5a3b0f966dc0f0913ee5836a50a470ffd77385c
+generated-at: 05adde9ea9f095772f63b6be8d41d2730a0e1058
 generated-on: 2026-12-23
 sources:
   - ../Birko.Rules/Context/DictionaryRuleContext.cs
@@ -181,7 +181,8 @@ with the leaf property's value when every segment exists and no intermediate val
 the leaf value is `null`), returns `false` with a `null` value when a segment does not exist or an
 intermediate is `null`, reports `HasField` from the path resolution alone, reports `HasFixedFields`
 as `true`, and SHALL throw `ArgumentNullException` when constructed with a `null` instance (TASK-144,
-SH-M297).
+SH-M297). A null or blank field name SHALL resolve to no property, as a missing one does (TASK-188, SH-L280: it threw an
+`ArgumentNullException` for the cache key, naming no rule).
 
 #### Scenario: Property found regardless of casing
 

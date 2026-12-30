@@ -28,6 +28,10 @@ public sealed class AndSpecification<T> : Specification<T>
 
     public override Expression<Func<T, bool>> ToExpression()
     {
-        return ExpressionParameterReplacer.AndAlso(_left.ToExpression(), _right.ToExpression());
+        // SH-L274: an operand whose ToExpression() returns null is refused. AndAlso takes a nullable left and returns the right
+        // alone for it, so the composite quietly lost a conjunct and a filtered write widened.
+        var left = _left.ToExpression() ?? throw new InvalidOperationException($"{_left.GetType().Name}.ToExpression() returned null.");
+        var right = _right.ToExpression() ?? throw new InvalidOperationException($"{_right.GetType().Name}.ToExpression() returned null.");
+        return ExpressionParameterReplacer.AndAlso(left, right);
     }
 }

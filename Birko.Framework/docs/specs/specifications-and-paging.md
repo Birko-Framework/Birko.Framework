@@ -1,6 +1,6 @@
 ---
 area: specifications-and-paging
-generated-at: df7af87c0f6a0442548dd1099c538f19cf17db7b
+generated-at: 05adde9ea9f095772f63b6be8d41d2730a0e1058
 generated-on: 2026-10-16
 sources:
   - ../Birko.Data.Patterns/Paging/AsyncPagedRepositoryWrapper.cs
@@ -72,8 +72,8 @@ in which `ToExpression()` is abstract and `IsSatisfiedBy` is `virtual`.
 
 The system SHALL, in `Specification<T>.IsSatisfiedBy`, lazily compile `ToExpression()` into a
 `Func<T, bool>` on first call, store it in the private `_compiledExpression` field, and reuse that
-delegate for every subsequent call on the same instance. The caching SHALL be performed with a plain
-`??=` assignment and no synchronisation.
+delegate for every subsequent call on the same instance. The field SHALL be `volatile`, so a thread that sees the cached
+delegate sees it whole (TASK-188, SH-L271); the cache is never invalidated, so a specification is a value.
 
 #### Scenario: Repeated evaluation reuses the compiled delegate
 
@@ -96,9 +96,10 @@ delegate for every subsequent call on the same instance. The caching SHALL be pe
 ### Requirement: Boolean composition of specifications
 
 The system SHALL provide `Specification<T>.And(other)`, `.Or(other)` and `.Not()` returning
-`ISpecification<T>` instances of `AndSpecification<T>`, `OrSpecification<T>` and `NotSpecification<T>`
-respectively, and SHALL provide the operator overloads `&`, `|` and `!` on `Specification<T>` that
-delegate to those three methods.
+`Specification<T>` instances of `AndSpecification<T>`, `OrSpecification<T>` and `NotSpecification<T>`
+respectively, so a composite composes further (`a.And(b).Or(c)`, `(a & b) & !c`; TASK-188, SH-L273), and SHALL provide
+the operator overloads `&`, `|` and `!` on `Specification<T>` that delegate to those three methods, refusing a null
+left operand with `ArgumentNullException` (SH-L272).
 
 The composites SHALL `override` `IsSatisfiedBy` to evaluate their operands' own `IsSatisfiedBy` —
 `AndSpecification<T>` as `left && right`, `OrSpecification<T>` as `left || right` (both short-circuiting),
@@ -171,7 +172,9 @@ are reused verbatim, with no parameter rewriting.
 
 The system SHALL throw `ArgumentNullException` from the constructors of `AndSpecification<T>`
 (parameters `left`, `right`), `OrSpecification<T>` (parameters `left`, `right`) and
-`NotSpecification<T>` (parameter `inner`) when the corresponding argument is null.
+`NotSpecification<T>` (parameter `inner`) when the corresponding argument is null, and `RuleSpecification<T>` (parameter
+`rule`, or `ruleSet`) likewise (TASK-188, SH-L268). `AndSpecification<T>` / `OrSpecification<T>` SHALL refuse, with
+`InvalidOperationException`, an operand whose `ToExpression()` returns null, rather than dropping that conjunct (SH-L274).
 
 #### Scenario: Null right operand of AND
 
@@ -234,7 +237,8 @@ evaluator is supplied the system SHALL default to a new `RuleEvaluator()`.
 
 The system SHALL resolve a leaf rule's `Field` to a public instance property of `T` using
 `BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase`, and SHALL return
-`Expression.Constant(false)` for that leaf when no such property exists.
+`Expression.Constant(false)` for that leaf when no such property exists — a null or blank `Field` included, which names no
+property (TASK-188, SH-L280; it threw an unnamed exception).
 
 A `Field` containing dots (`"Address.City"`) SHALL be resolved segment by segment, each against the
 previous segment's property type with the same binding flags; the leaf is unresolved when any segment is.
@@ -634,7 +638,7 @@ a disabled rule inside a group is dropped from the composition and never reaches
 The system SHALL accept a `RuleSet` in the `RuleSpecification<T>` constructor and wrap it via
 `WrapRuleSet`: when `ruleSet.IsEnabled` is false it SHALL produce an **empty** `RuleGroup(LogicOperator
 .And)` (leaving that group's own `IsEnabled` at its default `true`); otherwise it SHALL produce
-`RuleGroup(LogicOperator.And, ruleSet.Rules.Snapshot())` carrying `IsEnabled = ruleSet.IsEnabled`. The
+`RuleGroup(LogicOperator.And, ruleSet.Rules.Snapshot())`, enabled (the branch has established it; SH-L269). The
 group SHALL hold its own copy of the rules taken at construction, so the specification does not follow
 later edits to the `RuleSet` (SH-M370, [[TASK-156]]).
 
@@ -702,9 +706,16 @@ is null, and SHALL otherwise store it for the lifetime of the wrapper.
 
 ### Requirement: Page and page-size arguments are clamped, never rejected
 
-The system SHALL clamp `page` to a minimum of 1 and `pageSize` to a minimum of 1 in both
+The system SHALL clamp `page` to a minimum of 1 and `pageSize` to a range of 1 to the wrapper's `MaxPageSize` in both
 `PagedRepositoryWrapper<T>.ReadPaged` and `AsyncPagedRepositoryWrapper<T>.ReadPagedAsync`, silently, with
-no exception, and SHALL report the **clamped** values in the returned `PagedResult<T>`.
+no exception, and SHALL report the **clamped** values in the returned `PagedResult<T>`. `MaxPageSize` is the constructor's
+`maxPageSize`, `DefaultMaxPageSize` (1000) unless given, and below 1 is refused (TASK-188, SH-L278, the user's decision).
+
+#### Scenario: A page size above the cap is clamped
+
+- **Given** a wrapper built with the default cap
+- **When** `ReadPaged(pageSize: int.MaxValue)` runs
+- **Then** the repository is read with limit 1000 and the result's `PageSize` is 1000
 
 #### Scenario: Zero page number
 
@@ -817,10 +828,10 @@ The system SHALL pass the caller's `CancellationToken` to both `ReadAsync` and `
 ### Requirement: PagedResult carries the page and derives navigation metadata
 
 The system SHALL expose on `PagedResult<T>` the read-only properties `Items` (`IReadOnlyList<T>`),
-`TotalCount` (`long`), `Page` (`int`) and `PageSize` (`int`) exactly as supplied to the constructor, and
-SHALL compute `TotalPages` as `PageSize > 0 ? (int)Math.Ceiling((double)TotalCount / PageSize) : 0`,
-`HasNextPage` as `Page < TotalPages` and `HasPreviousPage` as `Page > 1`. The type SHALL be `sealed` and
-SHALL perform no validation or defensive copying of its arguments.
+`TotalCount` (`long`), `Page` (`int`) and `PageSize` (`int`) as supplied to the constructor, `Items` being a copy (a null
+list is refused with `ArgumentNullException`; TASK-188, SH-L275), and SHALL compute `TotalPages` in long arithmetic as
+`PageSize > 0 ? min(int.MaxValue, ceil(TotalCount / PageSize)) : 0` (SH-L276), `HasNextPage` as `Page < TotalPages` and
+`HasPreviousPage` as `Page > 1`. The type SHALL be `sealed`.
 
 #### Scenario: Partial last page
 
@@ -855,8 +866,8 @@ SHALL perform no validation or defensive copying of its arguments.
 ### Requirement: Empty paged result factory
 
 The system SHALL provide the static factory `PagedResult<T>.Empty(page = 1, pageSize = 20)` returning an
-instance with an empty item collection and `TotalCount` of 0, using the supplied page and page size
-verbatim without clamping.
+instance with an empty item collection and `TotalCount` of 0, with page and page size clamped to at least 1, as the
+wrappers clamp them (TASK-188, SH-L277).
 
 #### Scenario: Default empty result
 
@@ -868,4 +879,4 @@ verbatim without clamping.
 
 - **Given** `PagedResult<Order>.Empty(page: 0, pageSize: 0)`
 - **When** the metadata is read
-- **Then** `Page` is 0 and `PageSize` is 0 as supplied — `Empty` applies none of the wrappers' clamping — and `TotalPages` is 0
+- **Then** `Page` is 1 and `PageSize` is 1, clamped as the wrappers clamp, and `TotalPages` is 0

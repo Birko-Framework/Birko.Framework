@@ -296,6 +296,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Specifications and paging: composites compose, page size capped at 1000 (2026-12-30)
+[[TASK-188]]. `And` / `Or` / `Not` return `Specification<T>`; null operands and null `ToExpression()` refused. The paging
+wrappers cap the page size (`maxPageSize`, default 1000, the user's decision); `PagedResult` copies its items.
 ### Decorators: stored PrevUpdatedAt, AuditPrincipalScope, TimestampImportScope (2026-12-30)
 [[TASK-187]] (the user's decisions). `PrevUpdatedAt` is the stored `UpdatedAt`, read before the write. `AuditPrincipalScope`
 keeps a caller's `CreatedBy` / `UpdatedBy` (a job's system principal); `TimestampImportScope` keeps an import's times on

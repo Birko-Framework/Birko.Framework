@@ -22,10 +22,25 @@ public class PagedRepositoryWrapper<T> : IPagedRepository<T>
     /// Initializes a new instance wrapping the specified bulk repository.
     /// </summary>
     /// <param name="repository">The bulk repository providing read and count operations.</param>
-    public PagedRepositoryWrapper(IBulkRepository<T> repository)
+    /// <summary>
+    /// TASK-188, SH-L278 (the user's decision): the default largest page. A larger request is clamped to it, as a page size
+    /// below 1 is clamped to 1, so a page size bound from a query string cannot read a whole table in one page.
+    /// </summary>
+    public const int DefaultMaxPageSize = 1000;
+
+    private readonly int _maxPageSize;
+
+    /// <param name="repository">The repository read from.</param>
+    /// <param name="maxPageSize">The largest page served; <see cref="DefaultMaxPageSize"/> unless given.</param>
+    public PagedRepositoryWrapper(IBulkRepository<T> repository, int maxPageSize = DefaultMaxPageSize)
     {
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
+        if (maxPageSize < 1) throw new ArgumentOutOfRangeException(nameof(maxPageSize), maxPageSize, "The largest page must hold at least one item.");
+        _maxPageSize = maxPageSize;
     }
+
+    /// <summary>The largest page this wrapper serves.</summary>
+    public int MaxPageSize => _maxPageSize;
 
     /// <inheritdoc />
     public PagedResult<T> ReadPaged(
@@ -36,6 +51,7 @@ public class PagedRepositoryWrapper<T> : IPagedRepository<T>
     {
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
+        if (pageSize > _maxPageSize) pageSize = _maxPageSize; // SH-L278
 
         // SH-M300 (TASK-171): (page - 1) * pageSize wrapped to a negative OFFSET for a large page. A page past
         // every possible row is empty.

@@ -6539,11 +6539,15 @@ The XML doc says "Redis database index (0-15)" and the ctor parameter repeats it
 
 And/Or/NotSpecification all throw ArgumentNullException in their constructors. RuleSpecification assigns `_rule = rule` unguarded, so new RuleSpecification<T>((IRule)null) succeeds and the NullReferenceException surfaces later at the first ToExpression()/IsSatisfiedBy call. The RuleSet overload is worse: WrapRuleSet (line 53) dereferences ruleSet.IsEnabled inside a constructor initializer, so the NRE has no parameter name at all.
 
+**Verdict: CONFIRMED — fixed by [[TASK-188]] (2026-12-30).** `RuleSpecification` refuses a null rule and a null rule set with `ArgumentNullException` naming the parameter, as the other combinators do. 1 red without the checks.
+
 #### SH-L269 — WrapRuleSet shares the caller's rule List by reference and contains a dead IsEnabled assignment
 
 `../Birko.Data.Patterns/Specification/RuleSpecification.cs:56`
 
 `new RuleGroup(LogicOperator.And, ruleSet.Rules)` stores the same List<IRule> instance (RuleGroup.cs:25-29 assigns without copying), so adding or disabling a rule on the RuleSet after construction silently changes what an already-built specification filters. The `{ IsEnabled = ruleSet.IsEnabled }` initializer on the same line is unreachable-false: the branch is only taken when ruleSet.IsEnabled is true, which is also RuleGroup's default.
+
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-188]] (2026-12-30).** The shared list was already gone: `WrapRuleSet` passes `ruleSet.Rules.Snapshot()`. The dead `{ IsEnabled = ruleSet.IsEnabled }` initializer is removed. By inspection.
 
 #### SH-L270 — RuleSpecification.IsSatisfiedBy(null) throws ArgumentNullException where the base implementation tolerates null
 
@@ -6551,11 +6555,15 @@ And/Or/NotSpecification all throw ArgumentNullException in their constructors. R
 
 The override wraps the entity in ObjectRuleContext<T>, whose constructor throws ArgumentNullException(nameof(instance)). ISpecification<T>.IsSatisfiedBy(T entity) declares no nullable annotation and no class constraint, and Specification<T>'s base implementation just invokes the compiled delegate (which for a null-tolerant predicate returns a value), so swapping in a RuleSpecification behind an ISpecification<T> reference changes a returned bool into a thrown exception.
 
+**Verdict: CONFIRMED-NARROWER — waived ([[TASK-188]]).** Measured: `IsSatisfiedBy(null)` throws `ArgumentNullException` ("instance"). The base implementation is no more tolerant in practice: its compiled predicate dereferences the entity for any member access and throws `NullReferenceException`. A named refusal of a null entity is the clearer of the two; a null entity has no field to test.
+
 #### SH-L271 — Compiled-expression cache is published without a fence and never invalidated
 
 `../Birko.Data.Patterns/Specification/Specification.cs:23`
 
 `_compiledExpression ??= ToExpression().Compile()` on a non-volatile field: the reference write is not release-fenced, so on a weak memory model (arm64) another thread can observe the field non-null before the delegate's own state is visible. It is also never invalidated, so any subclass whose ToExpression() depends on mutable state (a settable filter value) keeps returning the first compiled answer from IsSatisfiedBy while ToExpression() reflects the new state — the two halves of the interface then disagree permanently.
+
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-188]] (2026-12-30).** The cached delegate is now `volatile`. Never invalidating it is by design: a specification is a value, and a subclass whose `ToExpression()` follows mutable state should not cache, so that part is waived. By inspection.
 
 #### SH-L272 — The &, | and ! operator overloads dereference their operands with no null check
 
@@ -6563,11 +6571,15 @@ The override wraps the entity in ObjectRuleContext<T>, whose constructor throws 
 
 `operator &` does `left.And(right)`, so `null & spec` (legal C# for a reference type, and reachable when a specification comes from a lookup that can miss) throws NullReferenceException from inside the operator rather than an ArgumentNullException naming the operand; `!` at line 51 has the same problem. The right-hand side is the only side that gets a named exception, from the composite constructor.
 
+**Verdict: CONFIRMED — fixed by [[TASK-188]] (2026-12-30).** `&`, `|` and `!` refuse a null operand with `ArgumentNullException` naming it. 1 red without the checks.
+
 #### SH-L273 — And/Or/Not return ISpecification<T>, which declares no composition members, so composites cannot be chained
 
 `../Birko.Data.Patterns/Specification/Specification.cs:30`
 
 And/Or/Not and the &,|,! operators are declared on Specification<T> but typed to return ISpecification<T> (lines 30-52), while ISpecification<T> exposes only IsSatisfiedBy/ToExpression. So `a.And(b).Or(c)` and `(a & b) & c` do not compile and callers must downcast to the concrete AndSpecification<T>/OrSpecification<T> to keep composing — the pattern's whole point. Returning Specification<T> would be source-compatible.
+
+**Verdict: CONFIRMED — fixed by [[TASK-188]] (2026-12-30).** `And`, `Or`, `Not` and the operators return `Specification<T>`, so `a.And(b).Or(c)` and `(a & b) & !c` compile; source-compatible for callers that assigned the result to `ISpecification<T>`. The test is the compilation.
 
 #### SH-L274 — AndSpecification silently drops the left operand if an operand's ToExpression() returns null
 
@@ -6575,11 +6587,15 @@ And/Or/Not and the &,|,! operators are declared on Specification<T> but typed to
 
 ExpressionParameterReplacer.AndAlso takes a nullable left (ExpressionParameterReplacer.cs:30-34) and returns `right` unchanged when it is null. ISpecification<T>.ToExpression() is typed non-nullable but nothing enforces it (a nullable-oblivious or `null!` implementation compiles), and the result is an AND that quietly loses one conjunct — a widened filter on Read/Update/Delete rather than an exception. A null right operand instead NREs at right.Parameters[0], so the two sides fail differently. OrSpecification.cs:25 is identical.
 
+**Verdict: CONFIRMED — fixed by [[TASK-188]] (2026-12-30).** `AndSpecification` and `OrSpecification` refuse an operand whose `ToExpression()` returns null, with `InvalidOperationException` naming its type. The AND used to quietly lose that conjunct. 1 red without the checks.
+
 #### SH-L275 — PagedResult accepts a null Items list and stores the caller's list by reference
 
 `../Birko.Data.Patterns/Paging/PagedResult.cs:46`  ·  _restates a first-pass finding_
 
 The constructor performs no null check and no defensive copy. `new PagedResult<T>(null!, 0, 1, 20)` constructs happily and only fails when a consumer (serializer, grid) enumerates the non-nullable-typed Items property; and passing a mutable List<T> leaves the page's contents changeable behind the IReadOnlyList<T> facade after construction.
+
+**Verdict: CONFIRMED — fixed by [[TASK-188]] (2026-12-30).** `PagedResult` refuses null items and copies them, so the page cannot change behind its read-only face. 1 red without it.
 
 #### SH-L276 — TotalPages casts a double to int unchecked, so a huge TotalCount yields a negative page count
 
@@ -6587,11 +6603,15 @@ The constructor performs no null check and no defensive copy. `new PagedResult<T
 
 `(int)Math.Ceiling((double)TotalCount / PageSize)` with TotalCount long: for TotalCount above int.MaxValue*PageSize (e.g. 3e9 rows with PageSize 1, reachable since the wrappers clamp pageSize only at the low end) the double is out of int range and the unchecked conversion produces int.MinValue, so TotalPages is negative and HasNextPage (Page < TotalPages) is false on page 1 — the UI reports no further pages while billions of rows remain.
 
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-188]] (2026-12-30).** Measured on .NET 10: the old cast does not go negative, because floating-to-integer conversion saturates since .NET 9, so 3e9 rows at page size 1 gave `int.MaxValue`. `TotalPages` now computes in long arithmetic capped at `int.MaxValue`, which does not depend on that runtime behaviour. The test passes either way, so it is a contract pin.
+
 #### SH-L277 — PagedResult.Empty applies none of the wrappers' clamping, so Page can be 0 or negative
 
 `../Birko.Data.Patterns/Paging/PagedResult.cs:57`
 
 Empty(page = 1, pageSize = 20) forwards both arguments verbatim to the constructor, so PagedResult<T>.Empty(0, 0) yields Page 0 / PageSize 0 and a result whose HasPreviousPage is false on what a caller believes is a later page. Every other paging entry point in this area normalises page/pageSize to >= 1 (PagedRepositoryWrapper.cs:37-38), so the factory is the one way to build a PagedResult that violates the 1-based contract its own XML doc states.
+
+**Verdict: CONFIRMED — fixed by [[TASK-188]] (2026-12-30).** `PagedResult.Empty` clamps page and page size to at least 1, as the paging wrappers do. 1 red without it.
 
 #### SH-L278 — pageSize is clamped only at the low end, so an unbounded page size is forwarded as the read limit
 
@@ -6599,17 +6619,23 @@ Empty(page = 1, pageSize = 20) forwards both arguments verbatim to the construct
 
 `if (pageSize < 1) pageSize = 1;` has no upper counterpart, so pageSize = int.MaxValue passes straight through as the repository's limit and materialises the whole result set with .ToList() (line 41) — the wrapper is the natural place for the cap since it is what an API layer binds a query-string page size to. AsyncPagedRepositoryWrapper.cs:41 is identical, and neither interface doc mentions a bound or the clamping that does happen.
 
+**Verdict: CONFIRMED — fixed by [[TASK-188]] (2026-12-30), the user's decision: a cap, 1000 by default.** Both paging wrappers take `maxPageSize` (`DefaultMaxPageSize` = 1000; below 1 refused) and clamp a larger request to it, as a page size below 1 is clamped to 1. 1 red without the clamp.
+
 #### SH-L279 — Birko.Data.Patterns/CLAUDE.md documents the async wrapper as running Read and Count in parallel; it is sequential by design
 
 `../Birko.Data.Patterns/Paging/AsyncPagedRepositoryWrapper.cs:45`
 
 The code awaits ReadAsync fully before CountAsync and the comment explains why (CR-L159: the wrapped repository may be a non-thread-safe store that cannot service two in-flight calls). Birko.Data.Patterns/CLAUDE.md:48 states "AsyncPagedRepositoryWrapper<T> - Wraps IAsyncBulkRepository<T>, runs Read and Count in parallel" — a reader trusting the doc would consider the sequential await a bug and "fix" it, reintroducing the concurrency hazard. The same doc's Specification section also omits RuleSpecification<T> entirely.
 
+**Verdict: CONFIRMED — fixed by [[TASK-188]] (2026-12-30).** `Birko.Data.Patterns/CLAUDE.md` now says the async wrapper reads and then counts, sequentially on purpose (CR-L159).
+
 #### SH-L280 — A rule whose Field is null throws ArgumentNullException from GetProperty with no indication which rule failed
 
 `../Birko.Data.Patterns/Specification/RuleSpecification.cs:74`
 
 Rule.Field is a settable non-nullable string, so a deserialized rule missing "field" carries null. typeof(T).GetProperty(null, flags) throws ArgumentNullException (Parameter 'name') — verified — escaping ToExpression() with no rule name or field context, and the in-memory path fails the same way through ConcurrentDictionary.GetOrAdd(null). Every other malformed-leaf case in this translator degrades to a constant instead of throwing.
+
+**Verdict: CONFIRMED — fixed by [[TASK-188]] (2026-12-30).** Measured: a rule with a null field threw a bare `NullReferenceException` from `ToExpression()` and an `ArgumentNullException` ("key") from evaluation. `RuleExpressionConverter.ResolvePath` and `ObjectRuleContext.GetPath` now read a null or blank field as naming no property, so each applies its own rule for an unknown field: the translator matches nothing. 1 red without the guards.
 
 ### area: store-crud-contract
 

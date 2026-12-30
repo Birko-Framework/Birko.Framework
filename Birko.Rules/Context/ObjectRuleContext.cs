@@ -51,6 +51,8 @@ public class ObjectRuleContext<T> : IRuleContext where T : class
 
     private static PropertyInfo[]? GetPath(string field)
     {
+        // TASK-188 (SH-L280): a rule with no field names no property; it used to throw an unnamed exception from the cache.
+        if (string.IsNullOrWhiteSpace(field)) return null;
         return PathCache.GetOrAdd(field, static name =>
         {
             var parts = name.Split('.');

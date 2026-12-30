@@ -18,7 +18,7 @@ public class RuleSpecification<T> : Specification<T> where T : class
 
     public RuleSpecification(IRule rule, IRuleEvaluator? evaluator = null)
     {
-        _rule = rule;
+        _rule = rule ?? throw new ArgumentNullException(nameof(rule)); // SH-L268, as the other combinators
         _evaluator = evaluator ?? new RuleEvaluator();
     }
 
@@ -53,9 +53,11 @@ public class RuleSpecification<T> : Specification<T> where T : class
 
     private static IRule WrapRuleSet(RuleSet ruleSet)
     {
+        ArgumentNullException.ThrowIfNull(ruleSet); // SH-L268: named, not an NRE from the initializer
         if (!ruleSet.IsEnabled)
             return new RuleGroup(LogicOperator.And);
 
-        return new RuleGroup(LogicOperator.And, ruleSet.Rules.Snapshot()) { IsEnabled = ruleSet.IsEnabled };
+        // SH-L269: a snapshot (later edits to the set do not change this specification); enabled, as the branch above ensures.
+        return new RuleGroup(LogicOperator.And, ruleSet.Rules.Snapshot());
     }
 }

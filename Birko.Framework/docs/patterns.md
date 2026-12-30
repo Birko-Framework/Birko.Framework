@@ -422,7 +422,12 @@ var result = await pagedRepo.ReadPagedAsync(
 // result.Items, result.TotalCount, result.TotalPages, etc.
 ```
 
-Async paging runs Read and Count in parallel for performance.
+Async paging reads the page and then counts, one after the other: the wrapped repository may not serve two calls at
+once.
+
+A page and page size below 1 become 1, and a page size above the wrapper's cap becomes the cap: 1000 by default, or the
+`maxPageSize` you pass (`new AsyncPagedRepositoryWrapper<Product>(repo, maxPageSize: 5000)`). So a page size taken from a
+query string cannot read a whole table in one page. The result reports the page size actually used.
 
 ## Specifications
 

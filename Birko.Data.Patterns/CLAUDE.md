@@ -78,7 +78,7 @@ a value the action wrote. On update `PrevUpdatedAt` is the stored `UpdatedAt` (o
 - `IPagedRepository<T>` - Sync interface with `ReadPaged(filter, orderBy, page, pageSize)`
 - `IAsyncPagedRepository<T>` - Async interface with `ReadPagedAsync(filter, orderBy, page, pageSize, ct)`
 - `PagedRepositoryWrapper<T>` - Wraps `IBulkRepository<T>`, combines `Read()` + `Count()` into `PagedResult<T>`
-- `AsyncPagedRepositoryWrapper<T>` - Wraps `IAsyncBulkRepository<T>`, runs Read and Count in parallel
+- `AsyncPagedRepositoryWrapper<T>` - Wraps `IAsyncBulkRepository<T>`, runs Read and then Count, **sequentially** on purpose (CR-L159: the wrapped repository may not serve two calls at once; SH-L279 corrected this line)
 
 ### Sluggable
 - `ISluggable` - Interface with `Slug` property (string?), `GetSlugSource()` method and `IsReservedSlug(slug)` (default `false`; a reserved slug is de-duplicated like a taken one — e.g. a literal route segment beside `{slug}`, TASK-505)

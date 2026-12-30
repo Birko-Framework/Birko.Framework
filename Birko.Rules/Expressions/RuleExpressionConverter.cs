@@ -189,6 +189,8 @@ public static class RuleExpressionConverter
 
     private static PropertyInfo[]? ResolvePath(Type type, string field)
     {
+        // TASK-188 (SH-L280): a rule with no field names no property; it used to throw an unnamed exception from the cache.
+        if (string.IsNullOrWhiteSpace(field)) return null;
         return PathCache.GetOrAdd((type, field), static key =>
         {
             var parts = key.Item2.Split('.');
