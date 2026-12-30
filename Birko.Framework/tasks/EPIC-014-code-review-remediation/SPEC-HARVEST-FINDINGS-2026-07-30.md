@@ -5567,11 +5567,15 @@ When the last subscriber leaves, RemoveSubscriber calls cts.Cancel() then cts.Di
 
 `Any` matches no case in the method-name switch, so its arguments are parsed into the same condition: the collection member overwrites Name and the inner lambda is re-entered through the Lambda branch (318), producing a sub-condition whose Name resolves against the ELEMENT type (or not at all). Rendering then hits BuildSingleCondition's null-name guard and throws InvalidOperationException from deep inside the connector. ElasticSearch translates the same predicate to a NestedQuery, so a collection predicate is supported on one backend and an opaque failure on the other.
 
+**Verdict: CONFIRMED — already fixed (rule 42, the translator refuses what it cannot express).** Measured by [[TASK-189]] on SQLite: `Read(x => names.Any(n => n == x.Name))` and `Read(x => x.Name!.Any(...))` now throw `NotSupportedException` at parse time ("Cannot translate Enumerable.Any over the row to SQL"), not an opaque `InvalidOperationException` from rendering.
+
 #### SH-L132 — ElasticSearch EndsWith injects the raw value into a wildcard pattern without escaping * or ?
 
 `../Birko.Data.ElasticSearch/ElasticSearch/ElasticSearch.cs:541`
 
 `new WildcardQuery { Value = "*" + ewVal.Value }` does not escape the wildcard metacharacters, so `x.Code.EndsWith("A*B")` matches any value ending with A, anything, B, and a trailing `?` matches any single character. C# EndsWith treats both literally. Same species as the unescaped SQL LIKE pattern, and both backends widen rather than narrow.
+
+**Verdict: CONFIRMED — already fixed.** `EndsWith` builds its `WildcardQuery` through `EscapeWildcardValue` (`ElasticSearch.cs:777`, `:887`), which escapes `*`, `?` and `\`.
 
 #### SH-L133 — SqlBuilderContext.EscapeValue is dead code while IsField values are emitted unescaped
 
@@ -5579,11 +5583,15 @@ When the last subscriber leaves, RemoveSubscriber calls cts.Cancel() then cts.Di
 
 EscapeValue ("Escapes a value to prevent SQL injection (fallback when parameters can't be used)") has no caller in any of the five strategies. Meanwhile the exact fallback it documents does exist: every strategy writes `first?.ToString()` straight into the SQL when condition.IsField is true (EqualConditionStrategy:48, ComparisonConditionStrategy:63, LikeConditionStrategy:51, InConditionStrategy:74). A documented mitigation that nothing invokes.
 
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-189]] (2026-12-30).** `SqlBuilderContext.EscapeValue` had no caller outside its own unit tests, and is removed with them (rule 53); quote-doubling stays tested through `SqlLiteral` (`LiteralIdentifierProducerTests`). The `IsField` values the strategies emit unescaped are not caller values: they come only from the parser's resolved column fragments (`DataBase.cs:2226`, `:2267`, rule 15).
+
 #### SH-L134 — ModelsByGuid treats a non-nullable Guids property as nullable and turns null into "no filter"
 
 `../Birko.Data.Core/Filters/ModelsByGuid.cs:22`
 
 `Guids` is declared `IEnumerable<Guid>` (non-nullable, line 13) yet Filter() branches on `Guids == null` and the constructor accepts null without guarding — a CS8618/CS8625-class annotation gap the project's rules ban. Behaviourally the two empty-ish inputs invert each other: an empty collection yields a filter that matches nothing, while null yields no filter at all, which DataBase.ParseConditionExpression(null) turns into an absent WHERE clause (matches everything).
+
+**Verdict: CONFIRMED — fixed by [[TASK-189]] (2026-12-30).** `ModelsByGuid` now refuses null in its constructor and its setter, with `ArgumentNullException`. Null used to make `Filter()` answer no filter, which a store reads as every row, while an empty list matches none (rule 5). 1 red with the guards removed.
 
 #### SH-L135 — The MethodCallExpression arm of the values branch is unreachable
 
@@ -5591,11 +5599,15 @@ EscapeValue ("Escapes a value to prevent SQL injection (fallback when parameters
 
 `if (expr is ConstantExpression || expr is MethodCallExpression)` can never see a MethodCallExpression: the `else if (expr is MethodCallExpression methodExpression)` at line 544 handles every method call and returns on all paths. The dead disjunct suggests method-call operands are value-materialised here when in fact they are routed through the pattern-method switch, which misleads anyone reasoning about how an IN operand gets its values.
 
+**Verdict: CONFIRMED — fixed by [[TASK-189]] (2026-12-30).** The method-call branch (`DataBase.cs:970`) returns on every path, so `|| expr is MethodCallExpression` at the values branch could never be true; removed, with a comment. By inspection.
+
 #### SH-L136 — ExpressionNormalizer.TryFold executes filter subtrees at translation time and swallows every exception
 
 `../Birko.Data.Core/Expressions/ExpressionNormalizer.cs:129`
 
 Visit compiles and INVOKES every parameter-free subtree, and VisitConditional visits both branches (98-99) before checking whether the test folded to a constant — so the discarded branch is evaluated too. Any side effect (a property getter that logs, increments or opens a resource) runs during query construction, and a bare `catch` hides both genuine translation problems and OutOfMemory/StackOverflow-class signals, leaving a node the downstream parser may then widen or drop.
+
+**Verdict: CONFIRMED — fixed by [[TASK-189]] (2026-12-30).** Measured: `x => flag ? x.Name == "a" : SideEffect()` ran `SideEffect` once while being normalized. `VisitConditional` now visits only the surviving branch when the test folds to a constant, and `TryFold`'s catch lets `OperationCanceledException` and `OutOfMemoryException` propagate. 2 red: the side-effect test with the old visit order, the cancellation test with the old catch.
 
 #### SH-L137 — ExpressionParameterReplacer combinators have no null guards
 
@@ -5603,11 +5615,15 @@ Visit compiles and INVOKES every parameter-free subtree, and VisitConditional vi
 
 AndAlso/OrElse guard only `left == null`; a null `right` dereferences at `right.Parameters[0]` with a bare NullReferenceException, and the constructor stores oldParam/newParam unchecked (a null oldParam makes VisitParameter's reference test never fire, silently returning an uncombined lambda). Both members are the documented alternative to Expression.Invoke, so they are the composition entry point for tenant/soft-delete filter chaining.
 
+**Verdict: CONFIRMED — fixed by [[TASK-189]] (2026-12-30).** `AndAlso` / `OrElse` refuse a null `right`, and the replacer's constructor refuses null parameters, with `ArgumentNullException`. 1 red with the guards removed.
+
 #### SH-L138 — CreateSelectCommand interpolates caller-supplied ORDER BY / GROUP BY keys straight into the SQL
 
 `../Birko.Data.SQL/SQL/Connectors/AbstractConnectorBase.cs:558`
 
 `orderFields.Select(kvp => string.Format("{0} {1}", kvp.Key, …))` and `string.Join(", ", groupFields.Values)` write their keys raw, with no QuoteIdentifier and no field-name resolution. The store overloads resolve names first (AbstractConnector_Select.cs:15), but the IDictionary<string,bool> overloads are public and accept arbitrary strings, so a caller forwarding a client-supplied sort column injects SQL into a statement whose WHERE clause is otherwise fully parameterised.
+
+**Verdict: CONFIRMED — spawned [[TASK-1168]].** Measured on SQLite: `CreateSelectCommand(…, orderFields: { ["Name; DROP TABLE P189Rows --"] = true })` rendered `ORDER BY Name; DROP TABLE P189Rows -- DESC`. The same parameter carries already-rendered terms from internal callers, so the fix is the API's shape (rule 34), a public-API change of its own.
 
 #### SH-L139 — TryParseHasValue can assign a null condition name and misses HasValue behind a Convert
 
@@ -5615,11 +5631,15 @@ AndAlso/OrElse guard only `left == null`; a null `right` dereferences at `right.
 
 It requires `member.Expression is MemberExpression`, so `((IHasDates)x).ClosedAt.HasValue` — where the compiler inserts Convert(param) — returns null and the HasValue falls through to the generic member handling. And when the inner member resolves to no column, `condition.Name = inner.Name` stores null and the failure surfaces later as BuildSingleCondition's InvalidOperationException. Both the bare-boolean branch (651) and TryResolveParameterColumn (1148) do handle the Convert form, so the file is inconsistent.
 
+**Verdict: CONFIRMED — already fixed.** Measured by [[TASK-189]]: `x => Convert(x, IHasClosed).ClosedAt.HasValue` (the form a generic constraint produces) translates and returns the same rows as the direct form.
+
 #### SH-L140 — InConditionStrategy enumerates Values twice and binds null elements as IN parameters
 
 `../Birko.Data.SQL/SQL/Connectors/Strategies/InConditionStrategy.cs:32`
 
 IsEmpty enumerates once and BuildInClause again; Condition.Values is a non-generic IEnumerable that some producers set to a live or lazily-projected sequence (DataBase.InvokeExpression:1323, RuleConditionConverter's `rule.Value as IEnumerable`), so a one-shot or mutated source gives an emptiness verdict that disagrees with the rendered clause. BuildInClause also binds null items verbatim, producing `Col IN (@p0, NULL)` — never true in SQL — for a rules-supplied collection containing nulls, which the expression path filters out.
+
+**Verdict: CONFIRMED — already fixed.** The null half: a null in the list becomes the column's `IS NULL` leg ([[TASK-859]], [[TASK-864]]). The double enumeration: measured by [[TASK-189]] with a counting list on the rules path, the list is enumerated exactly once from rule to rendered SQL, so neither the emptiness test nor the rendering reads the caller's sequence again. `A_rules_IN_list_is_enumerated_once_and_still_matches` pins it.
 
 #### SH-L141 — ConvertLeaf's isOr parameter is always false, so its OR-marking branch is dead
 
@@ -5627,17 +5647,23 @@ IsEmpty enumerates once and BuildInClause again; Condition.Values is a non-gener
 
 The only call site passes `isOr: false` (line 24), so `if (isOr) return new Condition(..., true)` never executes and OR marking is left entirely to SetOr — whose result is then discarded by the AndSubCondition wrapper (the OR-renders-as-AND defect). The dead parameter makes the file read as if leaves can carry their own OR flag, obscuring where the actual bug is. **Fixed by [[TASK-559]] (2026-10-11)** — the parameter and its branch removed with `SetOr` (rule 53).
 
+**Verdict: CONFIRMED — already fixed by [[TASK-559]]** (the parameter and its branch removed with `SetOr`, rule 53).
+
 #### SH-L142 — ParseExpression stores a possibly-null constant in a non-nullable parameter dictionary and can throw on a duplicate key
 
 `../Birko.Data.SQL/SQL/DataBase.cs:240`
 
 `parameters.Add(key, value!)` is used at four sites (240, 266, 291, 307) against IDictionary<string, object>; EvaluateExpression legitimately returns null, so the `!` asserts an invariant the code violates and downstream consumers trusting the annotation can NRE. The key is `"@Const" + parameters.Count`, so any caller that pre-seeds the dictionary with a key of that shape makes Add throw ArgumentException mid-translation instead of generating a fresh name.
 
+**Verdict: CONFIRMED-NARROWER — fixed by [[TASK-189]] (2026-12-30).** Constant keys now come from `FreshConstKey`, which skips keys the dictionary already holds; a pre-seeded `@Const0` is kept, and the new constant gets another key. 1 red with the old naming. The null half is waived: a null constant is a legitimate SQL NULL, bound as `DBNull` by the connector, and changing the public dictionary's value type would break every caller for an annotation.
+
 #### SH-L143 — ParseFilterQuery's catch-all converts cancellation and infrastructure faults into NotSupportedException
 
 `../Birko.Data.ElasticSearch/ElasticSearch/ElasticSearch.cs:93`
 
 `catch (Exception ex)` wraps everything ParseExpression can throw — including OperationCanceledException from a token observed inside an evaluated closure member, and any TargetInvocationException from EvaluateExpression's reflective Invoke (824) — in a NotSupportedException whose message says the filter shape is unsupported. Callers cannot distinguish an untranslatable predicate from a cancelled or faulted evaluation, and cancellation stops propagating as cancellation.
+
+**Verdict: CONFIRMED — fixed by [[TASK-189]] (2026-12-30).** `ParseFilterQuery`'s catch now lets `OperationCanceledException` and `OutOfMemoryException` propagate; only a translation failure becomes `NotSupportedException`. 1 red (`Task189CancellationPropagatesTests`) with the old catch; an untranslatable filter is still reported as unsupported (pin).
 
 ### area: llm-provider-and-agents
 

@@ -103,20 +103,6 @@ namespace Birko.Data.SQL.Connectors
         private static readonly char[] LikeMetacharacters = { LikeEscapeCharacter, '%', '_', '[' };
 
         /// <summary>
-        /// Escapes a value to prevent SQL injection (fallback when parameters can't be used)
-        /// </summary>
-        public object? EscapeValue(object? item)
-        {
-            if (item is string str)
-            {
-                // TASK-253: one producer for the quote-doubling rule. This sink legitimately escapes
-                // rather than parameterises — see SqlLiteral for the two cases where that is true.
-                return SqlLiteral.EscapeLiteral(str);
-            }
-            return item;
-        }
-
-        /// <summary>
         /// Adds a parameter to the command
         /// </summary>
         /// <remarks>

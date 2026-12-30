@@ -249,6 +249,19 @@ namespace Birko.Data.SQL
             return new Conditions.Condition(field.Name, new[] { field.Property.GetValue(value, null) });
         }
 
+        /// <summary>
+        /// SH-L142: a constant's parameter name the dictionary does not hold yet. It was <c>"@Const" + Count</c>, so a caller
+        /// that had seeded a key of that shape made <c>Add</c> throw in the middle of a translation. (A null value is a
+        /// legitimate SQL NULL; the connector binds it as <c>DBNull</c>.)
+        /// </summary>
+        private static string FreshConstKey(IDictionary<string, object> parameters)
+        {
+            var index = parameters.Count;
+            string key;
+            while (parameters.ContainsKey(key = "@Const" + index)) index++;
+            return key;
+        }
+
         public static string? ParseExpression(Expression expr, IDictionary<string, object> parameters, bool withTableName = false, Type? exprType = null)
             => ParseExpression(expr, parameters, withTableName, exprType, null);
 
@@ -384,7 +397,7 @@ namespace Birko.Data.SQL
                         + "Compute the value in memory and pass it, or use a translated call.");
                 }
 
-                var key = "@Const" + parameters.Count;
+                var key = FreshConstKey(parameters);
                 var value = EvaluateExpression(callExpression);
                 parameters.Add(key, value!);
                 return key;
@@ -424,7 +437,7 @@ namespace Birko.Data.SQL
                         return dialect.DateOf(columnExpr);
                     }
                     // If inner resolved to a parameter, evaluate the whole .Date as constant
-                    var key = "@Const" + parameters.Count;
+                    var key = FreshConstKey(parameters);
                     var value = EvaluateExpression(memberExpression);
                     parameters.Add(key, value!);
                     return key;
@@ -449,7 +462,7 @@ namespace Birko.Data.SQL
                 if (memberExpression.Expression is ConstantExpression
                     || memberExpression.Expression == null)
                 {
-                    var key = "@Const" + parameters.Count;
+                    var key = FreshConstKey(parameters);
                     var value = EvaluateExpression(memberExpression);
                     parameters.Add(key, value!);
                     return key;
@@ -457,7 +470,7 @@ namespace Birko.Data.SQL
                 if (!ContainsParameter(memberExpression))
                 {
                     // A closure chain (`filter.Range.From`): a value, bound like any other constant.
-                    var key = "@Const" + parameters.Count;
+                    var key = FreshConstKey(parameters);
                     parameters.Add(key, EvaluateExpression(memberExpression)!);
                     return key;
                 }
@@ -468,14 +481,14 @@ namespace Birko.Data.SQL
             }
             if (expr is ConstantExpression constantExpression)
             {
-                var key = "@Const" + parameters.Count;
+                var key = FreshConstKey(parameters);
                 parameters.Add(key, constantExpression.Value!);
                 return key;
             }
             // TASK-860: no other node kind has a SET translation; a parameter-free one is a constant.
             if (ContainsParameter(expr))
                 throw RefuseNode(expr);
-            var constantKey = "@Const" + parameters.Count;
+            var constantKey = FreshConstKey(parameters);
             parameters.Add(constantKey, EvaluateExpression(expr)!);
             return constantKey;
         }
@@ -1204,7 +1217,8 @@ namespace Birko.Data.SQL
 
                 if (parent != null)
                 {
-                    if (expr is ConstantExpression || expr is MethodCallExpression)
+                    // SH-L135: a method call never reaches here (its branch above returns on every path).
+                    if (expr is ConstantExpression)
                     {
                         if (parent.Type == ConditionType.In
                             && EvaluateExpression(expr) is IEnumerable list && list is not string)

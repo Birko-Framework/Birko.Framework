@@ -178,45 +178,6 @@ namespace Birko.Data.SQL.Tests.Connectors
         }
 
         [Fact]
-        public void EscapeValue_ForString_ShouldEscapeSingleQuotes()
-        {
-            // Arrange
-            var context = new SqlBuilderContext(_connectorMock.Object);
-
-            // Act
-            var result = context.EscapeValue("O'Reilly");
-
-            // Assert
-            result.Should().Be("O''Reilly");
-        }
-
-        [Fact]
-        public void EscapeValue_ForMultipleQuotes_ShouldEscapeAll()
-        {
-            // Arrange
-            var context = new SqlBuilderContext(_connectorMock.Object);
-
-            // Act
-            var result = context.EscapeValue("It's a 'test' string");
-
-            // Assert
-            result.Should().Be("It''s a ''test'' string");
-        }
-
-        [Fact]
-        public void EscapeValue_ForNonString_ShouldReturnValueAsIs()
-        {
-            // Arrange
-            var context = new SqlBuilderContext(_connectorMock.Object);
-
-            // Act
-            var result = context.EscapeValue(12345);
-
-            // Assert
-            result.Should().Be(12345);
-        }
-
-        [Fact]
         public void AddParameter_ShouldBindTheParameterOnTheCommand()
         {
             // Arrange
@@ -258,19 +219,6 @@ namespace Birko.Data.SQL.Tests.Connectors
             // Assert
             // SH-M134 (TASK-153): the caller's % is literal, escaped with the ESCAPE character the strategy declares.
             result.Should().Be("%test!%value%");
-        }
-
-        [Fact]
-        public void EscapeValue_ShouldHandleNull()
-        {
-            // Arrange
-            var context = new SqlBuilderContext(_connectorMock.Object);
-
-            // Act
-            var result = context.EscapeValue(null);
-
-            // Assert
-            result.Should().BeNull();
         }
 
         /// <summary>

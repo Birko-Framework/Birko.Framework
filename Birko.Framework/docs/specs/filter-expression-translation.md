@@ -1,6 +1,6 @@
 ---
 area: filter-expression-translation
-generated-at: fb3521307a75afbda9a5e4ecc86a0c01ecce4161
+generated-at: c26d503609c9f12ad75b5ec4d553e80aa0550a4e
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
@@ -105,11 +105,12 @@ whose return value MAY be `null`, and SHALL ship two reusable implementations: `
 - **When** `Filter()` is called
 - **Then** the returned lambda body compares `x.Guid` for equality against that guid, captured from the filter instance's `Guid` property
 
-#### Scenario: Null guid collection yields no filter at all
+#### Scenario: A null guid collection is refused
 
-- **Given** a `ModelsByGuid<Foo>` whose `Guids` property is `null`
-- **When** `Filter()` is called
-- **Then** it returns `null` rather than a lambda, so the caller sees "no filter supplied"
+- **Given** `new ModelsByGuid<Foo>(null)`, or `Guids = null` on an existing one
+- **When** it runs
+- **Then** `ArgumentNullException` is thrown (TASK-189, SH-L134). A null collection used to make `Filter()` answer no
+  filter, which a store reads as every row, while an empty one matches none
 
 #### Scenario: Empty guid collection yields a real filter
 
@@ -122,7 +123,8 @@ whose return value MAY be `null`, and SHALL ship two reusable implementations: `
 `ExpressionNormalizer.Normalize` SHALL replace every subtree that references no `ParameterExpression`
 with a `ConstantExpression` carrying that subtree's evaluated value, except subtrees whose node type is
 `Constant`, `Parameter`, `Lambda` or `Quote`, and except subtrees of type `void`. When evaluation
-throws, the node SHALL be left unchanged rather than propagating the exception.
+throws, the node SHALL be left unchanged rather than propagating the exception — except `OperationCanceledException` and
+`OutOfMemoryException`, which propagate (TASK-189, SH-L136).
 
 #### Scenario: Closure variable collapses to a constant
 
@@ -141,6 +143,12 @@ throws, the node SHALL be left unchanged rather than propagating the exception.
 - **Given** a parameter-free subtree whose evaluation throws (for example a division by a captured zero)
 - **When** `TryFold` compiles and invokes it
 - **Then** the exception is swallowed and the original node is returned unchanged
+
+#### Scenario: Cancellation inside a parameter-free subtree propagates
+
+- **Given** a parameter-free subtree whose evaluation throws `OperationCanceledException`
+- **When** it is normalized
+- **Then** the cancellation propagates instead of being swallowed
 
 #### Scenario: Nested lambda keeps funcletization conservative
 
@@ -215,7 +223,8 @@ SHALL be left intact for the value parser. A `ConditionalExpression` whose test 
 
 - **Given** a ternary whose test funcletized to `Constant(true)`
 - **When** `VisitConditional` runs
-- **Then** the `ifTrue` branch is returned and the `ifFalse` branch is discarded
+- **Then** the `ifTrue` branch is returned and the `ifFalse` branch is discarded **without being visited**, so it is
+  never folded and nothing in it is evaluated (TASK-189, SH-L136: a side effect in the discarded branch used to run once)
 
 ### Requirement: Boolean constants left by the expansions are reduced away
 
@@ -326,7 +335,8 @@ translator that names fields from those attributes built the wrong field (TASK-1
 
 `ExpressionParameterReplacer` SHALL combine two `Expression<Func<T, bool>>` lambdas with `AndAlso` /
 `OrElse` by rewriting the right lambda's parameter to the left lambda's parameter — never by emitting
-an `InvocationExpression` — and SHALL return the right lambda unchanged when the left is `null`.
+an `InvocationExpression` — and SHALL return the right lambda unchanged when the left is `null`. Both combinators SHALL refuse a null `right`, and the replacer a null parameter, with
+`ArgumentNullException` (TASK-189, SH-L137).
 
 #### Scenario: Two predicates share one parameter
 
@@ -2355,7 +2365,8 @@ created without a join type SHALL be `Inner` when given conditions and `Cross` o
 
 `DataBase.ParseExpression` SHALL render an expression in VALUE position (an UPDATE SET right-hand side)
 as SQL text and SHALL collect every constant it meets into the supplied parameter
-dictionary under keys `@Const{count}`. It SHALL render a `ConditionalExpression` as
+dictionary under keys `@Const{n}`, `n` starting at the dictionary's count and skipping any key it already holds
+(TASK-189, SH-L142: a pre-seeded `@Const0` made `Add` throw mid-translation). It SHALL render a `ConditionalExpression` as
 `CASE WHEN … THEN … ELSE … END` — a test that is a bare `bool` column rendered `(column = '1')`, the same
 `BoolColumnTest` the WHERE-side renderer uses, qualified only when the caller asked for table names — a
 `Coalesce` as `COALESCE(left, right)`, an equality against a null
@@ -2811,6 +2822,13 @@ before translation, not wrapped as an untranslatable filter.
 - **Given** a filter whose translation throws (for example a `NotSupportedException` from `ScriptValue`)
 - **When** `ParseFilterQuery` catches it
 - **Then** a `NotSupportedException` with the original as `InnerException` is thrown
+
+#### Scenario: Cancellation during translation is not wrapped
+
+- **Given** a filter whose closure value throws `OperationCanceledException` while it is evaluated
+- **When** `ParseFilterQuery` translates it
+- **Then** the `OperationCanceledException` propagates as itself; only a translation failure becomes `NotSupportedException`
+  (TASK-189, SH-L143). `OutOfMemoryException` likewise propagates
 
 #### Scenario: Null filter on a destructive path is refused
 

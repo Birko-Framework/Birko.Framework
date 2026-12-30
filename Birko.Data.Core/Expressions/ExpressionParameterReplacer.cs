@@ -16,8 +16,9 @@ public sealed class ExpressionParameterReplacer : ExpressionVisitor
 
     public ExpressionParameterReplacer(ParameterExpression oldParam, ParameterExpression newParam)
     {
-        _oldParam = oldParam;
-        _newParam = newParam;
+        // SH-L137: a null parameter made the replacement never fire and the lambda came back uncombined.
+        _oldParam = oldParam ?? throw new ArgumentNullException(nameof(oldParam));
+        _newParam = newParam ?? throw new ArgumentNullException(nameof(newParam));
     }
 
     protected override Expression VisitParameter(ParameterExpression node)
@@ -31,6 +32,7 @@ public sealed class ExpressionParameterReplacer : ExpressionVisitor
         Expression<Func<T, bool>>? left,
         Expression<Func<T, bool>> right)
     {
+        ArgumentNullException.ThrowIfNull(right); // SH-L137
         if (left == null) return right;
         var parameter = left.Parameters[0];
         var rewrittenRight = new ExpressionParameterReplacer(right.Parameters[0], parameter).Visit(right.Body);
@@ -45,6 +47,7 @@ public sealed class ExpressionParameterReplacer : ExpressionVisitor
         Expression<Func<T, bool>>? left,
         Expression<Func<T, bool>> right)
     {
+        ArgumentNullException.ThrowIfNull(right); // SH-L137
         if (left == null) return right;
         var parameter = left.Parameters[0];
         var rewrittenRight = new ExpressionParameterReplacer(right.Parameters[0], parameter).Visit(right.Body);

@@ -31,7 +31,7 @@ namespace Birko.Data.SQL
     /// <para>
     /// It existed already, twenty-one times over: <c>Replace("'", "''")</c> was hand-written in
     /// <c>SqlIndexManager</c>, <c>MSSqlConnector</c>, all four index managers, <c>DataBase.InlineConstant</c>,
-    /// <c>SqlBuilderContext.EscapeValue</c> and <c>ViewSelectSqlBuilder</c> — the same expression, re-derived
+    /// <c>SqlBuilderContext.EscapeValue</c> (since removed: nothing called it, SH-L133) and <c>ViewSelectSqlBuilder</c> — the same expression, re-derived
     /// per sink, which is how one of them ends up forgetting. TASK-253 named it and converged all of them, so
     /// a sink reuses the rule rather than rewriting it and an audit has one place to look.
     /// <para>
@@ -74,8 +74,7 @@ namespace Birko.Data.SQL
         /// through a helper's null-handling: an unmappable input must fail loudly, because the quiet half is
         /// what guarantees the next sink repeats it.
         /// <para>
-        /// Nothing legitimately passes null: <c>SqlBuilderContext.EscapeValue</c> and
-        /// <c>DataBase.InlineConstant</c> both handle null before reaching here, and the identifier sinks have
+        /// Nothing legitimately passes null: <c>DataBase.InlineConstant</c> handles null before reaching here, and the identifier sinks have
         /// no meaningful empty case. Note <c>Tables.IndexDefinition.Name</c> is declared
         /// <c>string Name { get; set; } = null!;</c>, so a null really can arrive there at runtime — it merely
         /// used to fail on the neighbouring <c>QuoteIdentifier</c> call instead, one line later.

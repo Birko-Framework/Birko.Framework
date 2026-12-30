@@ -38,11 +38,13 @@ public class FilterTests
     }
 
     [Fact]
-    public void ModelsByGuid_returns_null_filter_when_guids_is_null()
+    public void ModelsByGuid_refuses_null_guids()
     {
-        var filter = new ModelsByGuid<TestModel>(null!);
+        // Inverted by TASK-189 (SH-L134): this used to pin the defect, a null set answering no filter, which a store
+        // reads as every row.
+        var act = () => new ModelsByGuid<TestModel>(null!);
 
-        filter.Filter().Should().BeNull();
+        act.Should().Throw<ArgumentNullException>();
     }
 
     [Fact]

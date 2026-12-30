@@ -164,14 +164,15 @@ public sealed class ExpressionNormalizer : ExpressionVisitor
     protected override Expression VisitConditional(ConditionalExpression node)
     {
         var test = Visit(node.Test)!;
-        var ifTrue = Visit(node.IfTrue)!;
-        var ifFalse = Visit(node.IfFalse)!;
 
-        // A constant test collapses to the surviving branch.
+        // A constant test collapses to the surviving branch. SH-L136: only that branch is visited, so the discarded one is
+        // never folded, which would have evaluated it (and run any side effect in it) at translation time.
         if (test is ConstantExpression c && c.Value is bool constTest)
         {
-            return constTest ? ifTrue : ifFalse;
+            return Visit(constTest ? node.IfTrue : node.IfFalse)!;
         }
+        var ifTrue = Visit(node.IfTrue)!;
+        var ifFalse = Visit(node.IfFalse)!;
 
         // Boolean-position ternary: c ? t : f  ≡  (c && t) || (!c && f).
         if (node.Type == typeof(bool) && ifTrue.Type == typeof(bool) && ifFalse.Type == typeof(bool))
@@ -226,9 +227,10 @@ public sealed class ExpressionNormalizer : ExpressionVisitor
             folded = Expression.Constant(value, node.Type);
             return true;
         }
-        catch
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
-            // Not evaluatable at parse time (throws / unsupported) — leave the node for the parser.
+            // Not evaluatable at parse time (throws / unsupported) — leave the node for the parser. SH-L136: cancellation and
+            // out-of-memory are not "not evaluatable"; they propagate.
             return false;
         }
     }

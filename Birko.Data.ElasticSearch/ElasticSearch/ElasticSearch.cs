@@ -157,8 +157,9 @@ namespace Birko.Data.ElasticSearch
             {
                 query = Parse(filter, null, null, termsLimit);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
             {
+                // SH-L143: cancellation and out-of-memory propagate as themselves; only a translation failure is "unsupported".
                 throw new NotSupportedException(UntranslatableFilterMessage(filter), ex);
             }
 

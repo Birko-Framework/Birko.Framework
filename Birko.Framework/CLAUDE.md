@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Filter translation: ModelsByGuid refuses null, no side effects at normalization (2026-12-30)
+[[TASK-189]] (13 low findings). `ModelsByGuid(null)` throws (it meant every row). The normalizer no longer evaluates a
+discarded ternary branch; cancellation propagates there and from Elasticsearch's `ParseFilterQuery`. Raw ORDER BY keys in
+the public `CreateSelectCommand`: [[TASK-1168]].
 ### Bulk filter operations: null updates refused, setter-less properties refused, SQL methods virtual (2026-12-30)
 [[TASK-190]] (13 low findings). A null `PropertyUpdate` throws `ArgumentNullException` at every entry; `Set` / `Increment` /
 `Compute` refuse a property with no setter (SQL used to write it, portable stores threw). The SQL bulk stores' `Aggregate`
