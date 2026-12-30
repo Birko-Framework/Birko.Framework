@@ -61,6 +61,14 @@ Rule 54: a hypothesis that cannot be reproduced is recorded, not adopted.
 **Next step:** capture the failure. Make CI's RavenDB job keep the failing run's server log or the query's `IsStale`, or
 loop the test on a fresh container until it fails with the stats printed. Only then fix.
 
+## Second occurrence (2026-12-30, CI live-tests on `d059ebfe`)
+
+Same test, same signature: `Expected store.Read(guid)!.Hits to be 80, but found 79` (Task827PatchTests.cs:70, 894 ms,
+591 of 592 passed in the RavenDB job). The commit changed only migrations (TASK-178); nothing under Birko.Data.RavenDB was
+touched, so this is the standing intermittent, not a regression. Two occurrences in about a day of CI runs (`c26d5036`,
+`d059ebfe`), both one lost increment out of 80, both on GitHub's runner and never in the local cold-restart cycles. The job
+was re-run. Still unreproduced locally; the hypothesis above stays a hypothesis (rule 54).
+
 ## Acceptance criteria
 
 - [ ] A filtered write on RavenDB matches the documents a non-stale read would match: its matching query waits for
