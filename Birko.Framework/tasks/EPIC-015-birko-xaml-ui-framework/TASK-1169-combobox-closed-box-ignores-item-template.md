@@ -2,7 +2,7 @@
 id: TASK-1169
 parent: EPIC-015
 # status: todo | in-progress | verify | done | cancelled
-status: verify
+status: done
 priority: P2
 assignee: ai
 created: 2026-12-30
@@ -61,3 +61,7 @@ told.
 1. Run the Gallery (`dotnet run` in Birko.Xaml.Gallery) and open the ComboBox card.
 2. Pick a theme in a ComboBox whose items have an item template (or Latent's theme picker).
 3. Close the drop-down: the closed box shows the same label as the row, not a type name or record text.
+
+## Sign-off
+
+2026-12-31: the human test plan was run by the user in the Birko.Xaml Gallery and passed. The Gallery had no templated ComboBox, so one was added to its ComboBox card (Gallery repo, swatch items with a dot and a name). The closed box shows the row's template.

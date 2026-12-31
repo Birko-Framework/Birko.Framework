@@ -3,7 +3,7 @@ id: TASK-1152
 parent: EPIC-015
 feature: FEATURE-015
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: verify
+status: done
 priority: P2
 assignee: ai
 created: 2026-12-24
@@ -75,3 +75,7 @@ Human test plan not yet run: status `verify`.
 
 1. Open the Birko.Xaml gallery page for the control in light and dark themes and check it matches the web counterpart.
 2. Use it with the keyboard only (focus ring, arrows, Enter/Space) and with the mouse.
+
+## Sign-off
+
+2026-12-31: the human test plan was run in the Birko.Xaml Gallery by the user, and passed.

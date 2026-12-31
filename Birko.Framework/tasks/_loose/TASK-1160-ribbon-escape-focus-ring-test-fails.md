@@ -3,7 +3,7 @@ id: TASK-1160
 parent: null
 feature: null
 # status — one of: todo, in-progress, verify (code done, sign-off pending), done, cancelled
-status: verify
+status: done
 # blocked: <reason> — set by /tasks block, never by hand; status stays as it is; /tasks unblock removes it
 priority: P2
 # assignee — one of: agent (default), unassigned, human, or an installed agent type's name; ai is read as agent, never written
@@ -60,3 +60,7 @@ run since: a separate, unreproduced flake, left as is (rule 54).
 
 In the Gallery: collapse a ribbon group, open its flyout with the keyboard, press Escape: focus returns to the group's
 button with the focus ring visible.
+
+## Sign-off
+
+2026-12-31: the human test plan was run in the Birko.Xaml Gallery by the user, and passed.
