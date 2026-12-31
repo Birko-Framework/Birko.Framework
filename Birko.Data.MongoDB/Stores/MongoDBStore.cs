@@ -184,7 +184,7 @@ namespace Birko.Data.MongoDB.Stores
             else
                 Collection.InsertOne(data);
 
-            return data.Guid.Value;
+            return StoreDelegates.RequireIdentity(data); // TASK-456
         }
 
         /// <inheritdoc />
@@ -306,7 +306,7 @@ namespace Birko.Data.MongoDB.Stores
 
                 if (!ReplaceExisting(item))
                 {
-                    missing.Add(item.Guid.Value);
+                    missing.Add(StoreDelegates.RequireIdentity(item)); // TASK-456
                 }
             }
             EntityNotFoundException.ThrowIfAny(typeof(T), missing);

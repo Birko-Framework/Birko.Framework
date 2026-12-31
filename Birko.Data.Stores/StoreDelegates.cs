@@ -38,5 +38,17 @@ namespace Birko.Data.Stores
             }
             return result;
         }
+
+        /// <summary>
+        /// TASK-456: the entity's Guid after the store delegate ran, refused by name when the delegate cleared it. A delegate
+        /// that returns another object gets the original Guid (<see cref="Apply{T}"/>), but one that clears the Guid on the
+        /// same object leaves nothing to restore; the stores read <c>Guid.Value</c> there, a nullable warning and an unnamed
+        /// <c>InvalidOperationException</c> ("Nullable object must have a value").
+        /// </summary>
+        public static Guid RequireIdentity<T>(T data) where T : AbstractModel
+            => data.Guid is Guid id && id != Guid.Empty
+                ? id
+                : throw new InvalidOperationException(
+                    $"The {typeof(T).Name} has no Guid after the store delegate ran; a store delegate must not clear the identity.");
     }
 }

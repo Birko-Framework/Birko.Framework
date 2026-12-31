@@ -3,7 +3,7 @@ id: TASK-456
 parent: EPIC-014
 feature: FEATURE-014
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-09-17
@@ -65,21 +65,21 @@ same zero-warning rule this task enforces, so they are this task's scope now.
 
 ## Acceptance criteria
 
-- [ ] Establish whether `Collection` can actually be null at `CountIn` — i.e. whether any public entry
+- [x] Establish whether `Collection` can actually be null at `CountIn` — i.e. whether any public entry
       point reaches it without `SetSettings` having run. Record the answer; it decides which of the two
       fixes below is correct, and "it is fine in practice" is a claim to verify, not to assert.
-- [ ] If it genuinely cannot be null, the fix is an assertion the compiler can read (a
+- [x] If it genuinely cannot be null, the fix is an assertion the compiler can read (a
       `?? throw`-backed property, or a null-forgiving `!` **with the reason written beside it**) — never
       a bare `!`, which records nothing and is indistinguishable from not having thought about it.
-- [ ] If it can be null, the fix is a guard that fails with a message naming `SetSettings` as the door
+- [x] If it can be null, the fix is a guard that fails with a message naming `SetSettings` as the door
       the caller missed (§ SH-H037: a refusal names the door this caller has).
-- [ ] `dotnet build --no-incremental` on `Birko.Data.MongoDB.Tests` and
+- [x] `dotnet build --no-incremental` on `Birko.Data.MongoDB.Tests` and
       `Birko.Data.Migrations.MongoDB.Tests` reports **0** warnings.
-- [ ] Check the sibling members for the same shape before closing — `FindIn` is named in `CountIn`'s own
+- [x] Check the sibling members for the same shape before closing — `FindIn` is named in `CountIn`'s own
       doc comment and any other `*In` helper on the same class is a candidate. § TASK-215's *guard the
       whole verb family or none of it*: fixing the two lines a build happened to surface, while an
       identical third sits beside them, is the half-fix that rule names.
-- [ ] `Birko.Data.MongoDB.Tests` stays green.
+- [x] `Birko.Data.MongoDB.Tests` stays green.
 
 ## Out of scope
 
@@ -89,6 +89,38 @@ same zero-warning rule this task enforces, so they are this task's scope now.
 - Nullable warnings elsewhere in `Birko.Data.MongoDB` that these suites do not surface. If the build
   reveals more once these two are fixed, say so and decide then whether they belong here or in a
   project-wide sweep.
+
+## Outcome (2026-12-31)
+
+**Criterion 1, measured.** The two `CountIn` warnings were fixed earlier (TASK-462). The five CS8629 warnings this task
+then took on are `.Guid.Value` read after a store delegate ran: two in each Create, the Save update branch's filter, and
+both collection updates' missing list.
+
+Can the Guid be null there? Yes:
+- `StoreDelegates.Apply` gives a *returned copy* the original Guid;
+- but a delegate that clears the Guid on the entity *itself* leaves nothing to restore;
+- so `Guid.Value` threw an unnamed "Nullable object must have a value".
+
+That makes the fix a refusal, not a bare `!`. The new `StoreDelegates.RequireIdentity(data)` returns the Guid or throws
+`InvalidOperationException` saying a store delegate must not clear the identity. It is used at all six reads, including a
+second `return data.Guid.Value` in the async Save branch that the build did not flag.
+
+**Result.** `--no-incremental` builds of `Birko.Data.MongoDB.Tests` and `Birko.Data.Migrations.MongoDB.Tests` report
+**0** nullable warnings. The sibling `*In` helpers were already guarded (TASK-462).
+
+**Proof.** `Task456RequireIdentityLiveTests`, sync and async, live MongoDB in Docker. Each fails with its store's
+`Guid.Value` restored.
+
+Regression: Birko.Data.MongoDB.Tests 669 of 669 live, Birko.Data.Migrations.MongoDB.Tests 21 of 21, Birko.Data.Tests 341
+of 341.
+
+**Not this task's.** The same `Guid.Value`-after-delegate shape exists in other stores (RavenDB, in-memory, and the SQL
+stores with a bare `!`), and CI shows CS8629 warnings in RavenDBStore and the event-sourcing wrappers. Out of scope by
+this task's own rule; a project-wide sweep would use the same helper.
+
+Respecced `store-crud-contract`: the delegate requirement names the refusal.
+
+**Human test plan:** N/A — a nullable-annotation fix, covered by automated (live) tests.
 
 ## Human test plan
 

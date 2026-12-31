@@ -1,6 +1,6 @@
 ---
 area: store-crud-contract
-generated-at: 54addc355543669d12f992ac9f285501cea174c3
+generated-at: 6cd2c2fcf2c659c3e6e3895893a31e84b89ff753
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Core/Exceptions/EntityNotFoundException.cs
@@ -461,7 +461,10 @@ entity when the delegate returns `null`, and a returned replacement with no Guid
 (identity is assigned and checked before the delegate runs). A replacement carrying another non-empty `Guid` SHALL be
 refused with `InvalidOperationException`: a delegate may change an entity or return a copy of it, never its key
 (TASK-714: a SQL update rewrote the original row's key to the copy's, measured; the in-memory store wrote the copy's
-row instead). On a bulk path whose collection is what gets written, the collection takes the replacement. (SH-M315, fixed by TASK-557 — all ~110 call sites used to discard the return and
+row instead). A delegate that clears the Guid on the entity itself leaves nothing to restore; a store that reads the Guid
+after the delegate SHALL refuse that with `InvalidOperationException` through `StoreDelegates.RequireIdentity` (TASK-456,
+the MongoDB stores; it was an unnamed "Nullable object must have a value"). On a bulk path whose collection is what gets
+written, the collection takes the replacement. (SH-M315, fixed by TASK-557 — all ~110 call sites used to discard the return and
 persist the original, so a delegate in the functional style was silently ignored.)
 
 #### Scenario: Delegate stamps a field

@@ -221,7 +221,7 @@ namespace Birko.Data.MongoDB.Stores
             else
                 await Collection.InsertOneAsync(data, null, ct);
 
-            return data.Guid.Value;
+            return StoreDelegates.RequireIdentity(data); // TASK-456
         }
 
         /// <inheritdoc />
@@ -333,7 +333,7 @@ namespace Birko.Data.MongoDB.Stores
                 // applied it. The native upsert already stores an unstored Guid (SH-M309 does not apply).
                 data = StoreDelegates.Apply(storeDelegate, data);
 
-                var filter = new ModelByGuid<T>(data.Guid.Value).Filter();
+                var filter = new ModelByGuid<T>(StoreDelegates.RequireIdentity(data)).Filter(); // TASK-456
                 try
                 {
                     if (Session != null)
@@ -347,7 +347,7 @@ namespace Birko.Data.MongoDB.Stores
                     // MongoWriteException reached the caller (measured).
                     throw StoreException.UniqueViolation(typeof(T), ex);
                 }
-                return data.Guid.Value;
+                return StoreDelegates.RequireIdentity(data); // TASK-456
             }
         }
 
@@ -485,7 +485,7 @@ namespace Birko.Data.MongoDB.Stores
 
                 if (!await ReplaceExistingAsync(item, ct))
                 {
-                    missing.Add(item.Guid.Value);
+                    missing.Add(StoreDelegates.RequireIdentity(item)); // TASK-456
                 }
             }
             EntityNotFoundException.ThrowIfAny(typeof(T), missing);
