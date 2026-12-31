@@ -4,6 +4,45 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-29 — Event sourcing: a deep, identity-matched entity diff
+
+[[TASK-1081]], the first of EPIC-024 (FEATURE-025 D6, D4). `EntityDiffer.Compute(before, after)` / `Apply(state, diff)`:
+nested fields by path, list items by `Guid` or `[DiffKey]` (added, removed, changed, reordered), plain lists as sets,
+`[DiffOrdered]` and unkeyed lists whole; bookkeeping fields never count. Not wired into the wrappers yet (TASK-1084).
+
+---
+
+## 2026-12-29 — A desktop toast can carry an action (Undo), as the web's b-toast
+
+[[TASK-1152]] (FEATURE-015 D20, for Latent). `IDialogService.Notify(message, NotifyAction)`: the button runs once and closes
+the toast; 10 s, paused on hover or keyboard focus. A default interface member: older implementations compile, and refuse
+the call by name.
+
+---
+
+## 2026-12-29 — BRating: the desktop star rating, the web's b-rating
+
+[[TASK-1151]] (FEATURE-015 D19, for Latent). `Value` 1–`Maximum` (up to 10) or 0, `IsReadOnly`, any `Icon`, Birko tokens and
+the focus ring; the keys of a radio group (wrapping), click and hover; `ValueChanged` on user picks only. PARITY built.
+
+---
+
+## 2026-12-29 — Birko.Security.Desktop: the OS per-user secret store for desktop apps
+
+[[TASK-1156]], asked by Latent (the user's decisions). `DesktopSecretProvider.ForCurrentUser(app)` is an `ISecretProvider`
+over Windows Credential Manager (advapi32, no package); keys ignore case, values up to 2560 bytes. Linux and macOS refuse by
+name until [[TASK-1161]] / [[TASK-1162]]; never a plaintext fallback. Recipe for FieldCipher's master secret in docs.
+
+---
+
+## 2026-12-29 — A locking read and named locks on the SQL stores
+
+[[TASK-1157]], asked by FinStat (the user's decisions: both, SQL only). `ReadLockedAsync(filter, orderBy, limit,
+Wait | SkipLocked)` locks the rows it returns until the transaction ends; `AcquireTransactionLockAsync` /
+`AcquireSessionLockAsync` (+ `TryAcquire…`) lock a name. PostgreSQL, MySQL (session only), SQL Server; SQLite refuses.
+
+---
+
 ## 2026-12-29 — Several statements on one connection and transaction: RunInTransactionAsync
 
 [[TASK-1154]], asked by FinStat. `AbstractConnector.RunInTransactionAsync(ctx => …)` gives a body one connection and

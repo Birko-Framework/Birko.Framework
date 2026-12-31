@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Data sync: cancellation reported, progress counted; STORY-054 complete (2026-12-31)
+[[TASK-177]]. A cancellation inside an item stops the batch and sets `SyncResult.Cancelled`; progress callbacks carry the
+counters and count each entity once; aggregates refuse `Through()` on `HasOne`, a null provider result and a one-to-one with
+several children. All 391 low spec-harvest findings have verdicts (STORY-054; TASK-1168 and TASK-1171 remain open).
 ### Migrations: CreateTables joins the transaction, versions re-record, dead settings removed (2026-12-30)
 [[TASK-178]]. `CreateTablesMigration` runs inside the runner's transaction; recording a SQL version twice replaces its row;
 `SqlMigrationSettings.TransactionTimeout` and `ElasticSearchMigrationSettings.UseAliases` (never read) are removed; Raven
@@ -377,25 +381,6 @@ a redacted copy; a rebuild leaves those fields at their default.
 [[TASK-1082]] (EPIC-024, FEATURE-025 D7, D11). `EventMetadata.Write` / `Read`: payload (full, diff, snapshot), operation and
 an optional cause, as fixed JSON; an event with no metadata reads as a full entity whose operation is its type; foreign
 metadata is refused by name. Wrappers write it from TASK-1084 / TASK-1086.
-### Event sourcing: a deep, identity-matched entity diff (2026-12-29)
-[[TASK-1081]], the first of EPIC-024 (FEATURE-025 D6, D4). `EntityDiffer.Compute(before, after)` / `Apply(state, diff)`:
-nested fields by path, list items by `Guid` or `[DiffKey]` (added, removed, changed, reordered), plain lists as sets,
-`[DiffOrdered]` and unkeyed lists whole; bookkeeping fields never count. Not wired into the wrappers yet (TASK-1084).
-### A desktop toast can carry an action (Undo), as the web's b-toast (2026-12-29)
-[[TASK-1152]] (FEATURE-015 D20, for Latent). `IDialogService.Notify(message, NotifyAction)`: the button runs once and closes
-the toast; 10 s, paused on hover or keyboard focus. A default interface member: older implementations compile, and refuse
-the call by name.
-### BRating: the desktop star rating, the web's b-rating (2026-12-29)
-[[TASK-1151]] (FEATURE-015 D19, for Latent). `Value` 1–`Maximum` (up to 10) or 0, `IsReadOnly`, any `Icon`, Birko tokens and
-the focus ring; the keys of a radio group (wrapping), click and hover; `ValueChanged` on user picks only. PARITY built.
-### Birko.Security.Desktop: the OS per-user secret store for desktop apps (2026-12-29)
-[[TASK-1156]], asked by Latent (the user's decisions). `DesktopSecretProvider.ForCurrentUser(app)` is an `ISecretProvider`
-over Windows Credential Manager (advapi32, no package); keys ignore case, values up to 2560 bytes. Linux and macOS refuse by
-name until [[TASK-1161]] / [[TASK-1162]]; never a plaintext fallback. Recipe for FieldCipher's master secret in docs.
-### A locking read and named locks on the SQL stores (2026-12-29)
-[[TASK-1157]], asked by FinStat (the user's decisions: both, SQL only). `ReadLockedAsync(filter, orderBy, limit,
-Wait | SkipLocked)` locks the rows it returns until the transaction ends; `AcquireTransactionLockAsync` /
-`AcquireSessionLockAsync` (+ `TryAcquire…`) lock a name. PostgreSQL, MySQL (session only), SQL Server; SQLite refuses.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh
