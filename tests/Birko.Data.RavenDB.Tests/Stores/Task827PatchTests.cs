@@ -51,7 +51,8 @@ public sealed class Task827PatchTests : IDisposable
                 await store.UpdateAsync(x => x.Name == "c", new PropertyUpdate<Counter>().Increment(x => x.Hits, 1));
         })));
 
-        (await store.ReadAsync(guid))!.Hits.Should().Be(80);
+        // TASK-1167: lost one increment of 80 twice on CI and never locally; the failure carries the server's index state.
+        (await store.ReadAsync(guid))!.Hits.Should().Be(80, _live.Diagnose());
     }
 
     [Fact]
@@ -67,7 +68,8 @@ public sealed class Task827PatchTests : IDisposable
                 store.Update(x => x.Name == "c", new PropertyUpdate<Counter>().Increment(x => x.Hits, 1));
         });
 
-        store.Read(guid)!.Hits.Should().Be(80);
+        // TASK-1167: lost one increment of 80 twice on CI and never locally; the failure carries the server's index state.
+        store.Read(guid)!.Hits.Should().Be(80, _live.Diagnose());
     }
 
     [Fact]

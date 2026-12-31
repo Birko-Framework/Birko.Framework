@@ -69,6 +69,32 @@ touched, so this is the standing intermittent, not a regression. Two occurrences
 `d059ebfe`), both one lost increment out of 80, both on GitHub's runner and never in the local cold-restart cycles. The job
 was re-run. Still unreproduced locally; the hypothesis above stays a hypothesis (rule 54).
 
+## Third measurement and a capture in place (2026-12-31)
+
+**A sharper hypothesis.** The first query on a fresh database creates the auto index and RavenDB waits for it. Callers that
+arrive *while* it builds find the index existing and stale, and do not wait. That would lose one or a few increments of a
+parallel batch, which matches 79 of 80 better than a lost first query. It is still unconfirmed.
+
+**Not reproduced**, all with `BIRKO_REQUIRE_LIVE=1` against the local RavenDB container:
+
+| Probe | Fresh databases | Increments | Lost |
+|---|---|---|---|
+| 32 parallel single increments, straight after `Create` | 30 | 960 | 0 |
+| The failing test's own shape (8 writers × 10), RavenDB at 0.5 CPU (`docker update --cpus 0.5`) | 20 | 1600 | 0 |
+| The 32-writer probe again, at 0.5 CPU | 30 | 960 | 0 |
+
+The probes were scratch tests and are not committed. Rule 54 holds: nothing is fixed on an unconfirmed mechanism.
+
+**Capture.** `Task827PatchTests`' two parallel-increment tests now fail with `RavenLive.Diagnose()` as the reason: the
+database, every index with `IsStale`, state and lock mode, and up to five indexing errors per index. Checked by forcing the
+assertion. The forced failure read `index Auto/Counters/ByExact(Name) stale=False state=Normal lock=Unlock`.
+
+The next CI occurrence will say whether the auto index was still stale, or errored, when the read came back short. That
+answers the hypothesis either way. No product code changed.
+
+**Next step:** wait for the next CI occurrence and read its message. Then fix (the candidate above), or look elsewhere if
+the index was fresh.
+
 ## Acceptance criteria
 
 - [ ] A filtered write on RavenDB matches the documents a non-stale read would match: its matching query waits for

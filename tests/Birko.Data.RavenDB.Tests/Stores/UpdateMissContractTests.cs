@@ -45,6 +45,34 @@ internal sealed class RavenLive : IDisposable
         return store;
     }
 
+    /// <summary>
+    /// TASK-1167: what the server says about the last tracked database: every index with its staleness, state and errors,
+    /// and the document's change vector. Read only when a test fails, so an intermittent loss leaves evidence in CI.
+    /// </summary>
+    public string Diagnose(string? documentId = null)
+    {
+        if (string.IsNullOrWhiteSpace(Url) || _databases.Count == 0) return "no database tracked";
+        var db = _databases[^1];
+        try
+        {
+            using var admin = new DocumentStore { Urls = new[] { Url! }, Database = db }.Initialize();
+            var report = new System.Text.StringBuilder($"database {db}: ");
+            var stats = admin.Maintenance.Send(new Raven.Client.Documents.Operations.GetStatisticsOperation());
+            foreach (var index in stats.Indexes)
+                report.Append($"index {index.Name} stale={index.IsStale} state={index.State} lock={index.LockMode}; ");
+            foreach (var errors in admin.Maintenance.Send(new Raven.Client.Documents.Operations.Indexes.GetIndexErrorsOperation()))
+                foreach (var e in errors.Errors.Take(5)) report.Append($"error in {errors.Name}: {e.Error}; ");
+            if (documentId != null)
+            {
+                using var session = admin.OpenSession();
+                var doc = session.Load<object>(documentId);
+                report.Append(doc == null ? $"{documentId} missing" : $"{documentId} change vector {session.Advanced.GetChangeVectorFor(doc)}");
+            }
+            return report.ToString();
+        }
+        catch (Exception e) { return $"diagnosis failed: {e.GetType().Name}: {e.Message}"; }
+    }
+
     public void Dispose()
     {
         foreach (var s in _stores) { try { s.Dispose(); } catch { } }
