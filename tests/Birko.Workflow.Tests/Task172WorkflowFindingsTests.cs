@@ -542,11 +542,22 @@ public class Task172WorkflowFindingsTests
         a = WorkflowInstance<Order>.Create(workflow, new Order());
         b = WorkflowInstance<Order>.Create(workflow, new Order());
 
-        var fires = Task.WhenAll(engine.FireAsync(workflow, a, "submit"), engine.FireAsync(workflow, b, "submit"));
+        var fireA = engine.FireAsync(workflow, a, "submit");
+        var fireB = engine.FireAsync(workflow, b, "submit");
+        var fires = Task.WhenAll(fireA, fireB);
         (await Task.WhenAny(fires, Task.Delay(10000))).Should().BeSameAs(fires, "the timeout ends the deadlock");
 
-        var failure = await fires.Invoking(async f => await f).Should().ThrowAsync<WorkflowActionException>();
-        failure.Which.InnerException.Should().BeOfType<WorkflowLockTimeoutException>();
+        // Both waits time out at about the same moment. Whichever times out first releases its instance, and the other
+        // fire may then take that lock instead of timing out, failing for another reason (the other instance is no longer
+        // where its action expected). So the guarantee is that the deadlock ends with at least one lock timeout, not that
+        // the first task's is one: asserting on fires' first exception failed once on CI (ea882572) and never in 40 local runs.
+        var inner = new[] { fireA, fireB }
+            .Where(f => f.IsFaulted)
+            .Select(f => f.Exception!.InnerException)
+            .ToList();
+        inner.Should().NotBeEmpty("a deadlock that ends ends with a failure");
+        inner.Should().AllBeOfType<WorkflowActionException>();
+        inner.Select(e => e!.InnerException).Should().Contain(e => e is WorkflowLockTimeoutException);
     }
 
     /// <summary>Without a timeout (the default) a fire waits for its turn as long as it takes, as before.</summary>
