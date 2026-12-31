@@ -20,7 +20,6 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
   </ItemGroup>
 
   <Import Project="..\..\Birko.Contracts\Birko.Contracts.projitems" Label="Shared" />
