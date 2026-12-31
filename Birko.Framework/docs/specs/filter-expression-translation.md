@@ -1,6 +1,6 @@
 ---
 area: filter-expression-translation
-generated-at: c26d503609c9f12ad75b5ec4d553e80aa0550a4e
+generated-at: 05f81dddd8b7181287b63e73a4ff7c4f3437f35c
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
@@ -3670,3 +3670,19 @@ cannot break an empty-collection filter.
 - **Given** `x => empty.Contains(x.Count) && x.IsTest` over an empty collection
 - **Then** the result is a two-clause `BoolQuery` whose first clause is a `MatchNoneQuery` — not a
   refusal, because that translation succeeded
+
+### Requirement: A refusal message shows the filter's shape, never its values
+
+The system SHALL, wherever a refusal message renders an expression (the ElasticSearch untranslatable-filter guard on the
+entity and view stores, the ElasticSearch and SQL operand and boolean sub-expression refusals, the char-ordering refusal,
+and the computed-set refusals), render it through `ExpressionText.Redacted`. That keeps the shape (members, operators,
+calls) and renders every non-null constant as `<value>`, so neither an inline literal nor a captured value that
+normalization folded reaches the message (TASK-1172, the user's decision; a rendered tree carries both, TASK-448).
+
+#### Scenario: An untranslatable ElasticSearch filter
+
+- **Given** `x => x.Count > x.Other && x.Name.Trim() == "secret"`
+- **When** `ParseFilterQuery` refuses it
+- **Then** the `NotSupportedException` message, and every inner message, contain `x.Name.Trim()` and `<value>` and not
+  `secret`
+

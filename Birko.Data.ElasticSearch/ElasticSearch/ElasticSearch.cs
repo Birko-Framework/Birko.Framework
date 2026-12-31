@@ -190,7 +190,7 @@ namespace Birko.Data.ElasticSearch
         }
 
         private static string UntranslatableFilterMessage(Expression filter)
-            => $"The filter expression could not be translated to an ElasticSearch query: {filter}. "
+            => $"The filter expression could not be translated to an ElasticSearch query: {Birko.Data.Expressions.ExpressionText.Redacted(filter)}. "
              + "Use a simpler filter (binary comparisons, && / ||, and the supported string/collection methods).";
 
         /// <param name="maxTermsCount">
@@ -625,7 +625,7 @@ namespace Birko.Data.ElasticSearch
                 default:
                     if (!ContainsParameter(expr))
                         return ScriptConstant(EvaluateExpression(expr));
-                    throw new NotSupportedException($"Cannot translate operand '{expr}' into an ElasticSearch script value.");
+                    throw new NotSupportedException($"Cannot translate operand '{Birko.Data.Expressions.ExpressionText.Redacted(expr)}' into an ElasticSearch script value.");
             }
         }
 
@@ -657,7 +657,7 @@ namespace Birko.Data.ElasticSearch
                 default:
                     if (!ContainsParameter(expr) && EvaluateExpression(expr) is bool cb)
                         return cb ? "true" : "false";
-                    throw new NotSupportedException($"Cannot translate boolean sub-expression '{expr}' into an ElasticSearch script.");
+                    throw new NotSupportedException($"Cannot translate boolean sub-expression '{Birko.Data.Expressions.ExpressionText.Redacted(expr)}' into an ElasticSearch script.");
             }
         }
 

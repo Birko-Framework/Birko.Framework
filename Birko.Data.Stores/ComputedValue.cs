@@ -93,7 +93,7 @@ namespace Birko.Data.Stores
                     return new ComputedColumn(property);
 
                 case MemberExpression member:
-                    throw Refuse(whole, $"'{member}' is not a top-level property of the row.");
+                    throw Refuse(whole, $"'{Birko.Data.Expressions.ExpressionText.Redacted(member)}' is not a top-level property of the row.");
 
                 case UnaryExpression { NodeType: ExpressionType.Negate or ExpressionType.NegateChecked } negate
                     when negate.Type == typeof(decimal):
@@ -106,7 +106,7 @@ namespace Birko.Data.Stores
                     return BuildRound(call, parameter, whole);
 
                 default:
-                    throw Refuse(whole, $"'{node}' ({node.NodeType}) is not supported.");
+                    throw Refuse(whole, $"'{Birko.Data.Expressions.ExpressionText.Redacted(node)}' ({node.NodeType}) is not supported.");
             }
         }
 
@@ -182,14 +182,14 @@ namespace Birko.Data.Stores
             }
             catch (Exception e)
             {
-                throw new ArgumentException($"Cannot compute '{node}' in '{whole}': {e.InnerException?.Message ?? e.Message}", e);
+                throw new ArgumentException($"Cannot compute '{Birko.Data.Expressions.ExpressionText.Redacted(node)}' in '{Birko.Data.Expressions.ExpressionText.Redacted(whole)}': {e.InnerException?.Message ?? e.Message}", e);
             }
 
             return value switch
             {
                 decimal d => d,
-                null => throw Refuse(whole, $"'{node}' is null."),
-                _ => throw Refuse(whole, $"'{node}' is a {value.GetType().Name}; convert it to decimal explicitly."),
+                null => throw Refuse(whole, $"'{Birko.Data.Expressions.ExpressionText.Redacted(node)}' is null."),
+                _ => throw Refuse(whole, $"'{Birko.Data.Expressions.ExpressionText.Redacted(node)}' is a {value.GetType().Name}; convert it to decimal explicitly."),
             };
         }
 
@@ -204,7 +204,7 @@ namespace Birko.Data.Stores
             => Nullable.GetUnderlyingType(type) is { } inner ? inner.Name + "?" : type.Name;
 
         private static ArgumentException Refuse(LambdaExpression whole, string reason)
-            => new($"Cannot compute '{whole}': {reason}", "value");
+            => new($"Cannot compute '{Birko.Data.Expressions.ExpressionText.Redacted(whole)}': {reason}", "value");
 
         private sealed class ParameterFinder : ExpressionVisitor
         {

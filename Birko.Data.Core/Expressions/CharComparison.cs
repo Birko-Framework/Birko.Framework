@@ -109,7 +109,7 @@ public static class CharComparison
 
     /// <summary>The refusal of a char ordering on <paramref name="backend"/>, which stores a char as text.</summary>
     public static NotSupportedException RefuseOrdering(Expression node, string backend)
-        => new($"Cannot translate the ordering comparison of a char ({node}) to {backend}: it stores a char as text, and "
+        => new($"Cannot translate the ordering comparison of a char ({ExpressionText.Redacted(node)}) to {backend}: it stores a char as text, and "
                + "text is not ordered by character code there, so the rows would differ from C#'s. Compare chars with == or "
                + "!=, or a list's Contains; an ordering is answered by MongoDB and the in-memory and file stores (TASK-1025).");
 

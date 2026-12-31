@@ -506,11 +506,11 @@ public class ElasticSearchViewStore<TView> : IViewStore<TView> where TView : cla
         }
         catch (Exception ex) when (ex is not NotSupportedException)
         {
-            throw new NotSupportedException($"The filter expression could not be translated to an ElasticSearch query: {filter}.", ex);
+            throw new NotSupportedException($"The filter expression could not be translated to an ElasticSearch query: {Birko.Data.Expressions.ExpressionText.Redacted(filter)}.", ex);
         }
 
         return query ?? throw new NotSupportedException(
-            $"The filter expression could not be translated to an ElasticSearch query: {filter}.");
+            $"The filter expression could not be translated to an ElasticSearch query: {Birko.Data.Expressions.ExpressionText.Redacted(filter)}.");
     }
 
     private sealed class ViewToDocument : ExpressionVisitor

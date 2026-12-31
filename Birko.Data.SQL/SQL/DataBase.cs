@@ -2069,7 +2069,7 @@ namespace Birko.Data.SQL
                         return (constant == null ? null : dialect.Literal(constant)) ?? InlineConstant(constant);
                     }
                     throw new NotSupportedException(
-                        $"Cannot translate operand '{expr}' inside a value-expression filter predicate to SQL.");
+                        $"Cannot translate operand '{Birko.Data.Expressions.ExpressionText.Redacted(expr)}' inside a value-expression filter predicate to SQL.");
             }
         }
 
@@ -2169,7 +2169,7 @@ namespace Birko.Data.SQL
                     if (!ContainsParameter(expr) && resolved.Constant(expr) is bool constBool)
                         return constBool ? "(1=1)" : "(1=0)";
                     throw new NotSupportedException(
-                        $"Cannot translate boolean sub-expression '{expr}' inside a CASE/WHERE predicate to SQL.");
+                        $"Cannot translate boolean sub-expression '{Birko.Data.Expressions.ExpressionText.Redacted(expr)}' inside a CASE/WHERE predicate to SQL.");
             }
         }
 

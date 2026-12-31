@@ -1755,8 +1755,10 @@ Rules are in their original order; `CLAUDE.md` indexes them 1—63.
 
     So a message interpolating a filter leaks inline literals always, and captured values on any path that normalized
     first. Caught at the security pass on my own change, and the same discipline the identifier family records: a
-    diagnostic needs the shape, not the data. About ten framework sites still interpolate part of a filter; TASK-448
-    lists them, and the decision on them is its follow-up task.
+    diagnostic needs the shape, not the data. **Where a message must show the expression, it renders it through
+    `ExpressionText.Redacted`** (TASK-1172, the user's decision): the shape is kept, and every value becomes `<value>`.
+    `v => (v.Name == <value>)` tells the developer what was refused, and no literal or captured value reaches a log.
+    Every filter-interpolating site TASK-448 listed uses it; a new one must too.
   - **Five existing tests asserted the wide behaviour and were INVERTED rather than restored.** All five
     used the `InvocationExpression` shape as their example of "nothing rendered" and asserted
     `WholeTableWriteException`; the rows they assert are unchanged, only the exception type moved upstream.

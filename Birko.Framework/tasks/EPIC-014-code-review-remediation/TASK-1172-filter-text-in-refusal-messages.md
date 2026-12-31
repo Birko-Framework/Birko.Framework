@@ -2,7 +2,7 @@
 id: TASK-1172
 parent: EPIC-014
 feature: FEATURE-014
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-12-31
@@ -38,13 +38,70 @@ that normalized first.
 replacing the text with a node type makes some of them much harder to act on. Changing one site alone is the half-fix
 § TASK-215 names, so the family moves together or not at all.
 
+## Decision (the user's, 2026-12-31): keep the text, blank the values
+
+Every site keeps the filter's shape in its message, with each constant replaced by a placeholder: `v => (v.Name == <value>)`.
+A developer still sees what was refused; no value reaches a log or an error response. One shared helper, used by every site.
+Rejected: shape only (too hard to debug from), and the full text (it leaks values).
+
 ## Acceptance criteria
 
-- [ ] A decision recorded (the user's): shape only everywhere, the text kept everywhere, or the text kept with literals
+- [x] A decision recorded (the user's): shape only everywhere, the text kept everywhere, or the text kept with literals
       redacted. With its reason
-- [ ] Every site listed above follows it, each with a test that a literal in the filter does not reach the message (if
+- [x] Every site listed above follows it, each with a test that a literal in the filter does not reach the message (if
       redacting), red with the old interpolation restored
-- [ ] The rulebook entry updated to say which
+- [x] The rulebook entry updated to say which
+
+## Outcome (2026-12-31) — the user's decision: keep the text, blank the values
+
+**One producer.** `Birko.Data.Expressions.ExpressionText.Redacted` (new `Birko.Data.Core/Expressions/ExpressionText.cs`)
+renders an expression with every non-null constant replaced by a parameter named `<value>` of the same type, so every
+node stays valid:
+- `v => (v.Name == "secret")` renders `v => (v.Name == <value>)`;
+- a raw closure capture renders `<value>.secret`;
+- `null` still renders `null`.
+
+**Every listed site uses it:**
+- the ElasticSearch untranslatable-filter guard on the entity store (`ElasticSearch.cs:193`) and on the view store (both
+  lines);
+- the ElasticSearch script operand and boolean sub-expression refusals (`:628`, `:660`);
+- the SQL operand and boolean sub-expression refusals (`DataBase.cs:2072`, `:2172`);
+- the char-ordering refusal (`CharComparison.RefuseOrdering`);
+- every computed-set message in `ComputedValue`: `Refuse`'s `whole`, the unsupported node, the evaluation failure, the
+  null and wrong-type value, and the not-a-top-level-property member, which the sweep had not listed.
+
+**Tests** — each asserts the literal is absent and `<value>` present:
+
+| Suite | Tests | Covers |
+|---|---|---|
+| `Task1172ExpressionTextTests` (Data.Core) | 4 | inline literal blanked with the shape kept; captured value blanked after normalization; raw capture renders its member name; null |
+| ElasticSearch | 1 | the guard; also checks every inner exception's message |
+| SQLite | 1 | the operand refusal |
+| Data.Core | 1 | the char refusal |
+| Data.Tests | 1 | the computed set |
+
+**Proof**, six named reverts, each red:
+- each of the four sites back to the raw interpolation;
+- `ComputedValue.Refuse`'s `whole` raw;
+- the helper redacting nothing (3 of its tests fail).
+
+**Not directly tested:** no filter shape was found that reaches these, so they are covered only by sharing the helper
+call:
+- the ElasticSearch script refusals (628/660), which surface through the guard;
+- the view store lines;
+- SQL 2172;
+- the other `ComputedValue` messages.
+
+**Regression:** the full offline suite, every `tests/*` project, is green.
+- `Birko.Data.SQL.Tests.ForeignAttributes` has no tests (a helper library).
+- `Birko.Xaml.Avalonia.Tests` failed 1 of 538 under the full-suite load, then passed 538 of 538 twice alone. This change
+  does not reach it; the failing test was not captured.
+
+**Docs:**
+- `CLAUDE-conventions.md` (the TASK-308 entry) names `ExpressionText.Redacted` as the way a message shows an expression.
+- `filter-expression-translation` gains "A refusal message shows the filter's shape, never its values".
+
+**Human test plan:** N/A — headless, covered by automated tests.
 
 ## Human test plan
 
