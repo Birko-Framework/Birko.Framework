@@ -300,6 +300,26 @@ public class FormFieldTypesTests
         bank.GetVisualDescendants().OfType<Slider>().Should().HaveCount(6);
     }
 
+    /// <summary>
+    /// TASK-1170: the Fluent CalendarDatePicker's button draws today's day of the month (a TextBlock in PART_Button), so a
+    /// baseline taken one day failed the next. The capture pins that number; everything else in the frame is still compared.
+    /// Refuses when a picker has no such TextBlock, so a template change cannot quietly turn the pin into a no-op.
+    /// </summary>
+    internal static void PinCalendarIconDay(Control root, int day)
+    {
+        var pickers = root.GetVisualDescendants().OfType<CalendarDatePicker>().ToList();
+        pickers.Should().NotBeEmpty("the frame has date pickers to pin");
+        foreach (var picker in pickers)
+        {
+            var button = picker.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Name == "PART_Button")
+                ?? throw new InvalidOperationException("CalendarDatePicker has no PART_Button; TASK-1170's pin needs revisiting.");
+            var icon = button.GetVisualDescendants().OfType<TextBlock>().SingleOrDefault()
+                ?? throw new InvalidOperationException("CalendarDatePicker's button has no single day TextBlock; TASK-1170's pin needs revisiting.");
+            icon.Text = day.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+    }
+
     [AvaloniaFact]
     public void Capture_datetime_fields_screenshot()
     {
@@ -321,6 +341,7 @@ public class FormFieldTypesTests
         window.Measure(new global::Avalonia.Size(380, 420));
         window.Arrange(new global::Avalonia.Rect(0, 0, 380, 420));
         global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        PinCalendarIconDay(form, 5);
 
         var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
         ScreenshotBaseline.Check(frame, "datetime-fields.png");
