@@ -1,7 +1,7 @@
 ---
 id: STORY-047
 parent: EPIC-011
-status: planned
+status: done
 created: 2026-07-18
 owner: ai
 affects: [Birko.Data.MongoDB.Tests, Birko.Data.CosmosDB.Tests, Birko.Data.RavenDB.Tests, Birko.Data.ElasticSearch.Tests]
