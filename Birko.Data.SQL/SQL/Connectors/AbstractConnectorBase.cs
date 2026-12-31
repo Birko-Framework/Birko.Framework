@@ -2017,9 +2017,32 @@ namespace Birko.Data.SQL.Connectors
         }
 
         /// <summary>
+        /// TASK-1168 (the user's decision): builds the SELECT for <typeparamref name="T"/>'s table, ordered by
+        /// <paramref name="orderBy"/>, whose properties are resolved against the table's metadata (rule 15). An unmapped
+        /// property is refused. It replaces the public overloads that took names, fields and ORDER BY keys as SQL text, now
+        /// protected (rule 34: contained by the API's shape, not by a validator).
+        /// </summary>
+        public DbCommand CreateSelectCommand<T>(DbCommand command, IEnumerable<Conditions.Condition>? conditions = null,
+            Birko.Data.Stores.OrderBy<T>? orderBy = null, int? limit = null, int? offset = null)
+        {
+            ArgumentNullException.ThrowIfNull(command);
+            var table = LoadUsableTable(typeof(T));
+            var terms = conditions?.ToList();
+            RequireUsableStatementColumns(new[] { table.Name }, null, terms); // TASK-891: the conditions' columns, too
+            var fields = new Dictionary<int, string>();
+            var i = 0;
+            foreach (var kvp in table.GetSelectFields(true))
+            {
+                fields.Add(i++, kvp.Value);
+            }
+            var orderFields = ExactOrderFields(new[] { table }, orderBy?.ToDictionary());
+            return CreateSelectCommand(command, new[] { table.Name }, fields, terms, orderFields, limit, offset);
+        }
+
+        /// <summary>
         /// Creates a SELECT command with conditions, order, limit and offset.
         /// </summary>
-        public virtual DbCommand CreateSelectCommand(DbCommand command, IEnumerable<string> tableNames, IDictionary<int, string> fields, IEnumerable<Conditions.Condition>? conditions = null, IDictionary<string, bool>? orderFields = null, int? limit = null, int? offset = null)
+        protected virtual DbCommand CreateSelectCommand(DbCommand command, IEnumerable<string> tableNames, IDictionary<int, string> fields, IEnumerable<Conditions.Condition>? conditions = null, IDictionary<string, bool>? orderFields = null, int? limit = null, int? offset = null)
         {
             return CreateSelectCommand(command, tableNames, fields, null, conditions, null, orderFields, limit, offset);
         }
@@ -2367,7 +2390,7 @@ namespace Birko.Data.SQL.Connectors
         /// <summary>
         /// Creates a SELECT command with joins, conditions, grouping, order, limit and offset.
         /// </summary>
-        public virtual DbCommand CreateSelectCommand(DbCommand command, IEnumerable<string> tableNames, IDictionary<int, string> fields, IEnumerable<Conditions.Join>? joinconditions = null, IEnumerable<Conditions.Condition>? conditions = null, IDictionary<int, string>? groupFields = null, IDictionary<string, bool>? orderFields = null, int? limit = null, int? offset = null)
+        protected virtual DbCommand CreateSelectCommand(DbCommand command, IEnumerable<string> tableNames, IDictionary<int, string> fields, IEnumerable<Conditions.Join>? joinconditions = null, IEnumerable<Conditions.Condition>? conditions = null, IDictionary<int, string>? groupFields = null, IDictionary<string, bool>? orderFields = null, int? limit = null, int? offset = null)
         {
             command.CommandText = "SELECT " + string.Join(", ", fields.Values) + " FROM ";
 

@@ -10,7 +10,7 @@ namespace Birko.Data.SQL.Connectors
         /// <summary>
         /// Creates a SELECT command from a View definition.
         /// </summary>
-        public virtual DbCommand CreateSelectCommand(DbCommand command, Tables.View view, IEnumerable<Conditions.Condition>? conditions = null, IDictionary<string, bool>? orderFields = null, int? limit = null, int? offset = null)
+        protected virtual DbCommand CreateSelectCommand(DbCommand command, Tables.View view, IEnumerable<Conditions.Condition>? conditions = null, IDictionary<string, bool>? orderFields = null, int? limit = null, int? offset = null)
         {
             if (view == null)
             {

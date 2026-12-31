@@ -5699,6 +5699,8 @@ AndAlso/OrElse guard only `left == null`; a null `right` dereferences at `right.
 
 **Verdict: CONFIRMED — spawned [[TASK-1168]].** Measured on SQLite: `CreateSelectCommand(…, orderFields: { ["Name; DROP TABLE P189Rows --"] = true })` rendered `ORDER BY Name; DROP TABLE P189Rows -- DESC`. The same parameter carries already-rendered terms from internal callers, so the fix is the API's shape (rule 34), a public-API change of its own.
 
+**Fixed by [[TASK-1168]] (2026-12-31, the user's decision).** The overloads over names are protected; the public `CreateSelectCommand<T>` takes `OrderBy<T>` and resolves every key. The injection is refused.
+
 #### SH-L139 — TryParseHasValue can assign a null condition name and misses HasValue behind a Convert
 
 `../Birko.Data.SQL/SQL/DataBase.cs:880`

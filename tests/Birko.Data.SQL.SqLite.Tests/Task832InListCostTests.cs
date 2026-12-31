@@ -133,7 +133,7 @@ public class Task832InListCostTests : IDisposable
     public async Task Measure_the_stages_of_an_in_list_read()
     {
         var (store, settings, all) = await SeedAsync(4000);
-        var connector = new SqLiteConnector(settings);
+        var connector = new ExposedSqLiteConnector(settings);
 
         foreach (var n in new[] { 500, 1000, 2000, 4000 })
         {
@@ -169,7 +169,7 @@ public class Task832InListCostTests : IDisposable
             // The framework's own SELECT, built then executed by hand.
             using var built = connection.CreateCommand();
             sw.Restart();
-            connector.CreateSelectCommand(built, new[] { "T832InRows" }, new Dictionary<int, string> { { 0, "Guid" } },
+            connector.RawSelectCommand(built, new[] { "T832InRows" }, new Dictionary<int, string> { { 0, "Guid" } },
                 DataBase.ParseConditionExpression(filter));
             var build = sw.Elapsed.TotalMilliseconds;
             sw.Restart();
@@ -191,5 +191,14 @@ public class Task832InListCostTests : IDisposable
             if (n == 500) _out.WriteLine(built.CommandText.Substring(0, Math.Min(300, built.CommandText.Length)));
             read.Should().Be(n);
         }
+    }
+
+    /// <summary>TASK-1168: the SELECT builder over names is protected; this test times the framework's own statement.</summary>
+    private sealed class ExposedSqLiteConnector : SqLiteConnector
+    {
+        public ExposedSqLiteConnector(Birko.Configuration.PasswordSettings settings) : base(settings) { }
+        public System.Data.Common.DbCommand RawSelectCommand(System.Data.Common.DbCommand command, IEnumerable<string> tables,
+            IDictionary<int, string> fields, IEnumerable<Birko.Data.SQL.Conditions.Condition>? conditions)
+            => CreateSelectCommand(command, tables, fields, conditions);
     }
 }

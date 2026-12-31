@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### SQL: no public SELECT builder takes raw names or sort keys — breaking (2026-12-31)
+[[TASK-1168]] (the user's decision). The `CreateSelectCommand` overloads over names (and the view's) and the name-based
+`Select` / `SelectAsync` funnels are protected; the public `CreateSelectCommand<T>(command, conditions, OrderBy<T>?, …)`
+resolves every sort property against the table. No consumer called the old overloads.
 ### SQL index management joins the caller's transaction (2026-12-31)
 [[TASK-1171]]. Index create, drop and exists run on an open `SqlUnitOfWork` / `RunInTransactionAsync` / migration
 transaction on PostgreSQL, SQL Server and SQLite, so a rolled-back migration leaves no index; on MySQL, whose DDL commits,

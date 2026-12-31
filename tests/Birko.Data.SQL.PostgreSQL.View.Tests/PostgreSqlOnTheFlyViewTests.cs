@@ -130,14 +130,14 @@ public class PostgreSqlOnTheFlyViewTests : IDisposable
             .Sum<OfOrder, decimal>(o => o.Amount, v => v.TotalAmount)
             .Build();
 
-    private static PostgreSQLConnector Seed()
+    private static ExposedPostgreSQLConnector Seed()
     {
         var registry = new ModelMapRegistry();
         registry.Register(new OfPersonMapping());
         registry.Register(new OfOrderMapping());
         registry.ApplyToDatabase();
 
-        var connector = new PostgreSQLConnector(Settings());
+        var connector = new ExposedPostgreSQLConnector(Settings());
 
         Exec("DROP VIEW IF EXISTS \"OfTotals\" CASCADE");
         Exec("DROP TABLE IF EXISTS \"OfOrders\" CASCADE");
@@ -198,7 +198,7 @@ public class PostgreSqlOnTheFlyViewTests : IDisposable
 
         // The table exists; the COLUMN does not (42703). Nothing about this is "the relation is missing",
         // which is the only case the reader is entitled to answer with an empty sequence.
-        var read = () => connector.Select(
+        var read = () => connector.RawSelect(
                 new[] { "OfPersons" },
                 new Dictionary<int, string> { { 0, "NoSuchColumn" } },
                 reader => new object[] { reader.GetValue(0) })
@@ -215,11 +215,11 @@ public class PostgreSqlOnTheFlyViewTests : IDisposable
         Skip.IfNot(Server, "Set BIRKO_PG_HOST to run against a live PostgreSQL.");
 
         Seed();
-        var connector = new PostgreSQLConnector(Settings());
+        var connector = new ExposedPostgreSQLConnector(Settings());
 
         // The opt-out the swallow exists for (CR-M149 / lazy create-on-first-use): an absent relation is a
         // legitimate empty read, and narrowing the swallow must not close this door.
-        var read = () => connector.Select(
+        var read = () => connector.RawSelect(
                 new[] { "NoSuchTableAtAll" },
                 new Dictionary<int, string> { { 0, "Guid" } },
                 reader => new object[] { reader.GetValue(0) })
@@ -279,5 +279,14 @@ public class PostgreSqlOnTheFlyViewTests : IDisposable
             .ToList();
 
         sets.Should().NotBeEmpty();
+    }
+
+    /// <summary>TASK-1168: the read funnel over names is protected; these tests read through it on purpose.</summary>
+    private sealed class ExposedPostgreSQLConnector : PostgreSQLConnector
+    {
+        public ExposedPostgreSQLConnector(Birko.Configuration.RemoteSettings settings) : base(settings) { }
+        public IEnumerable<IEnumerable<object>> RawSelect(IEnumerable<string> tables, IDictionary<int, string> fields,
+            System.Func<System.Data.Common.DbDataReader, IEnumerable<object>> transform)
+            => Select(tables, fields, transform);
     }
 }

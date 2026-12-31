@@ -1,6 +1,6 @@
 ---
 area: bulk-filter-operations
-generated-at: 9b9129c293968ea60f08178e879451285a8579c3
+generated-at: b4109bb75004d2af29f0ccb671fab596ae5eff13
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Core/Exceptions/WholeTableWriteException.cs
@@ -252,7 +252,18 @@ optional filter, optional `OrderBy<T>`, optional limit and optional offset, plus
 
 `OrderBy<T>` carries **CLR property names** — `By`/`ThenBy` read `member.Member.Name`, and `ByName`
 accepts an arbitrary caller string — and the SQL `ORDER BY` clause is built by interpolating those keys
-into `CommandText` (`AbstractConnectorBase.CreateSelectCommand`), unparameterised.
+into `CommandText` (`AbstractConnectorBase.CreateSelectCommand`), unparameterised. That builder, and the `Select` /
+`SelectAsync` read funnels that take table names, select fields and sort keys as text, SHALL be `protected`: only the
+connector's own callers reach them, with resolved or rendered terms. The public builder SHALL be
+`CreateSelectCommand<T>(command, conditions, OrderBy<T>?, limit, offset)`, which resolves `T`'s table, its select fields
+and each sort property against the metadata, refusing an unmapped one (TASK-1168, the user's decision, rule 34: the public
+overloads wrote a key such as `Name; DROP TABLE x --` into the SQL as given).
+
+#### Scenario: A sort key carrying SQL never reaches a statement
+
+- **Given** `OrderBy<Row>.ByName("Name; DROP TABLE T1168Rows --")`
+- **When** the public `CreateSelectCommand<Row>` builds the statement
+- **Then** it refuses the key, and no public `CreateSelectCommand`, `Select` or `SelectAsync` takes table names as text
 
 Every resolved key SHALL then be rendered in C#'s order (`AbstractConnectorBase.ExactOrderFields`, TASK-1150 /
 TASK-1158, the user's decision): a string or char key through the dialect's `OrdinalOrderTerms` (Ordinal, NULL first), a

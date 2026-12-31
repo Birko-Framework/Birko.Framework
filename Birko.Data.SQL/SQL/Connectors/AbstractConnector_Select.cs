@@ -119,7 +119,9 @@ namespace Birko.Data.SQL.Connectors
         /// A chunked read outside a transaction is not a single snapshot: a write committed between two chunks can be seen
         /// by one and not the other.
         /// </summary>
-        public IEnumerable<IEnumerable<object>> Select(
+        // TASK-1168 (the user's decision): protected. It takes table names, select fields and ORDER BY keys as SQL text, for the
+        // connector's own callers, which pass resolved or rendered terms; public, a caller's key reached the SQL as written.
+        protected IEnumerable<IEnumerable<object>> Select(
             IEnumerable<string> tableNames,
             IDictionary<int, string> fields,
             Func<DbDataReader, IEnumerable<object>>? transformFunction = null,

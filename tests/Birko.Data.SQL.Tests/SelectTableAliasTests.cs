@@ -32,7 +32,7 @@ public class SelectTableAliasTests
     {
         var connector = new FakeConnector();
         var command = new TestDbCommand();
-        connector.CreateSelectCommand(command, tables, fields, joins, null, null, null, null, null);
+        connector.RawSelectCommand(command, tables, fields, joins);
         return command.CommandText;
     }
 
@@ -134,6 +134,11 @@ public class SelectTableAliasTests
     private sealed class FakeConnector : Birko.Data.SQL.Connectors.AbstractConnectorBase
     {
         public FakeConnector() : base(new Birko.Configuration.PasswordSettings()) { }
+
+        // TASK-1168: the overload over names is protected now.
+        public System.Data.Common.DbCommand RawSelectCommand(System.Data.Common.DbCommand command, IEnumerable<string> tables,
+            IDictionary<int, string> fields, IEnumerable<Join>? joins)
+            => CreateSelectCommand(command, tables, fields, joins, null, null, null, null, null);
 
         public override System.Data.Common.DbConnection CreateConnection(Birko.Configuration.PasswordSettings settings)
             => throw new NotSupportedException();

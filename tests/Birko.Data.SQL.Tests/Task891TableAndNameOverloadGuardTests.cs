@@ -54,6 +54,14 @@ public class Task891TableAndNameOverloadGuardTests
     {
         public FakeConnector() : base(new Birko.Configuration.PasswordSettings()) { }
 
+        // TASK-1168: the name funnels are protected now; their guard still applies to the connector's own callers.
+        public IEnumerable<IEnumerable<object>> RawSelect(IEnumerable<string> names, IDictionary<int, string> fields,
+            System.Func<DbDataReader, IEnumerable<object>>? transform, IEnumerable<Birko.Data.SQL.Conditions.Condition>? conditions)
+            => Select(names, fields, transform, conditions);
+        public IAsyncEnumerable<IEnumerable<object>> RawSelectAsync(IEnumerable<string> names, IDictionary<int, string> fields,
+            System.Func<DbDataReader, Task<IEnumerable<object>>>? transform, IEnumerable<Birko.Data.SQL.Conditions.Condition>? conditions)
+            => SelectAsync(names, fields, transform, conditions);
+
         protected override RejectedColumnNames? ColumnNameRefusals { get; } = new("FakeSQL", "test", new[] { "ORDER" });
 
         public override DbConnection CreateConnection(Birko.Configuration.PasswordSettings settings)
@@ -125,7 +133,7 @@ public class Task891TableAndNameOverloadGuardTests
         yield return ("Update<T,P>(name, expressions) filter", (c, col) => { c.Update(Rows, setExpr, Filter(col)); return Task.CompletedTask; });
         yield return ("Insert(name, rows)", (c, col) => { c.Insert(Rows, new[] { Row(col) }); return Task.CompletedTask; });
         yield return ("SelectCount(names) filter", (c, col) => { c.SelectCount(new[] { Rows }, Filter(col)); return Task.CompletedTask; });
-        yield return ("Select(names, fields) filter", (c, col) => { _ = c.Select(new[] { Rows }, new Dictionary<int, string> { { 0, "Amount" } }, null, Filter(col)).ToList(); return Task.CompletedTask; });
+        yield return ("Select(names, fields) filter", (c, col) => { _ = c.RawSelect(new[] { Rows }, new Dictionary<int, string> { { 0, "Amount" } }, null, Filter(col)).ToList(); return Task.CompletedTask; });
         yield return ("Delete(Table) of a clean table, filter", (c, col) => { c.Delete(global::Birko.Data.SQL.DataBase.LoadTable(typeof(GuardCleanRow)), Filter(col)); return Task.CompletedTask; });
 
         yield return ("UpdateAsync(name, fields, values) filter", (c, col) => c.UpdateAsync(Rows, new Dictionary<int, string> { { 0, "Amount" } }, amount, Filter(col)));
@@ -134,7 +142,7 @@ public class Task891TableAndNameOverloadGuardTests
         yield return ("UpdateAsync<T,P>(name, expressions) filter", (c, col) => c.UpdateAsync(Rows, setExpr, Filter(col)));
         yield return ("InsertAsync(name, rows)", (c, col) => c.InsertAsync(Rows, new[] { Row(col) }));
         yield return ("SelectCountAsync(names) filter", (c, col) => c.SelectCountAsync(new[] { Rows }, Filter(col)));
-        yield return ("SelectAsync(names, fields) filter", (c, col) => Drain(c.SelectAsync(new[] { Rows }, new Dictionary<int, string> { { 0, "Amount" } }, null, Filter(col))));
+        yield return ("SelectAsync(names, fields) filter", (c, col) => Drain(c.RawSelectAsync(new[] { Rows }, new Dictionary<int, string> { { 0, "Amount" } }, null, Filter(col))));
         yield return ("DeleteAsync(Table) of a clean table, filter", (c, col) => c.DeleteAsync(global::Birko.Data.SQL.DataBase.LoadTable(typeof(GuardCleanRow)), Filter(col)));
     }
 

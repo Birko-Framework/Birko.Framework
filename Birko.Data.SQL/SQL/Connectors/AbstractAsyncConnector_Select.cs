@@ -117,7 +117,8 @@ namespace Birko.Data.SQL.Connectors
         /// A chunked read outside a transaction is not a single snapshot: a write committed between two chunks can be seen
         /// by one and not the other.
         /// </summary>
-        public async IAsyncEnumerable<IEnumerable<object>> SelectAsync(
+        // TASK-1168: protected, as the synchronous Select over names.
+        protected async IAsyncEnumerable<IEnumerable<object>> SelectAsync(
             IEnumerable<string> tableNames,
             IDictionary<int, string> fields,
             Func<DbDataReader, Task<IEnumerable<object>>>? transformFunction = null,
