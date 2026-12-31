@@ -2,7 +2,7 @@
 id: TASK-301
 parent: EPIC-014
 feature: FEATURE-014
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-09-07
@@ -52,9 +52,9 @@ done
 
 ## Acceptance criteria
 
-- [ ] Present in `README.md`, `CLAUDE-projects.md` and `docs/event-bus.md`.
-- [ ] The drift sweep reports zero `UNDOCUMENTED:` lines.
-- [ ] The description says what the project actually does — read its `CLAUDE.md` and its public types
+- [x] Present in `README.md`, `CLAUDE-projects.md` and `docs/event-bus.md`.
+- [x] The drift sweep reports zero `UNDOCUMENTED:` lines.
+- [x] The description says what the project actually does — read its `CLAUDE.md` and its public types
       rather than inferring from the name. A wrong index entry is worse than a missing one, because the
       sweep will then report clean forever.
 
@@ -63,6 +63,22 @@ done
 - Any code change. This is documentation only; the project itself is registered and building.
 - The `## Recent Updates` entry — a doc-index backfill is not an architectural change.
 
+## Outcome (2026-12-31) — resolved by TASK-1043
+
+`Birko.EventBus.Outbox.SQL` no longer exists. TASK-1043 replaced it with `Birko.EventBus.Outbox.Stores` (the outbox on any
+backend over `IStoreFactory`). The replacement is documented in all three places this task names:
+
+- `README.md`: its catalog row, and the tests row;
+- `CLAUDE-projects.md`: the dependency flow and the EventBus bullet, which also records the replacement;
+- `docs/event-bus.md`: the Transactional Outbox section, which also describes reading a table the removed SQL package
+  wrote.
+
+**The drift sweep** in this task's body, re-run on 2026-12-31 over 169 shared projects, reports zero `UNDOCUMENTED:` lines.
+
+No change made here.
+
+**Human test plan:** N/A — documentation, verified by the sweep.
+
 ## Human test plan
 
-- [ ] None needed; the sweep is the verification.
+- [x] None needed; the sweep is the verification.
