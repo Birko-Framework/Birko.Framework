@@ -113,6 +113,7 @@ namespace Birko.Data.Migrations.MongoDB.Context
 
             public ICollectionBuilder WithField(FieldDescriptor field)
             {
+                InlineIndexes.Refuse(_name, field, "MongoDB"); // TASK-299: never accepted and dropped
                 return this;
             }
         }

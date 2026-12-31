@@ -109,6 +109,7 @@ namespace Birko.Data.Migrations.InfluxDB.Context
 
             public ICollectionBuilder WithField(FieldDescriptor field)
             {
+                InlineIndexes.Refuse(_name, field, "InfluxDB"); // TASK-299: never accepted and dropped
                 return this;
             }
         }

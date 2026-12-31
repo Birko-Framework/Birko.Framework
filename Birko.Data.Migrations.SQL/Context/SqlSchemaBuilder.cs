@@ -308,14 +308,32 @@ namespace Birko.Data.Migrations.SQL.Context
                 //     the same thing on both paths. An ignored descriptor used to get a column anyway.
                 //   * SchemaField.For, not `new SchemaField(...)`, so a declared maxLength / precision /
                 //     scale reaches the connector at all. See the remarks on SchemaField.
-                var fields = _fields
-                    .Where(f => !f.IsIgnored)
-                    .Select(SchemaField.For)
+                var columns = _fields.Where(f => !f.IsIgnored).ToList();
+                var ignoredIndexed = _fields.FirstOrDefault(f => f.IsIgnored && f.Indexes.Count > 0);
+                if (ignoredIndexed != null)
+                    throw new InvalidOperationException(
+                        $"Collection '{_name}': field '{ignoredIndexed.Name}' is ignored (no column) but declares index '{ignoredIndexed.Indexes[0].Name}'.");
+                // TASK-299: an index declared on a descriptor is built with the table. Its columns are index keys, so
+                // IsIndexed is set before the DDL: an unlengthed string is bounded on SQL Server and MySQL exactly as the
+                // attribute path (DataBase.LoadIndexes) bounds it. This is the one shape where the builder knows at
+                // CREATE TABLE time that an index is coming.
+                var indexes = InlineIndexes.Group(columns);
+                var fields = columns
+                    .Select(f => { var field = SchemaField.For(f); if (f.Indexes.Count > 0) field.IsIndexed = true; return field; })
                     .ToList();
                 // TASK-862: the rendered overload below takes column definitions as text, so the check is here.
                 _connector.RequireUsableColumnNames(_name, fields);
                 var fieldDefinitions = fields.Select(f => _connector.FieldDefinition(f));
                 _connector.CreateTable(_name, fieldDefinitions);
+
+                foreach (var (indexName, unique, members) in indexes)
+                {
+                    var index = new SqlIndexBuilder(_name, indexName, _connection, _transaction, _connector);
+                    foreach (var (field, descending) in members)
+                        index.WithField(SchemaField.ColumnNameOf(field), descending);
+                    if (unique) index.Unique();
+                    index.Build();
+                }
             }
 
             /// <summary>Delegates to the one producer on the outer class (TASK-259).</summary>

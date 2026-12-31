@@ -1,6 +1,6 @@
 ---
 area: migrations
-generated-at: c2259a5991714439c8bca93b37c0a61fa3835da6
+generated-at: ea88257290c1d241bb6bebd265ba3775fdc7b891
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Migrations.CosmosDB/Context/CosmosDBDataMigrator.cs
@@ -1299,6 +1299,36 @@ refused by the connector's own `AlterTableAdd`.
 - **Then** the emitted statement carries `UNIQUE` and the engine enforces it. `Build()` copies
   `_unique` onto the `Tables.IndexDefinition` it hands the connector; before that copy existed the
   declared constraint was silently absent on every provider
+
+### Requirement: An index declared on a field descriptor is built on SQL and refused elsewhere
+
+The system SHALL, when a `FieldDescriptor` with a non-empty `Indexes` list is handed to a migration collection builder's
+`WithField(FieldDescriptor)`, never accept the declaration and drop it (TASK-299; it used to be dropped on every backend).
+`SqlSchemaBuilder` SHALL build each declared index with the table, in the same boundary. Each index's columns SHALL be ordered
+by `FieldIndex.Order` and then by declaration order, `UNIQUE` when its members declare it so. Every column that belongs to an
+index SHALL be marked as indexed before the `CREATE TABLE`, so an unlengthed string is bounded on SQL Server and MySQL exactly
+as the attribute path bounds it. An index declared unique by some members and not by others SHALL be refused with
+`InvalidOperationException` naming it, and an ignored field that declares an index SHALL be refused too. The MongoDB,
+Elasticsearch, RavenDB, Cosmos DB and InfluxDB collection builders SHALL refuse such a descriptor with `NotSupportedException`
+naming the index and `CreateIndex(...)`, through the one producer `InlineIndexes.Refuse`.
+
+#### Scenario: Columns in declared order
+
+- **Given** `Region` in `ix_rows_code` with order 2 and `Code` in it with order 1, declared in that order
+- **When** the SQL collection is built
+- **Then** `ix_rows_code` exists over `(Code, Region)`
+
+#### Scenario: An unlengthed indexed string on SQL Server and MySQL
+
+- **Given** a string field with no `MaxLength` and an inline index
+- **When** the collection is built on SQL Server or MySQL
+- **Then** the table and the index both exist (unmarked, the column was `NVARCHAR(MAX)` / `LONGTEXT` and the index failed)
+
+#### Scenario: A document backend
+
+- **Given** the same descriptor handed to the MongoDB collection builder
+- **When** `WithField` is called
+- **Then** it throws `NotSupportedException` naming the index and `CreateIndex(...)`
 
 ### Requirement: Document backends drop what a migration asks to drop, or refuse
 

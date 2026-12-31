@@ -155,6 +155,7 @@ namespace Birko.Data.Migrations.ElasticSearch.Context
 
             public ICollectionBuilder WithField(FieldDescriptor field)
             {
+                InlineIndexes.Refuse(_name, field, "Elasticsearch"); // TASK-299: never accepted and dropped
                 return this;
             }
         }

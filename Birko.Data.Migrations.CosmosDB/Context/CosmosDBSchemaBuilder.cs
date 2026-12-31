@@ -219,6 +219,7 @@ public class CosmosDBSchemaBuilder : ISchemaBuilder
         /// </summary>
         public ICollectionBuilder WithField(FieldDescriptor field)
         {
+            InlineIndexes.Refuse(_name, field, "Cosmos DB"); // TASK-299: never accepted and dropped
             if (field.IsPrimary && !IsDocumentId(field.Name))
                 throw new NotSupportedException(
                     $"Collection '{_name}': field '{field.Name}' is declared primary, and a Cosmos DB container for the Birko stores "

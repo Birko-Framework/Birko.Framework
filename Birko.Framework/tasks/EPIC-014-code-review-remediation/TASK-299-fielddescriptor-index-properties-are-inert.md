@@ -2,7 +2,7 @@
 id: TASK-299
 parent: EPIC-014
 feature: FEATURE-014
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-09-07
@@ -76,25 +76,80 @@ it or refuse it (rule 55).
 
 ## Acceptance criteria
 
-- [ ] The three properties either produce an index, or are gone, or are refused when set — not accepted
+- [x] The three properties either produce an index, or are gone, or are refused when set — not accepted
       and ignored.
-- [ ] If honouring: a field named by an inline `IndexName` is marked `IsIndexed`, so an unlengthed string
+- [x] If honouring: a field named by an inline `IndexName` is marked `IsIndexed`, so an unlengthed string
       is bounded on MSSql and MySQL and the index is buildable there. This is the case TASK-264 explicitly
       could not cover.
-- [ ] Ordering is deterministic (`IndexOrder`, then declaration order) — the emitted statement is
+- [x] Ordering is deterministic (`IndexOrder`, then declaration order) — the emitted statement is
       compared byte-for-byte, per TASK-273.
-- [ ] Every backend's schema builder gives the same answer, or the divergence is asserted per backend so
+- [x] Every backend's schema builder gives the same answer, or the divergence is asserted per backend so
       it reads as a decision (§ TASK-274 refused a compound `Sparse` rather than picking a meaning).
-- [ ] Proven able to fail, with a named revert.
+- [x] Proven able to fail, with a named revert.
 
 ## Out of scope
 
 - `DefaultValue` — TASK-298 owns it.
 - The column-metadata properties — TASK-264, done.
 
+## Outcome (2026-12-31)
+
+**Decision: build on SQL, refuse elsewhere** (option 1 where it is possible, rule 55 where it is not). An index declared on a
+`FieldDescriptor` handed to a migration's `WithField(FieldDescriptor)` is no longer accepted and dropped anywhere.
+
+- **SQL** (`SqlSchemaBuilder`) builds each declared index with the table, in the same boundary, through the existing
+  `SqlIndexBuilder` (so its identifier checks and `UNIQUE` handling apply).
+  - Each index's columns are ordered by `FieldIndex.Order`, then declaration order.
+  - The index is `UNIQUE` when its members declare it so.
+  - An index declared unique by some members only is refused by name, as is an ignored field that declares an index.
+  - **Every indexed column is marked `IsIndexed` before the `CREATE TABLE`.** This is the case TASK-264 could not cover:
+    an unlengthed string with an inline index is bounded on SQL Server and MySQL, and the index builds.
+- **MongoDB, Elasticsearch, RavenDB, Cosmos DB and InfluxDB** refuse such a descriptor with `NotSupportedException` naming
+  the index and `CreateIndex(...)`. Their collection builders accept every other field declaration and drop it, by design
+  (no schema); an index is a real request. This is asserted per backend, so the divergence reads as a decision.
+- One producer for both halves: `Birko.Data.Patterns.Schema.InlineIndexes`, with `Group` (the order) and `Refuse`.
+
+**Tests**
+
+| Suite | Tests | Covers |
+|---|---|---|
+| `Task299InlineIndexTests` (SQLite) | 4 | column order; unique; mixed unique refused by name; equal orders keep declaration order |
+| `Task299InlineIndexLiveTests` | 2 | SQL Server and MySQL: an unlengthed indexed string builds table and index |
+| `Task299InlineIndexRefusalTests` | 1 per backend | the refusal: offline on RavenDB and Cosmos (RavenDB also pins that a field without an index is still accepted), live on MongoDB, Elasticsearch and InfluxDB |
+
+**Proof**, each a named revert:
+
+| Revert | Result |
+|---|---|
+| `IsIndexed` not set | both live tests fail (`NVARCHAR(MAX)` / `LONGTEXT` cannot be indexed) |
+| the index never built | 5 fail |
+| ordering removed | the column-order test fails; the equal-order test is a contract pin |
+| each backend's `Refuse` call removed | that backend's test fails |
+
+**Regression**, the migrations projects with live servers:
+
+| Project | Passed |
+|---|---|
+| SQL | 277 of 277 |
+| ElasticSearch | 42 of 42 |
+| InfluxDB | 47 of 47 |
+| MongoDB | 22 of 22 |
+| Core | 39 of 39 |
+| TimescaleDB | 91 of 91 |
+| SQL.View | 55 of 55 |
+| RavenDB | 43 of 43 |
+| CosmosDB | 45 of 45, offline: the local emulator answered 503 earlier today; CI's live job covers it |
+
+**Found on the way, filed:** [[TASK-1173]]. `Task640RqlNameLiveTests` run alone fails 4 of 15 on a 25 s query timeout. It
+was the same at `ea882572` without this change.
+
+Respecced `migrations`: new requirement "An index declared on a field descriptor is built on SQL and refused elsewhere".
+
+**Human test plan:** N/A — headless, covered by automated and live tests.
+
 ## Human test plan
 
-- [ ] N/A — mechanical; the proof is the index existing in each provider's catalogue.
+- [x] N/A — mechanical; the proof is the index existing in each provider's catalogue.
 
 ## Implementation plan
 

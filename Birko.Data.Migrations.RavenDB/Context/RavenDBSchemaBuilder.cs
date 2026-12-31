@@ -136,6 +136,7 @@ namespace Birko.Data.Migrations.RavenDB.Context
 
             public ICollectionBuilder WithField(FieldDescriptor field)
             {
+                InlineIndexes.Refuse(_name, field, "RavenDB"); // TASK-299: never accepted and dropped
                 return this;
             }
         }
