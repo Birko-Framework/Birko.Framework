@@ -1743,10 +1743,20 @@ Rules are in their original order; `CLAUDE.md` indexes them 1—63.
     guard, because a false refusal breaks working code and is worse than the hole (`PredicateScope`'s own
     rule). Adding a kind is safe; removing one is not, and the doc comment says so — otherwise the next
     reader "tightens" it into a regression.
-  - **⚠ The refusal message carries the node's TYPE, never `expr.ToString()`.** A rendered expression tree
-    interpolates the values a closure captured, and such a message travels into logs and error responses.
-    Caught at the security pass on my own change, and the same discipline the identifier family records:
-    a diagnostic needs the shape, not the data.
+  - **⚠ The refusal message carries the node's TYPE, never `expr.ToString()`,** because such a message travels
+    into logs and error responses. What a rendered tree exposes depends on whether it was normalized, measured by
+    `Task448ExpressionRenderingTests` (TASK-448, which corrected an earlier wording here that said every render
+    carries the captured values):
+    - **A raw tree** renders a closure-captured local as a display-class field reference,
+      `value(<>c__DisplayClass…).secret`, without its value. It renders an **inline literal verbatim**, plus type and
+      member names.
+    - **A normalized tree** renders the captured value too: `ExpressionNormalizer`'s funcletization has folded it to a
+      constant, and most translators normalize before they refuse.
+
+    So a message interpolating a filter leaks inline literals always, and captured values on any path that normalized
+    first. Caught at the security pass on my own change, and the same discipline the identifier family records: a
+    diagnostic needs the shape, not the data. About ten framework sites still interpolate part of a filter; TASK-448
+    lists them, and the decision on them is its follow-up task.
   - **Five existing tests asserted the wide behaviour and were INVERTED rather than restored.** All five
     used the `InvocationExpression` shape as their example of "nothing rendered" and asserted
     `WholeTableWriteException`; the rows they assert are unchanged, only the exception type moved upstream.
