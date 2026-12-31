@@ -64,6 +64,21 @@ passed **30 of 30**; no run printed the trace. Total now **185 of 185**. CI had 
 The soak did surface two other check-timing flakes, filed separately: [[TASK-1065]] (kanban Escape, 3 of 30) and
 [[TASK-1066]] (carousel stop button, 1 of 30). Stays parked with the trace armed.
 
+## CI since the trace was armed (checked 2026-12-31): no recurrence
+
+Birko.Web's `build-and-test` runs the Playground keyboard-check. All 23 of its runs were scanned for the rows-page Undo
+block and for the trace's marker line, `focus trace (TASK-1060)`:
+
+- **Since the trace was armed:** 11 runs (2026-12-06 to 2026-12-23, ending at `646e3ffe`). All passed; the block ran in
+  each, and the trace printed in none.
+- **Before it was armed:** the 5 failed runs (2026-12-01 to 12-03), so they cannot carry it.
+
+**Totals: 185 of 185 local, 11 of 11 in CI since arming, no failure in four weeks.**
+
+No further local soak was run: the last three loads (parallel Chromes, CPU throttle, a concurrent framework rebuild) are
+recorded above and none reproduced it. The criterion "reproduced on demand" cannot be met on this evidence. Whether to keep
+the task parked with the trace armed, or close it as not reproducible while leaving the trace in place, is the user's call.
+
 ## Acceptance criteria
 
 - [ ] Reproduced on demand (CPU throttling, or the block run alone in a loop) and the cause named: the check's timing,
