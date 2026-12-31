@@ -187,18 +187,7 @@ namespace Birko.Data.Repositories
         /// <c>Object.MemberwiseClone</c> by reflection, for the reason <c>Birko.Data.Localization</c>'s
         /// twin records (TASK-313): a property-wise copy silently drops anything without a public setter.
         /// </remarks>
-        protected static TModel Detach(TModel entity)
-        {
-            // Defensive, not witnessed: Object.MemberwiseClone is guaranteed by the BCL.
-            if (MemberwiseCloneMethod == null)
-            {
-                return entity;
-            }
-            return (TModel)MemberwiseCloneMethod.Invoke(entity, null)!;
-        }
-
-        private static readonly MethodInfo? MemberwiseCloneMethod =
-            typeof(object).GetMethod("MemberwiseClone", BindingFlags.NonPublic | BindingFlags.Instance);
+        protected static TModel Detach(TModel entity) => Birko.Data.Models.StoreOwned.Detach(entity); // TASK-452: the one producer
 
         #endregion
 

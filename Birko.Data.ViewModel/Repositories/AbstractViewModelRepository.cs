@@ -193,18 +193,7 @@ namespace Birko.Data.Repositories
         /// unless overridden. A memberwise clone copies every field, so it cannot lose data.
         /// </para>
         /// </remarks>
-        protected static TModel Detach(TModel entity)
-        {
-            // Defensive, not witnessed: Object.MemberwiseClone is guaranteed by the BCL.
-            if (MemberwiseCloneMethod == null)
-            {
-                return entity;
-            }
-            return (TModel)MemberwiseCloneMethod.Invoke(entity, null)!;
-        }
-
-        private static readonly MethodInfo? MemberwiseCloneMethod =
-            typeof(object).GetMethod("MemberwiseClone", BindingFlags.NonPublic | BindingFlags.Instance);
+        protected static TModel Detach(TModel entity) => Birko.Data.Models.StoreOwned.Detach(entity); // TASK-452: the one producer
 
         #endregion
 
