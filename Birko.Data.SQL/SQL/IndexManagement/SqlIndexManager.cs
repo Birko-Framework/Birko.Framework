@@ -336,8 +336,30 @@ ORDER BY index_name, seq_in_index";
             return _connector.CreateConnection(_connector.Settings);
         }
 
+        /// <summary>
+        /// TASK-1171 (SH-L215, rules 6 and 7): the caller's open transaction on this database (a <c>SqlUnitOfWork</c>,
+        /// <c>RunInTransactionAsync</c>, a migration's boundary), joined when the provider's DDL is transactional, so an index
+        /// created by a migration that then fails is rolled back with it, and <see cref="ExistsAsync"/> sees uncommitted DDL.
+        /// The statements ran on a connection of their own, outside it. Where DDL is not transactional (MySQL commits the open
+        /// transaction before and after every DDL statement, rule 35) the connector's own DDL policy holds: the statement runs
+        /// on its own connection and commits independently, as <see cref="AbstractConnector.DdlSurvivesRollback"/> reports,
+        /// rather than committing the caller's transaction for it. On MySQL that statement also waits for any open transaction
+        /// that has touched the same table (a metadata lock), so create such an index before or after that transaction.
+        /// </summary>
+        private AmbientSqlTransaction.Entry? JoinableTransaction
+            => _connector.SupportsTransactionalDdl ? AmbientSqlTransaction.Find(_connector.Settings?.GetId()) : null;
+
         protected async Task ExecuteNonQueryAsync(string sql, CancellationToken ct)
         {
+            if (JoinableTransaction is { } ambient)
+            {
+                using var joined = ambient.Connection.CreateCommand();
+                joined.Transaction = ambient.Transaction;
+                joined.CommandText = sql;
+                Announce(joined);
+                await joined.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                return;
+            }
             using var connection = CreateConnection();
             await connection.OpenAsync(ct).ConfigureAwait(false);
             using var command = connection.CreateCommand();
@@ -354,6 +376,16 @@ ORDER BY index_name, seq_in_index";
 
         protected async Task ExecuteReaderAsync(string sql, Action<DbDataReader> readAction, CancellationToken ct)
         {
+            if (JoinableTransaction is { } ambient)
+            {
+                using var joined = ambient.Connection.CreateCommand();
+                joined.Transaction = ambient.Transaction;
+                joined.CommandText = sql;
+                Announce(joined);
+                using var joinedReader = await joined.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                readAction(joinedReader);
+                return;
+            }
             using var connection = CreateConnection();
             await connection.OpenAsync(ct).ConfigureAwait(false);
             using var command = connection.CreateCommand();

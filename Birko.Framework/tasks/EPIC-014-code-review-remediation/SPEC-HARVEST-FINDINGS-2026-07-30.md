@@ -6323,6 +6323,8 @@ ExecuteNonQueryAsync/ExecuteReaderAsync each open a fresh connection from Connec
 
 **Verdict: CONFIRMED — spawned [[TASK-1171]].** `SqlIndexManager` opens its own connection for every create, drop and exists, so its DDL cannot join a migration's transaction (rules 6 and 7). Joining the caller's boundary needs design: MySQL commits DDL implicitly (rule 35).
 
+**Fixed by [[TASK-1171]] (2026-12-31).** Index DDL joins the caller's transaction where DDL is transactional; on MySQL it keeps its own connection and commits independently. Live tests on four providers, each red with the fix broken.
+
 #### SH-L216 — Portable IndexDefinition carries flags no shipped manager reads
 
 `../Birko.Data.Patterns/IndexManagement/IndexDefinition.cs:30`

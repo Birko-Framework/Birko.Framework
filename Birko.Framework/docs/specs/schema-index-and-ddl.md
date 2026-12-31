@@ -1,6 +1,6 @@
 ---
 area: schema-index-and-ddl
-generated-at: 5bf0bd6e282e66181229580ff1207e5ab7190936
+generated-at: 18d94b967ede81431a26bb2eebd0c16f54acfd8f
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.CosmosDB/IndexManagement/CosmosDBIndexManager.cs
@@ -2058,18 +2058,31 @@ connector's `QuoteIdentifier` for identifiers; no index-management statement SHA
   column definitions bare, so a quoted column identifier cannot resolve the case-folded column PostgreSQL
   actually stores. MSSQL's override is the sole exception and quotes them
 
-### Requirement: Index management opens its own connection
+### Requirement: Index management joins the caller's transaction where DDL is transactional
 
-The system SHALL execute every SQL index-management statement on a connection newly created from
-`Connector.CreateConnection(Connector.Settings)`, opened, used and disposed within the call, and SHALL announce each
-statement to the connector's `OnExecute` subscribers as the connector's own runners do (TASK-875; before, these
-statements reached `OnExecute` on no provider).
+The system SHALL execute an SQL index-management statement (create, drop, exists, list) on the caller's open transaction
+against the same database (an ambient boundary: a `SqlUnitOfWork`, `RunInTransactionAsync`, a migration's boundary) when the
+provider's DDL is transactional (PostgreSQL, SQL Server, SQLite), so an index created in a transaction that rolls back is
+gone and `ExistsAsync` sees uncommitted DDL; otherwise on a connection newly created from
+`Connector.CreateConnection(Connector.Settings)`, opened, used and disposed within the call. Where DDL is not transactional
+(MySQL commits the open transaction around every DDL statement, rule 35) it SHALL keep its own connection, so the index
+commits independently and never commits the caller's transaction (`DdlSurvivesRollback`). Each statement SHALL be announced
+to the connector's `OnExecute` subscribers (TASK-875). TASK-1171, SH-L215: every statement ran on its own connection, so a
+failed migration left its index behind.
 
-#### Scenario: No participation in an ambient transaction
+#### Scenario: A rolled-back transaction takes its index with it
 
-- **Given** an open store transaction on another connection
-- **When** `CreateAsync` executes its `CREATE INDEX`
-- **Then** the statement runs on a separate connection and is therefore outside that transaction's scope
+- **Given** `RunInTransactionAsync` on PostgreSQL, SQL Server or SQLite
+- **When** `CreateAsync` creates an index, `ExistsAsync` is asked inside, and the body throws
+- **Then** the index exists inside and is gone after the rollback (on SQLite the old path waited on the transaction's write
+  lock and failed)
+
+#### Scenario: On MySQL the index commits on its own
+
+- **Given** `RunInTransactionAsync` on MySQL, which writes a row to another table and creates an index, then throws
+- **When** the transaction rolls back
+- **Then** the index remains and the row is gone. DDL on a table the open transaction has written waits for it (a metadata
+  lock), so such an index is created before or after that transaction
 
 #### Scenario: Reader work happens before disposal
 

@@ -296,6 +296,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### SQL index management joins the caller's transaction (2026-12-31)
+[[TASK-1171]]. Index create, drop and exists run on an open `SqlUnitOfWork` / `RunInTransactionAsync` / migration
+transaction on PostgreSQL, SQL Server and SQLite, so a rolled-back migration leaves no index; on MySQL, whose DDL commits,
+they keep their own connection and commit independently.
 ### Data sync: cancellation reported, progress counted; STORY-054 complete (2026-12-31)
 [[TASK-177]]. A cancellation inside an item stops the batch and sets `SyncResult.Cancelled`; progress callbacks carry the
 counters and count each entity once; aggregates refuse `Through()` on `HasOne`, a null provider result and a one-to-one with
