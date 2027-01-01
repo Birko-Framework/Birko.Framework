@@ -527,12 +527,41 @@ public class AsyncRavenDBStore<T>
     #region Core CRUD Operations - Bulk
 
     /// <inheritdoc />
-    protected override async Task<IEnumerable<T>> ReadCoreAsync(
+    protected override Task<IEnumerable<T>> ReadCoreAsync(
         Expression<Func<T, bool>>? filter = null,
         OrderBy<T>? orderBy = null,
         int? limit = null,
         int? offset = null,
         CancellationToken ct = default)
+        => QueryAsync(filter, orderBy, limit, offset, waitForIndex: _readingWriteTargets.Value, ct);
+
+    // TASK-1167: set while this caller reads a write's targets; per call flow (AsyncLocal), never shared between callers.
+    private readonly AsyncLocal<bool> _readingWriteTargets = new();
+
+    /// <summary>
+    /// TASK-1167: a write's targets are read from an index that has caught up. RavenDB answers a query from an index that
+    /// may lag the documents, and a write that missed a document changed nothing and reported success (CI lost 1 of 80
+    /// increments twice and 20 of 80 once; reproduced with indexing paused). The query waits up to
+    /// <see cref="RavenIndexWait.Timeout"/> for non-stale results, and a timeout throws before anything is written. Reads
+    /// keep answering at once (TASK-828 put the cost of freshness on the write). The targets are read through
+    /// <c>ReadCore</c>, so a subclass that overrides it is still the one read path; the flag below tells the query to wait.
+    /// </summary>
+    protected override async Task<IEnumerable<T>> ReadWriteTargetsAsync(Expression<Func<T, bool>>? filter, CancellationToken ct)
+    {
+        await EnsureInitializedAsync(ct).ConfigureAwait(false);
+        _readingWriteTargets.Value = true;
+        try
+        {
+            return (await ReadCoreAsync(filter, null, null, null, ct).ConfigureAwait(false)).ToList();
+        }
+        finally
+        {
+            _readingWriteTargets.Value = false;
+        }
+    }
+
+    private async Task<IEnumerable<T>> QueryAsync(
+        Expression<Func<T, bool>>? filter, OrderBy<T>? orderBy, int? limit, int? offset, bool waitForIndex, CancellationToken ct)
     {
         if (_documentStore == null)
         {
@@ -546,6 +575,7 @@ public class AsyncRavenDBStore<T>
         try
         {
             IRavenQueryable<T> query = session.Query<T>();
+            if (waitForIndex) query = query.Customize(x => x.WaitForNonStaleResults(RavenIndexWait.Timeout));
 
             if (filter != null)
             {
@@ -860,7 +890,7 @@ public class AsyncRavenDBStore<T>
         RequireFilter(filter, "update");
         RequireBoundedFilter(filter, "update");
         if (updates.Assignments.Count == 0) return;
-        if (!await TryPatchAsync(() => ReadAsync(filter, null, null, null, ct), updates, ct).ConfigureAwait(false))
+        if (!await TryPatchAsync(() => ReadWriteTargetsAsync(filter, ct), updates, ct).ConfigureAwait(false))
             await base.UpdateAsync(filter, updates, ct).ConfigureAwait(false);
     }
 
@@ -868,7 +898,7 @@ public class AsyncRavenDBStore<T>
     public override async Task UpdateAllAsync(PropertyUpdate<T> updates, CancellationToken ct = default)
     {
         if (updates.Assignments.Count == 0) return;
-        if (!await TryPatchAsync(() => ReadAsync(ct), updates, ct).ConfigureAwait(false))
+        if (!await TryPatchAsync(() => ReadWriteTargetsAsync(null, ct), updates, ct).ConfigureAwait(false))
             await base.UpdateAllAsync(updates, ct).ConfigureAwait(false);
     }
 

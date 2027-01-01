@@ -303,6 +303,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### RavenDB: a filtered write waits for the index before choosing its targets (2027-01-01)
+[[TASK-1167]]. A filtered or all-rows write missed documents its index had not caught up with and reported success (CI
+lost increments). Its targets are now read from a non-stale index (new protected `ReadWriteTargets` seam); reads unchanged.
 ### InfluxDB: a read by id and a single read work on a real server (2027-01-01)
 [[TASK-1187]]. `Read(guid)`, `ReadFirst` and the single `Read(filter)` threw on every real InfluxDB (`last()` after a pivot);
 the single read also saw only the first entity's series. Only the bulk read had worked.

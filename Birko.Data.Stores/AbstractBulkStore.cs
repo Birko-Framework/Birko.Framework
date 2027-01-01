@@ -97,7 +97,7 @@ namespace Birko.Data.Stores
         {
             RequireFilter(filter, "update", "UpdateAll(updateAction)");
             RequireBoundedFilter(filter, "update", "UpdateAll(updateAction)");
-            var items = Read(filter, null, null, null).ToList();
+            var items = ReadWriteTargets(filter).ToList();
             foreach (var item in items)
             {
                 updateAction(item);
@@ -123,7 +123,7 @@ namespace Birko.Data.Stores
         /// <inheritdoc cref="UpdateAll(PropertyUpdate{T})"/>
         public virtual void UpdateAll(Action<T> updateAction)
         {
-            var items = Read().ToList();
+            var items = ReadWriteTargets(null).ToList();
             foreach (var item in items)
             {
                 updateAction(item);
@@ -150,7 +150,7 @@ namespace Birko.Data.Stores
         {
             RequireFilter(filter, "delete");
             RequireBoundedFilter(filter, "delete");
-            var items = Read(filter, null, null, null).ToList();
+            var items = ReadWriteTargets(filter).ToList();
             Delete(items);
         }
 
@@ -160,7 +160,7 @@ namespace Birko.Data.Stores
         /// </summary>
         public virtual void DeleteAll()
         {
-            Delete(Read().ToList());
+            Delete(ReadWriteTargets(null).ToList());
         }
 
         /// <summary>
@@ -176,6 +176,15 @@ namespace Birko.Data.Stores
         /// <para>Deliberately an <see cref="ArgumentNullException"/>: the caller passed null for a parameter
         /// declared non-nullable. Wanting every row is expressed by the <c>*All</c> methods instead.</para>
         /// </remarks>
+        /// <summary>
+        /// TASK-1167: the read that finds the targets of a filtered or all-rows write (<c>Update(filter, …)</c>,
+        /// <c>UpdateAll</c>, <c>Delete(filter)</c>, <c>DeleteAll</c>): <paramref name="filter"/>, or every row when null. It is
+        /// the ordinary read here. A backend whose reads can lag its writes (RavenDB answers from an index that may not have
+        /// caught up) overrides it, because a write that misses a target changes nothing and reports success (rule 22).
+        /// </summary>
+        protected virtual IEnumerable<T> ReadWriteTargets(Expression<Func<T, bool>>? filter)
+            => filter == null ? Read() : Read(filter, null, null, null);
+
         protected static void RequireFilter(Expression<Func<T, bool>> filter, string operation, string? allRowsDoor = null)
         {
             if (filter == null)

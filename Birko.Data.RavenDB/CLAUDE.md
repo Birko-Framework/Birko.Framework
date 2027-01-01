@@ -143,6 +143,15 @@ ct)`**. Never call `session.SaveChanges` directly, or that path loses both the w
 
 The wait **never throws**: the write is applied by then. Every query runs through `RavenQueryRetry` too.
 `RavenIndexWait.Apply` no longer changes a session; it is kept so sessions open in one place.
+
+**A write waits for the index before choosing its targets (TASK-1167).** The wait above runs after a save; it cannot help a
+write whose *targets* come from a query the index has not caught up with. Such a write found nothing, changed nothing and
+reported success (CI lost increments under suite load). Both stores override `ReadWriteTargets(Async)` (the abstract bulk
+stores' seam for the read behind `Update(filter, …)`, `UpdateAll`, `Delete(filter)` and `DeleteAll`): it sets a per-call
+`AsyncLocal` flag and calls `ReadCore`, whose query then adds `WaitForNonStaleResults(RavenIndexWait.Timeout)`. The read stays
+`ReadCore`, so a subclass that overrides it (the test doubles do) is not bypassed; a first version built its own query, and a
+double's deletes then matched nothing. The native patch reads its targets through the same seam. A timeout throws
+`TimeoutException` before anything is written. Reads do not wait.
 `Task828IndexWaitTests` asserts every write batch carries no server-side wait, is followed by the separate wait, and
 reports the write as applied when that wait fails.
 

@@ -378,6 +378,34 @@ public class RavenDBStore<T>
 
     /// <inheritdoc />
     protected override IEnumerable<T> ReadCore(Expression<Func<T, bool>>? filter = null, OrderBy<T>? orderBy = null, int? limit = null, int? offset = null)
+        => Query(filter, orderBy, limit, offset, waitForIndex: _readingWriteTargets.Value);
+
+    // TASK-1167: set while this caller reads a write's targets; per call flow (AsyncLocal), never shared between callers.
+    private readonly System.Threading.AsyncLocal<bool> _readingWriteTargets = new();
+
+    /// <summary>
+    /// TASK-1167: a write's targets are read from an index that has caught up. RavenDB answers a query from an index that
+    /// may lag the documents, and a write that missed a document changed nothing and reported success (CI lost 1 of 80
+    /// increments twice and 20 of 80 once; reproduced with indexing paused). The query waits up to
+    /// <see cref="RavenIndexWait.Timeout"/> for non-stale results, and a timeout throws before anything is written. Reads
+    /// keep answering at once (TASK-828 put the cost of freshness on the write). The targets are read through
+    /// <c>ReadCore</c>, so a subclass that overrides it is still the one read path; the flag below tells the query to wait.
+    /// </summary>
+    protected override IEnumerable<T> ReadWriteTargets(Expression<Func<T, bool>>? filter)
+    {
+        EnsureInitialized();
+        _readingWriteTargets.Value = true;
+        try
+        {
+            return ReadCore(filter, null, null, null).ToList();
+        }
+        finally
+        {
+            _readingWriteTargets.Value = false;
+        }
+    }
+
+    private IEnumerable<T> Query(Expression<Func<T, bool>>? filter, OrderBy<T>? orderBy, int? limit, int? offset, bool waitForIndex)
     {
         filter = Expressions.RavenFilterRewriter.Rewrite(filter);   // TASK-221 — see above
         if (_documentStore == null) return Enumerable.Empty<T>();
@@ -387,6 +415,7 @@ public class RavenDBStore<T>
         try
         {
             IRavenQueryable<T> query = session.Query<T>();
+            if (waitForIndex) query = query.Customize(x => x.WaitForNonStaleResults(RavenIndexWait.Timeout));
 
             if (filter != null)
             {
@@ -621,14 +650,14 @@ public class RavenDBStore<T>
         RequireFilter(filter, "update");
         RequireBoundedFilter(filter, "update");
         if (updates.Assignments.Count == 0) return;
-        if (!TryPatch(() => Read(filter, null, null, null), updates)) base.Update(filter, updates);
+        if (!TryPatch(() => ReadWriteTargets(filter), updates)) base.Update(filter, updates);
     }
 
     /// <inheritdoc />
     public override void UpdateAll(PropertyUpdate<T> updates)
     {
         if (updates.Assignments.Count == 0) return;
-        if (!TryPatch(() => Read(), updates)) base.UpdateAll(updates);
+        if (!TryPatch(() => ReadWriteTargets(null), updates)) base.UpdateAll(updates);
     }
 
     private bool TryPatch(Func<IEnumerable<T>> matching, PropertyUpdate<T> updates)

@@ -2,7 +2,7 @@
 id: TASK-1167
 parent: null
 # status: todo | in-progress | verify | done | cancelled
-status: todo
+status: done
 priority: P2
 assignee: ai
 created: 2026-12-30
@@ -105,11 +105,74 @@ on a fresh container.
 
 ## Acceptance criteria
 
-- [ ] A filtered write on RavenDB matches the documents a non-stale read would match: its matching query waits for
+- [x] A filtered write on RavenDB matches the documents a non-stale read would match: its matching query waits for
       non-stale results (or the auto index is ensured first), sync and async.
-- [ ] A test that runs the filtered increment against a fresh database (no index yet) and finds every increment applied,
+- [x] A test that runs the filtered increment against a fresh database (no index yet) and finds every increment applied,
       red with the old query restored.
-- [ ] `Task827PatchTests` stable over repeated cold runs.
+- [x] `Task827PatchTests` stable over repeated cold runs.
+
+## Outcome (2027-01-01)
+
+**Confirmed, then fixed.** The mechanism, unreproduced through four rounds of probing, is now reproduced deterministically.
+The auto index on `Name` exists; indexing is paused; a document is written behind the store's back; a filtered write
+starts; indexing resumes a second later. On the old code all six cases were red: the native patch (`Update(filter,
+PropertyUpdate)`), `Update(filter, Action)` and `Delete(filter)`, sync and async. Each found nothing, changed nothing and
+returned as if it had succeeded (rule 22). That is CI's 79/80 and 60/80. The diagnostic's `stale=False` was read after
+indexing had caught up.
+
+**The fix.**
+- The abstract bulk stores gain a protected virtual `ReadWriteTargets(filter)` / `ReadWriteTargetsAsync(filter, ct)`: the
+  read that finds the targets of `Update(filter, …)`, `UpdateAll`, `Delete(filter)` and `DeleteAll`. It is the ordinary
+  `Read` by default, so every other backend is unchanged. The SQL hierarchy is separate and unaffected; its reads do not lag.
+- Both RavenDB stores override it. They set a per-call `AsyncLocal` flag and call `ReadCore`, whose query then adds
+  `WaitForNonStaleResults(RavenIndexWait.Timeout)`.
+- The native patch reads its targets through the same seam.
+- A timeout throws `TimeoutException` before anything is written.
+- Reads and counts do not wait, as TASK-828 decided: the cost of freshness is on the write.
+
+**A first version was wrong, and the regression run caught it.** It built its own waiting query and bypassed `ReadCore`.
+The background-jobs test double (`InMemoryRavenStore`) overrides `ReadCoreAsync`, so under that version a purge counted 2
+and deleted nothing: this very defect, reintroduced for any subclass. I had checked production code for subclasses and not
+the test doubles. Routing through `ReadCore` with the flag fixed it. `Birko.BackgroundJobs.RavenDB.Tests` is red with the
+first version and green now.
+
+**Proof.** `Task1167StaleIndexWriteTests`: 7 live tests, the 6 cases plus the index never catching up (throws, document
+unchanged). Each break below was applied alone and its file restored from a snapshot with `cmp`:
+
+| Break | Tests failed (of 7) |
+|---|---|
+| the sync wait removed | 4 |
+| the async wait removed | 3 |
+| the sync flag never set | 4 |
+| the async flag never set | 3 |
+| the sync patch's targets read without the seam | 2 |
+| the async patch's targets read without the seam | 1 |
+| the base action update without the seam | 1 |
+| the base delete without the seam | 1 |
+| the async base without the seam | 2 |
+
+**Regression, live:**
+
+| Suite | Passed |
+|---|---|
+| `Birko.Data.RavenDB.Tests` | 599 of 599 |
+| RavenDB Views | 25 |
+| RavenDB ViewModel | 9 |
+| BackgroundJobs.RavenDB | 25 |
+| Localization.RavenDB | 11 |
+| Migrations.RavenDB | 13 of EventSourcing.RavenDB, 43 of Migrations.RavenDB |
+| `Birko.Data.Tests` | 342 |
+| InMemory | 574 |
+| JSON | 566 |
+| XML | 644 |
+| Patterns | 174 |
+| Tenant | 126 |
+| Aggregates | 66 |
+| Repositories | 28 |
+
+The whole solution builds.
+
+**Human test plan:** N/A — headless, covered by live tests.
 
 ## Human test plan
 
@@ -134,3 +197,5 @@ does not fit the cold-index mechanism above as the whole story. Recorded, not ad
 The loss therefore fits the cold-index mechanism above: each `Update(filter, PropertyUpdate)` queries the auto-index
 first, and the queries that arrive before it indexes the new document find nothing, patch nothing and report success.
 20 lost rather than 1 is more of the parallel early queries landing in that window.
+
+Convention gate: clean; 11 CS8629 in the two RavenDB store files pre-exist (counts match HEAD, TASK-456 sweep); re-checked after the ReadCore redesign (generic + verify-birko-conventions)

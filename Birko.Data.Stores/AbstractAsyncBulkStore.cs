@@ -137,7 +137,7 @@ namespace Birko.Data.Stores
         {
             RequireFilter(filter, "update", "UpdateAllAsync(updateAction)");
             RequireBoundedFilter(filter, "update", "UpdateAllAsync(updateAction)");
-            var items = (await ReadAsync(filter, null, null, null, ct).ConfigureAwait(false)).ToList();
+            var items = (await ReadWriteTargetsAsync(filter, ct).ConfigureAwait(false)).ToList();
             foreach (var item in items)
             {
                 updateAction(item);
@@ -171,7 +171,7 @@ namespace Birko.Data.Stores
         {
             RequireFilter(filter, "delete");
             RequireBoundedFilter(filter, "delete");
-            var items = (await ReadAsync(filter, null, null, null, ct).ConfigureAwait(false)).ToList();
+            var items = (await ReadWriteTargetsAsync(filter, ct).ConfigureAwait(false)).ToList();
             await DeleteAsync(items, ct).ConfigureAwait(false);
         }
 
@@ -186,7 +186,7 @@ namespace Birko.Data.Stores
         /// <inheritdoc cref="AbstractBulkStore{T}.UpdateAll(PropertyUpdate{T})"/>
         public virtual async Task UpdateAllAsync(Action<T> updateAction, CancellationToken ct = default)
         {
-            var items = (await ReadAsync(ct).ConfigureAwait(false)).ToList();
+            var items = (await ReadWriteTargetsAsync(null, ct).ConfigureAwait(false)).ToList();
             foreach (var item in items)
             {
                 updateAction(item);
@@ -200,7 +200,7 @@ namespace Birko.Data.Stores
         /// <inheritdoc cref="AbstractBulkStore{T}.DeleteAll()"/>
         public virtual async Task DeleteAllAsync(CancellationToken ct = default)
         {
-            var items = (await ReadAsync(ct).ConfigureAwait(false)).ToList();
+            var items = (await ReadWriteTargetsAsync(null, ct).ConfigureAwait(false)).ToList();
             await DeleteAsync(items, ct).ConfigureAwait(false);
         }
 
@@ -217,6 +217,15 @@ namespace Birko.Data.Stores
         /// <para>Deliberately an <see cref="ArgumentNullException"/>: the caller passed null for a parameter
         /// declared non-nullable. Wanting every row is expressed by the <c>*All</c> methods instead.</para>
         /// </remarks>
+        /// <summary>
+        /// TASK-1167: the read that finds the targets of a filtered or all-rows write (<c>Update(filter, …)</c>,
+        /// <c>UpdateAll</c>, <c>Delete(filter)</c>, <c>DeleteAll</c>): <paramref name="filter"/>, or every row when null. It is
+        /// the ordinary read here. A backend whose reads can lag its writes (RavenDB answers from an index that may not have
+        /// caught up) overrides it, because a write that misses a target changes nothing and reports success (rule 22).
+        /// </summary>
+        protected virtual Task<IEnumerable<T>> ReadWriteTargetsAsync(Expression<Func<T, bool>>? filter, CancellationToken ct)
+            => filter == null ? ReadAsync(ct) : ReadAsync(filter, null, null, null, ct);
+
         protected static void RequireFilter(Expression<Func<T, bool>> filter, string operation, string? allRowsDoor = null)
         {
             if (filter == null)

@@ -45,6 +45,10 @@ internal sealed class RavenLive : IDisposable
         return store;
     }
 
+    /// <summary>TASK-1167: an admin document store on the last tracked database (pause indexing, write behind a store's back).</summary>
+    public IDocumentStore Admin()
+        => new DocumentStore { Urls = new[] { Url! }, Database = _databases[^1] }.Initialize();
+
     /// <summary>
     /// TASK-1167: what the server says about the last tracked database: every index with its staleness, state and errors,
     /// and the document's change vector. Read only when a test fails, so an intermittent loss leaves evidence in CI.

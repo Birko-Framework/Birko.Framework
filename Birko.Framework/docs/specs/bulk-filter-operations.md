@@ -1,6 +1,6 @@
 ---
 area: bulk-filter-operations
-generated-at: b4109bb75004d2af29f0ccb671fab596ae5eff13
+generated-at: 7e3949c0769e0626629db7ab3367e7e5521c34a8
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Core/Exceptions/WholeTableWriteException.cs
@@ -456,13 +456,17 @@ inherited single-result `Read(filter)` from C# member lookup on bulk-store types
 
 The system SHALL implement `Update(Expression<Func<T,bool>> filter, Action<T> updateAction)` by
 reading all matching entities into memory with `ToList()`, invoking `updateAction` on each, and
-persisting each one individually through the single-entity `Update(item)`.
+persisting each one individually through the single-entity `Update(item)`. The matching entities of every filtered and
+all-rows write on the abstract bulk stores (`Update(filter, …)`, `UpdateAll`, `Delete(filter)`, `DeleteAll`, sync and
+async) SHALL be read through the protected `ReadWriteTargets(filter)` / `ReadWriteTargetsAsync(filter, ct)` (TASK-1167),
+which is `Read(filter, null, null, null)` (`Read()` for every row) unless a backend whose reads can lag its writes
+overrides it; RavenDB does.
 
 #### Scenario: Every matching entity is written back one by one
 
 - **Given** a bulk store whose filter matches three entities
 - **When** `Update(filter, e => e.Name = "x")` is called
-- **Then** the store reads the three entities via `Read(filter, null, null, null)`, materialises them
+- **Then** the store reads the three entities via `ReadWriteTargets(filter)` (by default `Read(filter, null, null, null)`), materialises them
   with `ToList()`, and calls the single-entity `Update` three times — once per entity
 
 #### Scenario: No matches performs no writes

@@ -1,6 +1,6 @@
 ---
 area: backend-store-implementations
-generated-at: 1cd3cdf1cf6b225bcce4229c3e5af75105bd2d28
+generated-at: 7e3949c0769e0626629db7ab3367e7e5521c34a8
 generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
@@ -417,6 +417,20 @@ full suite's load the server cancelled it after committing, so the client report
 (`TransactionContext`, or an ambient one) SHALL be used as given; the store applies no wait to it. Decided 2026-11-07 by
 the user (TASK-828: under suite load an update applied to all 6 documents while a query on the value it wrote returned
 5, measured); pinned by `tests/Birko.Data.RavenDB.Tests/Stores/Task828IndexWaitTests.cs`.
+
+The targets of a RavenDB filtered or all-rows write (`Update(filter, PropertyUpdate)` and its native patch,
+`Update(filter, Action)`, `UpdateAll`, `Delete(filter)`, `DeleteAll`, sync and async) SHALL be read with a query that waits
+for non-stale results within `RavenIndexWait.Timeout` (TASK-1167): an index that has not caught up with a document would
+not return it, and the write changed nothing and returned as if it had succeeded (CI lost 1 of 80 increments twice and 20
+of 80 once; reproduced deterministically with indexing paused). A timeout SHALL throw `TimeoutException` before anything is
+written. Filtered reads and counts are unchanged.
+
+#### Scenario: A filtered write while the index is behind (TASK-1167)
+
+- **Given** a RavenDB store whose index on `Name` exists, with indexing paused and a document `Name = "c"` stored since
+- **When** a filtered increment, action update or delete on `Name == "c"` starts, and indexing resumes a second later
+- **Then** the write waits for the index and reaches the document; with indexing never resumed it throws
+  `TimeoutException` after 15 s and the document is unchanged
 
 #### Scenario: Elasticsearch create then read by filter
 
