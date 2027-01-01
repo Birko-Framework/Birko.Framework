@@ -24,6 +24,14 @@ InfluxDB implementation for the Birko data layer providing time-series database 
 - `AsyncInfluxDBStore<T>` - Asynchronous InfluxDB store
 - `AsyncInfluxDBBulkStore<T>` - Async bulk operations store
 
+### Point layout (EPIC-026, in progress)
+- `InfluxPointLayout.For(type)` - how a model is laid out as points, resolved once per type (TASK-1180). A model with no
+  declaration keeps the original layout: the id as a tag (one series per entity), the write time as the timestamp.
+- `[InfluxTimestamp]` on one non-nullable `DateTime` / `DateTimeOffset` property opts a model into the new layout, and
+  `[InfluxTag]` marks its tags (string, enum, bool, Guid). Invalid declarations are refused by name at resolution.
+- **Until EPIC-026 builds the new layout, both stores refuse an opted-in model at init** (`NotSupportedException`), so a
+  declaration is never accepted and handled in the old layout (rule 55).
+
 ### Repositories
 - `InfluxDBRepository<T>` - InfluxDB repository
 - `InfluxDBBulkRepository<T>` - Bulk repository

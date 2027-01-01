@@ -303,6 +303,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### InfluxDB: the opt-in layout declaration (2027-01-01)
+[[TASK-1180]] (EPIC-026, TASK-910's decision). `[InfluxTimestamp]` / `[InfluxTag]` and `InfluxPointLayout.For(type)`,
+with invalid declarations refused by name. A declared model is refused by both stores until the layout is built.
 ### InfluxDB migrations: counts count points; async members await (2027-01-01)
 [[TASK-1176]] (CR-M108, CR-M109). `CountDocuments` counts points over the whole storable range (a two-field point counted
 twice; future and pre-1970 points were missed). The migration store's async members await the SDK with the token; sync

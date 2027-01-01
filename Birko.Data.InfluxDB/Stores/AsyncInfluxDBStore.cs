@@ -332,6 +332,11 @@ namespace Birko.Data.InfluxDB.Stores
         /// <inheritdoc />
         protected override async Task InitCoreAsync(CancellationToken ct = default)
         {
+            // TASK-1180: an invalid layout declaration is refused here, and the opt-in layout is refused until EPIC-026 builds
+            // it, so a declared model is never written or read in the old layout as if the declaration were honoured (rule 55).
+            if (!InfluxPointLayout.For(typeof(T)).PerEntitySeries)
+                throw new NotSupportedException(
+                    $"{typeof(T).Name} declares the opt-in InfluxDB layout ([InfluxTimestamp]), which this store does not write or read yet (EPIC-026).");
             // TASK-812: every public operation passes through Init first, so a store that was never configured refuses here (reads too: an empty answer from a store that cannot look is a false one), as the SQL stores do (TASK-170).
             if (Client == null || _settings == null)
                 throw new InvalidOperationException(

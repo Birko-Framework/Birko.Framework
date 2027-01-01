@@ -1,7 +1,7 @@
 ---
 id: EPIC-026
 # status — one of: planned, in-progress, done, cancelled
-status: planned
+status: in-progress
 created: 2027-01-01
 owner: ai
 affects: [Birko.Data.InfluxDB]
