@@ -2,7 +2,7 @@
 id: TASK-300
 parent: EPIC-014
 feature: FEATURE-014
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-09-07
@@ -68,3 +68,53 @@ and correctly filed nothing — that was symmetry; this is a stated remedy nobod
 - Changing what the Birko checks assert (TASK-267's boundary, inherited).
 - The `## Recent Updates` rolling rule — `~10 KB of entries` (retuned 2026-09-19; was `~5–8 entries`)
   — that is a `/roll-birko-changelog` run, not a hook.
+
+Convention gate: 3 findings, all resolved in this change (a committed self-test in CI, the Recent Updates entry, the CLAUDE.md commit-rule bullet); generic + verify-birko-conventions
+
+## Outcome (2027-01-01) — the user's decision: a hook that checks for the gate's record
+
+**Criterion 1, measured before building.** Of 762 tasks closed since TASK-267, **39** record a convention-gate run. Of the
+68 from TASK-1100 on, **none** do, including every task closed in this session, which used a close helper that never ran
+the gate. The escalation TASK-267 named ("if the gate is seen to skip step 0 in practice") has fired.
+
+**What was built** (the user chose a hook that checks for a record, over fixing only the helper or recording the gap):
+
+- `Birko.Framework/.claude/hooks/convention-gate-record.py`, a `PreToolUse` hook on Bash, wired in
+  `Birko.Framework/.claude/settings.json`. On a `git commit` it checks every task file that differs from HEAD (staged or
+  not) and moves to `status: done`. It denies the commit unless the file carries `Convention gate: <result>` or the
+  opt-out `Convention gate skipped: <reason>`. A task already done at HEAD is not re-checked.
+- **It checks the record, never the rules (criterion 4).** The checks stay in `verify-conventions` and
+  `verify-birko-conventions`, which a shell hook cannot run. `verify-birko-conventions` § *Recording the run* says what
+  to write.
+- `.gitignore` now shares `.claude/settings.json` and `.claude/hooks/`; both were ignored with the rest of `.claude/*`.
+- `CLAUDE.md` lists it with the rules that bite on every commit; `CLAUDE-maintenance.md` § Integration model explains it.
+
+**Tests (criteria 2 and 3).** `--self-test` runs every path in a throwaway repo with this layout:
+- done without a record → denied;
+- with a record → allowed;
+- with a reasoned opt-out → allowed;
+- an opt-out without a reason → denied;
+- still todo → allowed;
+- not a commit → allowed;
+- already done at HEAD → not re-checked.
+
+The `helper-scripts` workflow runs it, triggered by changes under `.claude/hooks/`.
+
+**Proof:**
+- *opt-out ignored*: the opt-out case fails;
+- *never denies*: both deny cases fail.
+
+**Live in this session**, proven: a probe task moved to done without a record, then a `git commit --dry-run`, was denied
+by the hook with its message.
+
+**Criterion 5:** scope is this repo. Whether the generic layer should ship such a hook is a `project-lifecycle-skills`
+question; it is not filed there from here.
+
+**Affects every session in this working tree**, including other live sessions: their task-closing commits now need the line.
+
+**Human test plan:** in a session started in Birko.Framework, move a task to `status: done` without either line and run
+`git commit`; the hook refuses and names the task. Add `Convention gate skipped: test` and the commit proceeds.
+
+## Human test plan
+
+In a session started in Birko.Framework, move a task to status: done without either line and run git commit: the hook refuses and names the task. Add "Convention gate skipped: test" and the commit proceeds.

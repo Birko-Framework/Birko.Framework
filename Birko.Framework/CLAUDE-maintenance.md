@@ -84,6 +84,14 @@ from its test across commits.**
 - Body over subject: say what was wrong and why the fix is shaped the way it is. A future reader gets
   the commit, not the session that produced it.
 
+
+### A commit that closes a task carries the convention gate's record (TASK-300)
+
+A project hook denies a `git commit` while a task file moves to `status: done` without a `Convention gate: <result>` line
+(written when `/verify-conventions` and `verify-birko-conventions` ran) or a `Convention gate skipped: <reason>` line. The
+hook lives in `.claude/hooks/convention-gate-record.py`; `verify-birko-conventions` § *Recording the run* says what to
+write. A task-file-only change (a sign-off, a note) is the usual honest skip.
+
 ## New Project Checklist
 Every project directory must contain:
 

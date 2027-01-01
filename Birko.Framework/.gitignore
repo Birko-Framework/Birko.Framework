@@ -318,6 +318,9 @@ ASALocalRun/
 .claude/*
 # but do share the framework-scoped skills
 !.claude/skills/
+# and the project hooks (TASK-300: a commit that closes a task needs the convention gate record)
+!.claude/settings.json
+!.claude/hooks/
 
 ## Local environment
 *.env

@@ -23,6 +23,8 @@ on:
       - 'Birko.Framework/audit-*.cs'
       - 'Birko.Framework/install-skills.cs'
       - 'Birko.Framework/tools/**'
+      # TASK-300: the hook that refuses a task-closing commit without the convention gate's record
+      - 'Birko.Framework/.claude/hooks/**'
       # spec-links (TASK-226): the map is its input, every CLAUDE.md its output; a new project brings a CLAUDE.md
       - 'Birko.Framework/spec-links.cs'
       - 'Birko.Framework/docs/specs/.map.yml'
@@ -58,6 +60,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+
+      # TASK-300: the commit hook's deny path AND its opt-out, in a throwaway repo (criterion 3: the door is exercised).
+      - name: convention-gate hook self-test
+        working-directory: birko/Framework/Birko.Framework
+        run: python3 .claude/hooks/convention-gate-record.py --self-test
 
       # The shebang is in every one of these files and has never been executed - TASK-476 added it
       # and marked it "untestable from Windows".

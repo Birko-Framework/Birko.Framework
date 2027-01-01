@@ -237,11 +237,14 @@ ONE commit** — production change, regression suite and task file land together
 why atomicity is load-bearing rather than tidy, are in [CLAUDE-maintenance.md](CLAUDE-maintenance.md)
 § Integration model.
 
-⚠ Three of them bite on *every* commit, so they stay here rather than one file away:
+⚠ Four of them bite on commits, so they stay here rather than one file away:
 
 - **Stage explicitly. Never `git add -A`.**
 - **No `Co-Authored-By:` trailer.** Standing preference; overrides the harness default. Don't copy it
   from older commits that carry it.
+- **A commit that closes a task carries the convention gate's record** (TASK-300): a `Convention gate: <result>` line in
+  the task file, or `Convention gate skipped: <reason>`. A project hook denies the commit otherwise; see
+  [CLAUDE-maintenance.md](CLAUDE-maintenance.md) § Integration model.
 - **Do not split a fix from its test across commits.** `git bisect`, CI and `git revert` all break
   quietly when you do — see the maintenance file for the measurement.
 
@@ -296,6 +299,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### A task-closing commit needs the convention gate's record (2027-01-01)
+[[TASK-300]] (the user's decision). A project hook denies `git commit` while a task moves to `done` without a
+`Convention gate: <result>` or `Convention gate skipped: <reason>` line. Measured first: 39 of 762 closes since TASK-267
+recorded a gate run, none of the last 68.
 ### SQL: no public SELECT builder takes raw names or sort keys — breaking (2026-12-31)
 [[TASK-1168]] (the user's decision). The `CreateSelectCommand` overloads over names (and the view's) and the name-based
 `Select` / `SelectAsync` funnels are protected; the public `CreateSelectCommand<T>(command, conditions, OrderBy<T>?, …)`

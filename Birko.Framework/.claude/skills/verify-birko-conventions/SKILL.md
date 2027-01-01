@@ -234,6 +234,24 @@ Sample output:
 
 If no findings: report `✅ All Birko conventions satisfied.`
 
+## Recording the run — a commit that closes a task needs it (TASK-300)
+
+When this gate runs for a task close, write one line into **that task's file** before the close commit:
+
+```
+Convention gate: <clean | N findings, each resolved or deferred as recorded> (generic + verify-birko-conventions)
+```
+
+A project hook (`.claude/hooks/convention-gate-record.py`, wired in `.claude/settings.json`) **denies a `git commit`**
+while any task file moves to `status: done` without that line. The deliberate opt-out is a recorded reason instead:
+
+```
+Convention gate skipped: <why this change needs no gate, e.g. a task file only>
+```
+
+The hook checks the record, never the rules; the rules stay here. It was added because the gate was skipped in practice:
+since TASK-267, 39 of 762 closed tasks recorded a run, and none of the 68 from TASK-1100 on.
+
 ## What this skill does NOT do
 
 - It does not auto-fix violations. Findings are advisory; the developer applies fixes.
