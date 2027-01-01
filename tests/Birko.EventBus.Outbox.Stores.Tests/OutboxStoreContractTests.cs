@@ -560,13 +560,16 @@ public abstract class SqlOutboxStoreTests : OutboxStoreContract
 
     /// <summary>
     /// TASK-1174 keeps rule 7: an <c>EnsureSchemaAsync</c> that runs inside a caller's transaction is honoured but not
-    /// remembered, so a later save still checks the table (more than its insert).
+    /// remembered, so a later save still checks the table (more than its insert). Only where schema-ensure joins the
+    /// transaction (<c>SupportsTransactionalDdl</c>): on MySQL it runs on its own connection, outside the transaction
+    /// (rule 35, TASK-243), so it is remembered there, rightly. Found by CI's live MySQL job on 8fb28ad7.
     /// </summary>
     [Fact]
     public async Task EnsureSchema_inside_a_unit_of_work_is_not_remembered()
     {
         if (!Ready()) return;
         var factory = NewFactory();
+        if (!((ISqlStoreFactory)factory).GetConnector().SupportsTransactionalDdl) return;
         var store = new FactoryOutboxStore(factory);
         await OutboxStatements(factory, () => store.EnsureSchemaAsync());
 
