@@ -50,5 +50,44 @@ namespace Birko.EventBus.Outbox
         /// Deletes entries older than the given cutoff date that are Published or Failed.
         /// </summary>
         Task CleanupAsync(DateTime cutoffDate, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// TASK-1174: makes sure the store's schema exists, so a later <see cref="SaveAsync"/> does not check it again. Call
+        /// it before any transaction is open: a SQL store remembers an initialisation only when it ran outside a caller's
+        /// transaction (rule 7), so a call inside one is honoured but not remembered. The default does nothing, for a store
+        /// with no schema; a store that has one overrides it.
+        /// </summary>
+        Task EnsureSchemaAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        /// <summary>
+        /// TASK-1174: saves several entries in one call, inside the caller's transaction like <see cref="SaveAsync"/>. An
+        /// empty batch writes nothing; a null batch or a null entry is refused (<see cref="OutboxBatch.Require"/>). The
+        /// default saves the entries one by one, so an existing implementation keeps working; a store with a bulk form
+        /// overrides it to write them together.
+        /// </summary>
+        async Task SaveManyAsync(IEnumerable<OutboxEntry> entries, CancellationToken cancellationToken = default)
+        {
+            foreach (var entry in OutboxBatch.Require(entries))
+            {
+                await SaveAsync(entry, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>TASK-1174: the one check every <see cref="IOutboxStore.SaveManyAsync"/> applies to its batch.</summary>
+    public static class OutboxBatch
+    {
+        /// <summary>The batch as a list; refuses a null batch and names the position of a null entry.</summary>
+        public static IReadOnlyList<OutboxEntry> Require(IEnumerable<OutboxEntry>? entries)
+        {
+            ArgumentNullException.ThrowIfNull(entries);
+            var list = new List<OutboxEntry>(entries);
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (list[i] == null)
+                    throw new ArgumentException($"The outbox batch holds a null entry at position {i}.", nameof(entries));
+            }
+            return list;
+        }
     }
 }

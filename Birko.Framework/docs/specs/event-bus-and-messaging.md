@@ -1,6 +1,6 @@
 ---
 area: event-bus-and-messaging
-generated-at: 3637afcc075fd37774be41c05d556e88dadc8d9b
+generated-at: 6ee1b55760081da04a3dd2d11bde5b851d26644d
 generated-on: 2026-12-23
 sources:
   - ../Birko.EventBus.EventSourcing/DomainEventPublished.cs
@@ -923,6 +923,29 @@ SHALL default to `string.Empty`, never null.
 - **Given** an `OutboxEntry` created by its parameterless constructor
 - **When** `EventType`, `Payload` or `Source` is read before being set
 - **Then** each is `string.Empty` (SH-L125; they were declared `null!` and read null)
+
+### Requirement: The outbox saves a batch in one call and can make sure of its schema up front
+
+The system SHALL expose `IOutboxStore.SaveManyAsync` and `IOutboxStore.EnsureSchemaAsync` as interface members with
+defaults (TASK-1174). `SaveManyAsync` refuses a null batch (`ArgumentNullException`) and a null entry
+(`ArgumentException` naming its position) before writing anything, writes nothing for an empty batch, and by default calls
+`SaveAsync` per entry; `EnsureSchemaAsync` by default does nothing. `FactoryOutboxStore` SHALL override both:
+`EnsureSchemaAsync` is the inner store's `InitAsync`, and `SaveManyAsync` is one bulk create, which joins the caller's unit
+of work and rolls back with it (one statement on PostgreSQL). After an `EnsureSchemaAsync` outside any transaction, a save
+inside a SQL unit of work SHALL send only its insert; one run inside a transaction SHALL not be remembered (rule 7).
+`OutboxEventBus.PublishManyAsync` SHALL build each entry as `PublishAsync` does and write them in one `SaveManyAsync`.
+
+#### Scenario: A batch inside a unit of work on PostgreSQL
+
+- **Given** a `FactoryOutboxStore` over PostgreSQL whose `EnsureSchemaAsync` ran before the unit of work
+- **When** three entries are saved with `SaveManyAsync` inside a `SqlUnitOfWork` that commits
+- **Then** one statement naming the outbox table is sent, and the three entries are pending
+
+#### Scenario: A rolled-back batch
+
+- **Given** a unit of work on a transactional backend
+- **When** two entries are saved with `SaveManyAsync` and the unit of work rolls back
+- **Then** no entry is pending
 
 ### Requirement: Outbox batch processing publishes, marks, and never aborts the batch on one bad entry
 

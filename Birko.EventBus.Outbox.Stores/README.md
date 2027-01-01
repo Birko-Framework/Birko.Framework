@@ -10,7 +10,8 @@ services.AddOutbox(factory, o => o.MaxAttempts = 5);   // FactoryOutboxStore + p
 services.AddOutboxEventBus();
 ```
 
-Publish the event inside the business write's unit of work, on the same database, for the outbox promise to hold. See
+Call `EnsureSchemaAsync()` on the store once before any unit of work, and publish a batch with
+`OutboxEventBus.PublishManyAsync` (one bulk write). Publish the event inside the business write's unit of work, on the same database, for the outbox promise to hold. See
 [docs/event-bus.md](../Birko.Framework/docs/event-bus.md).
 
 ## License

@@ -4,6 +4,81 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-29 — Store contract: locator eviction, layer lookup, one delegate name
+
+[[TASK-182]] (19 low findings). `StoreLocator` refuses settings with an empty id and gains `Evict` / `Clear` (never Destroy);
+`GetUnwrappedStore<T, TStore>` finds a decorator mid-chain, as `IsStoreOfType` does. Async members' `processDelegate` is now
+`storeDelegate`, as everywhere else (named-argument callers: rename).
+
+---
+
+## 2026-12-29 — Event sourcing: restore a version, undo a cause
+
+[[TASK-1163]]–[[TASK-1166]] (FEATURE-025 D13). `RestoreAsync(id, version)`; `UndoCauseAsync(cause)` reverts its updates,
+creates and deletes under its own cause; what changed since is a conflict, left alone. Cause runs have ids.
+
+---
+
+## 2026-12-29 — Event sourcing: change history documented; EPIC-024 built
+
+[[TASK-1089]] (FEATURE-025 D5). The README and docs/event-sourcing.md describe the modes, snapshots, the cause and the CQRS
+step, ignore / mask and their limit, with an example of a consumer rule turning a diff into notices ("name changed").
+
+---
+
+## 2026-12-29 — Event bus: diff events reach subscribers as stored, with typed readers
+
+[[TASK-1088]] (EPIC-024, FEATURE-025 D14, the user's decision). `DomainEventPublished.GetMetadata()` (payload, operation,
+cause), `ReadDiff()` and `ReadEntity<T>()`; the message is unchanged, and full-mode subscribers see nothing new.
+
+---
+
+## 2026-12-29 — Birko.CQRS.EventSourcing: commands name their events
+
+[[TASK-1087]] (EPIC-024, FEATURE-025 D8, D9), a new bridge project (the user's choice). `services.AddCommandCauses()` runs each
+command inside a cause named after it, recording only its `[RecordInCause]` properties; queries pass through.
+
+---
+
+## 2026-12-29 — Event sourcing: a named cause around a block of writes
+
+[[TASK-1086]] (EPIC-024, FEATURE-025 D8, D11). `using (EventCauseScope.Begin("RPO import", parameters, context))`: every event
+written inside is named after the cause and carries it, with the operation in metadata; across awaits, innermost wins;
+outside a scope events are unchanged.
+
+---
+
+## 2026-12-29 — Event sourcing: rebuild from diffs, with a snapshot every N updates
+
+[[TASK-1085]] (EPIC-024, FEATURE-025 D2). `RebuildAsync(id, toVersion)` rebuilds full, change-mode and mixed streams from the
+latest full state; in change mode every `SnapshotEvery`-th version (100) is a full snapshot. `Replay` is unchanged.
+
+---
+
+## 2026-12-29 — Event sourcing: change mode in the store wrappers
+
+[[TASK-1084]] (EPIC-024, FEATURE-025 D1, D3, D10). `EventSourcingOptions { Updates = UpdatePayload.Diff }`: every update path
+(single, collection, filter + Action / PropertyUpdate, sync and async) reads or copies the old state and appends a diff; no
+change, no event and no version move. The default stays full, byte for byte.
+
+---
+
+## 2026-12-29 — Event sourcing: fields left out of events or masked
+
+[[TASK-1083]] (EPIC-024, FEATURE-025 D9). `[EventIgnore]` / `[EventMask]`, or `EventSourcingOptions { Ignore, Mask }` where
+the store is wrapped: an ignored field never reaches an event, a masked one only as changed. Full payloads are written from
+a redacted copy; a rebuild leaves those fields at their default.
+
+---
+
+## 2026-12-29 — Event sourcing: one event metadata shape
+
+[[TASK-1082]] (EPIC-024, FEATURE-025 D7, D11). `EventMetadata.Write` / `Read`: payload (full, diff, snapshot), operation and
+an optional cause, as fixed JSON; an event with no metadata reads as a full entity whose operation is its type; foreign
+metadata is refused by name. Wrappers write it from TASK-1084 / TASK-1086.
+
+---
+
 ## 2026-12-29 — Event sourcing: a deep, identity-matched entity diff
 
 [[TASK-1081]], the first of EPIC-024 (FEATURE-025 D6, D4). `EntityDiffer.Compute(before, after)` / `Apply(state, diff)`:

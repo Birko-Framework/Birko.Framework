@@ -299,6 +299,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Outbox: schema made sure of up front, a batch in one call (2027-01-01)
+[[TASK-1174]] (for FinStat). `IOutboxStore.EnsureSchemaAsync` / `SaveManyAsync` (defaults, so custom stores still
+compile) and `OutboxEventBus.PublishManyAsync`. After `EnsureSchemaAsync` outside a transaction, a save in a unit of work
+sends only its insert; a batch is one bulk create (one statement on PostgreSQL). Rule 7 is unchanged.
 ### Rating: a click on the current star can clear it (2027-01-01)
 [[TASK-1175]] (for Latent). `BRating.AllowClear` and the web `b-rating` `allow-clear` (Birko.Web v0.5.30): off by
 default; with it on, clicking the star that is the rating clears it to 0 and raises the change. Keys never clear.
@@ -364,41 +368,6 @@ the public `CreateSelectCommand`: [[TASK-1168]].
 [[TASK-190]] (13 low findings). A null `PropertyUpdate` throws `ArgumentNullException` at every entry; `Set` / `Increment` /
 `Compute` refuse a property with no setter (SQL used to write it, portable stores threw). The SQL bulk stores' `Aggregate`
 and collection methods are virtual.
-### Store contract: locator eviction, layer lookup, one delegate name (2026-12-29)
-[[TASK-182]] (19 low findings). `StoreLocator` refuses settings with an empty id and gains `Evict` / `Clear` (never Destroy);
-`GetUnwrappedStore<T, TStore>` finds a decorator mid-chain, as `IsStoreOfType` does. Async members' `processDelegate` is now
-`storeDelegate`, as everywhere else (named-argument callers: rename).
-### Event sourcing: restore a version, undo a cause (2026-12-29)
-[[TASK-1163]]–[[TASK-1166]] (FEATURE-025 D13). `RestoreAsync(id, version)`; `UndoCauseAsync(cause)` reverts its updates,
-creates and deletes under its own cause; what changed since is a conflict, left alone. Cause runs have ids.
-### Event sourcing: change history documented; EPIC-024 built (2026-12-29)
-[[TASK-1089]] (FEATURE-025 D5). The README and docs/event-sourcing.md describe the modes, snapshots, the cause and the CQRS
-step, ignore / mask and their limit, with an example of a consumer rule turning a diff into notices ("name changed").
-### Event bus: diff events reach subscribers as stored, with typed readers (2026-12-29)
-[[TASK-1088]] (EPIC-024, FEATURE-025 D14, the user's decision). `DomainEventPublished.GetMetadata()` (payload, operation,
-cause), `ReadDiff()` and `ReadEntity<T>()`; the message is unchanged, and full-mode subscribers see nothing new.
-### Birko.CQRS.EventSourcing: commands name their events (2026-12-29)
-[[TASK-1087]] (EPIC-024, FEATURE-025 D8, D9), a new bridge project (the user's choice). `services.AddCommandCauses()` runs each
-command inside a cause named after it, recording only its `[RecordInCause]` properties; queries pass through.
-### Event sourcing: a named cause around a block of writes (2026-12-29)
-[[TASK-1086]] (EPIC-024, FEATURE-025 D8, D11). `using (EventCauseScope.Begin("RPO import", parameters, context))`: every event
-written inside is named after the cause and carries it, with the operation in metadata; across awaits, innermost wins;
-outside a scope events are unchanged.
-### Event sourcing: rebuild from diffs, with a snapshot every N updates (2026-12-29)
-[[TASK-1085]] (EPIC-024, FEATURE-025 D2). `RebuildAsync(id, toVersion)` rebuilds full, change-mode and mixed streams from the
-latest full state; in change mode every `SnapshotEvery`-th version (100) is a full snapshot. `Replay` is unchanged.
-### Event sourcing: change mode in the store wrappers (2026-12-29)
-[[TASK-1084]] (EPIC-024, FEATURE-025 D1, D3, D10). `EventSourcingOptions { Updates = UpdatePayload.Diff }`: every update path
-(single, collection, filter + Action / PropertyUpdate, sync and async) reads or copies the old state and appends a diff; no
-change, no event and no version move. The default stays full, byte for byte.
-### Event sourcing: fields left out of events or masked (2026-12-29)
-[[TASK-1083]] (EPIC-024, FEATURE-025 D9). `[EventIgnore]` / `[EventMask]`, or `EventSourcingOptions { Ignore, Mask }` where
-the store is wrapped: an ignored field never reaches an event, a masked one only as changed. Full payloads are written from
-a redacted copy; a rebuild leaves those fields at their default.
-### Event sourcing: one event metadata shape (2026-12-29)
-[[TASK-1082]] (EPIC-024, FEATURE-025 D7, D11). `EventMetadata.Write` / `Read`: payload (full, diff, snapshot), operation and
-an optional cause, as fixed JSON; an event with no metadata reads as a full entity whose operation is its type; foreign
-metadata is refused by name. Wrappers write it from TASK-1084 / TASK-1086.
 The rolling per-change log now lives entirely in [CHANGELOG.md](CHANGELOG.md) (newest-first). Add new architectural / behavioral change notes here as `### Title (YYYY-MM-DD)` entries; **roll the oldest into CHANGELOG.md whenever the ENTRIES exceed ~10 KB** — measure it, do not eyeball it:
 
 ```sh

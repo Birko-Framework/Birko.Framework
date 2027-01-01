@@ -40,6 +40,19 @@ var bus = serviceProvider.GetRequiredService<IEventBus>();
 await bus.PublishAsync(new OrderPlaced(orderId, total));
 ```
 
+### Many events, and a schema made sure of once
+
+```csharp
+await outboxStore.EnsureSchemaAsync();            // before any unit of work: later saves skip the table check
+// ... inside the unit of work:
+await outboxBus.PublishManyAsync(changedCompanies.Select(c => new CompanyChanged(c)));
+```
+
+`OutboxEventBus.PublishManyAsync` writes a batch through `IOutboxStore.SaveManyAsync`: one bulk write on a store that has
+one, inside the caller's transaction. `EnsureSchemaAsync` is remembered only when it runs outside a transaction (a SQL
+store does not remember an initialisation done inside one). An empty batch writes nothing; a null batch or event is
+refused.
+
 ### A durable store on any backend
 
 `Birko.EventBus.Outbox.Stores` registers the outbox over a store factory: `services.AddOutbox(factory)`. On SQL, MongoDB
@@ -51,7 +64,9 @@ and RavenDB the outbox write joins the business write's unit of work; Cosmos DB,
 ```csharp
 public class MyOutboxStore : IOutboxStore
 {
-    // Implement SaveAsync, GetPendingAsync, MarkPublishedAsync, MarkFailedAsync, CleanupAsync
+    // Implement SaveAsync, GetPendingAsync, MarkPublishedAsync, MarkFailedAsync, CleanupAsync.
+    // EnsureSchemaAsync and SaveManyAsync have defaults (nothing; one SaveAsync per entry): override them when the
+    // store has a schema or a bulk write.
 }
 
 services.AddOutbox<MyOutboxStore>();

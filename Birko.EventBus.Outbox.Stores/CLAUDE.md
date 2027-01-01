@@ -18,6 +18,9 @@ the outbox write cannot share the business transaction needs an explicit opt-in)
     virtual seam the claim-fence tests hook. The conditions are the SQL store's (TASK-451, TASK-710): a pending claim
     needs the attempts it read, a reclaim needs the entry still stale, a mark needs its claim token.
   - It refreshes an `IAsyncRefreshableStore` (Elasticsearch) after each write.
+  - TASK-1174: `EnsureSchemaAsync` is the inner store's `InitAsync`, remembered when it runs outside a transaction, so a
+    save inside a unit of work sends only its insert (measured on PostgreSQL); inside one it is not remembered (rule 7).
+    `SaveManyAsync` is one bulk `CreateAsync`: one statement on PostgreSQL, a prepared insert per row on SQLite.
   - `claimTimeout` (5 minutes) and `maxAttempts` (5) as the SQL store had them.
 - **OutboxStoreBackends** - `Require(factory, allowNonTransactional)`, at construction.
   - Refuses, with no opt-in, a backend whose store has no compare-and-set (JSON, XML).

@@ -126,6 +126,52 @@ public abstract class OutboxStoreContract : IAsyncLifetime
         return claimed[0];
     }
 
+    // ---- TASK-1174: several entries in one call ------------------------------------------------------------------------
+
+    [Fact]
+    public async Task SaveMany_writes_every_entry()
+    {
+        if (!Ready()) return;
+        var store = NewStore();
+        var entries = new[] { Entry(1), Entry(2), Entry(3) };
+
+        await store.SaveManyAsync(entries);
+
+        (await store.GetPendingAsync(10, 5)).Select(e => e.Guid).Should().BeEquivalentTo(entries.Select(e => e.Guid));
+    }
+
+    [Fact]
+    public async Task SaveMany_of_nothing_writes_nothing_and_a_null_batch_or_entry_is_refused()
+    {
+        if (!Ready()) return;
+        var store = NewStore();
+
+        await store.SaveManyAsync(Array.Empty<OutboxEntry>());
+        (await store.GetPendingAsync(10, 5)).Should().BeEmpty();
+
+        await FluentActions.Awaiting(() => store.SaveManyAsync(null!)).Should().ThrowAsync<ArgumentNullException>();
+        await FluentActions.Awaiting(() => store.SaveManyAsync(new[] { Entry(1), null! }))
+            .Should().ThrowAsync<ArgumentException>().WithMessage("*position 1*");
+        (await store.GetPendingAsync(10, 5)).Should().BeEmpty("a refused batch writes nothing");
+    }
+
+    [Fact]
+    public async Task SaveMany_in_a_rolled_back_unit_of_work_writes_nothing()
+    {
+        if (!Ready() || !Transactional) return;
+        var store = NewStore();
+        var uow = NewUnitOfWork(First);
+        if (uow == null) return;
+        await using (uow)
+        {
+            await uow.BeginAsync();
+            await store.SaveManyAsync(new[] { Entry(1), Entry(2) });
+            await uow.RollbackAsync();
+        }
+
+        (await NewStore().GetPendingAsync(10, 5)).Should().BeEmpty();
+    }
+
     [Fact]
     public void The_backend_is_classified_as_measured()
     {
@@ -462,6 +508,91 @@ public abstract class SqlOutboxStoreTests : OutboxStoreContract
         var sql = (ISqlStoreFactory)factory;
         return new SqlUnitOfWork(sql.GetConnector(), sql.Settings);
     }
+
+    private static OutboxEntry NewEntry(int minute) => new()
+    {
+        EventGuid = Guid.NewGuid(), EventType = "OrderPlaced", Payload = "{}", Source = "tests",
+        CreatedAt = new DateTime(2026, 12, 1, 10, minute, 0, DateTimeKind.Utc),
+    };
+
+    /// <summary>The statements naming the outbox table that <paramref name="work"/> sends, run inside a unit of work.</summary>
+    private async Task<List<string>> OutboxStatements(IStoreFactory factory, Func<Task> work)
+    {
+        var connector = ((ISqlStoreFactory)factory).GetConnector();
+        var statements = new List<string>();
+        Birko.Data.SQL.Connectors.OnExecute record = sql => { if (sql.Contains("Outbox")) lock (statements) statements.Add(sql); };
+        connector.OnExecute += record;
+        try
+        {
+            var uow = NewUnitOfWork(factory)!;
+            await using (uow)
+            {
+                await uow.BeginAsync();
+                await work();
+                await uow.CommitAsync();
+            }
+        }
+        finally { connector.OnExecute -= record; }
+        return statements;
+    }
+
+    /// <summary>
+    /// TASK-1174: once <c>EnsureSchemaAsync</c> ran outside a transaction, a save inside a unit of work sends its insert
+    /// and nothing else. Without it, rule 7 keeps the store from remembering an initialisation done inside the unit of
+    /// work, so every save checks the table again.
+    /// </summary>
+    [Fact]
+    public async Task After_EnsureSchema_a_save_in_a_unit_of_work_runs_no_schema_check()
+    {
+        if (!Ready()) return;
+        var factory = NewFactory();
+        var store = new FactoryOutboxStore(factory);
+        await store.EnsureSchemaAsync();
+
+        var statements = await OutboxStatements(factory, async () =>
+        {
+            await store.SaveAsync(NewEntry(1));
+            await store.SaveAsync(NewEntry(2));
+        });
+
+        statements.Should().HaveCount(2, "one insert per save and no schema check; sent: " + string.Join(" || ", statements));
+    }
+
+    /// <summary>
+    /// TASK-1174 keeps rule 7: an <c>EnsureSchemaAsync</c> that runs inside a caller's transaction is honoured but not
+    /// remembered, so a later save still checks the table (more than its insert).
+    /// </summary>
+    [Fact]
+    public async Task EnsureSchema_inside_a_unit_of_work_is_not_remembered()
+    {
+        if (!Ready()) return;
+        var factory = NewFactory();
+        var store = new FactoryOutboxStore(factory);
+        await OutboxStatements(factory, () => store.EnsureSchemaAsync());
+
+        var statements = await OutboxStatements(factory, () => store.SaveAsync(NewEntry(1)));
+
+        statements.Count.Should().BeGreaterThan(1, "the schema check runs again before the insert; sent: " + string.Join(" || ", statements));
+    }
+
+    /// <summary>Whether this provider's bulk create is one statement (PostgreSQL); SQLite's bulk form is a prepared insert
+    /// per row inside one transaction, which TASK-1174 accepts as the provider's bulk form.</summary>
+    protected virtual bool BulkCreateIsOneStatement => false;
+
+    /// <summary>TASK-1174: a batch is one bulk statement inside a unit of work, not one per entry.</summary>
+    [Fact]
+    public async Task SaveMany_in_a_unit_of_work_is_one_statement()
+    {
+        if (!Ready() || !BulkCreateIsOneStatement) return;
+        var factory = NewFactory();
+        var store = new FactoryOutboxStore(factory);
+        await store.EnsureSchemaAsync();
+
+        var statements = await OutboxStatements(factory, () => store.SaveManyAsync(new[] { NewEntry(1), NewEntry(2), NewEntry(3) }));
+
+        statements.Should().ContainSingle("the three entries go in one statement; sent: " + string.Join(" || ", statements));
+        (await store.GetPendingAsync(10, 5)).Should().HaveCount(3);
+    }
 }
 
 public sealed class SqLiteOutboxStoreTests : SqlOutboxStoreTests, IDisposable
@@ -499,6 +630,7 @@ public static class Live
 public sealed class PostgreSqlOutboxStoreTests(ITestOutputHelper output) : SqlOutboxStoreTests
 {
     protected override bool Ready() => Live.Ready("BIRKO_PG_HOST", output);
+    protected override bool BulkCreateIsOneStatement => true;
 
     protected override IStoreFactory NewFactory() => Birko.Data.Stores.StoreFactory.Create("PostgreSQL",
         $"Host={Live.Env("BIRKO_PG_HOST")};Port={Live.Env("BIRKO_PG_PORT") ?? "5432"};Username={Live.Env("BIRKO_PG_USER") ?? "postgres"};"

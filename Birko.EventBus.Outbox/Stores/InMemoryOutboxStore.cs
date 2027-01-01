@@ -43,6 +43,16 @@ namespace Birko.EventBus.Outbox.Stores
             return Task.CompletedTask;
         }
 
+        /// <summary>TASK-1174: checks the whole batch first, so a refused batch adds nothing.</summary>
+        public Task SaveManyAsync(IEnumerable<OutboxEntry> entries, CancellationToken cancellationToken = default)
+        {
+            foreach (var entry in OutboxBatch.Require(entries))
+            {
+                _entries[entry.Guid] = entry;
+            }
+            return Task.CompletedTask;
+        }
+
         /// <summary>Claims a batch with the attempt cap this store was constructed with.</summary>
         public Task<IReadOnlyList<OutboxEntry>> GetPendingAsync(int batchSize, CancellationToken cancellationToken = default)
             => GetPendingAsync(batchSize, _maxAttempts, cancellationToken);

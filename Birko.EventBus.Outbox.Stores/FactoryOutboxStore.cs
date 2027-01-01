@@ -72,6 +72,22 @@ namespace Birko.EventBus.Outbox.Stores
             await RefreshAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        /// <summary>
+        /// TASK-1174: initialises the store's table now. Outside a transaction the store remembers it, so a later
+        /// <see cref="SaveAsync"/> inside a unit of work runs no schema check; inside one it is honoured and not remembered
+        /// (rule 7).
+        /// </summary>
+        public Task EnsureSchemaAsync(CancellationToken cancellationToken = default) => _store.InitAsync(cancellationToken);
+
+        /// <summary>TASK-1174: every entry in one bulk create, which joins the caller's transaction and rolls back with it.</summary>
+        public async Task SaveManyAsync(IEnumerable<OutboxEntry> entries, CancellationToken cancellationToken = default)
+        {
+            var batch = OutboxBatch.Require(entries);
+            if (batch.Count == 0) return;
+            await _store.CreateAsync(batch.Select(OutboxEntryModel.FromEntry).ToList(), ct: cancellationToken).ConfigureAwait(false);
+            await RefreshAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         /// <summary>Claims a batch with the attempt cap this store was constructed with.</summary>
         public Task<IReadOnlyList<OutboxEntry>> GetPendingAsync(int batchSize, CancellationToken cancellationToken = default)
             => GetPendingAsync(batchSize, _maxAttempts, cancellationToken);
