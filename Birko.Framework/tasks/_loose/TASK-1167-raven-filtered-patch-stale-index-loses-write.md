@@ -124,4 +124,13 @@ does not fit the cold-index mechanism above as the whole story. Recorded, not ad
 
 > Expected store.Read(guid)!.Hits to be 80 because database birko-task555-ff3d2b144f184e8db8ee33cd9039ecb1: index Auto/Counters/ByExact(Name) stale=False state=Normal lock=Unlock; , but found 60 (difference of -20).
 
-Also note: the diagnostic names database `birko-task555-…`, another test class's prefix, not TASK-827's. Either this test shares a database with Task555 classes running in parallel (rule 61: a sibling's writes or teardown would explain a loss of 20), or the diagnostic reads the wrong database. Check which first.
+
+**Correction (same day, after reading the test):** both clues above are wrong.
+- `birko-task555-` is the prefix every `RavenLive` database gets (`UpdateMissContractTests.cs:41`). Each one ends in a fresh
+  GUID, so the test had its own database and no sibling shared it.
+- `Diagnose()` runs after the 80 updates, so `stale=False` describes the index once it has caught up, not while the early
+  queries ran.
+
+The loss therefore fits the cold-index mechanism above: each `Update(filter, PropertyUpdate)` queries the auto-index
+first, and the queries that arrive before it indexes the new document find nothing, patch nothing and report success.
+20 lost rather than 1 is more of the parallel early queries landing in that window.
