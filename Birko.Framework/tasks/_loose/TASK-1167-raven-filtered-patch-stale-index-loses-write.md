@@ -160,7 +160,8 @@ unchanged). Each break below was applied alone and its file restored from a snap
 | RavenDB ViewModel | 9 |
 | BackgroundJobs.RavenDB | 25 |
 | Localization.RavenDB | 11 |
-| Migrations.RavenDB | 13 of EventSourcing.RavenDB, 43 of Migrations.RavenDB |
+| Migrations.RavenDB | 43 |
+| EventSourcing.RavenDB | 13 |
 | `Birko.Data.Tests` | 342 |
 | InMemory | 574 |
 | JSON | 566 |
