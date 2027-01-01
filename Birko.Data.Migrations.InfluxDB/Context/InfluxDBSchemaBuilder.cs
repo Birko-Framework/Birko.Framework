@@ -42,7 +42,7 @@ namespace Birko.Data.Migrations.InfluxDB.Context
 
             if (bucket != null)
             {
-                _client.GetBucketsApi().DeleteBucketAsync(bucket).GetAwaiter().GetResult();
+                InfluxSync.Wait(_client.GetBucketsApi().DeleteBucketAsync(bucket)); // TASK-1176: no sync bucket API
             }
         }
 

@@ -29,7 +29,13 @@ InfluxDB migration backend using InfluxDBClient. Implements platform-agnostic IM
   `bucketName` / `migrationsBucketName` constructor argument). It was `_migrations`, which InfluxDB 2 refuses
   (leading underscore is reserved), so no migration could be recorded (TASK-617). A name starting with `_` is refused
   up front. There is no fallback that adopts an old `_migrations` bucket, because no InfluxDB 2 database can have one.
-- `InfluxDataMigrator` — DeleteDocuments via DeleteApi, CountDocuments via Flux count().
+- `InfluxDataMigrator` — DeleteDocuments via DeleteApi; CountDocuments counts **points** (TASK-1176): the fields are
+  pivoted into one row per point over the whole storable range (1677–2262). `count()` counted a point once per field, and
+  `range(start: 0)` missed future and pre-1970 points (both measured live).
+- `InfluxSync` — TASK-1176 (CR-M108): the one place a synchronous member blocks on the SDK, for the writes, deletes and
+  bucket calls InfluxDB.Client 5 offers only async. Sync queries use `GetQueryApiSync`; every `*Async` member of the
+  migration store awaits the SDK with the caller's token. `Task1176NoBlockingOutsideInfluxSyncTests` fails on a blocking
+  call or a `Task.FromResult` wrapper anywhere else.
 
 ### Store
 - `InfluxMigrationStore` — Stores migration metadata in InfluxDB measurements via Flux queries.

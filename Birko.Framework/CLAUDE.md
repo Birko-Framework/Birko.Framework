@@ -299,6 +299,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### InfluxDB migrations: counts count points; async members await (2027-01-01)
+[[TASK-1176]] (CR-M108, CR-M109). `CountDocuments` counts points over the whole storable range (a two-field point counted
+twice; future and pre-1970 points were missed). The migration store's async members await the SDK with the token; sync
+members use the sync query API and block only through `InfluxSync`.
 ### Outbox: schema made sure of up front, a batch in one call (2027-01-01)
 [[TASK-1174]] (for FinStat). `IOutboxStore.EnsureSchemaAsync` / `SaveManyAsync` (defaults, so custom stores still
 compile) and `OutboxEventBus.PublishManyAsync`. After `EnsureSchemaAsync` outside a transaction, a save in a unit of work

@@ -1,6 +1,6 @@
 ---
 area: migrations
-generated-at: ea88257290c1d241bb6bebd265ba3775fdc7b891
+generated-at: 43696c36c3c2bb8de19d9802ee116c7cc7b0263e
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Migrations.CosmosDB/Context/CosmosDBDataMigrator.cs
@@ -16,6 +16,7 @@ sources:
   - ../Birko.Data.Migrations.ElasticSearch/ElasticSearchMigrationStore.cs
   - ../Birko.Data.Migrations.ElasticSearch/Settings/ElasticSearchMigrationSettings.cs
   - ../Birko.Data.Migrations.InfluxDB/Context/InfluxBucketLookup.cs
+  - ../Birko.Data.Migrations.InfluxDB/Context/InfluxSync.cs
   - ../Birko.Data.Migrations.InfluxDB/Context/InfluxDBDataMigrator.cs
   - ../Birko.Data.Migrations.InfluxDB/Context/InfluxDBMigrationContext.cs
   - ../Birko.Data.Migrations.InfluxDB/Context/InfluxDBSchemaBuilder.cs
@@ -989,6 +990,10 @@ migration's version, delete each one over `[time, time + 1 ms]` with the predica
 carries the version tag) — tag keys quoted, because `name` is a keyword of the delete grammar (TASK-618) —
 **waiting** on each delete and letting its failure propagate, and SHALL then throw
 `InvalidOperationException` when a point for that version is still present (SH-M188).
+Every `*Async` member SHALL await the InfluxDB SDK with the caller's token (TASK-1176, CR-M108; they used to run the
+synchronous members), through `InfluxBucketLookup.FindAsync` / `CreateAsync` for the bucket. The synchronous members SHALL
+query through the SDK's sync query API (`GetQueryApiSync`) and block on the writes, deletes and bucket calls, which have no
+sync API, only through `InfluxSync.Wait`; nothing else in the project blocks on the SDK.
 
 #### Scenario: A query failure is reported rather than read as an empty bucket
 
@@ -1755,8 +1760,10 @@ translated query, returning `response.Count` only after `EnsureValid` (SH-M197, 
 collection-scoped `DocumentQuery` — opened with `collectionName:`, not as an index name — with the filter
 applied, executed with `Take(0)` and read from `QueryStatistics.TotalResults`. CosmosDB: `SELECT VALUE
 COUNT(1) FROM c` plus the translated `WHERE`, **summing every page** of the result (SH-M184).
-InfluxDB: a Flux `count()`/`group()`/`sum()` over `range(start: 0)`; any filter other than null, blank or
-`"{}"` SHALL be refused with `NotSupportedException` (SH-M192).
+InfluxDB: the number of **points** (TASK-1176, CR-M109): a Flux query over the whole storable range (1677-09-22 to
+2262-04-11) that pivots the fields into one row per point and counts the rows. It was `count()`/`group()`/`sum()` over
+`range(start: 0)`, which counted a point once per field and left out points in the future or before 1970 (measured live).
+Any filter other than null, blank or `"{}"` SHALL be refused with `NotSupportedException` (SH-M192).
 
 #### Scenario: InfluxDB count refuses a filter
 

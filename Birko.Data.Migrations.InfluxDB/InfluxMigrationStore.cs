@@ -82,26 +82,30 @@ namespace Birko.Data.Migrations.InfluxDB
                 // method CREATES -- an existing bookkeeping bucket is adopted as found, so a database
                 // provisioned before this fix keeps its retention rule and needs a manual
                 // `influx bucket update --name <bucket> --retention 0`.
-                var retentionRule = new BucketRetentionRules(BucketRetentionRules.TypeEnum.Expire, 0L);
-                _migrationsBucket = Context.InfluxBucketLookup.Create(_client, _organization, _bucketName, retentionRule);
+                _migrationsBucket = Context.InfluxBucketLookup.Create(_client, _organization, _bucketName, BookkeepingRetention());
             }
         }
+
+        /// <summary>Infinite retention (SH-H033, above): the bookkeeping bucket never expires.</summary>
+        private static BucketRetentionRules BookkeepingRetention() => new BucketRetentionRules(BucketRetentionRules.TypeEnum.Expire, 0L);
 
         /// <summary>
         /// Asynchronously initializes the migration store.
         /// </summary>
         /// <remarks>
-        /// CR-L145: the <c>*Async</c> members observe the <see cref="CancellationToken"/> at entry via
-        /// <c>ThrowIfCancellationRequested</c>, but do not yet thread it into the InfluxDB SDK's async
-        /// calls — the bodies run the synchronous store methods. Genuine SDK-async cancellation is the
-        /// deferred CR-M108 work (needs a live InfluxDB to verify).
+        /// TASK-1176 (CR-M108): every <c>*Async</c> member awaits the InfluxDB SDK with the caller's token. They used to run
+        /// the synchronous methods, which blocked on the SDK. The synchronous members use the SDK's sync query API, and
+        /// <see cref="Context.InfluxSync"/> for the writes, deletes and bucket calls that have no sync API.
         /// </remarks>
-        public Task InitializeAsync(CancellationToken cancellationToken = default)
+        public async Task InitializeAsync(CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            Initialize();
-            return Task.CompletedTask;
+            _migrationsBucket = await Context.InfluxBucketLookup.FindAsync(_client, _organization, _bucketName, cancellationToken).ConfigureAwait(false)
+                ?? await Context.InfluxBucketLookup.CreateAsync(_client, _organization, _bucketName, BookkeepingRetention(), cancellationToken).ConfigureAwait(false);
         }
+
+        private Task EnsureInitializedAsync(CancellationToken ct)
+            => _migrationsBucket == null ? InitializeAsync(ct) : Task.CompletedTask;
 
         /// <summary>
         /// Lazily initializes the store (CR-L147: single helper replacing the duplicated
@@ -122,11 +126,21 @@ namespace Birko.Data.Migrations.InfluxDB
         public ISet<long> GetAppliedVersions()
         {
             EnsureInitialized();
+            try
+            {
+                return ParseVersions(_client.GetQueryApiSync().QuerySync(AppliedVersionsQuery(), _organization));
+            }
+            catch (global::InfluxDB.Client.Core.Exceptions.InfluxException ex)
+            {
+                throw CannotReadVersions(ex);
+            }
+        }
 
-            var queryApi = _client.GetQueryApi();
-            // TASK-152: from the epoch. A version point carries its migration's CreatedAt, and `-10y` made a migration
-            // created more than ten years ago (a fixed historical date) read as never applied, so it was replayed.
-            var query = $@"
+        /// <summary>TASK-152: from the epoch. A version point carries its migration's CreatedAt, and `-10y` made a migration
+        /// created more than ten years ago (a fixed historical date) read as never applied, so it was replayed.</summary>
+        private string AppliedVersionsQuery()
+        {
+            return $@"
                 from(bucket: ""{EscapeFluxString(BucketName)}"")
                 |> range(start: 0)
                 |> filter(fn: (r) => r._measurement == ""{MigrationMeasurement}"")
@@ -134,54 +148,54 @@ namespace Birko.Data.Migrations.InfluxDB
                 |> group()
                 |> distinct(column: ""_value"")
             ";
+        }
 
+        private static ISet<long> ParseVersions(IEnumerable<global::InfluxDB.Client.Core.Flux.Domain.FluxTable> tables)
+        {
             var result = new HashSet<long>();
-            try
+            foreach (var table in tables)
             {
-                var tables = queryApi.QueryAsync(query, _organization).GetAwaiter().GetResult();
-                foreach (var table in tables)
+                foreach (var record in table.Records)
                 {
-                    foreach (var record in table.Records)
+                    var recordValue = record.GetValueByKey("_value");
+                    if (recordValue != null && long.TryParse(recordValue.ToString(), out var version))
                     {
-                        var recordValue = record.GetValueByKey("_value");
-                        if (recordValue != null && long.TryParse(recordValue.ToString(), out var version))
-                        {
-                            result.Add(version);
-                        }
+                        result.Add(version);
                     }
                 }
             }
-            catch (global::InfluxDB.Client.Core.Exceptions.InfluxException ex)
-            {
-                // SH-H032's sibling, SH-H029/SH-H030: "could not read" is never "nothing is applied".
-                //
-                // CR-L146 narrowed this catch to InfluxException and recorded that it still could not
-                // separate an empty bucket from an auth / wrong-organization / connectivity failure. That
-                // remains true -- and swallowing is the wrong side of the ambiguity, because the empty set
-                // flows into GetCurrentVersion() == 0 and Migrate() then REPLAYS every registered migration
-                // (including any destructive Up) against a live, fully-migrated database. A spurious throw
-                // costs one failed run that says why; a spurious empty set costs the database.
-                //
-                // A genuinely empty bucket does not raise: Influx answers an empty result set, which the
-                // loop above handles by yielding no records. So the only reachable causes here are real
-                // failures. The status code is carried through so a caller can still classify it.
-                throw new InvalidOperationException(
-                    $"Cannot read applied migration versions from bucket '{BucketName}'. "
-                    + "Refusing to report an empty set, which would replay every registered migration "
-                    + $"against an already-migrated database. {ex.Message}",
-                    ex);
-            }
-
             return result;
         }
 
         /// <summary>
+        /// SH-H032's sibling, SH-H029/SH-H030: "could not read" is never "nothing is applied". CR-L146 narrowed the catch to
+        /// InfluxException and recorded that it still could not separate an empty bucket from an auth / wrong-organization /
+        /// connectivity failure. Swallowing is the wrong side of that ambiguity: the empty set flows into GetCurrentVersion()
+        /// == 0, and Migrate() then REPLAYS every registered migration (including any destructive Up) against a live,
+        /// fully-migrated database. A spurious throw costs one failed run that says why; a spurious empty set costs the
+        /// database. A genuinely empty bucket does not raise (Influx answers an empty result set), so the only reachable
+        /// causes here are real failures; the status code is carried through so a caller can still classify it.
+        /// </summary>
+        private InvalidOperationException CannotReadVersions(Exception ex)
+            => new($"Cannot read applied migration versions from bucket '{BucketName}'. "
+                + "Refusing to report an empty set, which would replay every registered migration "
+                + $"against an already-migrated database. {ex.Message}", ex);
+
+        /// <summary>
         /// Asynchronously gets all applied migration versions.
         /// </summary>
-        public Task<ISet<long>> GetAppliedVersionsAsync(CancellationToken cancellationToken = default)
+        public async Task<ISet<long>> GetAppliedVersionsAsync(CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult(GetAppliedVersions());
+            await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return ParseVersions(await _client.GetQueryApi().QueryAsync(AppliedVersionsQuery(), _organization, cancellationToken).ConfigureAwait(false));
+            }
+            catch (global::InfluxDB.Client.Core.Exceptions.InfluxException ex)
+            {
+                throw CannotReadVersions(ex);
+            }
         }
 
         /// <summary>
@@ -195,28 +209,30 @@ namespace Birko.Data.Migrations.InfluxDB
             // the batching GetWriteApi() — the latter is IDisposable, owns a background thread, was
             // never disposed (leak) and its async Flush() didn't guarantee commit before a later read
             // (CR-H060). Mirrors AsyncInfluxDBStore.
-            var writeApi = _client.GetWriteApiAsync();
-            // SH-M189 (TASK-152): the version is a TAG as well as a field. A point's identity is measurement + tags + time,
-            // and with the name as the only tag two migrations sharing a name and a CreatedAt millisecond overwrote each
-            // other, so one applied version vanished.
-            var point = PointData.Measurement(MigrationMeasurement)
+            Context.InfluxSync.Wait(_client.GetWriteApiAsync().WritePointAsync(VersionPoint(migration), BucketName, _organization));
+        }
+
+        /// <summary>SH-M189 (TASK-152): the version is a TAG as well as a field. A point's identity is measurement + tags + time,
+        /// and with the name as the only tag two migrations sharing a name and a CreatedAt millisecond overwrote each other, so
+        /// one applied version vanished.</summary>
+        private static PointData VersionPoint(Data.Migrations.IMigration migration)
+        {
+            return PointData.Measurement(MigrationMeasurement)
                 .Tag("name", migration.Name)
                 .Tag("version", migration.Version.ToString(System.Globalization.CultureInfo.InvariantCulture))
                 .Field("version", migration.Version)
                 .Field("description", migration.Description ?? "")
                 .Timestamp(migration.CreatedAt, WritePrecision.Ms);
-
-            writeApi.WritePointAsync(point, BucketName, _organization).GetAwaiter().GetResult();
         }
 
         /// <summary>
         /// Asynchronously records that a migration has been applied.
         /// </summary>
-        public Task RecordMigrationAsync(Data.Migrations.IMigration migration, CancellationToken cancellationToken = default)
+        public async Task RecordMigrationAsync(Data.Migrations.IMigration migration, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            RecordMigration(migration);
-            return Task.CompletedTask;
+            await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
+            await _client.GetWriteApiAsync().WritePointAsync(VersionPoint(migration), BucketName, _organization, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -232,32 +248,45 @@ namespace Birko.Data.Migrations.InfluxDB
             // pass that version. SH-M189: the predicate was the name alone, deleting every version sharing it. The
             // version's own points are looked up instead, and each is deleted at its exact timestamp by its own tags.
             var deleteApi = _client.GetDeleteApi();
-            foreach (var (time, name, versionTagged) in FindVersionPoints(migration.Version))
+            foreach (var (time, name, versionTagged) in ParseVersionPoints(_client.GetQueryApiSync().QuerySync(VersionPointsQuery(migration.Version), _organization)))
             {
-                // CR-M111: escaped. TASK-618: tag keys quoted (`name` is a keyword in the delete-predicate grammar).
-                var predicate = $"_measurement=\"{MigrationMeasurement}\" AND \"name\"=\"{EscapeFluxString(name)}\""
-                    + (versionTagged ? $" AND \"version\"=\"{migration.Version.ToString(System.Globalization.CultureInfo.InvariantCulture)}\"" : "");
-
                 // Waited on, and not caught: a refused delete propagates rather than reporting a downgrade that left the
                 // migration recorded (rule 22; measured at TASK-618, a predicate matching nothing is a 204).
-                deleteApi.Delete(time, time.AddMilliseconds(1), predicate, BucketName, _migrationsBucket!.OrgID).GetAwaiter().GetResult();
+                Context.InfluxSync.Wait(deleteApi.Delete(time, time.AddMilliseconds(1), DeletePredicate(migration, name, versionTagged), BucketName, _migrationsBucket!.OrgID));
             }
 
-            if (FindVersionPoints(migration.Version).Count > 0)
+            if (ParseVersionPoints(_client.GetQueryApiSync().QuerySync(VersionPointsQuery(migration.Version), _organization)).Count > 0)
             {
-                throw new InvalidOperationException(
-                    $"Migration {migration.Version} ({migration.Name}) is still recorded in bucket '{BucketName}' after its delete.");
+                throw StillRecorded(migration);
             }
         }
+
+        /// <summary>CR-M111: escaped. TASK-618: tag keys quoted (`name` is a keyword in the delete-predicate grammar).</summary>
+        private static string DeletePredicate(Data.Migrations.IMigration migration, string name, bool versionTagged)
+            => $"_measurement=\"{MigrationMeasurement}\" AND \"name\"=\"{EscapeFluxString(name)}\""
+                + (versionTagged ? $" AND \"version\"=\"{migration.Version.ToString(System.Globalization.CultureInfo.InvariantCulture)}\"" : "");
+
+        private InvalidOperationException StillRecorded(Data.Migrations.IMigration migration)
+            => new($"Migration {migration.Version} ({migration.Name}) is still recorded in bucket '{BucketName}' after its delete.");
 
         /// <summary>
         /// Asynchronously removes a migration record.
         /// </summary>
-        public Task RemoveMigrationAsync(Data.Migrations.IMigration migration, CancellationToken cancellationToken = default)
+        public async Task RemoveMigrationAsync(Data.Migrations.IMigration migration, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            RemoveMigration(migration);
-            return Task.CompletedTask;
+            await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
+            var queryApi = _client.GetQueryApi();
+            var deleteApi = _client.GetDeleteApi();
+            foreach (var (time, name, versionTagged) in ParseVersionPoints(await queryApi.QueryAsync(VersionPointsQuery(migration.Version), _organization, cancellationToken).ConfigureAwait(false)))
+            {
+                await deleteApi.Delete(time, time.AddMilliseconds(1), DeletePredicate(migration, name, versionTagged), BucketName, _migrationsBucket!.OrgID, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (ParseVersionPoints(await queryApi.QueryAsync(VersionPointsQuery(migration.Version), _organization, cancellationToken).ConfigureAwait(false)).Count > 0)
+            {
+                throw StillRecorded(migration);
+            }
         }
 
         /// <summary>
@@ -272,10 +301,10 @@ namespace Birko.Data.Migrations.InfluxDB
         /// <summary>
         /// Asynchronously gets the current version.
         /// </summary>
-        public Task<long> GetCurrentVersionAsync(CancellationToken cancellationToken = default)
+        public async Task<long> GetCurrentVersionAsync(CancellationToken cancellationToken = default)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult(GetCurrentVersion());
+            var versions = await GetAppliedVersionsAsync(cancellationToken).ConfigureAwait(false);
+            return versions.Any() ? versions.Max() : 0;
         }
 
         /// <summary>
@@ -283,15 +312,19 @@ namespace Birko.Data.Migrations.InfluxDB
         /// backslashes and embedded double quotes are backslash-escaped.
         /// </summary>
         /// <summary>The points recording <paramref name="version"/>: their time, name tag, and whether they carry a version tag.</summary>
-        private List<(DateTime Time, string Name, bool VersionTagged)> FindVersionPoints(long version)
+        private string VersionPointsQuery(long version)
         {
-            var query = $@"
+            return $@"
                 from(bucket: ""{EscapeFluxString(BucketName)}"")
                 |> range(start: 0)
                 |> filter(fn: (r) => r._measurement == ""{MigrationMeasurement}"" and r._field == ""version"" and r._value == {version.ToString(System.Globalization.CultureInfo.InvariantCulture)})
             ";
+        }
+
+        private static List<(DateTime Time, string Name, bool VersionTagged)> ParseVersionPoints(IEnumerable<global::InfluxDB.Client.Core.Flux.Domain.FluxTable> tables)
+        {
             var points = new List<(DateTime, string, bool)>();
-            foreach (var table in _client.GetQueryApi().QueryAsync(query, _organization).GetAwaiter().GetResult())
+            foreach (var table in tables)
             {
                 foreach (var record in table.Records)
                 {

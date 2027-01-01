@@ -49,7 +49,7 @@ namespace Birko.Data.Migrations.InfluxDB.Context
 
             // TASK-619: waited on. `Delete` returns a Task, and discarding it reported success before the
             // server answered: a refused predicate went unobserved, and the next step raced the delete.
-            deleteApi.Delete(start, stop, predicate, bucket.Name, bucket.OrgID).GetAwaiter().GetResult();
+            InfluxSync.Wait(deleteApi.Delete(start, stop, predicate, bucket.Name, bucket.OrgID)); // TASK-1176: no sync delete API
         }
 
         public long CountDocuments(string collection, string? filterJson = null)
@@ -60,28 +60,24 @@ namespace Birko.Data.Migrations.InfluxDB.Context
                 throw new NotSupportedException(
                     "InfluxDB CountDocuments cannot apply a filter; count the whole bucket (no filter), or use Raw() with a Flux query.");
 
-            var queryApi = _client.GetQueryApi();
-
+            // TASK-1176 (CR-M109): counts POINTS. `count()` counted per field, so a point with two fields counted twice, and
+            // `range(start: 0)` ends at now() and starts at 1970, leaving out a future point and one before 1970 (both
+            // measured live). The fields are pivoted into one row per point (series and time), over the whole range
+            // InfluxDB can store. The sync query API, not a blocked async call (CR-M108).
             var flux = $"from(bucket: \"{(InfluxMigrationStore.EscapeFluxString(collection))}\")"
-                + " |> range(start: 0)"
-                + " |> count()"
+                + " |> range(start: 1677-09-22T00:00:00Z, stop: 2262-04-11T00:00:00Z)"
+                + " |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
                 + " |> group()"
-                + " |> sum()";
+                + " |> count(column: \"_measurement\")"; // every pivoted row (point) has one; `_time` cannot be counted
 
-            var tables = queryApi.QueryAsync(flux, _organization).GetAwaiter().GetResult();
+            var tables = _client.GetQueryApiSync().QuerySync(flux, _organization);
 
             long total = 0;
             foreach (var table in tables)
             {
                 foreach (var record in table.Records)
                 {
-                    var value = record.GetValue();
-                    if (value is long l)
-                        total += l;
-                    else if (value is int i)
-                        total += i;
-                    else if (value is double d)
-                        total += (long)d;
+                    total += Convert.ToInt64(record.GetValueByKey("_measurement") ?? 0L);
                 }
             }
 
@@ -94,14 +90,13 @@ namespace Birko.Data.Migrations.InfluxDB.Context
             // Use Flux to query source, then write to target.
             MigrationFilter.RefuseTransform(transformJson, "InfluxDB"); // SH-M196 (TASK-152)
 
-            var queryApi = _client.GetQueryApi();
             // Synchronous WriteApiAsync (no leaked background batching worker) — see CR-H060.
             var writeApi = _client.GetWriteApiAsync();
 
             var flux = $"from(bucket: \"{(InfluxMigrationStore.EscapeFluxString(sourceCollection))}\")"
                 + " |> range(start: 0)";
 
-            var tables = queryApi.QueryAsync(flux, _organization).GetAwaiter().GetResult();
+            var tables = _client.GetQueryApiSync().QuerySync(flux, _organization); // TASK-1176: the sync query API
 
             var points = new List<PointData>();
             foreach (var table in tables)
@@ -133,7 +128,7 @@ namespace Birko.Data.Migrations.InfluxDB.Context
 
             if (points.Count > 0)
             {
-                writeApi.WritePointsAsync(points, targetCollection, _organization).GetAwaiter().GetResult();
+                InfluxSync.Wait(writeApi.WritePointsAsync(points, targetCollection, _organization)); // TASK-1176: no sync write API
             }
         }
 
@@ -180,7 +175,7 @@ namespace Birko.Data.Migrations.InfluxDB.Context
                 points.Add(point);
             }
 
-            writeApi.WritePointsAsync(points, collection, _organization).GetAwaiter().GetResult();
+            InfluxSync.Wait(writeApi.WritePointsAsync(points, collection, _organization)); // TASK-1176: no sync write API
         }
 
         /// <summary>

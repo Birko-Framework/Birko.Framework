@@ -65,6 +65,15 @@ field, `Kind` (10 values) a tag, the entity's own timestamp. One fresh bucket pe
   second overwrote the first (`Candidate_entities_sharing_tags_and_timestamp_collide`). A layout without the id tag must
   guarantee distinct timestamps within a tag set, or lose rows silently.
 
+## Note from TASK-1176 (2027-01-01): the store's reads miss future and pre-1970 points
+
+Measured live in TASK-1176: a Flux `range(start: 0)` with no stop ends at now() and starts at 1970, so a point stamped in
+the future or before 1970 is left out. The migrator's count was fixed there (it reads the whole storable range). The
+InfluxDB **store** still reads, counts and aggregates over `range(start: 0)`, in `InfluxDBStore`,
+`AsyncInfluxDBStore` and `InfluxReadPlan`. An entity whose timestamp is in the future (a scheduled reading) or before 1970
+is invisible to it. This is part of the point-layout question here: which timestamp an entity's point carries, and
+therefore which range the store must read.
+
 ## Acceptance criteria
 
 - [x] Measure the current layout's cost (reads, updates/deletes by id, aggregates; 10k/100k/1M points) and the

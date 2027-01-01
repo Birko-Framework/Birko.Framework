@@ -25,10 +25,15 @@ namespace Birko.Data.Migrations.InfluxDB.Context
     internal static class InfluxBucketLookup
     {
         public static Bucket? Find(InfluxDBClient client, string organization, string name)
+            => InfluxSync.Wait(FindAsync(client, organization, name));
+
+        /// <summary>TASK-1176: the awaited form, for the async members.</summary>
+        public static async System.Threading.Tasks.Task<Bucket?> FindAsync(
+            InfluxDBClient client, string organization, string name, System.Threading.CancellationToken ct = default)
         {
             try
             {
-                return client.GetBucketsApi().FindBucketsAsync(org: organization, name: name).GetAwaiter().GetResult()
+                return (await client.GetBucketsApi().FindBucketsAsync(org: organization, name: name, cancellationToken: ct).ConfigureAwait(false))
                     .FirstOrDefault(b => string.Equals(b.Name, name, StringComparison.Ordinal));
             }
             catch (NotFoundException)
@@ -46,11 +51,16 @@ namespace Birko.Data.Migrations.InfluxDB.Context
         /// have a length of 16 bytes" (measured), so no migration bucket could be created. The name is resolved here.
         /// </remarks>
         public static Bucket Create(InfluxDBClient client, string organization, string name, BucketRetentionRules? retention)
+            => InfluxSync.Wait(CreateAsync(client, organization, name, retention));
+
+        /// <summary>TASK-1176: the awaited form, for the async members.</summary>
+        public static async System.Threading.Tasks.Task<Bucket> CreateAsync(
+            InfluxDBClient client, string organization, string name, BucketRetentionRules? retention, System.Threading.CancellationToken ct = default)
         {
-            var org = client.GetOrganizationsApi().FindOrganizationsAsync(org: organization).GetAwaiter().GetResult()
+            var org = (await client.GetOrganizationsApi().FindOrganizationsAsync(org: organization, cancellationToken: ct).ConfigureAwait(false))
                 .FirstOrDefault(o => string.Equals(o.Name, organization, StringComparison.Ordinal))
                 ?? throw new InvalidOperationException($"InfluxDB organization '{organization}' does not exist.");
-            return client.GetBucketsApi().CreateBucketAsync(name, retention, org).GetAwaiter().GetResult();
+            return await client.GetBucketsApi().CreateBucketAsync(name, retention, org, ct).ConfigureAwait(false);
         }
     }
 }

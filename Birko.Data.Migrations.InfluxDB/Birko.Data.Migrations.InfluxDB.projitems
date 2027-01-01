@@ -31,5 +31,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)Context\InfluxDBSchemaBuilder.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Context\InfluxDBDataMigrator.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Context\InfluxBucketLookup.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Context\InfluxSync.cs" />
   </ItemGroup>
 </Project>

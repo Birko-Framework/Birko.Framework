@@ -1,6 +1,6 @@
 ---
 area: schema-index-and-ddl
-generated-at: 18d94b967ede81431a26bb2eebd0c16f54acfd8f
+generated-at: 43696c36c3c2bb8de19d9802ee116c7cc7b0263e
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.CosmosDB/IndexManagement/CosmosDBIndexManager.cs
@@ -18,6 +18,7 @@ sources:
   - ../Birko.Data.Patterns/IndexManagement/IndexInfo.cs
   - ../Birko.Data.Patterns/IndexManagement/IndexManagementException.cs
   - ../Birko.Data.Patterns/Schema/FieldDescriptor.cs
+  - ../Birko.Data.Patterns/Schema/InlineIndexes.cs
   - ../Birko.Data.Patterns/Schema/FieldType.cs
   - ../Birko.Data.Patterns/Schema/ICollectionBuilder.cs
   - ../Birko.Data.Patterns/Schema/IIndexBuilder.cs
