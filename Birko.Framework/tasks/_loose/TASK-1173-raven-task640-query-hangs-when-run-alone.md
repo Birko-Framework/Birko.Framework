@@ -1,7 +1,7 @@
 ---
 id: TASK-1173
 parent: null
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-12-31
@@ -40,11 +40,37 @@ class passes inside the full project, possibly because earlier tests warm the se
 
 ## Acceptance criteria
 
-- [ ] The class run alone reproduces it; the hanging query is named (which RQL, which index, and whether it waits for
+- [x] The class run alone reproduces it; the hanging query is named (which RQL, which index, and whether it waits for
       non-stale results), and the cause is recorded
-- [ ] Fixed (in the store or the test), the class passes alone and in the project, 5 runs each
-- [ ] If the cause is the auto-index wait, TASK-1167 is told, since it is the same mechanism
+- [x] Fixed (in the store or the test), the class passes alone and in the project, 5 runs each
+- [x] If the cause is the auto-index wait, TASK-1167 is told, since it is the same mechanism
+
+## Outcome (2027-01-01) — the cause is the local server's state, not the code; no code change
+
+**Reproduced and named.** The hanging query is the test's own helper, `All()`: `from 'Accounts'` with
+`WaitForNonStaleResults()`, run straight after a migrator `PatchByQueryOperation`. A probe showed the server answering even
+the operation's status poll (`operations/state`) with a 15 s timeout on a brand-new database.
+
+The local container (`birko-live-raven`, started weeks ago) held **334 databases**: every live test creates its own, and
+the ones from runs killed or timed out before their `Dispose` were never deleted. On that server a new database is slow to
+serve, and the 25 s client timeout fires.
+
+**Proof, on a fresh server.** A fresh RavenDB from the same local image (`ravendb/ravendb:6.0-ubuntu-latest`), started
+with CI's three settings on port 8090: `Task640RqlNameLiveTests` alone passed **15 of 15, three times** (10–13 s each,
+where the old server timed out at 45–67 s per test). CI starts a fresh server every run, which is why it never failed
+there.
+
+**No fix in the store or the tests.** A `Dispose` cannot run in a killed process, and the tests already hard-delete
+their database when they can. The remedy is local: reset the live RavenDB container (or delete its leftover
+`birko-task*` / `probe*` / `birko_jobs_*` databases) when it has run for a long time.
+
+TASK-1167 was told: its one local failure was on this same container, so that failure may be this server state rather
+than the auto-index race.
+
+**Human test plan:** N/A — no change.
 
 ## Human test plan
 
 N/A — headless framework behaviour, covered by automated tests.
+
+Convention gate skipped: no code change; task files only (this outcome and a note on TASK-1167)

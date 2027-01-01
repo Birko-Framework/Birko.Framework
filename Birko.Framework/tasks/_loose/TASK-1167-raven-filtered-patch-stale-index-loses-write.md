@@ -95,6 +95,14 @@ answers the hypothesis either way. No product code changed.
 **Next step:** wait for the next CI occurrence and read its message. Then fix (the candidate above), or look elsewhere if
 the index was fresh.
 
+## Note from TASK-1173 (2027-01-01)
+
+The local RavenDB container these measurements used held 334 leftover test databases, and on it a new database was slow to
+serve: a status poll timed out at 15 s, and `Task640RqlNameLiveTests` failed alone while passing 15 of 15 on a fresh
+server. The one local failure recorded above ("the first, cold run") came from that container, so it may be this state
+rather than the auto-index race. The CI occurrences are on fresh servers and stand as the evidence. Measure local repros
+on a fresh container.
+
 ## Acceptance criteria
 
 - [ ] A filtered write on RavenDB matches the documents a non-stale read would match: its matching query waits for
