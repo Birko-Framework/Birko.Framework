@@ -1,7 +1,7 @@
 ---
 id: STORY-042
 parent: EPIC-014
-status: planned
+status: in-progress
 created: 2026-07-14
 source: CODE-REVIEW-AUDIT-2026-06-17.md
 theme: integration-test-tier
@@ -41,6 +41,17 @@ like STORY-024/025/026/027.
 > So this story is **no longer environment-blocked**. What it is blocked on is that nobody has picked it
 > up — a different and more honest status. See the two notes below before planning the harness, because
 > both change its shape.
+
+## Re-checked 2027-01-01 — what is left, finding by finding
+
+| Finding | Status | Where |
+|---|---|---|
+| CR-M159, CR-M164 (Cosmos / RavenDB sync-store interfaces) | **superseded** | TASK-1041 (2026-12-02) replaced all seven per-backend sync stores with one store over `IStoreFactory` |
+| CR-M160, CR-M165 (their missing test projects) | **superseded** | the projects are gone; `Birko.Data.Sync.StoreFactory.Tests` runs a contract suite (scopes, re-runs update a first run's knowledge) on InMemory, SQLite and JSON. It has no tenant case |
+| CR-M138 (MSSql bulk atomicity) | verification only | [[TASK-1178]]: no `BatchSize` setting exists, so the defect is not reachable by reading; the live forced-failure test is missing |
+| CR-M108, CR-M109 (InfluxDB migrations) | **open** | [[TASK-1176]]: 15 blocking calls remain; the count pipeline is unchanged |
+| CR-M089 (Elasticsearch store) | mostly covered | [[TASK-1177]]: nine live test files exist now; scroll paging across `max_result_window` is still untested |
+| TASK-042-00 (harness) | done in practice | live suites run in CI (`live-tests.yml`, every backend, `BIRKO_REQUIRE_LIVE=1`), inside the existing `*.Tests` projects, which is the boundary practice settled on rather than separate projects |
 
 ## Prerequisite — TASK-042-00: integration-test harness (blocks everything)
 

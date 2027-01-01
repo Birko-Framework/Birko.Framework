@@ -1,7 +1,7 @@
 ---
 id: STORY-026
 parent: EPIC-014
-status: in-progress
+status: done
 created: 2026-06-18
 source: CODE-REVIEW-AUDIT-2026-06-17.md
 severity: medium
@@ -745,3 +745,9 @@ real before fixing.
 `CR-Mxxx` entry (verify-first), copying its ID/Title → title, Path → file:line, Detail → context,
 Fix → approach, Acceptance → derive + add a regression test. Flip each finding's `Status` in the
 audit (`done` / `wontfix`) as it's triaged.
+
+## Closed 2027-01-01
+
+The last 8 findings open here are the live-server ones, all tracked under STORY-042: four superseded by TASK-1041, the rest
+filed as TASK-1176 (CR-M108, CR-M109), TASK-1177 (CR-M089) and TASK-1178 (CR-M138). Nothing offline remains in this
+story.
