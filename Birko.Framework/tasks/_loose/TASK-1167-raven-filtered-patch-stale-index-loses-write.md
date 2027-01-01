@@ -114,3 +114,14 @@ on a fresh container.
 ## Human test plan
 
 N/A — headless framework behaviour, fully covered by automated tests.
+
+## Evidence 2027-01-01: a second CI failure, with the index NOT stale
+
+Live-tests run 53177690832 (commit 9d0ac2de, which touched only InfluxDB): `Sync_parallel_increments_are_not_lost` expected
+80 and **found 60**, i.e. 20 lost, not 1. The test's diagnostic reports the index as **`stale=False state=Normal`**, which
+does not fit the cold-index mechanism above as the whole story. Recorded, not adopted (rule 54). Earlier failing runs checked
+(53174425090, 53169727044, 52785875136) did not fail this test. The raw message:
+
+> Expected store.Read(guid)!.Hits to be 80 because database birko-task555-ff3d2b144f184e8db8ee33cd9039ecb1: index Auto/Counters/ByExact(Name) stale=False state=Normal lock=Unlock; , but found 60 (difference of -20).
+
+Also note: the diagnostic names database `birko-task555-…`, another test class's prefix, not TASK-827's. Either this test shares a database with Task555 classes running in parallel (rule 61: a sibling's writes or teardown would explain a loss of 20), or the diagnostic reads the wrong database. Check which first.
