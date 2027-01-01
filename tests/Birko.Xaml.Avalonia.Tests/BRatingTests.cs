@@ -113,6 +113,51 @@ public class BRatingTests
         w.Close();
     }
 
+    private static void Click(Window w, BRating r, int star)
+    {
+        w.MouseDown(Centre(r, w, star), MouseButton.Left); w.MouseUp(Centre(r, w, star), MouseButton.Left);
+        FocusRingTests.Settle();
+    }
+
+    /// <summary>TASK-1175 (for Latent): with AllowClear a click on the current star clears to 0, raising ValueChanged (3 → 0),
+    /// and the peer announces "Not rated"; another star still picks; the keys never clear.</summary>
+    [AvaloniaFact]
+    public void AllowClear_makes_a_click_on_the_current_star_clear_the_rating()
+    {
+        var (w, r) = Show(new BRating { Value = 3, AllowClear = true });
+        var events = new System.Collections.Generic.List<(int Old, int New)>();
+        r.ValueChanged += (_, e) => events.Add((e.OldValue, e.NewValue));
+        var peer = ControlAutomationPeer.CreatePeerForElement(r);
+
+        Click(w, r, 3);
+        r.Value.Should().Be(0);
+        events.Should().Equal((3, 0));
+        peer.GetName().Should().Be("Not rated");
+
+        Click(w, r, 2);
+        r.Value.Should().Be(2, "another star still picks");
+
+        Key(w, global::Avalonia.Input.Key.Space);
+        r.Value.Should().Be(2, "Space does not clear; only the click does");
+        w.Close();
+    }
+
+    /// <summary>TASK-1175: off by default, a click on the current star changes nothing and raises nothing (the web's rule).</summary>
+    [AvaloniaFact]
+    public void Without_AllowClear_a_click_on_the_current_star_changes_nothing()
+    {
+        var (w, r) = Show(new BRating { Value = 3 });
+        r.AllowClear.Should().BeFalse("off by default");
+        var picks = 0;
+        r.ValueChanged += (_, _) => picks++;
+
+        Click(w, r, 3);
+
+        r.Value.Should().Be(3);
+        picks.Should().Be(0);
+        w.Close();
+    }
+
     [AvaloniaFact]
     public void Read_only_and_disabled_take_no_input()
     {

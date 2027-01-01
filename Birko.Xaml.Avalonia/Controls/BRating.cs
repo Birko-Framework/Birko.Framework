@@ -33,8 +33,9 @@ public sealed class RatingChangedEventArgs : RoutedEventArgs
 /// Input as the web's radio group: one tab stop; Right / Down pick the next star and Left / Up the previous one, wrapping
 /// around as native radios do; Home / End the first and last; Space picks the first when nothing is rated. A click picks
 /// the star under the pointer, and hovering previews it (the star and every star before it). <see cref="ValueChanged"/> is
-/// raised for a user pick only. Like the web there is no gesture that clears a rating: clearing is setting
-/// <see cref="Value"/> to 0. Read-only shows the rating without a tab stop, pointer feedback or picks, and is announced as
+/// raised for a user pick only. By default, as on the web, no gesture clears a rating: clearing is setting
+/// <see cref="Value"/> to 0. With <see cref="AllowClear"/> (TASK-1175, web <c>allow-clear</c>) a click on the star that is
+/// already the rating clears it; the keys never clear. Read-only shows the rating without a tab stop, pointer feedback or picks, and is announced as
 /// "Rated 3 of 5" or "Not rated"; disabled is drawn at the disabled opacity and takes no input.
 /// </para>
 /// </summary>
@@ -47,6 +48,7 @@ public class BRating : Control
     public static readonly StyledProperty<int> ValueProperty = AvaloniaProperty.Register<BRating, int>(nameof(Value));
     public static readonly StyledProperty<int> MaximumProperty = AvaloniaProperty.Register<BRating, int>(nameof(Maximum), 5);
     public static readonly StyledProperty<bool> IsReadOnlyProperty = AvaloniaProperty.Register<BRating, bool>(nameof(IsReadOnly));
+    public static readonly StyledProperty<bool> AllowClearProperty = AvaloniaProperty.Register<BRating, bool>(nameof(AllowClear));
     public static readonly StyledProperty<Geometry?> IconProperty = AvaloniaProperty.Register<BRating, Geometry?>(nameof(Icon));
     public static readonly StyledProperty<double> StarSizeProperty = AvaloniaProperty.Register<BRating, double>(nameof(StarSize), double.NaN);
     public static readonly StyledProperty<IBrush?> FilledBrushProperty = AvaloniaProperty.Register<BRating, IBrush?>(nameof(FilledBrush));
@@ -63,6 +65,12 @@ public class BRating : Control
 
     /// <summary>Shows the rating only: no tab stop, no pointer feedback, no picks.</summary>
     public bool IsReadOnly { get => GetValue(IsReadOnlyProperty); set => SetValue(IsReadOnlyProperty, value); }
+
+    /// <summary>
+    /// TASK-1175 (for Latent): a click on the star that is already the rating clears it to 0 and raises
+    /// <see cref="ValueChanged"/>. Off by default, as the web's <c>allow-clear</c>; the keys never clear.
+    /// </summary>
+    public bool AllowClear { get => GetValue(AllowClearProperty); set => SetValue(AllowClearProperty, value); }
 
     /// <summary>The icon of each star, in a 24 x 24 box; <see cref="StarGeometry"/> when unset (the web's icon slot).</summary>
     public Geometry? Icon { get => GetValue(IconProperty); set => SetValue(IconProperty, value); }
@@ -188,7 +196,7 @@ public class BRating : Control
         var star = StarAt(e.GetPosition(this).X);
         if (star == 0) return;
         Focus(NavigationMethod.Pointer);
-        Pick(star);
+        Pick(AllowClear && star == EffectiveValue ? 0 : star); // TASK-1175: the current star clears, when allowed
         e.Handled = true;
     }
 

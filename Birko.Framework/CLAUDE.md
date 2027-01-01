@@ -299,6 +299,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Rating: a click on the current star can clear it (2027-01-01)
+[[TASK-1175]] (for Latent). `BRating.AllowClear` and the web `b-rating` `allow-clear` (Birko.Web v0.5.30): off by
+default; with it on, clicking the star that is the rating clears it to 0 and raises the change. Keys never clear.
 ### A task-closing commit needs the convention gate's record (2027-01-01)
 [[TASK-300]] (the user's decision). A project hook denies `git commit` while a task moves to `done` without a
 `Convention gate: <result>` or `Convention gate skipped: <reason>` line. Measured first: 39 of 762 closes since TASK-267
