@@ -74,6 +74,22 @@ InfluxDB **store** still reads, counts and aggregates over `range(start: 0)`, in
 is invisible to it. This is part of the point-layout question here: which timestamp an entity's point carries, and
 therefore which range the store must read.
 
+## Decision (2027-01-01, the user): the new layout, opt-in per model
+
+A model opts into the measured candidate layout by declaring it: the entity id as a field, declared low-cardinality
+properties as tags, and a declared property as the point's timestamp. A model that declares nothing keeps today's layout.
+Symbio.Affiliate's existing data therefore needs no migration; a model switches when it is ready.
+
+- **The collision hazard** (two entities with the same tags and timestamp become one point, measured) is refused by
+  name wherever the store can detect it, never accepted silently (rule 22).
+- **Finding one entity by id** is slower in the new layout (a scan); that is the accepted cost for the models that opt
+  in.
+- **The read range:** a model on the new layout carries its own timestamp, so the store must read the whole storable
+  range for it (the TASK-1176 note above); today's layout stamps write time and is unaffected.
+
+Next: decompose into tasks before any code (the declaration; write, read, update and delete by id in the new layout; the
+collision refusal; the range; re-measuring native Flux aggregation, TASK-908).
+
 ## Acceptance criteria
 
 - [x] Measure the current layout's cost (reads, updates/deletes by id, aggregates; 10k/100k/1M points) and the

@@ -51,6 +51,12 @@ and every `using`. Decide before moving anything.
 `Birko.Models.Accounting` and `Birko.Models.Warehouse`, neither of which exists — that consumer is already
 stale.
 
+## Decision (2027-01-01, the user): deferred, not a priority now
+
+Not split for now. The domain models stay in the framework, where every framework change keeps compiling against them.
+Revisit when it becomes a priority; measure first then: which consumers import which of the 12 projects, and what a
+scheduled cross-repo CI job would cost. The naming question (keep `Birko.Models.*` or rename) is left open with it.
+
 ## Acceptance criteria
 
 - [ ] Naming decided (keep `Birko.Models.*` or rename the domain half) and recorded, with the reason

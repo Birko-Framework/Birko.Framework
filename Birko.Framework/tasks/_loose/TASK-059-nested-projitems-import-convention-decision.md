@@ -5,7 +5,7 @@ id: TASK-059
 # see the body. Same convention as TASK-106 and TASK-127.
 parent: null
 feature: null
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-07-14
@@ -88,3 +88,32 @@ Pick the permanent convention:
 - Related backport batch: the other six BardStudio fixes (SQL `Contains`, Avalonia Button/TabItem/
   ComboBox, `SqlScriptMigration`, `Message.GetText`) shipped in the same pass — see root
   `CLAUDE.md` Recent Updates "BardStudio consumer backports (2026-07-14)".
+
+## Outcome (2027-01-01) — the user's decision: keep the guarded nested imports, on measurement
+
+The user leaned to option 1 and asked to measure first how consumers import. Measured across 19 consumer project and
+props files that import Birko `.projitems`, for the three nested pairs:
+
+| Pair (parent → leaf) | Parent only (relies on the nested import) | Both, leaf first | Both, reversed |
+|---|---|---|---|
+| `Data.Core` → `Contracts` | 15 | 0 | 0 |
+| `Data.Stores` → `Configuration` | 14 | 1 (BardStudio) | 0 |
+| `Time` → `Time.Abstractions` | 13 | 1 (GrantsSmoke) | 0 |
+
+**42 of 44 imports rely on the nested import**, across 13 repositories (Symbio, Symbio.Modules, Affiliate, DraCode,
+FinStat, WorkoutTracker, BardStudio, Presenter, FisData.Stock.Angular, Birko.Sandbox, GrantsSmoke, gameshow-app and a
+FinStat worktree). Option 2, no nested imports, would make each of them a missing-type error until every consumer
+enumerates the closure itself. **0 list a pair in reverse order**, the one case the guard cannot silence, so its known
+limitation does not occur today.
+
+**Decision: option 1 is permanent.** The July 2026 interim resolution (sentinel in each leaf, guarded nested import in
+each parent) is the convention, now recorded in root `CLAUDE.md` § Conventions, with the rule that a new nested import
+carries the same guard.
+
+**Human test plan:** N/A — a recorded convention, no code change.
+
+## Human test plan
+
+N/A.
+
+Convention gate skipped: a decision and a recorded convention; no code changed

@@ -3,7 +3,7 @@ id: TASK-469
 parent: null
 feature: null
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P3
 assignee: human
 created: 2026-09-19
@@ -81,6 +81,14 @@ against current Meilisearch documentation and a spike:
 - Can it serve as a system of record (durability, backup, transactional semantics), or is it
   index-only? If index-only, shape (a) is off the table regardless of anything else.
 
+## Decision (2027-01-01, the user): not now
+
+No Meilisearch backend, in any of the three shapes. No consumer uses or asks for it (measured: 0 references in the
+framework, Birko.Web and the 16 consumer repositories). The finding behind the question stands: full-text search is an
+Elasticsearch feature, not a framework capability. A provider-neutral search abstraction is the piece worth building
+first **when a consumer needs search beyond Elasticsearch**, because it would make any second engine cheap. That is the
+unblock condition for reopening this.
+
 ## Acceptance criteria
 
 - [ ] A recorded decision: **yes at shape (a) / (b) / (c), or no**, with the reason — not left as
@@ -100,3 +108,5 @@ against current Meilisearch documentation and a spike:
 - Replacing ElasticSearch. If that is the actual intent, say so — it inverts the cost analysis above
   and is its own decision.
 - `EPIC-002` / `EPIC-003`. They are cited as precedent for how these age, not reopened here.
+
+Convention gate skipped: a decision (not now); no code changed

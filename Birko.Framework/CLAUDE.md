@@ -136,6 +136,10 @@ it describes shipped, and several because it shipped twice.
 - Concrete stores override `protected *Core` methods (e.g., `CreateCoreAsync`, `ReadCore`), **NOT** the public CRUD methods. The base class handles lazy-init in the public wrapper
 - Use protected setters for properties that derived classes need to modify
 - `RemoteSettings` should be passed via `base.SetSettings()`, not constructed inline
+- A shared project MAY import the `.projitems` of its own dependency (`Data.Stores` → `Configuration`, `Data.Core` →
+  `Contracts`, `Time` → `Time.Abstractions`), guarded by the leaf's `Birko…ProjitemsImported` sentinel so an aggregator
+  listing both (leaf first) gets no MSB4011. Settled at TASK-059 on measurement: 42 of 44 consumer imports rely on the
+  nested import, 0 list a pair in reverse order. A new nested import carries the same guard
 
 ### The rulebook — index to [CLAUDE-conventions.md](CLAUDE-conventions.md)
 
