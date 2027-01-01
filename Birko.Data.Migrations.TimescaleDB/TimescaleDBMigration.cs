@@ -83,18 +83,22 @@ namespace Birko.Data.Migrations.TimescaleDB
     /// requires a refresh off a transaction. See that method's remarks.
     /// </para>
     /// <para>
-    /// <b>⚠ TASK-259 removed the reason this was the only option, so the choice is now open rather than
-    /// forced.</b> TASK-253 rejected routing these through the connector because doing so required
-    /// <c>SetExternalTransaction</c>, which published one caller's connection onto a connector cached
-    /// process-wide per (type, settings id) — the mechanism both stores abandoned in TASK-240, and a live
-    /// defect in its last caller. That mechanism is <b>gone</b>: <c>SqlSchemaBuilder</c> moved onto
-    /// <see cref="Birko.Data.SQL.Connectors.AmbientSqlTransaction"/>, which is flow-scoped and restores on
-    /// dispose, and the legacy pair was deleted outright. A migration can now publish its connection and
-    /// transaction as an ambient boundary safely, so routing these emitters through the connector is a real
-    /// option — it would let them reuse <c>DoDdlCommand</c> and the provider capabilities instead of
-    /// hand-rolling their own execution. Left as-is here because it is a behaviour change on a live
-    /// TimescaleDB path that wants its own measurement, not a comment edit: it is recorded so the next reader
-    /// finds a decision that has been reopened rather than a constraint that no longer exists.
+    /// <b>Keeping them off the connector is a decision (TASK-271), no longer a constraint.</b> TASK-253's reason,
+    /// <c>SetExternalTransaction</c> publishing one caller's connection onto a process-wide cached connector, is gone
+    /// (TASK-259). Routing through <c>AbstractConnector.DoDdlCommand</c> was measured against what it would add, and it adds
+    /// nothing here:
+    /// <list type="bullet">
+    /// <item><description>On PostgreSQL (<c>SupportsTransactionalDdl</c>) it joins the ambient boundary, which would be
+    /// this same connection and transaction.</description></item>
+    /// <item><description>That participating path never retries.</description></item>
+    /// <item><description>The diagnostic announce is already shared: <c>ExecuteScript</c> calls
+    /// <c>connector.AnnounceCommand</c>.</description></item>
+    /// </list>
+    /// It would also add a hazard. Outside a transaction (<c>UseTransaction = false</c>) it wraps each statement in a
+    /// transaction of its own by default, and <c>refresh_continuous_aggregate()</c> is exactly the statement that must not be.
+    /// Measured live by <c>Task271EmitterTransactionLiveTests</c> on TimescaleDB 2 / PostgreSQL 16: inside the migration's
+    /// transaction another connection sees neither the hypertable nor its retention job, and a rollback removes both. An
+    /// emitter on a connection of its own fails with 42P01, because it cannot see the migration's uncommitted table.
     /// </para>
     /// <para>
     /// <b>Schema-qualified names are supported by the emitters (TASK-262) and, since TASK-280, by the two

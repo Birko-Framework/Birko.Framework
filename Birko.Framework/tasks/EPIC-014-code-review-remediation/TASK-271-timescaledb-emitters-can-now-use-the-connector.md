@@ -2,7 +2,7 @@
 id: TASK-271
 parent: EPIC-014
 feature: FEATURE-014
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-08-21
@@ -60,14 +60,14 @@ This task is to decide whether to take the option that reopened, **not** to assu
 
 ## Acceptance criteria
 
-- [ ] Measured against a live **TimescaleDB 2 / PG16** *before* any change: what connection and transaction
+- [x] Measured against a live **TimescaleDB 2 / PG16** *before* any change: what connection and transaction
       each emitter currently runs on, and whether a failing migration rolls its hypertable conversion back.
-- [ ] A decision recorded — route through the connector, or keep the bypass — with its reason. Keeping it is a
+- [x] A decision recorded — route through the connector, or keep the bypass — with its reason. Keeping it is a
       legitimate outcome; if chosen, `TimescaleDBMigration`'s comment must say so as a *decision* rather than
       continuing to cite a mechanism that no longer exists.
-- [ ] If routed: the same rollback behaviour demonstrated after the change, and the `SupportsTransactionalDdl`
+- [x] If routed: the same rollback behaviour demonstrated after the change, and the `SupportsTransactionalDdl`
       interaction asserted rather than reasoned about.
-- [ ] Proven able to fail.
+- [x] Proven able to fail.
 
 ## Out of scope
 
@@ -75,9 +75,39 @@ This task is to decide whether to take the option that reopened, **not** to assu
 - Objects not created by this framework's DDL — [[TASK-262]].
 - The connector-caching pattern itself — [[TASK-270]].
 
+## Outcome (2027-01-01) — keep the bypass, as a decision; measured live, no behaviour change
+
+**Measured first**, on a live TimescaleDB 2 / PostgreSQL 16 (`Task271EmitterTransactionLiveTests`). A migration inside its
+transaction runs `CreateHypertable` and `AddRetentionPolicy` through `ExecuteScript`, which runs on the migration's own
+connection and transaction:
+
+- **during** the transaction, another connection sees no hypertable and no `policy_retention` job (both uncommitted);
+- **after a rollback**, the table, the hypertable and the job are all gone. A failing migration rolls its conversion back.
+
+**Decision: keep the emitters off `DoDdlCommand`.** TASK-259 removed TASK-253's forcing reason, so the routing was weighed
+on what it would add:
+- on PostgreSQL (`SupportsTransactionalDdl`), `DoDdlCommand` joins the ambient boundary, which would be this same
+  connection and transaction;
+- the participating path never retries;
+- the diagnostic announce is already shared (`connector.AnnounceCommand`).
+
+So it adds nothing, and it adds one hazard. Outside a transaction (`UseTransaction = false`), `DoDdlCommand` wraps each
+statement in a transaction of its own by default, and `refresh_continuous_aggregate()` is the one statement that must not
+be. `TimescaleDBMigration`'s class comment now states this as the decision, instead of describing a reopened choice.
+
+**Proof.** Revert *the emitter runs on a connection of its own* (what routing without a published boundary does): the test
+fails with `42P01: relation "T271Metrics" does not exist`, because `create_hypertable` cannot see the migration's
+uncommitted table.
+
+Regression: `Birko.Data.Migrations.TimescaleDB.Tests`, live, 92 of 92.
+
+Criterion 3 (the routed path) does not apply: not routed.
+
+**Human test plan:** N/A — covered by the live test.
+
 ## Human test plan
 
-- [ ] N/A — mechanical; the proof is which connection the statements run on and whether a rollback undoes the
+- [x] N/A — mechanical; the proof is which connection the statements run on and whether a rollback undoes the
       hypertable conversion, both observable against a live server.
 
 ---
