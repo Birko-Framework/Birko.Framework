@@ -137,13 +137,17 @@ public sealed class SqLiteTenantSyncTests : TenantSyncOverTheRealStoreContract, 
     }
 }
 
-/// <summary>Live; the class name carries "PostgreSql" so CI's SQL live job selects it.</summary>
+/// <summary>
+/// Live; the class name carries "PostgreSql" so CI's SQL live job selects it. Its own database (LiveDatabase.Dedicated):
+/// PostgreSqlSyncKnowledgeStoreTests drops the knowledge table in its setup and teardown, and running in parallel on the
+/// shared run database it dropped this class's table mid-test (rule 61; failed on CI at dab2d0f5, passed alone).
+/// </summary>
 public sealed class PostgreSqlTenantSyncTests(ITestOutputHelper output) : TenantSyncOverTheRealStoreContract
 {
     private static string? Env(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } v ? v : null;
     private static readonly Lazy<IStoreFactory> Shared = new(() => Birko.Data.Stores.StoreFactory.Create("PostgreSQL",
         $"Host={Env("BIRKO_PG_HOST")};Port={Env("BIRKO_PG_PORT") ?? "5432"};Username={Env("BIRKO_PG_USER") ?? "postgres"};"
-        + $"Password={Env("BIRKO_PG_PASSWORD") ?? "postgres"};Database={LiveDatabase.Name("PG")}", Providers));
+        + $"Password={Env("BIRKO_PG_PASSWORD") ?? "postgres"};Database={LiveDatabase.Dedicated("PG", "tenantsync")}", Providers));
 
     protected override IStoreFactory Factory() => Shared.Value;
 
