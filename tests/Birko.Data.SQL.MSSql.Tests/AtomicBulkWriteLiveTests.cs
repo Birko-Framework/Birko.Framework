@@ -65,7 +65,7 @@ public class AtomicBulkWriteLiveTests
 
     private DataBaseBulkStore<MSSqlConnector, Row> Store()
     {
-        Exec("DROP TABLE IF EXISTS [MsAtomic]");
+        Exec("DROP TABLE IF EXISTS [MsAtomicChild]; DROP TABLE IF EXISTS [MsAtomic]");
         var store = new DataBaseBulkStore<MSSqlConnector, Row>();
         store.SetSettings(Settings());
         return store;
@@ -73,7 +73,7 @@ public class AtomicBulkWriteLiveTests
 
     private AsyncDataBaseBulkStore<MSSqlConnector, Row> AsyncStore()
     {
-        Exec("DROP TABLE IF EXISTS [MsAtomic]");
+        Exec("DROP TABLE IF EXISTS [MsAtomicChild]; DROP TABLE IF EXISTS [MsAtomic]");
         var store = new AsyncDataBaseBulkStore<MSSqlConnector, Row>();
         store.SetSettings(Settings());
         return store;
@@ -105,6 +105,81 @@ public class AtomicBulkWriteLiveTests
 
         await act.Should().ThrowAsync<StoreException>();
         (await store.ReadAsync(x => x.Name != null, null, null, null)).Select(r => r.Name).Should().Equal("stored");
+    }
+
+    // ---- TASK-1178 (CR-M138): update and delete fail part way, after two rows succeeded, and leave nothing changed ----
+
+    private static Row[] Seeded(Action<Row> create)
+    {
+        var rows = new[] { new Row { Name = "a" }, new Row { Name = "b" }, new Row { Name = "c" } };
+        foreach (var r in rows) create(r);
+        return rows;
+    }
+
+    /// <summary>The third row's new name breaks a CHECK constraint, so the statement for it fails after two succeeded.</summary>
+    private static void RefuseName(string name) => Exec($"ALTER TABLE [MsAtomic] ADD CONSTRAINT [CK_MsAtomic_Name] CHECK ([Name] <> N'{name}')");
+
+    /// <summary>A child row references the third row, so deleting it fails after two deletes succeeded.</summary>
+    private static void Pin(Row row) => Exec(
+        "CREATE TABLE [MsAtomicChild] ([Id] int PRIMARY KEY, [Parent] uniqueidentifier NOT NULL REFERENCES [MsAtomic]([Guid])); "
+        + $"INSERT INTO [MsAtomicChild] VALUES (1, '{row.Guid}')");
+
+    [Fact]
+    public void A_bulk_update_that_fails_part_way_leaves_nothing_changed()
+    {
+        if (!RequireServer()) return;
+        var store = Store();
+        var rows = Seeded(r => store.Create(r));
+        RefuseName("bad");
+        rows[0].Name = "a2"; rows[1].Name = "b2"; rows[2].Name = "bad";
+
+        var act = () => store.Update(rows);
+
+        act.Should().Throw<Exception>(); // a CHECK / FK failure is the SqlException itself (rule 9: rewrapped only where it earns something)
+        store.Read(x => x.Name != null, null, null, null).Select(r => r.Name).Should().BeEquivalentTo(new[] { "a", "b", "c" });
+    }
+
+    [Fact]
+    public async Task An_async_bulk_update_that_fails_part_way_leaves_nothing_changed()
+    {
+        if (!RequireServer()) return;
+        var store = AsyncStore();
+        var rows = Seeded(r => store.CreateAsync(r).GetAwaiter().GetResult());
+        RefuseName("bad");
+        rows[0].Name = "a2"; rows[1].Name = "b2"; rows[2].Name = "bad";
+
+        var act = () => store.UpdateAsync(rows);
+
+        await act.Should().ThrowAsync<Exception>(); // the SqlException itself, as above
+        (await store.ReadAsync(x => x.Name != null, null, null, null)).Select(r => r.Name).Should().BeEquivalentTo(new[] { "a", "b", "c" });
+    }
+
+    [Fact]
+    public void A_bulk_delete_that_fails_part_way_leaves_every_row()
+    {
+        if (!RequireServer()) return;
+        var store = Store();
+        var rows = Seeded(r => store.Create(r));
+        Pin(rows[2]);
+
+        var act = () => store.Delete(rows);
+
+        act.Should().Throw<Exception>(); // a CHECK / FK failure is the SqlException itself (rule 9: rewrapped only where it earns something)
+        store.Read(x => x.Name != null, null, null, null).Should().HaveCount(3);
+    }
+
+    [Fact]
+    public async Task An_async_bulk_delete_that_fails_part_way_leaves_every_row()
+    {
+        if (!RequireServer()) return;
+        var store = AsyncStore();
+        var rows = Seeded(r => store.CreateAsync(r).GetAwaiter().GetResult());
+        Pin(rows[2]);
+
+        var act = () => store.DeleteAsync(rows);
+
+        await act.Should().ThrowAsync<Exception>(); // the SqlException itself, as above
+        (await store.ReadAsync(x => x.Name != null, null, null, null)).Should().HaveCount(3);
     }
 
     /// <summary>TASK-555 kept: the stored items are written, then the missing ones reported; the transaction commits.</summary>
