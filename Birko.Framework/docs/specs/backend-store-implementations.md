@@ -1,6 +1,6 @@
 ---
 area: backend-store-implementations
-generated-at: 2693d78044311be90bb9949c788483344e9a4eea
+generated-at: 8e8025473133008da42f292a176264d5d6c26cd9
 generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
@@ -37,6 +37,7 @@ sources:
   - ../Birko.Data.InfluxDB/Stores/InfluxPointLayout.cs
   - ../Birko.Data.InfluxDB/Stores/InfluxPoints.cs
   - ../Birko.Data.InfluxDB/Stores/InfluxReadPlan.cs
+  - ../Birko.Data.InfluxDB/Stores/InfluxRecords.cs
   - ../Birko.Data.InfluxDB/Stores/Settings.cs
   - ../Birko.Data.JSON/Repositories/AsyncJsonModelRepository.cs
   - ../Birko.Data.JSON/Repositories/AsyncJsonRepository.cs
@@ -286,9 +287,16 @@ A bulk create of opted-in models holding two items with the same tag values and 
 `ArgumentException` naming both items, the tags and the time, and nothing SHALL be written: they would be one point, and
 the second would replace the first (measured, TASK-910). A collision with a point already stored is NOT checked: it is
 the caller's promise (TASK-1181, measured: a query before each write cost 10.6-12.0 ms against 4.5-4.7 ms for the write,
-and InfluxDB has no conditional write, so a check-then-write could not be made safe anyway). Until EPIC-026 builds them,
-reading, counting, updating and deleting an opted-in model SHALL throw `NotSupportedException` naming EPIC-026, on both
-stores, rather than run in the original layout as if the declaration were honoured.
+and InfluxDB has no conditional write, so a check-then-write could not be made safe anyway).
+
+An opted-in model SHALL be read, counted and aggregated over the whole range InfluxDB stores
+(`1677-09-21T00:12:43.145224194Z` to `2262-04-11T23:47:16.854775807Z`), so a point in the future or before 1970 is found
+(TASK-1182); a read by id SHALL filter the `Guid` field after the pivot; the declared timestamp SHALL be read from the
+point's time as UTC (a `DateTimeOffset` at offset zero); and aggregation SHALL run in memory over the read, as for the
+original layout. The original layout's read queries SHALL be unchanged. In both layouts an enum, written as its name,
+SHALL read back by name (it read back as its default, TASK-1182). Until EPIC-026 builds them, updating and deleting an
+opted-in model SHALL throw `NotSupportedException` naming EPIC-026, on both stores, rather than run in the original layout
+as if the declaration were honoured.
 
 #### Scenario: A declared reading is written (TASK-1181)
 
@@ -302,10 +310,16 @@ stores, rather than run in the original layout as if the declaration were honour
 - **When** either store creates them
 - **Then** `ArgumentException` names items 0 and 2, and the bucket holds no point
 
-#### Scenario: A declared model is read (TASK-1181)
+#### Scenario: Points in the past and the future are read (TASK-1182)
+
+- **Given** opted-in readings at 1950-06-01, 2026-03-04 and 2100-01-01
+- **When** either store reads all, reads each by id, or counts
+- **Then** all three are returned with their tags, fields and timestamps, and the count is 3
+
+#### Scenario: A declared model is updated (TASK-1181)
 
 - **Given** an opted-in model
-- **When** either store reads, counts, updates or deletes it
+- **When** either store updates or deletes it
 - **Then** `NotSupportedException` names EPIC-026
 
 ### Requirement: Elasticsearch and RavenDB stores starting together on a new index or database all start

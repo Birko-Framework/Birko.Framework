@@ -303,6 +303,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### InfluxDB: the opt-in layout is read, counted and aggregated (2027-01-01)
+[[TASK-1182]] (EPIC-026). Over the whole storable range, so future and pre-1970 points are found; the id is filtered as a
+field. Enums now read back by name in both layouts (they read as their default). Updates and deletes still refuse.
 ### InfluxDB: the opt-in layout is written (2027-01-01)
 [[TASK-1181]] (EPIC-026). A declared model is written with its tags, the id as a field and its timestamp; undeclared
 models are unchanged. A batch whose items would be one point is refused; reads, updates and deletes refuse until built.

@@ -98,7 +98,6 @@ namespace Birko.Data.InfluxDB.Stores
         /// <inheritdoc />
         public override async Task<T?> ReadAsync(Guid guid, CancellationToken ct = default)
         {
-            InfluxPoints.RequireBuilt<T>("reading"); // TASK-1181: the opt-in layout writes only, until EPIC-026 builds the rest
             // TASK-720: this overrides the public wrapper, so it runs the lazy-init and cancellation gate itself; it skipped
             // it (measured).
             await EnsureInitializedAsync(ct);
@@ -107,12 +106,7 @@ namespace Birko.Data.InfluxDB.Stores
                 return null;
             }
 
-            var flux = $"from(bucket: \"{_settings.Bucket}\") " +
-                       $"|> range(start: 0) " +
-                       $"|> filter(fn: (r) => r._measurement == \"{MeasurementName}\") " +
-                       $"|> filter(fn: (r) => r.Guid == \"{guid}\") " +
-                       $"|> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\") " +
-                       $"|> last()";
+            var flux = InfluxReadPlan.ReadById<T>(_settings.Bucket, MeasurementName, guid);   // TASK-1182
 
             try
             {
@@ -136,17 +130,12 @@ namespace Birko.Data.InfluxDB.Stores
         /// <inheritdoc />
         protected override async Task<T?> ReadCoreAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default)
         {
-            InfluxPoints.RequireBuilt<T>("reading"); // TASK-1181: the opt-in layout writes only, until EPIC-026 builds the rest
             if (Client == null || _settings == null)
             {
                 return null;
             }
 
-            var flux = $"from(bucket: \"{_settings.Bucket}\") " +
-                       $"|> range(start: 0) " +
-                       $"|> filter(fn: (r) => r._measurement == \"{MeasurementName}\") " +
-                       $"|> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\") " +
-                       $"|> last()";
+            var flux = InfluxReadPlan.ReadFirst<T>(_settings.Bucket, MeasurementName);   // TASK-1182
 
             try
             {
@@ -176,7 +165,6 @@ namespace Birko.Data.InfluxDB.Stores
         /// <inheritdoc />
         protected override async Task<long> CountCoreAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default)
         {
-            InfluxPoints.RequireBuilt<T>("counting"); // TASK-1181: the opt-in layout writes only, until EPIC-026 builds the rest
             if (Client == null || _settings == null)
             {
                 return 0;
@@ -189,13 +177,7 @@ namespace Birko.Data.InfluxDB.Stores
                 return items.Count();
             }
 
-            var flux = $"from(bucket: \"{_settings.Bucket}\") " +
-                       $"|> range(start: 0) " +
-                       $"|> filter(fn: (r) => r._measurement == \"{MeasurementName}\") " +
-                       $"|> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\") " +
-                       $"|> group() " +
-                       $"|> distinct(column: \"Guid\") " +
-                       $"|> count()";
+            var flux = InfluxReadPlan.Count<T>(_settings.Bucket, MeasurementName);   // TASK-1182
 
             try
             {
@@ -408,7 +390,6 @@ namespace Birko.Data.InfluxDB.Stores
             int? offset = null,
             CancellationToken ct = default)
         {
-            InfluxPoints.RequireBuilt<T>("reading"); // TASK-1181: the opt-in layout writes only, until EPIC-026 builds the rest
             if (Client == null || _settings == null)
             {
                 return await Task.FromResult(Enumerable.Empty<T>());
@@ -646,106 +627,14 @@ namespace Birko.Data.InfluxDB.Stores
         {
             try
             {
-                var model = Activator.CreateInstance<T>();
-                var values = record.Values;
-
-                // Set Guid from tag
-                if (values.ContainsKey("Guid"))
-                {
-                    var guidStr = values["Guid"]?.ToString();
-                    if (!string.IsNullOrEmpty(guidStr) && Guid.TryParse(guidStr, out var guid))
-                    {
-                        model.Guid = guid;
-                    }
-                }
-
-                var properties = typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                    .Where(p => p.Name != "Guid" && p.CanWrite);
-
-                foreach (var prop in properties)
-                {
-                    if (!values.ContainsKey(prop.Name))
-                    {
-                        continue;
-                    }
-
-                    var value = values[prop.Name];
-                    if (value == null)
-                    {
-                        continue;
-                    }
-
-                    try
-                    {
-                        var propType = Nullable.GetUnderlyingType(prop.PropertyType) ?? prop.PropertyType;
-
-                        if (propType == typeof(string))
-                        {
-                            prop.SetValue(model, value.ToString());
-                        }
-                        else if (propType == typeof(int))
-                        {
-                            prop.SetValue(model, Convert.ToInt32(value));
-                        }
-                        else if (propType == typeof(long))
-                        {
-                            prop.SetValue(model, Convert.ToInt64(value));
-                        }
-                        else if (propType == typeof(float))
-                        {
-                            prop.SetValue(model, Convert.ToSingle(value));
-                        }
-                        else if (propType == typeof(double))
-                        {
-                            prop.SetValue(model, Convert.ToDouble(value));
-                        }
-                        else if (propType == typeof(decimal))
-                        {
-                            prop.SetValue(model, Convert.ToDecimal(value));
-                        }
-                        else if (propType == typeof(bool))
-                        {
-                            prop.SetValue(model, Convert.ToBoolean(value));
-                        }
-                        else if (propType == typeof(DateTime))
-                        {
-                            if (value is string dateStr)
-                            {
-                                prop.SetValue(model, InfluxReadPlan.ParseDateTime(dateStr));   // TASK-720
-                            }
-                            else
-                            {
-                                prop.SetValue(model, Convert.ToDateTime(value));
-                            }
-                        }
-                        else if (propType == typeof(Guid))
-                        {
-                            if (Guid.TryParse(value.ToString(), out var guidValue))
-                            {
-                                prop.SetValue(model, guidValue);
-                            }
-                        }
-                        else
-                        {
-                            prop.SetValue(model, Convert.ChangeType(value, propType));
-                        }
-                    }
-                    catch
-                    {
-                        // Skip properties that fail to convert
-                    }
-                }
-
-                return model;
+                return InfluxRecords.ToModel<T>(record);   // TASK-1182: the one reader, in the model's layout
             }
             catch (Exception ex)
             {
-                // CR-L122: the per-property inner catch above still skips an individual field that fails to
-                // convert, but a structural failure (constructor/reflection) is surfaced instead of silently
-                // returning null — otherwise, combined with the bulk read's Where(model != null), corrupt or
-                // schema-mismatched rows vanished with no signal and masked real round-trip bugs.
-                throw new InvalidOperationException(
-                    $"Failed to map InfluxDB record to {typeof(T).Name}.", ex);
+                // CR-L122: the per-property skip stays inside the reader, but a structural failure (constructor/reflection)
+                // is surfaced instead of silently returning null — otherwise, combined with the bulk read's Where(model != null),
+                // corrupt or schema-mismatched rows vanished with no signal and masked real round-trip bugs.
+                throw new InvalidOperationException($"Failed to map InfluxDB record to {typeof(T).Name}.", ex);
             }
         }
 

@@ -139,14 +139,15 @@ public class Task1181InfluxWriteLayoutTests
         ((Action)(() => InfluxPoints.RequireDistinctPoints(original))).Should().NotThrow();
     }
 
+    /// <summary>Inverted at TASK-1182, which builds reading: an unconfigured store now refuses for want of a client, not the layout.</summary>
     [Fact]
-    public async Task Both_stores_refuse_reading_a_declared_model_until_it_is_built()
+    public async Task Both_stores_read_a_declared_model_now_that_reading_is_built()
     {
         var sync = () => new InfluxDBStore<Reading>().Read(Guid.NewGuid());
-        sync.Should().Throw<NotSupportedException>().Which.Message.Should().Contain("Reading").And.Contain("EPIC-026");
+        sync.Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("no InfluxDB client");
 
         var async = () => new AsyncInfluxDBStore<Reading>().ReadAsync(Guid.NewGuid());
-        (await async.Should().ThrowAsync<NotSupportedException>()).Which.Message.Should().Contain("EPIC-026");
+        (await async.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Contain("no InfluxDB client");
     }
 
     // ── live ──
@@ -235,14 +236,13 @@ public class Task1181InfluxWriteLayoutTests
 
             var syncCalls = new Action[]
             {
-                () => sync.Read(stored.Guid!.Value), () => sync.Read(x => x.Sensor == "s1"), () => sync.Read(), () => sync.Count(),
+                // TASK-1182 built reading and counting; updating and deleting wait for TASK-1183.
                 () => sync.Update(stored), () => sync.Update(new[] { stored }), () => sync.Delete(stored), () => sync.Delete(new[] { stored }),
             };
             foreach (var call in syncCalls) call.Should().Throw<NotSupportedException>().Which.Message.Should().Contain("EPIC-026");
 
             var asyncCalls = new Func<Task>[]
             {
-                () => async.ReadAsync(stored.Guid!.Value), () => async.ReadAsync(x => x.Sensor == "s1"), () => async.ReadAsync(), () => async.CountAsync(),
                 () => async.UpdateAsync(stored), () => async.UpdateAsync(new[] { stored }), () => async.DeleteAsync(stored), () => async.DeleteAsync(new[] { stored }),
             };
             foreach (var call in asyncCalls) (await call.Should().ThrowAsync<NotSupportedException>()).Which.Message.Should().Contain("EPIC-026");

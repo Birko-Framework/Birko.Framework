@@ -34,8 +34,14 @@ InfluxDB implementation for the Birko data layer providing time-series database 
   `DateTime` of unspecified kind is refused by name). A bulk create holding two items with the same tags and timestamp is
   refused before anything is written; a collision with a point already stored is the caller's promise (measured: a query
   per write more than doubles its cost, and InfluxDB has no conditional write).
-- **Writing is built; reading, counting, updating and deleting an opted-in model refuse** (`NotSupportedException`,
-  `InfluxPoints.RequireBuilt`) until TASK-1182 and TASK-1183, so a declaration is never handled in the old layout (rule 55).
+- Reads (TASK-1182): `InfluxReadPlan` produces every read query, and `InfluxRecords.ToModel` is the one record mapper. An
+  opted-in model is read over the whole storable range (`InfluxReadPlan.WholeRange`), so future and pre-1970 points are
+  found; its id is filtered as a field after the pivot, and its timestamp comes from the point's time. The original layout's
+  queries are unchanged. Enums read back by name in both layouts.
+- **Writing, reading, counting and aggregating are built; updating and deleting an opted-in model refuse**
+  (`NotSupportedException`, `InfluxPoints.RequireBuilt`) until TASK-1183 (rule 55).
+- ⚠ In the original layout, a read by id, `ReadFirst` and the single `Read(filter)` throw against a real server
+  (`last()` after a pivot): TASK-1187.
 
 ### Repositories
 - `InfluxDBRepository<T>` - InfluxDB repository
