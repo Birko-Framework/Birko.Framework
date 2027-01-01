@@ -1,6 +1,6 @@
 ---
 area: backend-store-implementations
-generated-at: 7818ef080a05e10ab80a4be65e4f1c955f91cdcb
+generated-at: 2693d78044311be90bb9949c788483344e9a4eea
 generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
@@ -34,6 +34,8 @@ sources:
   - ../Birko.Data.InfluxDB/Repositories/InfluxDBRepository.cs
   - ../Birko.Data.InfluxDB/Stores/AsyncInfluxDBStore.cs
   - ../Birko.Data.InfluxDB/Stores/InfluxDBStore.cs
+  - ../Birko.Data.InfluxDB/Stores/InfluxPointLayout.cs
+  - ../Birko.Data.InfluxDB/Stores/InfluxPoints.cs
   - ../Birko.Data.InfluxDB/Stores/InfluxReadPlan.cs
   - ../Birko.Data.InfluxDB/Stores/Settings.cs
   - ../Birko.Data.JSON/Repositories/AsyncJsonModelRepository.cs
@@ -267,6 +269,44 @@ pick one (TASK-908: a read over ~100k points took 45-50 s and failed at the 10 s
 - **Given** InfluxDB `Settings`
 - **When** `RequestTimeout` is set to `TimeSpan.Zero`
 - **Then** `ArgumentOutOfRangeException` is thrown
+
+### Requirement: An InfluxDB model may opt into a point layout of its own, and is refused where it is not built
+
+The system SHALL resolve each InfluxDB model's point layout once per type (`InfluxPointLayout.For`, TASK-1180). A model
+with no `[InfluxTimestamp]` SHALL keep the original layout: the id as a tag (one series per entity), every other
+property as a field, the write time as the point's time, written byte for byte as before TASK-1181. A model with
+`[InfluxTimestamp]` on one non-nullable `DateTime` / `DateTimeOffset` property SHALL be written in the opt-in layout
+(TASK-1181): its `[InfluxTag]` properties as tags (a null or empty value left off), the id and every other property as
+fields, and the declared property as the point's time: a UTC or local `DateTime` and a `DateTimeOffset` as the instant
+they name, a `DateTime` of unspecified kind refused with `InvalidOperationException` naming the property, before the
+write. Invalid declarations (two timestamps, a nullable or non-date timestamp, tags without a timestamp, a tag on the id,
+a tag that is not a string, enum, bool or Guid) SHALL be refused by name at resolution, which init runs.
+
+A bulk create of opted-in models holding two items with the same tag values and timestamp SHALL be refused with
+`ArgumentException` naming both items, the tags and the time, and nothing SHALL be written: they would be one point, and
+the second would replace the first (measured, TASK-910). A collision with a point already stored is NOT checked: it is
+the caller's promise (TASK-1181, measured: a query before each write cost 10.6-12.0 ms against 4.5-4.7 ms for the write,
+and InfluxDB has no conditional write, so a check-then-write could not be made safe anyway). Until EPIC-026 builds them,
+reading, counting, updating and deleting an opted-in model SHALL throw `NotSupportedException` naming EPIC-026, on both
+stores, rather than run in the original layout as if the declaration were honoured.
+
+#### Scenario: A declared reading is written (TASK-1181)
+
+- **Given** a model with `[InfluxTimestamp] At`, `[InfluxTag] Sensor` and `[InfluxTag] Level`, and a field `Value`
+- **When** it is created with `At = 2026-01-02T03:04:05Z`, `Sensor = "s1"`, `Level = High`, `Value = 2.5`
+- **Then** the point reads `Reading,Level=High,Sensor=s1 Guid="<id>",Value=2.5` at that instant
+
+#### Scenario: Two items that are one point (TASK-1181)
+
+- **Given** a bulk create of three opted-in items, the first and third with the same tags and timestamp
+- **When** either store creates them
+- **Then** `ArgumentException` names items 0 and 2, and the bucket holds no point
+
+#### Scenario: A declared model is read (TASK-1181)
+
+- **Given** an opted-in model
+- **When** either store reads, counts, updates or deletes it
+- **Then** `NotSupportedException` names EPIC-026
 
 ### Requirement: Elasticsearch and RavenDB stores starting together on a new index or database all start
 

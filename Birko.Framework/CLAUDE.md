@@ -303,6 +303,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### InfluxDB: the opt-in layout is written (2027-01-01)
+[[TASK-1181]] (EPIC-026). A declared model is written with its tags, the id as a field and its timestamp; undeclared
+models are unchanged. A batch whose items would be one point is refused; reads, updates and deletes refuse until built.
 ### AI usage: token totals are long (2027-01-01)
 [[TASK-1186]] (for DraCode) — breaking type change. The usage column and the three summaries' `TotalTokens` are `long`, so a total past
 `int.MaxValue` no longer throws in every budget check. An existing SQL Server `AiUsageRecords` needs `TotalTokens` widened to `BIGINT`.

@@ -73,14 +73,19 @@ public class Task1180InfluxPointLayoutTests
     }
 
     /// <summary>Until EPIC-026 builds the layout, a declared model is refused by both stores, never handled in the old layout.</summary>
+    /// <summary>
+    /// Inverted at TASK-1181: init refused a declared model until the layout could be written. It is written now, so init
+    /// accepts it (an unconfigured store still refuses for want of a client); the operations not built yet refuse on their own
+    /// (Task1181InfluxWriteLayoutTests).
+    /// </summary>
     [Fact]
-    public async Task Both_stores_refuse_a_declared_model_until_the_layout_is_built()
+    public async Task Both_stores_accept_a_declared_model_at_init_now_that_it_is_written()
     {
         var sync = () => new InfluxDBStore<Reading>().Init();
-        sync.Should().Throw<NotSupportedException>().Which.Message.Should().Contain("Reading").And.Contain("EPIC-026");
+        sync.Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("no InfluxDB client");
 
         var async = () => new AsyncInfluxDBStore<Reading>().InitAsync();
-        (await async.Should().ThrowAsync<NotSupportedException>()).Which.Message.Should().Contain("EPIC-026");
+        (await async.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Contain("no InfluxDB client");
     }
 
     [Fact]

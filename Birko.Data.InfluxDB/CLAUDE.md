@@ -29,8 +29,13 @@ InfluxDB implementation for the Birko data layer providing time-series database 
   declaration keeps the original layout: the id as a tag (one series per entity), the write time as the timestamp.
 - `[InfluxTimestamp]` on one non-nullable `DateTime` / `DateTimeOffset` property opts a model into the new layout, and
   `[InfluxTag]` marks its tags (string, enum, bool, Guid). Invalid declarations are refused by name at resolution.
-- **Until EPIC-026 builds the new layout, both stores refuse an opted-in model at init** (`NotSupportedException`), so a
-  declaration is never accepted and handled in the old layout (rule 55).
+- `InfluxPoints.ToPoint` is the one producer both stores write through (TASK-1181): the original layout byte for byte, or
+  the declared tags, the id and the other properties as fields, and the declared timestamp as the point's time (a
+  `DateTime` of unspecified kind is refused by name). A bulk create holding two items with the same tags and timestamp is
+  refused before anything is written; a collision with a point already stored is the caller's promise (measured: a query
+  per write more than doubles its cost, and InfluxDB has no conditional write).
+- **Writing is built; reading, counting, updating and deleting an opted-in model refuse** (`NotSupportedException`,
+  `InfluxPoints.RequireBuilt`) until TASK-1182 and TASK-1183, so a declaration is never handled in the old layout (rule 55).
 
 ### Repositories
 - `InfluxDBRepository<T>` - InfluxDB repository

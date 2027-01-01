@@ -78,11 +78,9 @@ namespace Birko.Data.InfluxDB.Stores
         /// <inheritdoc />
         protected override void InitCore()
         {
-            // TASK-1180: an invalid layout declaration is refused here, and the opt-in layout is refused until EPIC-026 builds
-            // it, so a declared model is never written or read in the old layout as if the declaration were honoured (rule 55).
-            if (!InfluxPointLayout.For(typeof(T)).PerEntitySeries)
-                throw new NotSupportedException(
-                    $"{typeof(T).Name} declares the opt-in InfluxDB layout ([InfluxTimestamp]), which this store does not write or read yet (EPIC-026).");
+            // TASK-1180: an invalid layout declaration is refused here, by name. TASK-1181: the opt-in layout is written; the
+            // operations it does not have yet refuse a declared model on their own (InfluxPoints.RequireBuilt, rule 55).
+            InfluxPointLayout.For(typeof(T));
             // TASK-812: every public operation passes through Init first, so a store that was never configured refuses here (reads too: an empty answer from a store that cannot look is a false one), as the SQL stores do (TASK-170).
             if (Client == null || _settings == null)
                 throw new InvalidOperationException(
@@ -137,6 +135,7 @@ namespace Birko.Data.InfluxDB.Stores
         /// <inheritdoc />
         public override T? Read(Guid guid)
         {
+            InfluxPoints.RequireBuilt<T>("reading"); // TASK-1181: the opt-in layout writes only, until EPIC-026 builds the rest
             // TASK-720: this overrides the public wrapper, so it runs the lazy-init gate itself; it skipped it (measured).
             EnsureInitialized();
             if (Client == null || _settings == null) return null;
@@ -170,6 +169,7 @@ namespace Birko.Data.InfluxDB.Stores
         /// <inheritdoc />
         protected override T? ReadCore(Expression<Func<T, bool>>? filter = null)
         {
+            InfluxPoints.RequireBuilt<T>("reading"); // TASK-1181: the opt-in layout writes only, until EPIC-026 builds the rest
             if (Client == null || _settings == null) return null;
 
             var flux = $"from(bucket: \"{_settings.Bucket}\") " +
@@ -206,6 +206,7 @@ namespace Birko.Data.InfluxDB.Stores
         /// <inheritdoc />
         protected override long CountCore(Expression<Func<T, bool>>? filter = null)
         {
+            InfluxPoints.RequireBuilt<T>("counting"); // TASK-1181: the opt-in layout writes only, until EPIC-026 builds the rest
             if (Client == null || _settings == null) return 0;
 
             if (filter != null)
@@ -252,10 +253,10 @@ namespace Birko.Data.InfluxDB.Stores
 
             data.EnsureGuid();
             data = StoreDelegates.Apply(storeDelegate, data);
+            var point = ModelToPoint(data); // TASK-1181: a point that cannot be built is refused as itself, not as a failed write
 
             try
             {
-                var point = ModelToPoint(data);
                 ExecuteWithRetry(() =>
                 {
                     using (var writeApi = Client.GetWriteApi())
@@ -281,6 +282,7 @@ namespace Birko.Data.InfluxDB.Stores
         /// </remarks>
         protected override void UpdateCore(T data, Data.Stores.StoreDataDelegate<T>? storeDelegate = null)
         {
+            InfluxPoints.RequireBuilt<T>("updating"); // TASK-1181: the opt-in layout writes only, until EPIC-026 builds the rest
             if (Client == null || _settings == null || data == null || data.Guid == null || data.Guid == Guid.Empty) return;
 
             data = StoreDelegates.Apply(storeDelegate, data);
@@ -305,6 +307,7 @@ namespace Birko.Data.InfluxDB.Stores
         /// <inheritdoc />
         protected override void DeleteCore(T data)
         {
+            InfluxPoints.RequireBuilt<T>("deleting"); // TASK-1181: the opt-in layout writes only, until EPIC-026 builds the rest
             if (Client == null || _settings == null || data == null || data.Guid == null || data.Guid == Guid.Empty) return;
 
             try
@@ -332,6 +335,7 @@ namespace Birko.Data.InfluxDB.Stores
         /// <inheritdoc />
         protected override IEnumerable<T> ReadCore(Expression<Func<T, bool>>? filter = null, Data.Stores.OrderBy<T>? orderBy = null, int? limit = null, int? offset = null)
         {
+            InfluxPoints.RequireBuilt<T>("reading"); // TASK-1181: the opt-in layout writes only, until EPIC-026 builds the rest
             if (Client == null || _settings == null) return Enumerable.Empty<T>();
 
             // TASK-720: the server runs only its share of the read; see InfluxReadPlan.
@@ -385,6 +389,8 @@ namespace Birko.Data.InfluxDB.Stores
                 itemsToCreate[itemIndex] = item; // the list is what gets persisted
                 points.Add(ModelToPoint(item));
             }
+            // TASK-1181: two items that would be one point are refused before anything is written.
+            InfluxPoints.RequireDistinctPoints(itemsToCreate);
 
             try
             {
@@ -405,6 +411,7 @@ namespace Birko.Data.InfluxDB.Stores
         /// <inheritdoc />
         protected override void UpdateCore(IEnumerable<T> data, Data.Stores.StoreDataDelegate<T>? storeDelegate = null)
         {
+            InfluxPoints.RequireBuilt<T>("updating"); // TASK-1181: the opt-in layout writes only, until EPIC-026 builds the rest
             if (Client == null || _settings == null || data == null) return;
 
             var itemsToUpdate = data.Where(x => x != null && x.Guid != null && x.Guid != Guid.Empty).ToList();
@@ -438,6 +445,7 @@ namespace Birko.Data.InfluxDB.Stores
         /// <inheritdoc />
         protected override void DeleteCore(IEnumerable<T> data)
         {
+            InfluxPoints.RequireBuilt<T>("deleting"); // TASK-1181: the opt-in layout writes only, until EPIC-026 builds the rest
             if (Client == null || _settings == null || data == null) return;
 
             var guids = data
@@ -520,69 +528,7 @@ namespace Birko.Data.InfluxDB.Stores
         /// </summary>
         /// <param name="model">The model to convert.</param>
         /// <returns>An InfluxDB point data.</returns>
-        protected virtual PointData ModelToPoint(T model)
-        {
-            var point = PointData.Measurement(MeasurementName)
-                .Tag("Guid", model.Guid?.ToString() ?? string.Empty)
-                .Timestamp(DateTime.UtcNow, WritePrecision.Ns);
-
-            var properties = typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                .Where(p => p.Name != "Guid" && p.CanRead);
-
-            foreach (var prop in properties)
-            {
-                var value = prop.GetValue(model);
-                if (value == null)
-                {
-                    continue;
-                }
-
-                var propType = Nullable.GetUnderlyingType(prop.PropertyType) ?? prop.PropertyType;
-
-                if (propType == typeof(string))
-                {
-                    point = point.Field(prop.Name, (string)value);
-                }
-                else if (propType == typeof(int))
-                {
-                    point = point.Field(prop.Name, (int)value);
-                }
-                else if (propType == typeof(long))
-                {
-                    point = point.Field(prop.Name, (long)value);
-                }
-                else if (propType == typeof(float))
-                {
-                    point = point.Field(prop.Name, (float)value);
-                }
-                else if (propType == typeof(double))
-                {
-                    point = point.Field(prop.Name, (double)value);
-                }
-                else if (propType == typeof(decimal))
-                {
-                    point = point.Field(prop.Name, (double)(decimal)value);
-                }
-                else if (propType == typeof(bool))
-                {
-                    point = point.Field(prop.Name, (bool)value);
-                }
-                else if (propType == typeof(DateTime))
-                {
-                    point = point.Field(prop.Name, ((DateTime)value).ToString("o"));
-                }
-                else if (propType == typeof(Guid))
-                {
-                    point = point.Field(prop.Name, value.ToString());
-                }
-                else
-                {
-                    point = point.Field(prop.Name, value.ToString());
-                }
-            }
-
-            return point;
-        }
+        protected virtual PointData ModelToPoint(T model) => InfluxPoints.ToPoint(model, MeasurementName);
 
         /// <summary>
         /// Maps an InfluxDB FluxRecord back to a model instance.
