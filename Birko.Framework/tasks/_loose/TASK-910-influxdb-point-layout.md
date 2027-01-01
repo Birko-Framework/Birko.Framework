@@ -87,7 +87,7 @@ Symbio.Affiliate's existing data therefore needs no migration; a model switches 
 - **The read range:** a model on the new layout carries its own timestamp, so the store must read the whole storable
   range for it (the TASK-1176 note above); today's layout stamps write time and is unaffected.
 
-Next: decompose into tasks before any code (the declaration; write, read, update and delete by id in the new layout; the
+Decomposed 2027-01-01 into EPIC-026 (TASK-1180 to TASK-1185); this task stays the decision record. Was: decompose into tasks before any code (the declaration; write, read, update and delete by id in the new layout; the
 collision refusal; the range; re-measuring native Flux aggregation, TASK-908).
 
 ## Acceptance criteria
