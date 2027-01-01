@@ -1,6 +1,6 @@
 ---
 id: EPIC-014
-status: in-progress
+status: done
 created: 2026-06-18
 owner: ai
 affects: [Birko.Framework]

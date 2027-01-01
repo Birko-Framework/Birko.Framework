@@ -1,7 +1,7 @@
 ---
 id: STORY-042
 parent: EPIC-014
-status: in-progress
+status: done
 created: 2026-07-14
 source: CODE-REVIEW-AUDIT-2026-06-17.md
 theme: integration-test-tier
