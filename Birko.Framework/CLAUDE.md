@@ -303,6 +303,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### AI usage: token totals are long (2027-01-01)
+[[TASK-1186]] (for DraCode) — breaking type change. The usage column and the three summaries' `TotalTokens` are `long`, so a total past
+`int.MaxValue` no longer throws in every budget check. An existing SQL Server `AiUsageRecords` needs `TotalTokens` widened to `BIGINT`.
 ### InfluxDB: the opt-in layout declaration (2027-01-01)
 [[TASK-1180]] (EPIC-026, TASK-910's decision). `[InfluxTimestamp]` / `[InfluxTag]` and `InfluxPointLayout.For(type)`,
 with invalid declarations refused by name. A declared model is refused by both stores until the layout is built.

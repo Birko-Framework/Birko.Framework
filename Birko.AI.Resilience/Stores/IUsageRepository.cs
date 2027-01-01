@@ -62,7 +62,7 @@ namespace Birko.AI.Resilience.Stores
     {
         public string Provider { get; set; } = "";
         public int TotalRequests { get; set; }
-        public int TotalTokens { get; set; }
+        public long TotalTokens { get; set; } // TASK-1186: a total may pass int.MaxValue
         public double TotalCostUsd { get; set; }
     }
 
@@ -72,7 +72,7 @@ namespace Birko.AI.Resilience.Stores
         public string Provider { get; set; } = "";
         public string? ProjectId { get; set; }
         public int TotalRequests { get; set; }
-        public int TotalTokens { get; set; }
+        public long TotalTokens { get; set; } // TASK-1186: a total may pass int.MaxValue
         public double TotalCostUsd { get; set; }
     }
 
@@ -80,7 +80,7 @@ namespace Birko.AI.Resilience.Stores
     {
         public string ProjectId { get; set; } = "";
         public int TotalRequests { get; set; }
-        public int TotalTokens { get; set; }
+        public long TotalTokens { get; set; } // TASK-1186: a total may pass int.MaxValue
         public double TotalCostUsd { get; set; }
     }
 }

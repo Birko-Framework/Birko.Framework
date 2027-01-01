@@ -208,6 +208,49 @@ public abstract class ResilienceStoreTests
         status.CurrentSpend.Should().Be(1.5);
     }
 
+    /// <summary>
+    /// TASK-1186 (DraCode TASK-413): token totals past int.MaxValue. Two records of 1,500,000,000 tokens in one month with a
+    /// monthly budget: CheckBudgetAsync threw OverflowException ("COALESCE(SUM(TotalTokens), 0) answered 3000000000, which is
+    /// out of range") because every total, spend-only ones too, summed the int column, so every tracked model call threw.
+    /// </summary>
+    [Fact]
+    public async Task Token_totals_past_int_max_are_counted_and_the_budget_check_answers()
+    {
+        var repo = new StoreUsageRepository(UsageStore());
+        var now = DateTime.UtcNow;
+        await repo.RecordUsageAsync(Usage("openai", 1.0, 1_500_000_000, now, "p1"));
+        await repo.RecordUsageAsync(Usage("openai", 1.0, 1_500_000_000, now, "p1"));
+        var config = new Birko.AI.Resilience.Configuration.CostTrackingConfiguration
+        {
+            Enabled = true,
+            Budget = new() { MonthlyBudgetUsd = 100.0, WarningThresholdPercent = 80 },
+        };
+        var tracker = new CostTrackingService(config, Microsoft.Extensions.Logging.Abstractions.NullLogger<CostTrackingService>.Instance, repo);
+
+        (await tracker.CheckBudgetAsync()).IsWithinBudget.Should().BeTrue();
+        (await repo.GetTotalSpendAsync(now.AddDays(-1), now.AddDays(1))).Should().Be(2.0);
+        var byProvider = await repo.GetUsageByProviderAsync(now.AddDays(-1), now.AddDays(1));
+        byProvider.Should().ContainSingle().Which.TotalTokens.Should().Be(3_000_000_000L);
+        (await repo.GetUsageByProjectAsync("p1", now.AddDays(-1), now.AddDays(1)))!.TotalTokens.Should().Be(3_000_000_000L);
+    }
+
+    /// <summary>
+    /// TASK-1186: the column is a long while one record (UsageRecordEntity.TotalTokens) stays an int, so a stored row past
+    /// int.MaxValue is refused when its project's records are read, never wrapped to a negative count.
+    /// </summary>
+    [Fact]
+    public async Task A_stored_record_past_int_max_is_refused_when_read_not_wrapped()
+    {
+        var store = UsageStore();
+        var now = DateTime.UtcNow;
+        await store.CreateAsync(new UsageRecordModel { Provider = "openai", Model = "m", TotalTokens = 3_000_000_000L, ProjectId = "big", RecordedAt = now, CreatedAt = now, UpdatedAt = now });
+        var repo = new StoreUsageRepository(store);
+
+        var act = () => repo.GetProjectRecordsAsync("big");
+
+        await act.Should().ThrowAsync<OverflowException>();
+    }
+
     [Fact]
     public void A_store_that_cannot_aggregate_is_refused()
     {
@@ -363,5 +406,44 @@ public sealed class SqLiteResilienceStoreTests : ResilienceStoreTests, IDisposab
         var store = new AsyncSQLiteStore<T>();
         store.SetSettings(_settings);
         return store;
+    }
+
+    /// <summary>The usage table as the model before TASK-1186 created it: TotalTokens an int.</summary>
+    [System.ComponentModel.DataAnnotations.Schema.Table("AiUsageRecords")]
+    public class LegacyUsageRecordModel : Birko.Data.Models.AbstractModel
+    {
+        public string Provider { get; set; } = string.Empty;
+        public string Model { get; set; } = string.Empty;
+        public int PromptTokens { get; set; }
+        public int CompletionTokens { get; set; }
+        public int TotalTokens { get; set; }
+        public double EstimatedCostUsd { get; set; }
+        public string? ProjectId { get; set; }
+        public string? TaskId { get; set; }
+        public string? AgentType { get; set; }
+        public string? CallerContext { get; set; }
+        [Birko.Data.Models.UtcField] public DateTime RecordedAt { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public DateTime UpdatedAt { get; set; }
+    }
+
+    /// <summary>
+    /// TASK-1186: an AiUsageRecords table created by the old model (an int TotalTokens) keeps working under the new one with
+    /// no migration on SQLite, DraCode's backend: rows written before are read, totals past int.MaxValue answer, and new rows
+    /// are written. SQLite stores both as INTEGER, 64-bit. (Measured: PostgreSQL and MySQL widen SUM over an int column;
+    /// SQL Server does not, so an existing SQL Server table needs ALTER COLUMN TotalTokens BIGINT.)
+    /// </summary>
+    [Fact]
+    public async Task A_table_created_by_the_old_model_keeps_working_with_no_migration()
+    {
+        var now = DateTime.UtcNow;
+        var legacy = Sql<LegacyUsageRecordModel>();
+        await legacy.CreateAsync(new LegacyUsageRecordModel { Provider = "openai", Model = "m", TotalTokens = 1_500_000_000, EstimatedCostUsd = 1.0, ProjectId = "p1", RecordedAt = now, CreatedAt = now, UpdatedAt = now });
+
+        var repo = new StoreUsageRepository(Sql<UsageRecordModel>());
+        await repo.RecordUsageAsync(new UsageRecordEntity { Provider = "openai", Model = "m", TotalTokens = 1_500_000_000, EstimatedCostUsd = 1.0, ProjectId = "p1", RecordedAt = now, CreatedAt = now, UpdatedAt = now });
+
+        (await repo.GetUsageByProjectAsync("p1", now.AddDays(-1), now.AddDays(1)))!.TotalTokens.Should().Be(3_000_000_000L);
+        (await repo.GetTotalSpendAsync(now.AddDays(-1), now.AddDays(1))).Should().Be(2.0);
     }
 }

@@ -1,6 +1,6 @@
 ---
 area: llm-provider-and-agents
-generated-at: 0ae93d706a5e875fc996ee84ea3aad6858507171
+generated-at: 9d0ac2deeaf47420aa3031bb2a88cfac801e62c7
 generated-on: 2026-12-23
 sources:
   - ../Birko.AI.Agents/Agents/AgentRegistration.cs
@@ -2366,7 +2366,13 @@ MD5) Guid of `"Birko.AI.Resilience/circuit/" + provider`, saved by upsert (`Save
 refusing any other store at construction with `ArgumentException`; every total SHALL be one `AggregateAsync` (count of
 `Guid`, sum of `TotalTokens`, sum of `EstimatedCostUsd`) over a half-open `[from, to)` window on `RecordedAt`, provider
 summaries grouped by `Provider` and ordered ordinally, and a project with no calls in the window SHALL yield `null`.
-Both interfaces take a `CancellationToken`.
+Both interfaces take a `CancellationToken`. `UsageRecordModel.TotalTokens` and the summaries' `TotalTokens`
+(`ProviderUsageSummary`, `ProviderProjectUsageSummary`, `ProjectUsageSummary`) SHALL be `long` (TASK-1186, for DraCode):
+a sum answers in its column's type, so an `int` column refused any total past `int.MaxValue`, including the spend-only
+queries and `CheckBudgetAsync`. One record (`UsageRecordEntity.TotalTokens`) stays an `int`. An existing table keeps
+working with no migration on SQLite, PostgreSQL and MySQL, which widen the sum; an existing SQL Server table needs
+`ALTER TABLE [AiUsageRecords] ALTER COLUMN [TotalTokens] BIGINT NOT NULL` (measured: `SUM` over an `int` is Msg 8115
+there).
 
 The system SHALL also answer, on `IUsageRepository` (TASK-1047, for DraCode): `GetSpendByProjectAsync`, each project's
 total cost over all time as one aggregate grouped by `ProjectId`, usage with no project left out;

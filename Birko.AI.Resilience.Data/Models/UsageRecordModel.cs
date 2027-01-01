@@ -13,7 +13,12 @@ namespace Birko.AI.Resilience.Data.Models
         public string Model { get; set; } = string.Empty;
         public int PromptTokens { get; set; }
         public int CompletionTokens { get; set; }
-        public int TotalTokens { get; set; }
+        /// <summary>
+        /// A long (TASK-1186): the column every token total sums, and a sum answers in its column's type, so an int column made
+        /// any total past int.MaxValue (a busy month, a project's lifetime) refuse, including the spend-only queries that sum it
+        /// beside cost. One record still holds an int (<see cref="UsageRecordEntity.TotalTokens"/>).
+        /// </summary>
+        public long TotalTokens { get; set; }
         public double EstimatedCostUsd { get; set; }
         public string? ProjectId { get; set; }
         public string? TaskId { get; set; }
@@ -48,7 +53,7 @@ namespace Birko.AI.Resilience.Data.Models
             Model = Model,
             PromptTokens = PromptTokens,
             CompletionTokens = CompletionTokens,
-            TotalTokens = TotalTokens,
+            TotalTokens = checked((int)TotalTokens), // one record's tokens; refused, never wrapped, if a stored row exceeds an int
             EstimatedCostUsd = EstimatedCostUsd,
             ProjectId = ProjectId,
             TaskId = TaskId,

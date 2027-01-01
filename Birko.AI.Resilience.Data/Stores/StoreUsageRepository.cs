@@ -86,7 +86,7 @@ namespace Birko.AI.Resilience.Data.Stores
                 {
                     Provider = r.GetValue<string>(nameof(UsageRecordModel.Provider)) ?? string.Empty,
                     TotalRequests = r.GetValue<int>(Requests),
-                    TotalTokens = r.GetValue<int>(Tokens),
+                    TotalTokens = r.GetValue<long>(Tokens),
                     TotalCostUsd = r.GetValue<double>(Cost),
                 })
                 .OrderBy(s => s.Provider, StringComparer.Ordinal)
@@ -105,7 +105,7 @@ namespace Birko.AI.Resilience.Data.Stores
             {
                 ProjectId = projectId,
                 TotalRequests = requests,
-                TotalTokens = rows[0].GetValue<int>(Tokens),
+                TotalTokens = rows[0].GetValue<long>(Tokens),
                 TotalCostUsd = rows[0].GetValue<double>(Cost),
             };
         }
@@ -131,7 +131,7 @@ namespace Birko.AI.Resilience.Data.Stores
                     Provider = r.GetValue<string>(nameof(UsageRecordModel.Provider)) ?? string.Empty,
                     ProjectId = r.GetValue<string>(nameof(UsageRecordModel.ProjectId)) is { Length: > 0 } project ? project : null,
                     TotalRequests = r.GetValue<int>(Requests),
-                    TotalTokens = r.GetValue<int>(Tokens),
+                    TotalTokens = r.GetValue<long>(Tokens),
                     TotalCostUsd = r.GetValue<double>(Cost),
                 })
                 .OrderBy(s => s.Provider, StringComparer.Ordinal)

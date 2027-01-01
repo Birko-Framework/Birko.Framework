@@ -41,6 +41,11 @@ as UTC. An `AiUsageRecords` / `AiCircuitBreakerStates` table created before keep
 `PlanRepair` changes it (PostgreSQL `timestamptz`, SQL Server `datetimeoffset`; SQLite and MySQL need none).
 `CostTrackingService` writes UTC, so pass UTC windows.
 
+`UsageRecordModel.TotalTokens` is a `long` (TASK-1186, for DraCode): every token total sums it, and a sum answers in
+its column's type, so an `int` column made any total past `int.MaxValue` refuse, budget checks included. An existing
+table needs nothing on SQLite, PostgreSQL or MySQL (they widen the sum); on SQL Server run
+`ALTER TABLE [AiUsageRecords] ALTER COLUMN [TotalTokens] BIGINT NOT NULL` (there `SUM` over an `int` overflows).
+
 `IUsageRepository` also answers `GetSpendByProjectAsync` (all time, no-project usage left out),
 `GetUsageByProviderAndProjectAsync` (the window, per provider and project) and `GetProjectRecordsAsync` (one project's
 records, oldest first) (TASK-1047), and `GetTaskSpendAsync(projectId, taskId)` (one task of one project, all time, a
