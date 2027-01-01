@@ -49,17 +49,18 @@ public class Task1182InfluxReadLayoutTests
 
     private static readonly Guid Id = Guid.Parse("11111111-2222-3333-4444-555555555555");
 
-    /// <summary>The original layout's four read queries, pinned as they were before TASK-1182 (9d0ac2de).</summary>
+    /// <summary>
+    /// The original layout's read queries, pinned: the count and the bulk read as they were before TASK-1182 (9d0ac2de); the
+    /// read by id and the single read as TASK-1187 corrected them (their <c>last()</c> after a pivot was refused by the server).
+    /// </summary>
     [Fact]
     public void The_original_layout_reads_with_the_same_queries()
     {
         InfluxReadPlan.ReadById<Plain>("b", "Plain", Id).Should().Be(
             "from(bucket: \"b\") |> range(start: 0) |> filter(fn: (r) => r._measurement == \"Plain\") "
             + "|> filter(fn: (r) => r.Guid == \"11111111-2222-3333-4444-555555555555\") "
-            + "|> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\") |> last()");
-        InfluxReadPlan.ReadFirst<Plain>("b", "Plain").Should().Be(
-            "from(bucket: \"b\") |> range(start: 0) |> filter(fn: (r) => r._measurement == \"Plain\") "
-            + "|> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\") |> last()");
+            + "|> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\") |> last(column: \"_time\")");
+        InfluxReadPlan.ReadFirst<Plain>("b", "Plain").Should().Be(InfluxReadPlan.Flux<Plain>("b", "Plain", null, null, null, null));
         InfluxReadPlan.Count<Plain>("b", "Plain").Should().Be(
             "from(bucket: \"b\") |> range(start: 0) |> filter(fn: (r) => r._measurement == \"Plain\") "
             + "|> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\") |> group() "

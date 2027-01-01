@@ -40,8 +40,8 @@ InfluxDB implementation for the Birko data layer providing time-series database 
   queries are unchanged. Enums read back by name in both layouts.
 - **Writing, reading, counting and aggregating are built; updating and deleting an opted-in model refuse**
   (`NotSupportedException`, `InfluxPoints.RequireBuilt`) until TASK-1183 (rule 55).
-- ⚠ In the original layout, a read by id, `ReadFirst` and the single `Read(filter)` throw against a real server
-  (`last()` after a pivot): TASK-1187.
+- A read by id takes the series' latest point with `last(column: "_time")`; a single read by filter runs the bulk read's
+  query. TASK-1187: both ended in `last()` after a pivot, which the server refused, so they threw on every real server.
 
 ### Repositories
 - `InfluxDBRepository<T>` - InfluxDB repository

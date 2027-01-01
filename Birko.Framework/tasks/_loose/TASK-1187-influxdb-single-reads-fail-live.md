@@ -1,7 +1,7 @@
 ---
 id: TASK-1187
 parent: null
-status: todo
+status: done
 priority: P1
 assignee: ai
 created: 2027-01-01
@@ -41,10 +41,40 @@ inherit them. The opt-in layout (EPIC-026) is not affected: TASK-1182 reads it w
 
 ## Acceptance criteria
 
-- [ ] `Read(guid)`, `ReadFirst(filter)` and the single `Read(filter)` return the stored entity on both stores, live
-- [ ] A filter matching an entity that is not in the first series finds it
-- [ ] Live regression tests, red with the old query restored
+- [x] `Read(guid)`, `ReadFirst(filter)` and the single `Read(filter)` return the stored entity on both stores, live
+- [x] A filter matching an entity that is not in the first series finds it
+- [x] Live regression tests, red with the old query restored
+
+## Outcome (2027-01-01)
+
+**The fix.** On a real InfluxDB, in the original layout, a read by id now takes the series' latest point with
+`last(column: "_time")`. Before, it used `last()`, which reads `_value`, a column the pivot had removed, so the server
+refused the query. A single read by filter (`ReadFirst`, `IReadStore.Read(filter)`) now runs the bulk read's query (every
+entity's latest point, one table), and both stores map every table returned instead of `records[0]`. Both stores, sync
+and async.
+
+**Proof.** `Task1187InfluxSingleReadLiveTests`, 3 live tests: three entities, each read by id, by `ReadFirst` and by the
+single `Read(filter)`; a missing id and an unmatched filter; an updated entity read as its latest point.
+
+| Break | Result |
+|---|---|
+| the read by id back to `last()` | 4 of 9 failed (the TASK-1182 pin included) |
+| the single read back to a per-series query | only the pin failed: with every table mapped, a per-series query is also correct |
+| the store back to `records[0]` | passes, because the fixed query returns one table. **A contract pin, not evidence** |
+| per-series query **and** `records[0]` together, the second defect as filed | `ReadFirst` of an entity outside the first series returned null |
+
+**Judgement call.** The single read uses the bulk query, not a per-series `last(column)`. One query shape serves both
+layouts and the bulk read, which is already live-tested. Mapping every table stays as a guard.
+
+**Pin updated.** TASK-1182's pin on the original layout's read-by-id and single-read queries pinned the broken queries.
+It now pins the corrected ones; the count and the bulk read are unchanged.
+
+**Regression:** `Birko.Data.InfluxDB.Tests` 127 of 127 live.
+
+**Human test plan:** N/A — headless, covered by live tests.
 
 ## Human test plan
 
 N/A — headless, covered by live tests.
+
+Convention gate: clean (generic + verify-birko-conventions)

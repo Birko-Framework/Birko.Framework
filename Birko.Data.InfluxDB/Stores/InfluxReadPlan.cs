@@ -65,8 +65,9 @@ namespace Birko.Data.InfluxDB.Stores
         public static string Range<T>() => InfluxPointLayout.For(typeof(T)).PerEntitySeries ? "range(start: 0)" : WholeRange;
 
         /// <summary>
-        /// The Flux of a read by id. The original layout filters the <c>Guid</c> tag before the pivot and takes each
-        /// series' last point, as it always did; the opt-in layout filters the <c>Guid</c> field after the pivot.
+        /// The Flux of a read by id. The original layout filters the <c>Guid</c> tag before the pivot and takes the series'
+        /// latest point; the opt-in layout filters the <c>Guid</c> field after the pivot. TASK-1187: the original ended in
+        /// <c>last()</c>, which reads <c>_value</c>, a column a pivot removes, so the server refused every read by id.
         /// </summary>
         public static string ReadById<T>(string bucket, string measurement, Guid guid)
         {
@@ -76,7 +77,7 @@ namespace Birko.Data.InfluxDB.Stores
                        $"|> filter(fn: (r) => r._measurement == \"{measurement}\") " +
                        $"|> filter(fn: (r) => r.Guid == \"{guid}\") " +
                        $"|> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\") " +
-                       $"|> last()";
+                       $"|> last(column: \"_time\")";
             return $"from(bucket: \"{bucket}\") " +
                    $"|> {WholeRange} " +
                    $"|> filter(fn: (r) => r._measurement == \"{measurement}\") " +
@@ -88,18 +89,11 @@ namespace Birko.Data.InfluxDB.Stores
         }
 
         /// <summary>
-        /// The Flux of a single read by filter, whose rows the store filters here. The original layout keeps its query (each
-        /// series' last point); the opt-in layout reads as the bulk read does, one table of every entity.
+        /// The Flux of a single read by filter, whose rows the store filters here: the bulk read's, every entity's latest
+        /// point in one table, in either layout. TASK-1187: the original layout's own query ended in <c>last()</c> after a
+        /// pivot, which the server refused, and the store read only its first table, one entity's series.
         /// </summary>
-        public static string ReadFirst<T>(string bucket, string measurement)
-        {
-            if (!InfluxPointLayout.For(typeof(T)).PerEntitySeries) return Flux<T>(bucket, measurement, null, null, null, null);
-            return $"from(bucket: \"{bucket}\") " +
-                   $"|> range(start: 0) " +
-                   $"|> filter(fn: (r) => r._measurement == \"{measurement}\") " +
-                   $"|> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\") " +
-                   $"|> last()";
-        }
+        public static string ReadFirst<T>(string bucket, string measurement) => Flux<T>(bucket, measurement, null, null, null, null);
 
         /// <summary>The Flux of a count of entities: distinct ids, over the range of <typeparamref name="T"/>'s layout.</summary>
         public static string Count<T>(string bucket, string measurement)

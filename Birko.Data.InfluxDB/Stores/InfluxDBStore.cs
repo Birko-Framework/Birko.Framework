@@ -173,9 +173,10 @@ namespace Birko.Data.InfluxDB.Stores
                 {
                     var queryApi = Client.GetQueryApi();
                     var records = queryApi.QueryAsync(flux, _settings.Organization).GetAwaiter().GetResult();
-                    if (records != null && records.Count > 0 && records[0].Records.Count > 0)
+                    if (records != null && records.Count > 0)
                     {
-                        var items = records[0].Records.Select(r => MapRecordToModel(r)).Where(x => x != null)!;
+                        // TASK-1187: every table, not only the first (a series of its own per entity in the original layout).
+                        var items = records.SelectMany(table => table.Records).Select(r => MapRecordToModel(r)).Where(x => x != null)!;
                         if (filter != null)
                         {
                             var compiled = filter.Compile();

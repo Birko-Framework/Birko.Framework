@@ -1,6 +1,6 @@
 ---
 area: backend-store-implementations
-generated-at: 8e8025473133008da42f292a176264d5d6c26cd9
+generated-at: 1cd3cdf1cf6b225bcce4229c3e5af75105bd2d28
 generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
@@ -293,7 +293,10 @@ An opted-in model SHALL be read, counted and aggregated over the whole range Inf
 (`1677-09-21T00:12:43.145224194Z` to `2262-04-11T23:47:16.854775807Z`), so a point in the future or before 1970 is found
 (TASK-1182); a read by id SHALL filter the `Guid` field after the pivot; the declared timestamp SHALL be read from the
 point's time as UTC (a `DateTimeOffset` at offset zero); and aggregation SHALL run in memory over the read, as for the
-original layout. The original layout's read queries SHALL be unchanged. In both layouts an enum, written as its name,
+original layout. The original layout's bulk read and count SHALL be unchanged; its read by id SHALL take the series' latest point with
+`last(column: "_time")`, and a single read by filter SHALL run the bulk read's query and map every table it returns
+(TASK-1187: both ended in `last()` after a pivot, which the server refused, and the single read mapped only the first
+series). In both layouts an enum, written as its name,
 SHALL read back by name (it read back as its default, TASK-1182). Until EPIC-026 builds them, updating and deleting an
 opted-in model SHALL throw `NotSupportedException` naming EPIC-026, on both stores, rather than run in the original layout
 as if the declaration were honoured.
@@ -315,6 +318,12 @@ as if the declaration were honoured.
 - **Given** opted-in readings at 1950-06-01, 2026-03-04 and 2100-01-01
 - **When** either store reads all, reads each by id, or counts
 - **Then** all three are returned with their tags, fields and timestamps, and the count is 3
+
+#### Scenario: One entity is read by id and by filter in the original layout (TASK-1187)
+
+- **Given** three entities stored in the original layout, each its own series
+- **When** either store reads each by id, by `ReadFirst(filter)` or by the single `Read(filter)`
+- **Then** each returns that entity as its latest point, and a missing id or an unmatched filter returns `null`
 
 #### Scenario: A declared model is updated (TASK-1181)
 

@@ -303,6 +303,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### InfluxDB: a read by id and a single read work on a real server (2027-01-01)
+[[TASK-1187]]. `Read(guid)`, `ReadFirst` and the single `Read(filter)` threw on every real InfluxDB (`last()` after a pivot);
+the single read also saw only the first entity's series. Only the bulk read had worked.
 ### InfluxDB: the opt-in layout is read, counted and aggregated (2027-01-01)
 [[TASK-1182]] (EPIC-026). Over the whole storable range, so future and pre-1970 points are found; the id is filtered as a
 field. Enums now read back by name in both layouts (they read as their default). Updates and deletes still refuse.
