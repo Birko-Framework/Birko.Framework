@@ -877,13 +877,11 @@ public class AsyncRavenDBStore<T>
     /// Otherwise (a decimal or floating-point value, a computed set, a session given to the store) the exact
     /// read-modify-save path.
     /// </remarks>
-    public override async Task UpdateAsync(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates, CancellationToken ct = default)
+    protected override async Task UpdateCoreAsync(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates, CancellationToken ct)
     {
-        RequireFilter(filter, "update");
-        RequireBoundedFilter(filter, "update");
-        if (updates.Assignments.Count == 0) return;
+        // The public method ran the guards and the lazy-init gate (TASK-1191).
         if (!await TryPatchAsync(() => ReadWriteTargetsAsync(filter, ct), updates, ct).ConfigureAwait(false))
-            await base.UpdateAsync(filter, updates, ct).ConfigureAwait(false);
+            await base.UpdateCoreAsync(filter, updates, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

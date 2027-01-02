@@ -1,6 +1,6 @@
 ---
 area: bulk-filter-operations
-generated-at: 7e3949c0769e0626629db7ab3367e7e5521c34a8
+generated-at: 9a1f89caa4e04a6bd62e2cce929530609aa2f847
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Core/Exceptions/WholeTableWriteException.cs
@@ -105,8 +105,8 @@ refused only a *null* filter, so a filter that was present and covered everythin
 `DeleteMany`. Measured offline (the driver renders a filter with no connection):
 `x => !empty.Contains(x.Field)` becomes `{ "Field": { "$nin": [] } }` — **one element**, so the
 "refuse an empty filter document" guard that seemed obvious would never have fired. The guard is therefore on
-the **expression**, in `Birko.Data.Stores`, shared by every backend that overrides the public destructive
-methods; `WholeTableWriteException` moved to `Birko.Data.Core/Exceptions/` so one `catch` still selects it.
+the **expression**, in `Birko.Data.Stores`, run once by the public destructive methods for every backend (since
+TASK-1191; backends used to repeat it in their public overrides); `WholeTableWriteException` moved to `Birko.Data.Core/Exceptions/` so one `catch` still selects it.
 Note this area's globs **do** cover both MongoDB stores, so unlike the `AbstractConnectorBase.cs` gap above,
 this diff is real evidence for the change.
 
@@ -1639,53 +1639,35 @@ and of the SQL one, and requires the two to agree.
 - **Then** `RequireFilter` still throws `ArgumentNullException` — passing null for a parameter declared
   non-nullable is a different mistake from asking for an unbounded scope, and the two guards stay separate
 
-### Requirement: A backend overriding the public destructive methods repeats the guard
+### Requirement: A backend's native filter write overrides the seam, and the base guards it once
 
-The system SHALL enforce the require-a-filter guard in every store that overrides the **public**
-`Delete(filter)` / `Update(filter, …)` methods rather than the `protected *Core` methods, because such
-an override bypasses the base class's guard entirely.
+The system SHALL run the require-a-filter and bounded-filter guards, and the lazy-initialization gate, once, in the
+public `Update(filter, PropertyUpdate)`, `Update(filter, Action)` and `Delete(filter)` of the abstract bulk stores (sync
+and async), and then call the protected `UpdateCore(filter, …)` / `DeleteCore(filter)` (`…CoreAsync(…, ct)`). A backend's
+native bulk write SHALL override those seams, never the public methods (TASK-1191, the user's decision at TASK-143). It
+replaces the earlier requirement that every store overriding the public methods repeat the guards, which produced about
+eighteen copies, each a place a new guard had to be added by hand.
 
-This SHALL be read together with the family convention that concrete stores override `protected *Core`
-and **not** the public CRUD methods, precisely so the base can enforce invariants. The overrides that
-require the repeat predate the guard and stand against that convention; repeating the guard is the
-contained fix, and converting them to `*Core` is separate work.
+An empty `PropertyUpdate` SHALL still write nothing. It returns after the gate, so an unconfigured store refuses even an
+empty update, as TASK-812 asks of every operation.
 
-An override that **delegates** to the base rather than re-implementing it satisfies this requirement
-without repeating anything, and is the preferred shape where the override only wraps behaviour. That
-distinction is load-bearing rather than stylistic: an override which inlined the base's loop to save a
-call would silently lose the guard while its own tests stayed green, so where such an override exists the
-delegation SHALL be pinned by a test.
+The SQL bulk stores are a separate hierarchy (§ Architecture) and guard their own public methods. The SQL.Caching
+decorator over them overrides those public methods and is listed as allowed in `Task143PublicCrudOverrideTests`.
 
-#### Scenario: The InMemory store no longer overrides Delete, so it repeats nothing
+#### Scenario: A native write no longer repeats the guard
 
-- **Given** `AbstractInMemoryStore<T>` / `AbstractAsyncInMemoryStore<T>`, which since TASK-163 (SH-M312) inherit
-  the public `Delete(filter)` instead of overriding it
+- **Given** `MongoDBStore<T>`, whose native `DeleteMany` now lives in `DeleteCore(filter)` with no guard of its own
 - **When** `Delete(null!)` or `Delete(x => !empty.Contains(x.Field))` is called
-- **Then** the base wrapper's `RequireFilter` / `RequireBoundedFilter` refuse it (`ArgumentNullException` /
-  `WholeTableWriteException`) and nothing is removed — the obligation this requirement places on an
-  overriding store no longer applies to it. The scope guard still matters most here: the predicate is
-  compiled and run as a C# delegate, so `!empty.Contains(x.Field)` is true of every entity by definition
+- **Then** the public method's `RequireFilter` / `RequireBoundedFilter` refuse it before the seam runs, and nothing is
+  removed; the span form of `Contains` is recognised by `PredicateScope` (TASK-218), so the store's own rewrite is not
+  needed for the guard
 
-#### Scenario: The MongoDB store repeats the guard on all four overrides
+#### Scenario: The ElasticSearch scope case is guarded by the base
 
-- **Given** `MongoDBStore<T>` / `AsyncMongoDBStore<T>`, which override the public `Delete(filter)` and
-  `Update(filter, …)`
-- **When** a null filter is passed to any of them
-- **Then** each refuses, so the guard holds on the native `$set` / `DeleteMany` paths as well as on the
-  portable ones
-- **And** each also calls `RequireBoundedFilter`, so a *present* filter that covers every document is
-  refused there too — the null case was only half the guard
-
-#### Scenario: The ElasticSearch filter boundary covers the null case but not the scope case
-
-- **Given** the ElasticSearch stores' four public overrides
-- **When** an untranslatable or null filter reaches a destructive path
-- **Then** `ParseRequiredFilterQuery` refuses it (CR-H047) — the invariant is enforced there by a
-  different mechanism at the same boundary, so the null half needs no repeat
-- **And when** a filter that is present but covers every document reaches the same path
-- **Then** that boundary does **not** fire, because a query *is* produced and it looks ordinary; the
-  overrides SHALL therefore call `RequireBoundedFilter` themselves. A null check is not a scope check —
-  the same distinction that separates `RequireFilter` from `RequireBoundedFilter` everywhere else
+- **Given** the ElasticSearch stores' native `UpdateByQuery` / `DeleteByQuery`, now in the seams
+- **When** a filter that is present but covers every document reaches them
+- **Then** the base's `RequireBoundedFilter` refuses it first; `ParseRequiredFilterQuery` (CR-H047) still refuses an
+  untranslatable filter at the translation
 
 ### Requirement: A SQL statement naming a column the provider rejects is refused before anything runs
 

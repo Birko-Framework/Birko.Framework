@@ -17,43 +17,24 @@ namespace Birko.Data.Tests;
 /// </summary>
 public class Task143PublicCrudOverrideTests
 {
-    private const string Save = "TASK-1189 (SaveCore)";
-    private const string Filter = "TASK-1191 (filter-write seams)";
+    private const string SqlCache = "allowed: the SQL bulk stores are the separate hierarchy (no abstract-bulk seam); a cache decorator over their public method (TASK-1191)";
     private const string NoJob = "allowed: the base does no shared job here to copy";
 
     /// <summary>Each public CRUD override that exists today, as "project/file: Member(parameter kind)", and why.</summary>
     private static readonly (string Key, string Why)[] Allowed =
     {
-        ("Birko.Data.CosmosDB/Stores/AsyncCosmosDBStore.cs: UpdateAsync(filter)", Filter),
-        ("Birko.Data.CosmosDB/Stores/AsyncCosmosDBStore.cs: DeleteAsync(filter)", Filter),
         ("Birko.Data.CosmosDB/Stores/CosmosDBStore.cs: Read(none)", NoJob),
-        ("Birko.Data.CosmosDB/Stores/CosmosDBStore.cs: Update(filter)", Filter),
-        ("Birko.Data.CosmosDB/Stores/CosmosDBStore.cs: Delete(filter)", Filter),
-        ("Birko.Data.ElasticSearch/Stores/AsyncElasticSearchStore.cs: DeleteAsync(filter)", Filter),
-        ("Birko.Data.ElasticSearch/Stores/AsyncElasticSearchStore.cs: UpdateAsync(filter)", Filter),
-        ("Birko.Data.ElasticSearch/Stores/ElasticSearchStore.cs: Delete(filter)", Filter),
-        ("Birko.Data.ElasticSearch/Stores/ElasticSearchStore.cs: Update(filter)", Filter),
         ("Birko.Data.JSON/Stores/AbstractAsyncJsonStore.cs: ReadAsync(none)", NoJob),
-        ("Birko.Data.JSON/Stores/AbstractAsyncJsonStore.cs: UpdateAsync(filter)", Filter),
         ("Birko.Data.JSON/Stores/AbstractAsyncJsonStore.cs: UpdateAllAsync(other)", NoJob),
-        ("Birko.Data.JSON/Stores/AbstractJsonStore.cs: Update(filter)", Filter),
         ("Birko.Data.JSON/Stores/AbstractJsonStore.cs: UpdateAll(other)", NoJob),
-        ("Birko.Data.MongoDB/Stores/AsyncMongoDBStore.cs: DeleteAsync(filter)", Filter),
-        ("Birko.Data.MongoDB/Stores/AsyncMongoDBStore.cs: UpdateAsync(filter)", Filter),
-        ("Birko.Data.MongoDB/Stores/MongoDBStore.cs: Delete(filter)", Filter),
-        ("Birko.Data.MongoDB/Stores/MongoDBStore.cs: Update(filter)", Filter),
-        ("Birko.Data.RavenDB/Stores/AsyncRavenDBStore.cs: UpdateAsync(filter)", Filter),
         ("Birko.Data.RavenDB/Stores/AsyncRavenDBStore.cs: UpdateAllAsync(other)", NoJob),
         ("Birko.Data.RavenDB/Stores/RavenDBStore.cs: Read(none)", NoJob),
-        ("Birko.Data.RavenDB/Stores/RavenDBStore.cs: Update(filter)", Filter),
         ("Birko.Data.RavenDB/Stores/RavenDBStore.cs: UpdateAll(other)", NoJob),
-        ("Birko.Data.SQL.Caching/Stores/CachedAsyncDataBaseBulkStore.cs: UpdateAsync(filter)", Filter),
-        ("Birko.Data.SQL.Caching/Stores/CachedAsyncDataBaseBulkStore.cs: UpdateAsync(filter)", Filter),
-        ("Birko.Data.SQL.Caching/Stores/CachedAsyncDataBaseBulkStore.cs: DeleteAsync(filter)", Filter),
+        ("Birko.Data.SQL.Caching/Stores/CachedAsyncDataBaseBulkStore.cs: UpdateAsync(filter)", SqlCache),
+        ("Birko.Data.SQL.Caching/Stores/CachedAsyncDataBaseBulkStore.cs: UpdateAsync(filter)", SqlCache),
+        ("Birko.Data.SQL.Caching/Stores/CachedAsyncDataBaseBulkStore.cs: DeleteAsync(filter)", SqlCache),
         ("Birko.Data.XML/Stores/AbstractAsyncXmlStore.cs: ReadAsync(none)", NoJob),
-        ("Birko.Data.XML/Stores/AbstractAsyncXmlStore.cs: UpdateAsync(filter)", Filter),
         ("Birko.Data.XML/Stores/AbstractAsyncXmlStore.cs: UpdateAllAsync(other)", NoJob),
-        ("Birko.Data.XML/Stores/AbstractXmlStore.cs: Update(filter)", Filter),
         ("Birko.Data.XML/Stores/AbstractXmlStore.cs: UpdateAll(other)", NoJob),
     };
 

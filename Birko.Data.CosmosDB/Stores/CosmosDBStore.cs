@@ -278,32 +278,30 @@ public class CosmosDBStore<T>
     /// TASK-834: an IN list longer than <see cref="InListChunkSize"/> is updated chunk by chunk. A failure after the
     /// first chunk is a <see cref="CosmosChunkedWriteException"/> naming the chunks applied; nothing is rolled back.
     /// </remarks>
-    public override void Update(Expression<Func<T, bool>> filter, Action<T> updateAction)
+    protected override void UpdateCore(Expression<Func<T, bool>> filter, Action<T> updateAction)
     {
-        RequireFilter(filter, "update", "UpdateAll(updateAction)");
-        RequireBoundedFilter(filter, "update", "UpdateAll(updateAction)");
+        // The public method ran the guards and the lazy-init gate (TASK-1191).
         var chunks = PlanInListForWrite(filter, "update");
         if (chunks == null)
         {
-            base.Update(filter, updateAction);
+            base.UpdateCore(filter, updateAction);
             return;
         }
-        CosmosInListChunking.RunWrites(chunks, "update", chunk => base.Update(chunk, updateAction));
+        CosmosInListChunking.RunWrites(chunks, "update", chunk => base.UpdateCore(chunk, updateAction));
     }
 
     /// <inheritdoc />
     /// <remarks>TASK-834: chunked as <see cref="Update(Expression{Func{T, bool}}, Action{T})"/> is.</remarks>
-    public override void Delete(Expression<Func<T, bool>> filter)
+    protected override void DeleteCore(Expression<Func<T, bool>> filter)
     {
-        RequireFilter(filter, "delete");
-        RequireBoundedFilter(filter, "delete");
+        // The public method ran the guards and the lazy-init gate (TASK-1191).
         var chunks = PlanInListForWrite(filter, "delete");
         if (chunks == null)
         {
-            base.Delete(filter);
+            base.DeleteCore(filter);
             return;
         }
-        CosmosInListChunking.RunWrites(chunks, "delete", chunk => base.Delete(chunk));
+        CosmosInListChunking.RunWrites(chunks, "delete", chunk => base.DeleteCore(chunk));
     }
 
     #endregion

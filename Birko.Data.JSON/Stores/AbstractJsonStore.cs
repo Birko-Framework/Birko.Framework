@@ -409,10 +409,9 @@ namespace Birko.Data.JSON.Stores
         /// another — let two concurrent increments land as one. Here the read, the action on the copies and the write are
         /// one turn of the store's gate, so a <c>PropertyUpdate</c> increment is not lost.
         /// </summary>
-        public override void Update(Expression<Func<T, bool>> filter, Action<T> updateAction)
+        protected override void UpdateCore(Expression<Func<T, bool>> filter, Action<T> updateAction)
         {
-            RequireFilter(filter, "update", "UpdateAll(updateAction)");
-            RequireBoundedFilter(filter, "update", "UpdateAll(updateAction)");
+            EnsureWritable();   // a write seam checks first; the public method ran the guards and the gate (TASK-1191)
             UpdateInOneTurn(filter, updateAction);
         }
 

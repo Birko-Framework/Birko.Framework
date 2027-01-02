@@ -84,19 +84,40 @@ namespace Birko.Data.Stores
         public virtual void Update(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates)
         {
             ArgumentNullException.ThrowIfNull(updates); // SH-L029: refused at the entry, not as a NullReferenceException later
+        // TASK-1191: the guards and the lazy-init gate run here, once; a store's native write overrides the protected seam
+        // below. Each native write used to override this public method and copy the guards (about eighteen copies).
             RequireFilter(filter, "update");
             RequireBoundedFilter(filter, "update");
+            EnsureInitialized();
             // SH-M032 (TASK-170): with nothing to assign, every matched row was still rewritten, so UpdatedAt, audit
             // fields and concurrency versions moved for rows nobody changed. The SQL path returns here too.
             if (updates.Assignments.Count == 0) return;
-            Update(filter, entity => updates.ApplyTo(entity));
+            UpdateCore(filter, updates);
         }
+
+        /// <summary>
+        /// TASK-1191: the write behind <see cref="Update(Expression{Func{T, bool}}, PropertyUpdate{T})"/>, after its guards and
+        /// the gate. By default every match is read and the assignments applied in memory. A store with a native bulk update
+        /// overrides this (translating every assignment through <c>Match</c>), never the public method.
+        /// </summary>
+        protected virtual void UpdateCore(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates)
+            => UpdateCore(filter, entity => updates.ApplyTo(entity));
 
         /// <inheritdoc />
         public virtual void Update(Expression<Func<T, bool>> filter, Action<T> updateAction)
         {
             RequireFilter(filter, "update", "UpdateAll(updateAction)");
             RequireBoundedFilter(filter, "update", "UpdateAll(updateAction)");
+            EnsureInitialized();   // TASK-1191
+            UpdateCore(filter, updateAction);
+        }
+
+        /// <summary>
+        /// TASK-1191: the write behind <see cref="Update(Expression{Func{T, bool}}, Action{T})"/>, after its guards and the
+        /// gate. By default the matches (<see cref="ReadWriteTargets"/>) are read, changed and written back one by one.
+        /// </summary>
+        protected virtual void UpdateCore(Expression<Func<T, bool>> filter, Action<T> updateAction)
+        {
             var items = ReadWriteTargets(filter).ToList();
             foreach (var item in items)
             {
@@ -150,9 +171,16 @@ namespace Birko.Data.Stores
         {
             RequireFilter(filter, "delete");
             RequireBoundedFilter(filter, "delete");
-            var items = ReadWriteTargets(filter).ToList();
-            Delete(items);
+            EnsureInitialized();   // TASK-1191
+            DeleteCore(filter);
         }
+
+        /// <summary>
+        /// TASK-1191: the write behind <see cref="Delete(Expression{Func{T, bool}})"/>, after its guards and the gate. By
+        /// default the matches (<see cref="ReadWriteTargets"/>) are read and deleted. A store with a native bulk delete
+        /// overrides this, never the public method.
+        /// </summary>
+        protected virtual void DeleteCore(Expression<Func<T, bool>> filter) => Delete(ReadWriteTargets(filter).ToList());
 
         /// <summary>
         /// Deletes EVERY row — the explicit all-rows door (SH-M023). Equivalent to

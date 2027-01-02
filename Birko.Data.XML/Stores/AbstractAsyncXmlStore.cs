@@ -521,10 +521,9 @@ namespace Birko.Data.XML.Stores
         /// another — let two concurrent increments land as one. Here the read, the action on the copies and the write are
         /// one turn of the store's gate, so a <c>PropertyUpdate</c> increment is not lost.
         /// </summary>
-        public override async Task UpdateAsync(Expression<Func<T, bool>> filter, Action<T> updateAction, CancellationToken ct = default)
+        protected override async Task UpdateCoreAsync(Expression<Func<T, bool>> filter, Action<T> updateAction, CancellationToken ct)
         {
-            RequireFilter(filter, "update", "UpdateAllAsync(updateAction)");
-            RequireBoundedFilter(filter, "update", "UpdateAllAsync(updateAction)");
+            EnsureWritable();   // a write seam checks first; the public method ran the guards and the gate (TASK-1191)
             await UpdateInOneTurnAsync(filter, updateAction, ct);
         }
 

@@ -131,12 +131,12 @@ it describes shipped, and several because it shipped twice.
 - Likewise a backend's repositories: `IRepository` / `IBulkRepository` and `IAsyncRepository` / `IAsyncBulkRepository`
 - Bulk stores support filter-based Update/Delete: `Update(filter, PropertyUpdate<T>)`, `Update(filter, Action<T>)`, `Delete(filter)`
 - Use `PropertyUpdate<T>` for native platform operations (SQL SET, MongoDB $set/$inc, ES UpdateByQuery); use `Action<T>` for complex mutations. A counter is `Increment` / `Decrement`, never a read-modify-write `Action<T>`
-- New platform stores should override `Update(filter, PropertyUpdate<T>)` and `Delete(filter)` for native performance — translating every `PropertyAssignment` through `Match(set, increment)`: an increment is `col = col + delta`, never a Set of the delta. A kind that must not be mishandled is a closed hierarchy reached through `Match`, not an enum beside a shared `Value` (TASK-498)
+- New platform stores should override `UpdateCore(filter, PropertyUpdate<T>)` and `DeleteCore(filter)` for native performance (the public methods guard them, TASK-1191) — translating every `PropertyAssignment` through `Match(set, increment)`: an increment is `col = col + delta`, never a Set of the delta. A kind that must not be mishandled is a closed hierarchy reached through `Match`, not an enum beside a shared `Value` (TASK-498)
 - On a bulk store, `Read(filter)` returns the **collection** (`IEnumerable<T>`), not a single entity: the bulk `Read(filter, orderBy, limit, offset)` overload hides the inherited single-result `Read(filter)` from member lookup (C# only considers the most-derived type that declares the method name). Use `ReadFirst(filter)` / `ReadFirstAsync(filter)` (on `IBulkReadStore<T>` / `IAsyncBulkReadStore<T>`) for a single result, or cast to `IReadStore<T>` / `IAsyncReadStore<T>`
 - Concrete stores override `protected *Core` methods (e.g., `CreateCoreAsync`, `ReadCore`), **NOT** the public CRUD methods. The base class handles lazy-init in the public wrapper. A native save overrides `SaveCore` / `SaveCoreAsync` (TASK-1189), a direct load by id `ReadCore(Guid)` /
-  `ReadCoreAsync(Guid, ct)` (TASK-1190). Where the base has no seam yet (filter writes), the public override is listed in
-  `tests/Birko.Data.Tests/Task143PublicCrudOverrideTests.cs` with the task that moves it to a seam (TASK-1191), and it must
-  repeat the base's job by hand. A new public CRUD override fails that test:
+  `ReadCoreAsync(Guid, ct)` (TASK-1190), a native filter write `UpdateCore(filter, …)` / `DeleteCore(filter)` (TASK-1191):
+  the public methods run the guards and the gate once. The public overrides still allowed (read all, update all, and the
+  SQL.Caching decorator over the separate SQL hierarchy) are listed in `tests/Birko.Data.Tests/Task143PublicCrudOverrideTests.cs`. A new public CRUD override fails that test:
   add the seam instead (TASK-143, the user's decision)
 - Use protected setters for properties that derived classes need to modify
 - `RemoteSettings` should be passed via `base.SetSettings()`, not constructed inline
@@ -309,6 +309,10 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Stores: filter-write seams; the destructive guards run once (2027-01-02)
+[[TASK-1191]] (TASK-143's decision). `Update(filter, …)` / `Delete(filter)` guard and gate, then the protected
+`UpdateCore(filter, …)` / `DeleteCore(filter)`. Eighteen native writes (Cosmos DB, Elasticsearch, JSON, MongoDB, RavenDB, XML)
+moved there and dropped their copied guards.
 ### Stores: a ReadCore(Guid) seam; a read by id can no longer skip lazy-init (2027-01-02)
 [[TASK-1190]] (TASK-143's decision). `Read(Guid)` / `ReadAsync(Guid)` run the gate, then the protected `ReadCore(Guid)`;
 the ten direct loads by id (Cosmos DB, InfluxDB, InMemory, JSON, RavenDB, XML) override the seam and no longer gate by hand.

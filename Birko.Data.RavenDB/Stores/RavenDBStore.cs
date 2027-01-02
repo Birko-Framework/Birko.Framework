@@ -643,12 +643,10 @@ public class RavenDBStore<T>
     /// server, all in one <c>SaveChanges</c>: one transaction, and an increment cannot lose a concurrent one. Otherwise
     /// (a decimal or floating-point value, a computed set, a session given to the store) the exact read-modify-save path.
     /// </remarks>
-    public override void Update(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates)
+    protected override void UpdateCore(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates)
     {
-        RequireFilter(filter, "update");
-        RequireBoundedFilter(filter, "update");
-        if (updates.Assignments.Count == 0) return;
-        if (!TryPatch(() => ReadWriteTargets(filter), updates)) base.Update(filter, updates);
+        // The public method ran the guards and the lazy-init gate (TASK-1191).
+        if (!TryPatch(() => ReadWriteTargets(filter), updates)) base.UpdateCore(filter, updates);
     }
 
     /// <inheritdoc />

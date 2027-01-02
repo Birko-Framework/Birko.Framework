@@ -330,32 +330,30 @@ public class AsyncCosmosDBStore<T>
     /// TASK-834: an IN list longer than <see cref="InListChunkSize"/> is updated chunk by chunk. A failure after the
     /// first chunk is a <see cref="CosmosChunkedWriteException"/> naming the chunks applied; nothing is rolled back.
     /// </remarks>
-    public override async Task UpdateAsync(Expression<Func<T, bool>> filter, Action<T> updateAction, CancellationToken ct = default)
+    protected override async Task UpdateCoreAsync(Expression<Func<T, bool>> filter, Action<T> updateAction, CancellationToken ct)
     {
-        RequireFilter(filter, "update", "UpdateAllAsync(updateAction)");
-        RequireBoundedFilter(filter, "update", "UpdateAllAsync(updateAction)");
+        // The public method ran the guards and the lazy-init gate (TASK-1191).
         var chunks = await PlanInListForWriteAsync(filter, "update", ct).ConfigureAwait(false);
         if (chunks == null)
         {
-            await base.UpdateAsync(filter, updateAction, ct).ConfigureAwait(false);
+            await base.UpdateCoreAsync(filter, updateAction, ct).ConfigureAwait(false);
             return;
         }
-        await CosmosInListChunking.RunWritesAsync(chunks, "update", chunk => base.UpdateAsync(chunk, updateAction, ct)).ConfigureAwait(false);
+        await CosmosInListChunking.RunWritesAsync(chunks, "update", chunk => base.UpdateCoreAsync(chunk, updateAction, ct)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     /// <remarks>TASK-834: chunked as <see cref="UpdateAsync(Expression{Func{T, bool}}, Action{T}, CancellationToken)"/> is.</remarks>
-    public override async Task DeleteAsync(Expression<Func<T, bool>> filter, CancellationToken ct = default)
+    protected override async Task DeleteCoreAsync(Expression<Func<T, bool>> filter, CancellationToken ct)
     {
-        RequireFilter(filter, "delete");
-        RequireBoundedFilter(filter, "delete");
+        // The public method ran the guards and the lazy-init gate (TASK-1191).
         var chunks = await PlanInListForWriteAsync(filter, "delete", ct).ConfigureAwait(false);
         if (chunks == null)
         {
-            await base.DeleteAsync(filter, ct).ConfigureAwait(false);
+            await base.DeleteCoreAsync(filter, ct).ConfigureAwait(false);
             return;
         }
-        await CosmosInListChunking.RunWritesAsync(chunks, "delete", chunk => base.DeleteAsync(chunk, ct)).ConfigureAwait(false);
+        await CosmosInListChunking.RunWritesAsync(chunks, "delete", chunk => base.DeleteCoreAsync(chunk, ct)).ConfigureAwait(false);
     }
 
     #endregion

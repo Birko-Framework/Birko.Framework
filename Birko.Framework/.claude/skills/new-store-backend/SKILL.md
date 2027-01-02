@@ -37,7 +37,7 @@ If the project already exists, skip to "Inputs to gather" below.
    - **Remote service** (database, search engine, cache) → settings descend from `RemoteSettings` (or `SqlSettings` if SQL).
    - **File on disk** (JSON, XML, YAML, binary) → settings descend from `Settings` directly (or `PasswordSettings` if encrypted).
    - **Embedded** (SQLite, LiteDB) → settings descend from `PasswordSettings`.
-3. **Native bulk semantics** — does the platform have a native bulk-update / bulk-delete by filter (SQL `UPDATE … WHERE`, MongoDB `$set`, ES `UpdateByQuery`)? If yes, override `Update(filter, PropertyUpdate<T>)` + `Delete(filter)` for native performance. If no, fall back to the base class's default (read → mutate → write).
+3. **Native bulk semantics** — does the platform have a native bulk-update / bulk-delete by filter (SQL `UPDATE … WHERE`, MongoDB `$set`, ES `UpdateByQuery`)? If yes, override the seams `UpdateCore(filter, PropertyUpdate<T>)` + `DeleteCore(filter)` for native performance (TASK-1191: the public methods run the guards and the gate first). If no, fall back to the base class's default (read → mutate → write).
 4. **Sync, async, or both?** — Default **both**. Birko's convention is to ship a sync `XStore : AbstractBulkStore` AND an async `AsyncXStore : AbstractAsyncBulkStore` pair.
 5. **Companion `.ViewModel` project?** — Some platforms ship a `.ViewModel` sibling (e.g. `Birko.Data.ElasticSearch.ViewModel`). Only if the platform has natural read-model translation (e.g. ES `_source` → projection).
 6. **Companion `.Views` project?** — Some platforms ship a `.Views` sibling for the Aggregation framework (`Birko.Data.ElasticSearch.Views`). Add if the platform supports server-side aggregation.
@@ -71,11 +71,12 @@ In `C:\Source\Birko\Framework\Birko.Data.X\Stores\XStore.cs`:
   - `DeleteCore(T entity)`
   - `CountCore(Expression<Func<T, bool>>? filter)`
   - **Bulk variants** — `CreateCore(IEnumerable<T>)`, `UpdateCore(IEnumerable<T>)`, `DeleteCore(IEnumerable<T>)`.
-- **Filter-based bulk** — for platforms with native support, override:
-  - `public override int Update(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates)` — translate `PropertyUpdate<T>` to the native operation (SQL `UPDATE … SET`, MongoDB `$set`, ES `UpdateByQuery` script).
-  - `public override int Delete(Expression<Func<T, bool>> filter)` — translate to the native `DELETE … WHERE`.
-  - Leave the `Action<T>` overload alone — the base class handles it with read-mutate-write fallback.
-- **NEVER override** the public `Create` / `Read` / `Update` / `Delete` / `Count` methods. The base class wraps them with `EnsureInitialized()` + dispatches to `*Core`. Overriding the public method bypasses lazy-init.
+- **Filter-based bulk** — for platforms with native support, override the protected seams (TASK-1191):
+  - `protected override void UpdateCore(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates)` — translate `PropertyUpdate<T>` to the native operation (SQL `UPDATE … SET`, MongoDB `$set`, ES `UpdateByQuery` script), every assignment through `Match`.
+  - `protected override void DeleteCore(Expression<Func<T, bool>> filter)` — translate to the native `DELETE … WHERE`.
+  - Do not repeat `RequireFilter` / `RequireBoundedFilter`: the public `Update(filter, …)` / `Delete(filter)` run them, and the gate, before the seam. Leave `UpdateCore(filter, Action<T>)` alone unless the platform can do better than the base's read-mutate-write.
+  - Also available: `SaveCore(Async)` for a native upsert (TASK-1189), `ReadCore(Guid)` / `ReadCoreAsync(Guid, ct)` for a direct load by id (TASK-1190).
+- **NEVER override** the public `Create` / `Read` / `Update` / `Delete` / `Count` / `Save` methods. The base class wraps them with `EnsureInitialized()` (and the guards) and dispatches to `*Core`. Overriding the public method bypasses both, and `tests/Birko.Data.Tests/Task143PublicCrudOverrideTests.cs` fails on it (TASK-143).
 
 ### 3. Async store — `AsyncXStore<T> : AbstractAsyncBulkStore<T>`
 

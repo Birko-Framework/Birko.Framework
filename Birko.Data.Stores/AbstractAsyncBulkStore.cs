@@ -122,12 +122,28 @@ namespace Birko.Data.Stores
             CancellationToken ct = default)
         {
             ArgumentNullException.ThrowIfNull(updates); // SH-L029: refused at the entry, not as a NullReferenceException later
+        // TASK-1191: the guards and the lazy-init gate run here, once; a store's native write overrides the protected seam
+        // below. Each native write used to override this public method and copy the guards (about eighteen copies).
             RequireFilter(filter, "update");
             RequireBoundedFilter(filter, "update");
-            // SH-M032 (TASK-170): nothing to assign rewrote every matched row anyway (UpdatedAt, audit, versions).
-            if (updates.Assignments.Count == 0) return Task.CompletedTask;
-            return UpdateAsync(filter, entity => updates.ApplyTo(entity), ct);
+            return Gated();
+
+            async Task Gated()
+            {
+                await EnsureInitializedAsync(ct).ConfigureAwait(false);
+                // SH-M032 (TASK-170): nothing to assign rewrote every matched row anyway (UpdatedAt, audit, versions).
+                if (updates.Assignments.Count == 0) return;
+                await UpdateCoreAsync(filter, updates, ct).ConfigureAwait(false);
+            }
         }
+
+        /// <summary>
+        /// TASK-1191: the write behind the filtered <c>UpdateAsync(filter, PropertyUpdate)</c>, after its guards and the gate.
+        /// By default every match is read and the assignments applied in memory. A store with a native bulk update overrides
+        /// this (translating every assignment through <c>Match</c>), never the public method.
+        /// </summary>
+        protected virtual Task UpdateCoreAsync(Expression<Func<T, bool>> filter, PropertyUpdate<T> updates, CancellationToken ct)
+            => UpdateCoreAsync(filter, entity => updates.ApplyTo(entity), ct);
 
         /// <inheritdoc />
         public virtual async Task UpdateAsync(
@@ -137,6 +153,16 @@ namespace Birko.Data.Stores
         {
             RequireFilter(filter, "update", "UpdateAllAsync(updateAction)");
             RequireBoundedFilter(filter, "update", "UpdateAllAsync(updateAction)");
+            await EnsureInitializedAsync(ct).ConfigureAwait(false);   // TASK-1191
+            await UpdateCoreAsync(filter, updateAction, ct).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// TASK-1191: the write behind the filtered <c>UpdateAsync(filter, Action)</c>, after its guards and the gate. By
+        /// default the matches (<see cref="ReadWriteTargetsAsync"/>) are read, changed and written back one by one.
+        /// </summary>
+        protected virtual async Task UpdateCoreAsync(Expression<Func<T, bool>> filter, Action<T> updateAction, CancellationToken ct)
+        {
             var items = (await ReadWriteTargetsAsync(filter, ct).ConfigureAwait(false)).ToList();
             foreach (var item in items)
             {
@@ -171,9 +197,17 @@ namespace Birko.Data.Stores
         {
             RequireFilter(filter, "delete");
             RequireBoundedFilter(filter, "delete");
-            var items = (await ReadWriteTargetsAsync(filter, ct).ConfigureAwait(false)).ToList();
-            await DeleteAsync(items, ct).ConfigureAwait(false);
+            await EnsureInitializedAsync(ct).ConfigureAwait(false);   // TASK-1191
+            await DeleteCoreAsync(filter, ct).ConfigureAwait(false);
         }
+
+        /// <summary>
+        /// TASK-1191: the write behind the filtered <c>DeleteAsync(filter)</c>, after its guards and the gate. By default the
+        /// matches (<see cref="ReadWriteTargetsAsync"/>) are read and deleted. A store with a native bulk delete overrides
+        /// this, never the public method.
+        /// </summary>
+        protected virtual async Task DeleteCoreAsync(Expression<Func<T, bool>> filter, CancellationToken ct)
+            => await DeleteAsync((await ReadWriteTargetsAsync(filter, ct).ConfigureAwait(false)).ToList(), ct).ConfigureAwait(false);
 
         /// <inheritdoc cref="AbstractBulkStore{T}.UpdateAll(PropertyUpdate{T})"/>
         public virtual Task UpdateAllAsync(PropertyUpdate<T> updates, CancellationToken ct = default)

@@ -514,16 +514,10 @@ namespace Birko.Data.MongoDB.Stores
         }
 
         /// <inheritdoc />
-        public override async Task DeleteAsync(Expression<Func<T, bool>> filter, CancellationToken ct = default)
+        protected override async Task DeleteCoreAsync(Expression<Func<T, bool>> filter, CancellationToken ct)
         {
+            // The public method ran the guards and the lazy-init gate (TASK-1191).
             filter = Data.Expressions.SpanContains.Rewrite(filter)!;   // TASK-218 — see ReadCore
-            // SH-M023 — see MongoDBStore.Delete; this override bypasses the base guard, so it repeats it.
-            RequireFilter(filter, "delete");
-            // TASK-212: the filter is present but may still cover everything. The driver renders
-            // `!empty.Contains(x.F)` as `{ "F": { "$nin": [] } }` — a one-element document that
-            // matches every document while looking like an ordinary predicate, so no guard on the
-            // emitted query can see it. Checked here, on the expression, where the intent is plain.
-            RequireBoundedFilter(filter, "delete");
             filter = MongoStringComparison.Checked(Data.Expressions.NullOrderingFold.Rewrite(filter))!;   // TASK-867, after the guard
             if (Collection == null) return;
 
@@ -534,16 +528,10 @@ namespace Birko.Data.MongoDB.Stores
         }
 
         /// <inheritdoc />
-        public override async Task UpdateAsync(Expression<Func<T, bool>> filter, Data.Stores.PropertyUpdate<T> updates, CancellationToken ct = default)
+        protected override async Task UpdateCoreAsync(Expression<Func<T, bool>> filter, Data.Stores.PropertyUpdate<T> updates, CancellationToken ct)
         {
+            // The public method ran the guards and the lazy-init gate (TASK-1191).
             filter = Data.Expressions.SpanContains.Rewrite(filter)!;   // TASK-218 — see ReadCore
-            // SH-M023 — see MongoDBStore.Delete.
-            RequireFilter(filter, "update");
-            // TASK-212: the filter is present but may still cover everything. The driver renders
-            // `!empty.Contains(x.F)` as `{ "F": { "$nin": [] } }` — a one-element document that
-            // matches every document while looking like an ordinary predicate, so no guard on the
-            // emitted query can see it. Checked here, on the expression, where the intent is plain.
-            RequireBoundedFilter(filter, "update");
             filter = MongoStringComparison.Checked(Data.Expressions.NullOrderingFold.Rewrite(filter))!;   // TASK-867, after the guard
             if (Collection == null || updates.Assignments.Count == 0) return;
 
