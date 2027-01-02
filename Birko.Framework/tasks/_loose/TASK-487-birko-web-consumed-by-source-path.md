@@ -3,6 +3,7 @@ id: TASK-487
 parent: null
 feature: null
 status: todo
+blocked: on the owning session's work in Symbio's build.js (handed off 2027-01-02)
 priority: P3
 assignee: ai
 created: 2026-09-24
@@ -43,6 +44,10 @@ commit (and tag, when HEAD carries one) it built from into the bundle's banner, 
 is set and the checkout is at another commit. First in Symbio. Chosen over published packages (a publish pipeline and
 a release for every change) and a submodule per consumer (a submodule step in every checkout and update). It keeps
 today's source-path workflow and is reversible, since an unset `BIRKO_WEB_REF` changes nothing but the banner.
+
+**Handed off 2027-01-02.** The change lives outside this repo, in Symbio's build.js, so it was sent to the owning session
+("Tasks/ and docs/features/ roadmap (Symbio)") to file and build in its own process, with the decision and the rejected options. This task closes when that
+work lands, on a commit reference back.
 
 ## Acceptance criteria
 

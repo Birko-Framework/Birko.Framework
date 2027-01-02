@@ -4,6 +4,7 @@ parent: null
 feature: null
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
 status: todo
+blocked: on the owning session's work in project-lifecycle-skills (the tasks and roadmap skills) (handed off 2027-01-02)
 priority: P2
 assignee: human
 created: 2026-08-08
@@ -75,6 +76,10 @@ outstanding, and it must not be re-opened as a criterion below.
 checklist lines with no task behind them (the STORY-046 bullet that sat unscheduled for three weeks). Chosen over
 requiring a task once a story leaves `planned` (backfilling tasks onto finished work writes a transcript, not a target)
 and over rendering a bare `—` (it cannot tell body-tracked work from an empty story, which is the whole defect).
+
+**Handed off 2027-01-02.** The change lives outside this repo, in project-lifecycle-skills (the tasks and roadmap skills), so it was sent to the owning session
+("EPIC-020 project lifecycle follow-ups") to file and build in its own process, with the decision and the rejected options. This task closes when that
+work lands, on a commit reference back.
 
 ## Acceptance criteria
 
