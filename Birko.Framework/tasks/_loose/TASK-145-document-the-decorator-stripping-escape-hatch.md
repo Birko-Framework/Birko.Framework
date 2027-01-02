@@ -78,7 +78,7 @@ the 71st call site.
 only"), so the correct majority is not told off, and it names the one thing never to do.
 
 **Found and fixed on the way.** `Birko.Data.Stores/CLAUDE.md` held two literal NUL characters (describing the string
-`"a\\0"`), so git and grep treated it as binary and no diff of it was readable. They are now the escape `\\0`, with the
+`"a\0"`), so git and grep treated it as binary and no diff of it was readable. They are now the escape `\0`, with the
 same meaning.
 
 Verified: the solution builds, with no XML-doc warnings.
