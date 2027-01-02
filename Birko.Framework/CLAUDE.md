@@ -305,10 +305,16 @@ immediately).
   framework still composes through `$(BirkoSrc)` + `.projitems`.
 - **Spec links:** `dotnet run spec-links.cs` from this directory after changing `docs/specs/.map.yml` or adding a project; `-- --check`
   only reports (TASK-226).
+- **Spec coverage:** `dotnet run spec-coverage.cs -- --check` from this directory lists every tracked file no spec area
+  covers and the map does not ignore; CI fails on one (TASK-142). Add a new source file's folder to its area, or to
+  `ignore:` with the reason.
 - **Live database suites:** set `BIRKO_PG_HOST`, `BIRKO_MSSQL_HOST`, `BIRKO_MYSQL_HOST` (and `BIRKO_REQUIRE_LIVE=1` to
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Spec coverage is checked in CI (2027-01-02)
+[[TASK-142]] (the user's decision). `spec-coverage.cs` fails build-and-test and helper-scripts when a tracked file is matched
+by no spec area and no ignore entry. It found 7 (now mapped); a fix's spec diff can no longer be silence.
 ### Stores: filter-write seams; the destructive guards run once (2027-01-02)
 [[TASK-1191]] (TASK-143's decision). `Update(filter, …)` / `Delete(filter)` guard and gate, then the protected
 `UpdateCore(filter, …)` / `DeleteCore(filter)`. Eighteen native writes (Cosmos DB, Elasticsearch, JSON, MongoDB, RavenDB, XML)

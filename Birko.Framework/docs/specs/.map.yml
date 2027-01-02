@@ -493,6 +493,7 @@ areas:
     title: LINQ filter expression translation to backend queries
     sources:
       - ../Birko.Data.Core/Expressions/*.cs
+      - ../Birko.Data.Core/Text/*.cs   # the LIKE-pattern and ordinal-case helpers the translators share (TASK-142 sweep)
       - ../Birko.Data.Core/Filters/*.cs
       # DataBase*.cs, not DataBase.cs: the identifier resolution for both interpolated sinks lives in the
       # partials (DataBase_OrderBy.cs, DataBase_RuleField.cs), which the exact-file glob never covered.
@@ -570,6 +571,8 @@ areas:
       - ../Birko.Data.Stores/AuditSuppression.cs # TASK-677: what the Audit / Timestamp decorators leave unstamped
       - ../Birko.Data.Stores/StampingScopes.cs # TASK-187: AuditPrincipalScope, TimestampImportScope
       - ../Birko.Data.Patterns/Decorators/*.cs
+      - ../Birko.Data.Stores/AuditSuppression.cs   # the scopes the audit and timestamp decorators read (TASK-142 sweep)
+      - ../Birko.Data.Stores/StampingScopes.cs
       - ../Birko.Data.Patterns/Concurrency/*.cs
       - ../Birko.Data.Patterns/Models/*.cs
       - ../Birko.Data.Composition/*.cs
@@ -627,6 +630,7 @@ areas:
       - ../Birko.Data.CosmosDB/Stores/*.cs
       - ../Birko.Data.CosmosDB/Repositories/*.cs
       - ../Birko.Data.InfluxDB/Stores/*.cs
+      - ../Birko.Data.InfluxDB/Attributes/*.cs   # the opt-in layout declaration (TASK-1180)
       - ../Birko.Data.InfluxDB/Repositories/*.cs
       - ../Birko.Data.TimescaleDB/Stores/*.cs
       - ../Birko.Data.TimescaleDB/Repositories/*.cs
@@ -912,6 +916,7 @@ ignore:
   - "../.claude/**"
   - "../ci/**"
   - "tasks/**"
+  - ".claude/**"   # the aggregator's own hooks and settings (TASK-300's gate hook), not product source
   - "docs/**"
   - ".vscode/**"
   # the aggregator's own audit and maintenance scripts

@@ -1,6 +1,6 @@
 ---
 area: backend-store-implementations
-generated-at: 753ffb61e89e66fc7356fda2df7fb1a188afb952
+generated-at: 733d41263a0c87d138dbd2d35148bfda7827426a
 generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
@@ -32,6 +32,7 @@ sources:
   - ../Birko.Data.InfluxDB/Repositories/AsyncInfluxDBRepository.cs
   - ../Birko.Data.InfluxDB/Repositories/InfluxDBModelRepository.cs
   - ../Birko.Data.InfluxDB/Repositories/InfluxDBRepository.cs
+  - ../Birko.Data.InfluxDB/Attributes/InfluxLayoutAttributes.cs
   - ../Birko.Data.InfluxDB/Stores/AsyncInfluxDBStore.cs
   - ../Birko.Data.InfluxDB/Stores/InfluxDBStore.cs
   - ../Birko.Data.InfluxDB/Stores/InfluxNativeAggregate.cs

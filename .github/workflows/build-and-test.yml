@@ -59,6 +59,13 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # TASK-142 (the user's decision): every tracked file is covered by a spec area or ignored by the map, so a fix's
+      # spec diff is evidence and not silence. Fails on an unmapped file, naming it; a deliberate exclusion goes in the
+      # map's ignore: with its reason.
+      - name: spec-coverage (every tracked file has a spec area or an ignore entry)
+        working-directory: birko/Framework/Birko.Framework
+        run: dotnet run spec-coverage.cs -- --check
+
       - name: Build the solution
         run: dotnet build birko/Framework/Birko.Framework/Birko.Framework.slnx --nologo
 

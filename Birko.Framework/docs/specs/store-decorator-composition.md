@@ -1,6 +1,6 @@
 ---
 area: store-decorator-composition
-generated-at: d663da783a645b0f29e2cfa3dfb9bb9f4dc13b82
+generated-at: 733d41263a0c87d138dbd2d35148bfda7827426a
 generated-on: 2026-12-29
 sources:
   - ../Birko.CQRS.EventSourcing/CommandCauseBehavior.cs

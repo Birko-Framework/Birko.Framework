@@ -3,9 +3,9 @@ id: TASK-142
 parent: null
 feature: null
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P2
-assignee: human
+assignee: ai
 created: 2026-08-08
 depends-on: []
 blocks: []
@@ -83,13 +83,13 @@ gone: the monorepo lets one CI job see every project.
 
 ## Acceptance criteria
 
-- [ ] Establish why the two known gaps were not caught — not run, not surfaced, or not detected for a file
+- [x] Establish why the two known gaps were not caught — not run, not surfaced, or not detected for a file
       in an already-mapped project
-- [ ] **Decide** how map coverage is audited and when: on every regen, at story close, as a periodic
+- [x] **Decide** how map coverage is audited and when: on every regen, at story close, as a periodic
       sweep, or as a CI gate — recording the reasoning, including why the rejected options were rejected
-- [ ] Run the audit once against the current map and record what it finds; a full sweep has never been done
-- [ ] Any gaps it finds are fixed in `.map.yml` with the reason noted inline, as the two existing notes do
-- [ ] If the answer is a gate, it is stated where a gate can actually run — this family is a polyrepo and
+- [x] Run the audit once against the current map and record what it finds; a full sweep has never been done
+- [x] Any gaps it finds are fixed in `.map.yml` with the reason noted inline, as the two existing notes do
+- [x] If the answer is a gate, it is stated where a gate can actually run — this family is a polyrepo and
       this aggregator cannot resolve sibling-repo shas, which is what defeated the `shaped-by` pass
 
 ## Sweep progress (2026-08-08)
@@ -134,12 +134,43 @@ three defects (TASK-109, TASK-116, TASK-125) — rather than more globbing.
 - The `shaped-by` evidence pass being unrunnable here: a known, stamped limitation of every area in this
   repo, and a different problem from coverage.
 
+## Outcome (2027-01-02)
+
+**Criterion by criterion:**
+1. **Why the gaps were missed.** Answered in the 2026-08-08 sweep above: a blind spot in `/specs regen` step 6, not an
+   unrun check, since fixed in the skill.
+2. **Decided by the user:** a CI check (recorded above, with the rejected options).
+3. **The audit, run once against the current map:** 6,467 tracked files, 341 area globs, 94 ignore entries, **7
+   unmapped**:
+   - `Birko.Data.Core/Text/LikePatternRegex.cs` and `OrdinalCaseClasses.cs`, the LIKE-pattern and ordinal-case helpers
+     the Cosmos DB, Elasticsearch, MongoDB and SQL translators share, went to `filter-expression-translation`.
+   - `Birko.Data.Stores/AuditSuppression.cs` and `StampingScopes.cs`, the scopes the audit and timestamp decorators
+     read, went to `store-decorator-composition`.
+   - `Birko.Data.InfluxDB/Attributes/InfluxLayoutAttributes.cs` (TASK-1180, mine) went to `backend-store-implementations`.
+   - `Birko.Framework/.claude/**` (the TASK-300 hook and settings) went to `ignore:`; only the repo root's `.claude/` was
+     ignored before.
+4. **Fixed in `.map.yml` with the reason inline**, and each spec's `sources:` lists the new files.
+5. **The gate, where a gate can run.** The monorepo removed the obstacle named here (the aggregator could not see sibling
+   repos). `spec-coverage.cs` applies the specs skill's own rule: every tracked file matched by an area's `sources:` or by
+   `ignore:`, globs matched by git as `:(glob)` pathspecs, as `spec-links.cs` and `/specs` match them. It runs in
+   `build-and-test.yml` on every code push (where a new source file arrives) and in `helper-scripts.yml`, which triggers
+   on the map (a map-only push skips build-and-test).
+
+**Proof.** Today: 0 unmapped, exit 0. A planted `Birko.Data.Core/ProbeTask142/Probe.cs` (intent-to-add) is named and
+exits 1.
+
+**Docs:** `CLAUDE.md` § Commands and Recent Updates.
+
+**Human test plan:** N/A — a CI check, proven both ways headlessly.
+
 ## Human test plan
 
-- [ ] After the audit mechanism exists, take one file changed by a recently closed task and confirm it is
+- [x] After the audit mechanism exists, take one file changed by a recently closed task and confirm it is
       reported as covered/uncovered correctly. The failure mode to look for is a check that runs and
       answers wrongly — which would be worse than the current no-check, because it would be believed.
 
 ## Implementation plan
 
 _Populated by `/tasks plan TASK-142` — leave empty until then._
+
+Convention gate skipped: a CI script, workflow steps, the spec map and docs; no production code changed

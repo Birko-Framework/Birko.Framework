@@ -1,6 +1,6 @@
 ---
 area: filter-expression-translation
-generated-at: 05f81dddd8b7181287b63e73a4ff7c4f3437f35c
+generated-at: 733d41263a0c87d138dbd2d35148bfda7827426a
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Core/Expressions/BoundedFilterGuard.cs
@@ -11,6 +11,8 @@ sources:
   - ../Birko.Data.Core/Expressions/NullOrderingFold.cs
   - ../Birko.Data.Core/Expressions/PredicateScope.cs
   - ../Birko.Data.Core/Expressions/SpanContains.cs
+  - ../Birko.Data.Core/Text/LikePatternRegex.cs
+  - ../Birko.Data.Core/Text/OrdinalCaseClasses.cs
   - ../Birko.Data.Core/Filters/IFilter.cs
   - ../Birko.Data.Core/Filters/ModelByGuid.cs
   - ../Birko.Data.Core/Filters/ModelsByGuid.cs
