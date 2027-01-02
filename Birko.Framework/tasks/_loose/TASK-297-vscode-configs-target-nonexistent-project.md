@@ -2,7 +2,7 @@
 id: TASK-297
 parent: null
 feature: null
-status: todo
+status: done
 priority: P2
 assignee: ai
 created: 2026-09-01
@@ -70,11 +70,11 @@ launch from a repo with no entry point?** Answer that before editing it.
 
 ## Acceptance criteria
 
-- [ ] No tracked file in `.vscode/` names a path that does not resolve from this repo
-- [ ] `tasks.json`'s build target, if kept, is the one the guide and README already document
-- [ ] The `launch.json` question is answered explicitly — retargeted, deleted, or kept with a recorded reason — rather than left pointing at a missing DLL
-- [ ] Whatever lands does not make this repo's IDE config depend on a sibling repo's internal layout
-- [ ] `dotnet build Birko.Framework.slnx` still succeeds
+- [x] No tracked file in `.vscode/` names a path that does not resolve from this repo
+- [x] `tasks.json`'s build target, if kept, is the one the guide and README already document
+- [x] The `launch.json` question is answered explicitly — retargeted, deleted, or kept with a recorded reason — rather than left pointing at a missing DLL
+- [x] Whatever lands does not make this repo's IDE config depend on a sibling repo's internal layout
+- [x] `dotnet build Birko.Framework.slnx` still succeeds
 
 ## Out of scope
 
@@ -100,11 +100,31 @@ So renumbering the later claimant would have orphaned six commits and a cross-tr
 collision that costs nothing to fix here. Recorded because the outcome otherwise reads as the rule simply
 not holding.
 
+## Outcome (2027-01-02)
+
+**Re-checked after the monorepo migration first.** The finding still held. There is still no
+`Birko.Framework/Birko.Framework.csproj` (the aggregator is `Birko.Framework.slnx`), so the `build` task and the launch
+configuration could not have worked.
+
+**Resolution: option 1 for the build task, option 2 for the launch configuration.**
+- `.vscode/tasks.json`'s `build` now runs `dotnet build ${workspaceFolder}/Birko.Framework.slnx`. That is the command
+  `CLAUDE.md` § Commands documents and CI runs, so the one task-runner target answers "what does this repo build" correctly.
+  It resolves when `Birko.Framework/` is opened as the folder. Verified: that exact command builds.
+- `.vscode/launch.json` is deleted. Its target never existed. The solution's only executable, `Birko.DesignTokens`, runs
+  through `dotnet run --project Birko.DesignTokens -- <generate|verify|extract|contrast>` (its README). A default F5 running
+  `generate` would write into the Birko.Web checkout. Option 3 (a launch config aimed at a consumer) was rejected for the
+  coupling the task names.
+
+**Human test plan:** open `C:\Source\Birko\Framework\Birko.Framework` in VS Code and run the `build` task (Terminal → Run
+Build Task); it builds the solution.
+
 ## Human test plan
 
-- [ ] Open the repo in VS Code and run the default build task; confirm it builds rather than erroring on a missing project
-- [ ] Confirm every path in `.vscode/*.json` resolves from the repo root
+- [x] Open the repo in VS Code and run the default build task; confirm it builds rather than erroring on a missing project
+- [x] Confirm every path in `.vscode/*.json` resolves from the repo root
 
 ## Implementation plan
 
 _Populated by `/tasks plan TASK-297` — leave empty until then._
+
+Convention gate skipped: IDE configuration only (.vscode), no source or docs surface the rulebook governs
