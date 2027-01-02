@@ -236,6 +236,55 @@ public sealed class Task1049BranchReviewTests : IDisposable
 
         (await tool.ExecuteAsync("", input)).Should().MatchRegex("^Merged feature/quiet into main: [0-9a-f]{8}$");
     }
+
+    /// <summary>
+    /// TASK-1193 (reported by the DraCode session, reproduced): with a branch other than the target checked out, the merge
+    /// landed and then <c>git branch -d</c>, judged against the checked-out branch, refused the merged branch. The tool
+    /// answered "Error" for a merge that had succeeded, kept the branch and skipped the after-merge step.
+    /// </summary>
+    [Fact]
+    public async Task Delete_branch_works_while_another_branch_is_checked_out()
+    {
+        var (path, input) = await MergeableBranch("feature/elsewhere");
+        await _git.CreateBranchAsync(_repo, "other");
+        await _git.CheckoutAsync(_repo, "other");
+        input["delete_branch"] = true;
+        var called = false;
+        var tool = new GitMergeTool(_git, _ => path, (_, _) => { called = true; return Task.FromResult<string?>(null); });
+
+        var reply = await tool.ExecuteAsync("", input);
+
+        reply.Should().StartWith("Merged feature/elsewhere into main").And.Contain("Deleted feature/elsewhere.");
+        called.Should().BeTrue("the after-merge step runs once the merge has landed");
+        (await Raw("branch", "--format=%(refname:short)")).Split('\n').Should().NotContain("feature/elsewhere");
+        (await Raw("branch", "--show-current")).Should().Be("other");
+    }
+
+    /// <summary>TASK-1193: a delete git refuses (the branch is checked out in another worktree) is reported beside the
+    /// merge, which stands, and the after-merge step still runs.</summary>
+    [Fact]
+    public async Task A_branch_that_cannot_be_deleted_is_reported_and_the_merge_and_hook_stand()
+    {
+        var (path, input) = await MergeableBranch("feature/held");
+        var held = Path.Combine(Path.GetTempPath(), "birko_git1193_" + Guid.NewGuid().ToString("N"));
+        await Raw("worktree", "add", held, "feature/held");
+        try
+        {
+            input["delete_branch"] = true;
+            var called = false;
+            var tool = new GitMergeTool(_git, _ => path, (_, _) => { called = true; return Task.FromResult<string?>(null); });
+
+            var reply = await tool.ExecuteAsync("", input);
+
+            reply.Should().StartWith("Merged feature/held into main").And.Contain("The branch feature/held was not deleted");
+            called.Should().BeTrue();
+            (await Raw("branch", "--contains", "feature/held")).Should().Contain("main");
+        }
+        finally
+        {
+            await Raw("worktree", "remove", "--force", held);
+        }
+    }
 }
 
 internal static class TestExtensions

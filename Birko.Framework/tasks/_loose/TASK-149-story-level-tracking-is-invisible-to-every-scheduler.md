@@ -4,7 +4,7 @@ parent: null
 feature: null
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
 status: todo
-blocked: on the project-lifecycle-skills owner, being confirmed (the first hand-off went to a DraCode session)
+blocked: on project-lifecycle-skills TASK-475 (the /fix-next session)
 priority: P2
 assignee: human
 created: 2026-08-08
@@ -79,7 +79,7 @@ and over rendering a bare `—` (it cannot tell body-tracked work from an empty 
 
 **Handed off 2027-01-02.** The change lives outside this repo, in project-lifecycle-skills (the tasks and roadmap skills), so it was sent to the owning session
 ("EPIC-020 project lifecycle follow-ups"). **That was the wrong session:** it works on DraCode, filed nothing, and said so.
-The owner of `C:\Source\project-lifecycle-skills` is being confirmed before the request is resent. Its pointers, for whoever
+**The owner, named by the user, is the "/fix-next defect backlog drain" session**, which took it as project-lifecycle-skills TASK-475 on its user's word (2027-01-02). Nothing was started here. The two questions the decision did not settle (epics in every view; a container with both the marker and task files) went to it to ask its user. Its pointers, for whoever
 builds it: "tracked-in-body" appears nowhere under `skills/` yet; roadmap's DV12 already flags unticked checklist lines
 with no open task, but only under a `kind: review-intake` epic, so half 2 is close to DV12; `skills/fix-next/SKILL.md`
 (around lines 126-143) discusses the same 0/0 rendering. This task closes when that work lands, on a commit reference back.

@@ -312,6 +312,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### Git: merging with delete_branch no longer reports a landed merge as an error (2027-01-02)
+[[TASK-1193]] (reported by the DraCode session). `GitMergeTool`'s `delete_branch` checked the checked-out branch, not the target, so
+with another branch checked out a merged branch was refused, the tool said "Error" and `afterMerge` was skipped.
 ### Spec coverage is checked in CI (2027-01-02)
 [[TASK-142]] (the user's decision). `spec-coverage.cs` fails build-and-test and helper-scripts when a tracked file is matched
 by no spec area and no ignore entry. It found 7 (now mapped); a fix's spec diff can no longer be silence.

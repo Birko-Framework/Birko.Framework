@@ -223,15 +223,39 @@ namespace Birko.VersionControl.Git.Tools
             required = new[] { "branch_name" },
         };
 
+        /// <summary>
+        /// TASK-1193: deletes the merged branch, judged against the merge TARGET. A plain <c>git branch -d</c> checks the
+        /// checked-out branch, and the merge checks the caller's branch back out, so with any other branch checked out the
+        /// delete refused a branch the merge had just landed: the tool answered "Error" for a merge that succeeded and
+        /// skipped the after-merge step (reported by the DraCode session, reproduced). The branch is forced only when the
+        /// target contains it, so nothing unmerged is ever deleted. A delete that still fails is reported beside the merge,
+        /// which stands, and the after-merge step runs.
+        /// </summary>
+        private async Task<string> DeleteMergedBranchAsync(string path, string branch, string target, CancellationToken ct)
+        {
+            try
+            {
+                var unmerged = await Git.GetUnmergedBranchesAsync(path, target, ct).ConfigureAwait(false);
+                if (unmerged.Contains(branch))
+                    return $"\nThe branch {branch} was not deleted: {target} does not contain all of it.";
+                await Git.DeleteBranchAsync(path, branch, force: true, ct: ct).ConfigureAwait(false);
+                return $"\nDeleted {branch}.";
+            }
+            catch (GitCommandException ex)
+            {
+                return $"\nThe branch {branch} was not deleted: {ex.Message}";
+            }
+        }
+
         protected override async Task<string> ExecuteGitAsync(string path, Dictionary<string, object> input, CancellationToken ct)
         {
             var branch = Text(input, "branch_name");
             if (branch == null) return "Error: branch_name is required";
             var result = await Git.MergeAsync(path, branch, Text(input, "target_branch"), ct: ct).ConfigureAwait(false);
             if (!result.Merged) return $"Not merged: {branch} conflicts in:\n" + string.Join('\n', result.Conflicts);
-            if (Flag(input, "delete_branch", false)) await Git.DeleteBranchAsync(path, branch, ct: ct).ConfigureAwait(false);
             var target = Text(input, "target_branch") ?? Git.DefaultBranch;
             var reply = $"Merged {branch} into {target}: {result.MergeCommitSha?[..8]}";
+            if (Flag(input, "delete_branch", false)) reply += await DeleteMergedBranchAsync(path, branch, target, ct).ConfigureAwait(false);
             if (afterMerge == null) return reply;
             try
             {

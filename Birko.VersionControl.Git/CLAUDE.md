@@ -60,6 +60,11 @@ and git tools, with their defects fixed rather than copied:
 - `Tools/GitTools.cs`: `GitStatusTool` (`status` / `branches` / `check_merge` / `init`), `GitDiffTool` (`stat` /
   `diff`, capped at 20,000 characters / `log`), `GitCommitTool` (stages all by default), `GitMergeTool`
   (`delete_branch`).
+  - `delete_branch` is judged against the merge **target**, not the checked-out branch (TASK-1193): the branch is forced
+    only when the target contains it, and a delete that still fails (the branch checked out in another worktree) is
+    reported beside the merge, which stands, with `afterMerge` still run. A plain `git branch -d` checked the branch
+    the merge had checked back out, so with any other branch checked out it refused the merged branch and the tool
+    answered "Error" for a merge that had landed.
   - `GitMergeTool`'s optional `afterMerge(GitMerged, ct)` runs only after a successful merge, never on a conflict or a
     refusal (TASK-1049, for DraCode's changelog entry). A non-null result is appended to the reply. A hook that throws
     is reported in the reply, not thrown, since the merge already happened.
