@@ -11,7 +11,7 @@ created: 2026-08-16
 depends-on: []
 blocks: []
 related: [TASK-221, TASK-218]
-pr: [Birko.Data.Core@8697c0d, Birko.Data.RavenDB@eedaa09, Birko.Data.Core.Tests@8875a5b, Birko.Data.RavenDB.Tests@d1a731b]
+pr: [f99286fe, d80f52d2, caf3ec84, 488ae244, 52f1235b]
 github-issue: null
 jira-key: null
 findings: []

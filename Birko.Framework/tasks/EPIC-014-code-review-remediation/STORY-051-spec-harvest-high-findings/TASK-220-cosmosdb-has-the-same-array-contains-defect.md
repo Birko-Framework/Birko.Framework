@@ -11,7 +11,7 @@ created: 2026-08-16
 depends-on: []
 blocks: []
 related: [TASK-218, TASK-221]
-pr: [Birko.Data.CosmosDB@e59e9dc, Birko.Data.CosmosDB.Tests@c9b55f1]
+pr: [a177b3f6, 21f0b54c, 85f46b47]
 github-issue: null
 jira-key: null
 findings: []

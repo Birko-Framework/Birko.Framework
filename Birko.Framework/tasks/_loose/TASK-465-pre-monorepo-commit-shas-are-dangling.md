@@ -3,7 +3,7 @@ id: TASK-465
 parent: null
 feature: null
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-09-19
@@ -71,3 +71,44 @@ TASK-118's four were recovered that way in a couple of minutes and its field now
 
 - Rewriting history again to restore the old hashes. Not possible, and not desirable.
 - The consumer repos. They were deliberately left untouched by TASK-457, so their SHAs are intact.
+
+## Outcome (2027-01-02)
+
+**1–2. The `pr:` fields: all re-mapped, none unresolved.** 10 files carried the old `[Repo@sha, …]` form; TASK-118, the
+eleventh, had been fixed when this was filed. Each entry was resolved within the project directory it named (test projects
+are now under `tests/`) to the commits whose **subject** names the task, e.g. `fix(TASK-129): …` and `test(TASK-129): …`.
+A first pass that also counted bodies picked up later commits that merely cite the task (`TASK-151` mentions TASK-129),
+so only a subject attributes, the same rule `/specs` uses. Every new SHA is verified to exist, and the `Repo@` prefix is
+dropped.
+
+| Task | New `pr:` |
+|---|---|
+| TASK-129 | 88a9a5ed, 41853919, 82d164e1, dff62f62, 6777fbec, 6a9acb35, 8d356601 |
+| TASK-214 | f3e71822, 2d623c04 |
+| TASK-218 | be1975f3, 62bc1c7c, a084aac6, 4b07f09c |
+| TASK-219 | f3701876, 64c4515a, 78e873f5, 54bf15d0 |
+| TASK-220 | a177b3f6, 21f0b54c, 85f46b47 |
+| TASK-221 | f51af0a3, 9dd2828a |
+| TASK-222 | f99286fe, d80f52d2, caf3ec84, 488ae244, 52f1235b |
+| TASK-223 | f0e83f39, 68e256eb |
+| TASK-224 | d7628c27, e775b7e2, 266e665d |
+| TASK-225 | f31661cc, bc4acf85, 4254aa0b |
+
+**3. The prose: checked, measured, and recorded as a gap rather than rewritten.** Of 394 backticked commit-like hashes
+in the task files, the CLAUDE docs, CHANGELOG and `docs/`, **316 do not resolve, across 130 files**.
+- They cannot be re-mapped by lookup. TASK-457 recorded the old per-project repositories as "kept archived", but none
+  can be found: not in the `Birko-Framework` organisation (8 repositories now), not in the owner's account, not on disk.
+  A global search finds only one unrelated third-party copy.
+- Each one can still be recovered by its message, and `CLAUDE-maintenance.md` § Integration model now carries that
+  recipe (command tested) and says to quote monorepo SHAs with no `Repo@` prefix from now on.
+- Rewriting 130 historical records by inference was rejected: a wrong mapping is worse than a recorded gap, as the
+  acceptance's own "say so" asks.
+
+**Flagged for the user.** TASK-457's "the old repos are kept archived" no longer appears true. If they were deleted, the
+two release tags TASK-457 said to migrate first went with them.
+
+## Human test plan
+
+N/A — task-file metadata and documentation.
+
+Convention gate skipped: task-file metadata and CLAUDE-maintenance.md text only; no code changed

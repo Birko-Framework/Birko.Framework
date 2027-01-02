@@ -11,7 +11,7 @@ created: 2026-08-16
 depends-on: []
 blocks: []
 related: [TASK-214, TASK-212]
-pr: [Birko.Data.Core@aaa9b3e, Birko.Data.MongoDB@77d9aba, Birko.Data.Core.Tests@2a0d108, Birko.Data.MongoDB.Tests@946c0f5]
+pr: [be1975f3, 62bc1c7c, a084aac6, 4b07f09c]
 github-issue: null
 jira-key: null
 findings: []

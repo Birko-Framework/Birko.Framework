@@ -10,7 +10,7 @@ created: 2026-07-31
 depends-on: []
 blocks: []
 related: [TASK-128]
-pr: [Birko.Data.SQL@7a3df78, Birko.Data.SQL.View@f332989, Birko.Data.SQL.Views@902ccec, Birko.Data.SQL.Views.Tests@90b524d, Birko.Data.SQL.View.Migrations.Tests@938dfa4, Birko.Data.SQL.Tests@d064f6b, Birko.Data.SQL.MSSql.View.Tests@1a5f5df]
+pr: [88a9a5ed, 41853919, 82d164e1, dff62f62, 6777fbec, 6a9acb35, 8d356601]
 github-issue: null
 jira-key: null
 findings: []

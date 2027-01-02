@@ -85,6 +85,24 @@ from its test across commits.**
   the commit, not the session that produced it.
 
 
+### A commit SHA quoted from before 2026-09-18 names a commit that no longer exists (TASK-465)
+
+The monorepo migration (TASK-457) rewrote every commit with `git filter-repo --to-subdirectory-filter`, so every hash
+changed. The per-project repositories those old hashes belong to are no longer reachable (checked 2027-01-02 against the
+organisation, the owner's account and the disk). So a SHA quoted in a task, § Recent Updates, CHANGELOG or `docs/` from
+before the migration does not resolve, and 316 of the 394 quoted in prose were measured dangling.
+
+**Recover one by its message, which the rewrite kept.** This family's subjects name their task (`fix(TASK-129): …`):
+
+```sh
+git log --format='%h %ad %s' --date=short -E --grep='\(TASK-129\)|^TASK-129\b' -- Birko.Data.SQL/
+```
+
+Narrow by the project directory the old `Repo@sha` named (test projects are now under `tests/`), and take only commits whose
+**subject** names the task. A body that merely mentions it is a citation, not the change. The `pr:` fields were
+re-mapped this way (TASK-465); prose was left as written rather than rewritten by guesswork. **Quote the monorepo SHA from
+now on**, with no `Repo@` prefix: there is one repository.
+
 ### A commit that closes a task carries the convention gate's record (TASK-300)
 
 A project hook denies a `git commit` while a task file moves to `status: done` without a `Convention gate: <result>` line
