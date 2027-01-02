@@ -4,6 +4,104 @@ Newest-first record of architectural and behavioral changes that preserve design
 
 ---
 
+## 2026-12-30 — Migrations: CreateTables joins the transaction, versions re-record, dead settings removed
+
+[[TASK-178]]. `CreateTablesMigration` runs inside the runner's transaction; recording a SQL version twice replaces its row;
+`SqlMigrationSettings.TransactionTimeout` and `ElasticSearchMigrationSettings.UseAliases` (never read) are removed; Raven
+`DropIndex` refuses an index over another collection; initialization runs the store once under concurrency.
+
+---
+
+## 2026-12-30 — Workflow: guard failures named, NotStarted becomes Active, diagrams keep states apart
+
+[[TASK-179]]. A throwing guard is a `WorkflowGuardException` and the instance is untouched; a transition makes a
+`NotStarted` instance `Active`; a transition out of a final state is refused; `AddWorkflowEngine` replaces, not adds;
+Mermaid labels generated state ids with the names.
+
+---
+
+## 2026-12-30 — Views: one paging answer, deep pages and unread intervals refused
+
+[[TASK-180]]. Every view store refuses a negative limit or offset (`ViewPaging.Require`) and answers a limit of 0 with no
+rows (MongoDB returned all); an Elasticsearch page past the result window is refused; `ToSqlInterval` refuses text it
+cannot parse; a repeated sort property keeps its first direction; a view property written twice is refused.
+
+---
+
+## 2026-12-30 — Rules and validation: unsupported rules refused, context reaches rules
+
+[[TASK-181]]. A custom `IRule` is refused by both engines; fields resolve past a hidden base property; `true` no longer
+matches an enum member; `CustomRule<T>` refuses another type; `ValidateWithContext` and a context `Must` reach `Items`.
+
+---
+
+## 2026-12-30 — Settings: honoured, or refused by name
+
+[[TASK-183]]. A SQL connector for one settings id with other values (password, timeout) is refused; command timeouts,
+`UseBinaryImport` and default ports are honoured; a SQLite settings without a Name is refused; string defaults are empty.
+
+---
+
+## 2026-12-30 — Tagging: timestamps stamped, inputs refused by name, one registration
+
+[[TASK-186]]. `TagServiceBase` stamps tag `CreatedAt` / `UpdatedAt` (and `PrevUpdatedAt` on update); null inputs and a
+search limit below 1 are refused; an entity's duplicate links read their tag once; `AddTagService` uses `TryAddScoped`.
+
+---
+
+## 2026-12-30 — Repositories destroy their store once
+
+[[TASK-193]]. Twenty backend repositories (MongoDB, InfluxDB, RavenDB, Cosmos DB, the SQL providers) destroyed their store a
+second time after the base had; their overrides are gone. `RepositoryLocator.Destroy` with null settings now finds what it
+created.
+
+---
+
+## 2026-12-30 — Schema: index and column mis-declarations refused by name
+
+[[TASK-192]]. One index named by both `[IndexedField]` and `[CompositeIndex]`, or two properties on one column, fail table
+load naming them. A text, geo or hashed index field is refused (SQL; geo and hashed on Elasticsearch), never built plain.
+
+---
+
+## 2026-12-30 — Serialization: XML settings copied safely, Protobuf takes a type model
+
+[[TASK-191]]. Caller `XmlWriterSettings` can no longer bring back a BOM or close your stream. `ProtobufBinarySerializer(model)`
+serializes with your `TypeModel`, leaving protobuf-net's shared default alone. YAML's lenient reader is now documented.
+
+---
+
+## 2026-12-30 — Specifications and paging: composites compose, page size capped at 1000
+
+[[TASK-188]]. `And` / `Or` / `Not` return `Specification<T>`; null operands and null `ToExpression()` refused. The paging
+wrappers cap the page size (`maxPageSize`, default 1000, the user's decision); `PagedResult` copies its items.
+
+---
+
+## 2026-12-30 — Decorators: stored PrevUpdatedAt, AuditPrincipalScope, TimestampImportScope
+
+[[TASK-187]] (the user's decisions). `PrevUpdatedAt` is the stored `UpdatedAt`, read before the write. `AuditPrincipalScope`
+keeps a caller's `CreatedBy` / `UpdatedBy` (a job's system principal); `TimestampImportScope` keeps an import's times on
+create. Outside them nothing changes; `AuditSuppression` still stamps creates.
+
+---
+
+## 2026-12-30 — Filter translation: ModelsByGuid refuses null, no side effects at normalization
+
+[[TASK-189]] (13 low findings). `ModelsByGuid(null)` throws (it meant every row). The normalizer no longer evaluates a
+discarded ternary branch; cancellation propagates there and from Elasticsearch's `ParseFilterQuery`. Raw ORDER BY keys in
+the public `CreateSelectCommand`: [[TASK-1168]].
+
+---
+
+## 2026-12-30 — Bulk filter operations: null updates refused, setter-less properties refused, SQL methods virtual
+
+[[TASK-190]] (13 low findings). A null `PropertyUpdate` throws `ArgumentNullException` at every entry; `Set` / `Increment` /
+`Compute` refuse a property with no setter (SQL used to write it, portable stores threw). The SQL bulk stores' `Aggregate`
+and collection methods are virtual.
+
+---
+
 ## 2026-12-29 — Store contract: locator eviction, layer lookup, one delegate name
 
 [[TASK-182]] (19 low findings). `StoreLocator` refuses settings with an empty id and gains `Evict` / `Clear` (never Destroy);
