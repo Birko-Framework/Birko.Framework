@@ -273,7 +273,22 @@ namespace Birko.Data.Stores
 
         /// <inheritdoc />
         /// <remarks>An entity whose Guid is not stored is created under that Guid (TASK-555) — see <see cref="StoreSave"/>.</remarks>
-        public virtual Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        public virtual async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        {
+            // TASK-1189: the lazy-init gate runs here, once, and first, so an unconfigured store refuses even a null entity
+            // (TASK-812). The stores that saved natively overrode this method and each had to remember it; RavenDB (CR-H077)
+            // and Cosmos DB (TASK-555) were found without it.
+            await EnsureInitializedAsync(ct).ConfigureAwait(false);
+            if (data == null) return Guid.Empty;
+            return await SaveCoreAsync(data, storeDelegate, ct).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// TASK-1189: how this store saves <paramref name="data"/>, after the gate. By default <see cref="StoreSave"/>: an empty
+        /// Guid creates; any other updates, and an update that reports the entity missing creates it under that Guid. A store
+        /// with a native upsert overrides this (one call to its server), never the public <see cref="SaveAsync"/>.
+        /// </summary>
+        protected virtual Task<Guid> SaveCoreAsync(T data, StoreDataDelegate<T>? storeDelegate, CancellationToken ct)
             => StoreSave.SaveAsync(data, storeDelegate, CreateAsync, UpdateAsync, ct);
 
         /// <inheritdoc />

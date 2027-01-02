@@ -491,14 +491,9 @@ public class AsyncRavenDBStore<T>
     #region Utility Methods
 
     /// <inheritdoc />
-    public override async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+    /// <summary>The native upsert; the public <c>SaveAsync</c> ran the lazy-init gate (TASK-1189).</summary>
+    protected override async Task<Guid> SaveCoreAsync(T data, StoreDataDelegate<T>? storeDelegate, CancellationToken ct)
     {
-        // This overrides the PUBLIC wrapper, so it has to run the lazy-init + cancellation gate itself —
-        // the same slip CR-H077 fixed for ReadAsync(Guid) in this class. Without it a Save as the first
-        // operation on a store threw DatabaseDoesNotExistException instead of creating the database.
-        // Found by TASK-241's upsert regression test; unrelated to the document id, and fixed here
-        // because it is one line in a method that change already touches.
-        await EnsureInitializedAsync(ct);
         if (_documentStore == null || data == null)
         {
             return Guid.Empty;

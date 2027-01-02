@@ -259,6 +259,18 @@ namespace Birko.Data.Stores
         /// <param name="storeDelegate">Optional delegate to process the entity before saving.</param>
         /// <remarks>An entity whose Guid is not stored is created under that Guid (TASK-555) — see <see cref="StoreSave"/>.</remarks>
         public virtual Guid Save(T data, StoreDataDelegate<T>? storeDelegate = null)
+        {
+            EnsureInitialized();   // TASK-1189: the gate once and first (TASK-812), as the async tree runs it
+            if (data == null) return Guid.Empty;
+            return SaveCore(data, storeDelegate);
+        }
+
+        /// <summary>
+        /// TASK-1189: how this store saves <paramref name="data"/>, after the gate. By default <see cref="StoreSave"/>: an empty
+        /// Guid creates; any other updates, and an update that reports the entity missing creates it under that Guid. A store
+        /// with a native upsert overrides this, never the public <see cref="Save"/>.
+        /// </summary>
+        protected virtual Guid SaveCore(T data, StoreDataDelegate<T>? storeDelegate)
             => StoreSave.Save(data, storeDelegate, Create, Update);
 
         /// <summary>

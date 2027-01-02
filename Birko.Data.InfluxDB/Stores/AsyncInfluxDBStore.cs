@@ -301,37 +301,7 @@ namespace Birko.Data.InfluxDB.Stores
             }
         }
 
-        /// <inheritdoc />
-        public override async Task<Guid> SaveAsync(T data, Data.Stores.StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
-        {
-            if (Client == null || _settings == null || data == null)
-            {
-                return await Task.FromResult(Guid.Empty);
-            }
-
-            if (data.Guid == null || data.Guid == Guid.Empty)
-            {
-                await CreateAsync(data, storeDelegate, ct);
-            }
-            else
-            {
-                // CR-M094: route through UpdateAsync (like the create branch uses CreateAsync) so the
-                // update observes EnsureInitializedAsync + ExecuteWithRetryAsync. The old inline
-                // WritePointAsync skipped both — a Save-update on a not-yet-initialized store could
-                // target a missing bucket and lost the transient-failure retry every other path has.
-                try
-                {
-                    await UpdateAsync(data, storeDelegate, ct);
-                }
-                catch (Birko.Data.Exceptions.EntityNotFoundException)
-                {
-                    // TASK-1183: the opt-in layout reports an update miss; Save creates it under the caller's Guid (SH-M309).
-                    await CreateAsync(data, storeDelegate, ct);
-                }
-            }
-
-            return data.Guid ?? Guid.Empty;
-        }
+        // TASK-1189: no SaveAsync override; the base decides create or update (StoreSave), including an update miss.
 
         /// <inheritdoc />
         protected override async Task InitCoreAsync(CancellationToken ct = default)

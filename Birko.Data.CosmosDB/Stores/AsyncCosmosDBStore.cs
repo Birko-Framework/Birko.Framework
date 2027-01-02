@@ -581,12 +581,9 @@ public class AsyncCosmosDBStore<T>
     #region Utility Methods
 
     /// <inheritdoc />
-    public override async Task<Guid> SaveAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+    /// <summary>The native upsert; the public <c>SaveAsync</c> ran the lazy-init gate (TASK-1189).</summary>
+    protected override async Task<Guid> SaveCoreAsync(T data, StoreDataDelegate<T>? storeDelegate, CancellationToken ct)
     {
-        // TASK-555: this overrides the PUBLIC wrapper, so it must run the lazy-init + cancellation gate itself (the slip
-        // CR-H077 fixed in the RavenDB store). Without it a SaveAsync as the first call on a store found no container,
-        // returned Guid.Empty and wrote nothing, silently. Found by the update-miss contract, measured on the emulator.
-        await EnsureInitializedAsync(ct);
         if (_container == null || data == null) return Guid.Empty;
 
         // TASK-719: the Guid first, as CreateAsync does, so the delegate sees the entity's identity; it ran on a Guid-less

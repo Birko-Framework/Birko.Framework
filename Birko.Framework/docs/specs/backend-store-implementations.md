@@ -1,6 +1,6 @@
 ---
 area: backend-store-implementations
-generated-at: e532378694f7e2858e6f5f09b0c110727912e731
+generated-at: bb2cc4bcaf91c069a80bc3c31c4d79ef9edc7c97
 generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
@@ -781,13 +781,16 @@ An assignment whose property cannot be resolved SHALL throw `ArgumentException` 
 ### Requirement: Async MongoDB, Cosmos DB and RavenDB save natively; their sync twins use the shared routing
 
 The system SHALL implement `SaveAsync` on the async MongoDB, Cosmos DB and RavenDB stores as a native upsert
-(`ReplaceOne` with `IsUpsert`, `UpsertItemAsync`, `StoreAsync` without a change vector), overriding the public wrapper.
+(`ReplaceOne` with `IsUpsert`, `UpsertItemAsync`, `StoreAsync` without a change vector), in the protected
+`SaveCoreAsync` seam; the public `Save` / `SaveAsync` run the lazy-init gate first, once, for every store, so an
+unconfigured store refuses even a null entity (TASK-1189: each native override had to run the gate itself, and RavenDB
+and Cosmos DB were found without it).
 Each SHALL assign the Guid before the store delegate runs, as the create paths do (TASK-719: Cosmos DB and RavenDB ran
 the delegate first, so it saw a null Guid, measured). A unique-index collision on the MongoDB and Cosmos DB upserts SHALL
 be `StoreUniqueViolationException`, through the store's `IsDuplicateKeyException`, as on the create path (TASK-719: the
 driver's exception propagated, measured on MongoDB; Cosmos DB's unique-key 409 is translated the same way, not run).
 The sync MongoDB, Cosmos DB and RavenDB stores, and every other backend, SHALL use the base `StoreSave` routing.
-InfluxDB's `SaveAsync` routes to `CreateAsync` / `UpdateAsync`.
+InfluxDB has no `SaveAsync` of its own (TASK-1189): the base routing turns its opt-in layout's update miss into a create.
 
 #### Scenario: Cosmos DB save of a new entity with a delegate (TASK-719)
 

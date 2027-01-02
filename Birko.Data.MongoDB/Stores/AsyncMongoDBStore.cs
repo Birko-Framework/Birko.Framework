@@ -311,9 +311,9 @@ namespace Birko.Data.MongoDB.Stores
         }
 
         /// <inheritdoc />
-        public override async Task<Guid> SaveAsync(T data, Data.Stores.StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
+        /// <summary>The native upsert; the public <c>SaveAsync</c> ran the lazy-init gate (TASK-1189).</summary>
+        protected override async Task<Guid> SaveCoreAsync(T data, Data.Stores.StoreDataDelegate<T>? storeDelegate, CancellationToken ct)
         {
-            await EnsureInitializedAsync(ct);   // TASK-812: the gate first, so an unconfigured store refuses
             if (Collection == null || data == null)
             {
                 return await Task.FromResult(Guid.Empty);
@@ -326,9 +326,6 @@ namespace Birko.Data.MongoDB.Stores
             }
             else
             {
-                // CR-M119: the native-upsert fast path must still honor the init/cancellation contract
-                // (the create branch gets it via CreateAsync; this branch previously did not).
-                await EnsureInitializedAsync(ct);
                 // TASK-555: the delegate ran on the create branch but was skipped here — a Save that updated never
                 // applied it. The native upsert already stores an unstored Guid (SH-M309 does not apply).
                 data = StoreDelegates.Apply(storeDelegate, data);
