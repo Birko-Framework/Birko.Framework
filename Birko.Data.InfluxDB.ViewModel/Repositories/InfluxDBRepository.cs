@@ -16,7 +16,8 @@ namespace Birko.Data.InfluxDB.Repositories
     {
         /// <summary>
         /// Gets the InfluxDB bulk store.
-        /// This works with wrapped stores (e.g., tenant wrappers).
+        /// The backend store past every decorator (tenant, soft delete, localization, audit): for native features only, never
+        /// a portable read or write (TASK-125; see <c>StoreExtensions.GetUnwrappedStore</c>).
         /// </summary>
         public Stores.InfluxDBStore<TModel>? InfluxDBStore => Store?.GetUnwrappedStore<TModel, Stores.InfluxDBStore<TModel>>();
 

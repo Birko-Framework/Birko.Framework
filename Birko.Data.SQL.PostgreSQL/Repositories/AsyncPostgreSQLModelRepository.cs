@@ -21,6 +21,8 @@ namespace Birko.Data.SQL.Repositories
     {
         /// <summary>
         /// Gets the PostgreSQL connector.
+        /// The backend store past every decorator (tenant, soft delete, localization, audit): for native features only, never
+        /// a portable read or write (TASK-125; see <c>StoreExtensions.GetUnwrappedStore</c>).
         /// </summary>
         public PostgreSQLConnector? Connector => Store?.GetUnwrappedStore<T, AsyncPostgreSQLStore<T>>()?.Connector;
 

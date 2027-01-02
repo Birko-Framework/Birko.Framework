@@ -13,6 +13,14 @@ namespace Birko.Data.Stores
         /// </summary>
         /// <param name="store">The store to unwrap.</param>
         /// <returns>The innermost non-wrapped store, or the original store if it's not a wrapper.</returns>
+        /// <remarks>
+        /// <b>It drops every decorator.</b> A store behind tenant scope, soft delete, localization, audit or timestamps is
+        /// returned without them. That is what it is for: reaching the backend's native features (native queries, indexes,
+        /// sessions, bulk APIs) that a portable store cannot express, which is what the repositories' <c>XStore</c> /
+        /// <c>Connector</c> properties do. It is never for a portable read or write: through it, a read returns every
+        /// tenant's rows and soft-deleted ones, and a write skips the stamps (TASK-125, an ordered read that leaked across
+        /// tenants this way). Read and write through the decorated store.
+        /// </remarks>
         public static object? GetUnwrappedStore(this object? store)
         {
             if (store == null)
@@ -46,6 +54,14 @@ namespace Birko.Data.Stores
         /// <typeparam name="TStore">The expected store type.</typeparam>
         /// <param name="store">The store to unwrap.</param>
         /// <returns>The innermost store of the specified type, or null if not found.</returns>
+        /// <remarks>
+        /// <b>It drops every decorator.</b> A store behind tenant scope, soft delete, localization, audit or timestamps is
+        /// returned without them. That is what it is for: reaching the backend's native features (native queries, indexes,
+        /// sessions, bulk APIs) that a portable store cannot express, which is what the repositories' <c>XStore</c> /
+        /// <c>Connector</c> properties do. It is never for a portable read or write: through it, a read returns every
+        /// tenant's rows and soft-deleted ones, and a write skips the stamps (TASK-125, an ordered read that leaked across
+        /// tenants this way). Read and write through the decorated store.
+        /// </remarks>
         public static TStore? GetUnwrappedStore<T, TStore>(this IStore<T>? store)
             where T : Models.AbstractModel
             where TStore : class
@@ -84,6 +100,14 @@ namespace Birko.Data.Stores
         /// <typeparam name="TStore">The expected store type.</typeparam>
         /// <param name="store">The async store to unwrap.</param>
         /// <returns>The innermost store of the specified type, or null if not found.</returns>
+        /// <remarks>
+        /// <b>It drops every decorator.</b> A store behind tenant scope, soft delete, localization, audit or timestamps is
+        /// returned without them. That is what it is for: reaching the backend's native features (native queries, indexes,
+        /// sessions, bulk APIs) that a portable store cannot express, which is what the repositories' <c>XStore</c> /
+        /// <c>Connector</c> properties do. It is never for a portable read or write: through it, a read returns every
+        /// tenant's rows and soft-deleted ones, and a write skips the stamps (TASK-125, an ordered read that leaked across
+        /// tenants this way). Read and write through the decorated store.
+        /// </remarks>
         public static TStore? GetUnwrappedStore<T, TStore>(this IAsyncStore<T>? store)
             where T : Models.AbstractModel
             where TStore : class

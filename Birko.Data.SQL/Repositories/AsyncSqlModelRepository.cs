@@ -23,6 +23,8 @@ namespace Birko.Data.SQL.Repositories
         /// <remarks>
         /// TASK-1130: found through store decorators, as every other SQL repository finds its connector; it read
         /// <c>Store as ISqlConnectedStore</c>, so a subclass that wraps its store got null.
+        /// The backend store past every decorator (tenant, soft delete, localization, audit): for native features only, never
+        /// a portable read or write (TASK-125; see <c>StoreExtensions.GetUnwrappedStore</c>).
         /// </remarks>
         public AbstractConnector? Connector => Store?.GetUnwrappedStore<T, ISqlConnectedStore>()?.Connector;
     }

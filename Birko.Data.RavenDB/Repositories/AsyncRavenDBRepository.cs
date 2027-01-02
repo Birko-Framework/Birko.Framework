@@ -21,7 +21,8 @@ public class AsyncRavenDBRepository<TViewModel, TModel> : Data.Repositories.Abst
 {
     /// <summary>
     /// Gets the RavenDB async store.
-    /// This works with wrapped stores (e.g., tenant wrappers).
+    /// The backend store past every decorator (tenant, soft delete, localization, audit): for native features only, never
+    /// a portable read or write (TASK-125; see <c>StoreExtensions.GetUnwrappedStore</c>).
     /// </summary>
     public AsyncRavenDBStore<TModel>? RavenDBStore => Store?.GetUnwrappedStore<TModel, AsyncRavenDBStore<TModel>>();
 

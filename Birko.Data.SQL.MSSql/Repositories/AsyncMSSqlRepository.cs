@@ -24,7 +24,8 @@ namespace Birko.Data.SQL.Repositories
     {
         /// <summary>
         /// Gets the MSSQL connector.
-        /// This works with wrapped stores (e.g., tenant wrappers).
+        /// The backend store past every decorator (tenant, soft delete, localization, audit): for native features only, never
+        /// a portable read or write (TASK-125; see <c>StoreExtensions.GetUnwrappedStore</c>).
         /// </summary>
         public MSSqlConnector? Connector => Store?.GetUnwrappedStore<TModel, AsyncMSSqlStore<TModel>>()?.Connector;
 

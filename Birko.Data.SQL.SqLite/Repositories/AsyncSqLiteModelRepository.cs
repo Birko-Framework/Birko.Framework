@@ -20,6 +20,8 @@ namespace Birko.Data.SQL.Repositories
     {
         /// <summary>
         /// Gets the SQLite connector.
+        /// The backend store past every decorator (tenant, soft delete, localization, audit): for native features only, never
+        /// a portable read or write (TASK-125; see <c>StoreExtensions.GetUnwrappedStore</c>).
         /// </summary>
         public SqLiteConnector? Connector => Store?.GetUnwrappedStore<T, AsyncSQLiteStore<T>>()?.Connector;
 

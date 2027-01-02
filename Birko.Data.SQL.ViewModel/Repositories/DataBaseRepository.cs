@@ -16,6 +16,8 @@ namespace Birko.Data.SQL.Repositories
         /// <summary>
         /// Gets the database connector from the (potentially wrapped) store.
         /// This works with tenant wrappers and other store wrappers.
+        /// The backend store past every decorator (tenant, soft delete, localization, audit): for native features only, never
+        /// a portable read or write (TASK-125; see <c>StoreExtensions.GetUnwrappedStore</c>).
         /// </summary>
         public TConnector? Connector => Store?.GetUnwrappedStore<TModel, DataBaseBulkStore<TConnector, TModel>>()?.Connector;
 

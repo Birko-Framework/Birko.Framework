@@ -16,6 +16,8 @@ namespace Birko.Data.ElasticSearch.Repositories
     {
         /// <summary>
         /// Gets the ElasticSearch store.
+        /// The backend store past every decorator (tenant, soft delete, localization, audit): for native features only, never
+        /// a portable read or write (TASK-125; see <c>StoreExtensions.GetUnwrappedStore</c>).
         /// </summary>
         public ElasticSearchStore<T>? ElasticSearchStore => Store?.GetUnwrappedStore<T, ElasticSearchStore<T>>();
 

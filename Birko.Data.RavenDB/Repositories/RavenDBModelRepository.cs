@@ -17,6 +17,8 @@ public class RavenDBModelRepository<T> : AbstractBulkRepository<T>
 {
     /// <summary>
     /// Gets the RavenDB store.
+    /// The backend store past every decorator (tenant, soft delete, localization, audit): for native features only, never
+    /// a portable read or write (TASK-125; see <c>StoreExtensions.GetUnwrappedStore</c>).
     /// </summary>
     public RavenDBStore<T>? RavenDBStore => Store?.GetUnwrappedStore<T, RavenDBStore<T>>();
 

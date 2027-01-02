@@ -15,6 +15,8 @@ namespace Birko.Data.XML.Repositories
     {
         /// <summary>
         /// Gets the async XML store.
+        /// The backend store past every decorator (tenant, soft delete, localization, audit): for native features only, never
+        /// a portable read or write (TASK-125; see <c>StoreExtensions.GetUnwrappedStore</c>).
         /// </summary>
         public AsyncXmlStore<T>? AsyncXmlStore => Store?.GetUnwrappedStore<T, AsyncXmlStore<T>>();
 

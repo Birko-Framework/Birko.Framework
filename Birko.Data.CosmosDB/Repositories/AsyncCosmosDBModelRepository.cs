@@ -18,6 +18,8 @@ public class AsyncCosmosDBModelRepository<T> : Data.Repositories.AbstractAsyncBu
 {
     /// <summary>
     /// Gets the Cosmos DB async store.
+    /// The backend store past every decorator (tenant, soft delete, localization, audit): for native features only, never
+    /// a portable read or write (TASK-125; see <c>StoreExtensions.GetUnwrappedStore</c>).
     /// </summary>
     public AsyncCosmosDBStore<T>? CosmosStore => Store?.GetUnwrappedStore<T, AsyncCosmosDBStore<T>>();
 

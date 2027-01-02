@@ -16,6 +16,8 @@ namespace Birko.Data.InfluxDB.Repositories
     {
         /// <summary>
         /// Gets the InfluxDB async store.
+        /// The backend store past every decorator (tenant, soft delete, localization, audit): for native features only, never
+        /// a portable read or write (TASK-125; see <c>StoreExtensions.GetUnwrappedStore</c>).
         /// </summary>
         public Stores.AsyncInfluxDBStore<T>? InfluxDBStore => Store?.GetUnwrappedStore<T, Stores.AsyncInfluxDBStore<T>>();
 

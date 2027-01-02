@@ -18,6 +18,8 @@ public class AsyncRavenDBModelRepository<T> : Data.Repositories.AbstractAsyncBul
 {
     /// <summary>
     /// Gets the RavenDB async store.
+    /// The backend store past every decorator (tenant, soft delete, localization, audit): for native features only, never
+    /// a portable read or write (TASK-125; see <c>StoreExtensions.GetUnwrappedStore</c>).
     /// </summary>
     public AsyncRavenDBStore<T>? RavenDBStore => Store?.GetUnwrappedStore<T, AsyncRavenDBStore<T>>();
 

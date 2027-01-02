@@ -19,7 +19,8 @@ public abstract class CosmosDBRepository<TViewModel, TModel> : AbstractBulkViewM
 {
     /// <summary>
     /// Gets the Cosmos DB store.
-    /// This works with wrapped stores (e.g., tenant wrappers).
+    /// The backend store past every decorator (tenant, soft delete, localization, audit): for native features only, never
+    /// a portable read or write (TASK-125; see <c>StoreExtensions.GetUnwrappedStore</c>).
     /// </summary>
     public CosmosDBStore<TModel>? CosmosStore => Store?.GetUnwrappedStore<TModel, CosmosDBStore<TModel>>();
 

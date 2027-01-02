@@ -17,7 +17,8 @@ namespace Birko.Data.MongoDB.Repositories
     {
         /// <summary>
         /// Gets the MongoDB bulk store.
-        /// This works with wrapped stores (e.g., tenant wrappers).
+        /// The backend store past every decorator (tenant, soft delete, localization, audit): for native features only, never
+        /// a portable read or write (TASK-125; see <c>StoreExtensions.GetUnwrappedStore</c>).
         /// </summary>
         public Stores.MongoDBStore<TModel>? MongoDBStore => Store?.GetUnwrappedStore<TModel, Stores.MongoDBStore<TModel>>();
 

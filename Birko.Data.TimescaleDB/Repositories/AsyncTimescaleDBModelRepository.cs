@@ -19,6 +19,8 @@ namespace Birko.Data.SQL.Repositories
     {
         /// <summary>
         /// Gets the TimescaleDB connector.
+        /// The backend store past every decorator (tenant, soft delete, localization, audit): for native features only, never
+        /// a portable read or write (TASK-125; see <c>StoreExtensions.GetUnwrappedStore</c>).
         /// </summary>
         public TimescaleDBConnector? Connector => Store?.GetUnwrappedStore<T, AsyncTimescaleDBStore<T>>()?.Connector;
 

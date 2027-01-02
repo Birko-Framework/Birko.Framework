@@ -20,7 +20,8 @@ public abstract class RavenDBRepository<TViewModel, TModel> : AbstractBulkViewMo
 {
     /// <summary>
     /// Gets the RavenDB store.
-    /// This works with wrapped stores (e.g., tenant wrappers).
+    /// The backend store past every decorator (tenant, soft delete, localization, audit): for native features only, never
+    /// a portable read or write (TASK-125; see <c>StoreExtensions.GetUnwrappedStore</c>).
     /// </summary>
     public RavenDBStore<TModel>? RavenDBStore => Store?.GetUnwrappedStore<TModel, RavenDBStore<TModel>>();
 
