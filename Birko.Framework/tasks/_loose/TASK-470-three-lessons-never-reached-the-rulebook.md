@@ -3,7 +3,7 @@ id: TASK-470
 parent: null
 feature: null
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P3
 assignee: ai
 created: 2026-09-19
@@ -76,5 +76,33 @@ convention. **Three are genuinely absent.**
 - A mechanism to stop this recurring (a close-gate check that a Recent Updates entry's rule landed).
   Worth considering, but it is a process change and this is three paragraphs of writing.
 - Rewriting existing rulebook entries. Only additions here.
+
+## Outcome (2027-01-02)
+
+Each of the three was checked against the rulebook by its **statement**, not its task id, as the task warns.
+
+1. **TASK-280: a widening, not a new rule.** Its rule was already stated, almost verbatim, as the last sentence of rule
+   60's sub-bullet "A suite can ENCODE the defect": *"When a defect survives a well-tested area, check whether a test is
+   asserting it."* What was missing was the evidence that it is general, because the bullet cited only TASK-284's
+   `[InlineData("")]`. The bullet now names all three consecutive instances (TASK-284, TASK-279's
+   `CompressionPolicy_DefaultsOrderByTime_AndOmitsSegmentBy`, TASK-280's qualified-table probe), and notes that each fix
+   inverted the test (rule 56). A second bullet saying nearly the same thing was avoided, as the acceptance asks.
+2. **TASK-315: new rule 68.** A table holding several kinds of record, keyed by less than the record's identity, lets a
+   write to one kind land on another, so the write checks the kind it found, at one producer, and refuses. Its two
+   generalising parts: the read that hands out the foreign row is half the defect (rule 39, one level down), and one
+   producer refuses for all seven backends.
+3. **TASK-316: new rule 69.** A merging update hands a mapping callback a populated target, so the callback assigns and
+   never accumulates, and that contract change is stated where the implementer meets it. Both lessons from its
+   measurement are included (grep for the override, not the base class; the bulk half carried every live consumer).
+
+The index in `CLAUDE.md` § Conventions gains 68 and 69. All three stated counts (`CLAUDE.md` twice,
+`CLAUDE-conventions.md` once) now read 69, matching the 69 top-level rules. Nothing in CI reads the index
+(`helper-scripts.yml` only cites rule 61 in a comment).
+
+**Human test plan:** N/A — documentation only.
+
+## Human test plan
+
+N/A — documentation only.
 
 Convention gate skipped: rulebook and index text only (CLAUDE-conventions.md, CLAUDE.md, the task file); no code changed
