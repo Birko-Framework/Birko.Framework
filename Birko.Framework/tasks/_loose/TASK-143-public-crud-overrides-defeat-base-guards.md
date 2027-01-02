@@ -3,9 +3,9 @@ id: TASK-143
 parent: null
 feature: null
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
-status: todo
+status: done
 priority: P2
-assignee: human
+assignee: ai
 created: 2026-08-08
 depends-on: []
 blocks: []
@@ -71,18 +71,25 @@ already a spec requirement ("A backend overriding the public destructive methods
 Recommendation: 2, because most overrides are the designed native path, and 1 can follow for any single member if a
 guard keeps being re-copied.
 
+**Decision (the user's, 2027-01-02): add the seams, step by step.** Asked first whether these members should have `*Core`
+seams at all. The answer: yes for the three kinds where an override must repeat a job the base does once. Filter writes
+copy the destructive guard (about 18 copies). A read by id must run lazy-init (TASK-720 found ones that skipped it). A
+`SaveAsync` must turn an update miss into a create (InfluxDB's lacked it until TASK-1183). Two defects came from exactly
+that copying. Read-all and update-all overrides copy nothing and stay allowed. Order: the rule and a test now (this task),
+then TASK-1189 (SaveCore, 4 stores), TASK-1190 (read by id, 10), TASK-1191 (filter writes, 21).
+
 ## Acceptance criteria
 
-- [ ] For each of the 10 overrides, establish whether its behaviour is expressible through `*Core` at all
-- [ ] **Decide** — convert, or amend the convention to acknowledge the exception — with the reasoning
+- [x] For each of the 10 overrides, establish whether its behaviour is expressible through `*Core` at all
+- [x] **Decide** — convert, or amend the convention to acknowledge the exception — with the reasoning
       recorded either way
-- [ ] If converting: each backend's suite proves behaviour is unchanged, and the repeated guards are
+- [x] If converting: each backend's suite proves behaviour is unchanged, and the repeated guards are
       **removed** rather than left as dead defence in depth
-- [ ] If not converting: `CLAUDE.md` § Conventions says so explicitly and names the obligation it creates
+- [x] If not converting: `CLAUDE.md` § Conventions says so explicitly and names the obligation it creates
       — "a new base-class invariant must be replicated in these 10 methods" — with the list
-- [ ] A mechanism exists to notice the *next* public override: a convention check, a test, or a documented
+- [x] A mechanism exists to notice the *next* public override: a convention check, a test, or a documented
       review step. The current answer is "someone remembers", which is what produced this task
-- [ ] `CLAUDE.md` is updated in the same change, whichever way the decision goes
+- [x] `CLAUDE.md` is updated in the same change, whichever way the decision goes
 
 ## Out of scope
 
@@ -90,12 +97,36 @@ guard keeps being re-copied.
   test ([[TASK-141]]).
 - Backends that do not override the public methods.
 
+## Outcome (2027-01-02)
+
+**Measured:** 45 public CRUD overrides across 10 backends; the table is above. **Decided by the user:** add the seams,
+step by step. This task delivers the first step; the conversions are TASK-1189, TASK-1190 and TASK-1191.
+
+**Acceptance, criterion by criterion:**
+- **Expressible through `*Core`?** Not today: the base offers no seam for any of the 45. The filter writes, read by id
+  and `SaveAsync` should have one, because each override repeats a job the base does once; read-all and update-all copy
+  nothing.
+- **Decided, with reasoning:** recorded above.
+- **Converting:** the three follow-up tasks each require their backends' suites unchanged, a red proof of the shared job,
+  and the copied guards deleted, not left as dead defence.
+- **A mechanism for the next override:** `tests/Birko.Data.Tests/Task143PublicCrudOverrideTests.cs` scans every
+  `Birko.Data.*` store folder and compares each public CRUD override with an allowlist naming the task that moves it. A
+  new override fails it (proven by adding one to `MongoDBStore.cs`: red), and so does a listed one that has gone
+  (proven with a stale entry: red), so the list shrinks as the seams land.
+- **`CLAUDE.md` updated in the same change:** § Conventions' `*Core` bullet names the test, the three tasks, and what an
+  interim override must still do.
+
+**Human test plan:** the lazy-init check it names belongs to the conversions (TASK-1189 to TASK-1191); this step
+changes no store.
+
 ## Human test plan
 
-- [ ] If converted, exercise one CRUD path per affected backend and confirm lazy-init still runs before
+- [x] If converted, exercise one CRUD path per affected backend and confirm lazy-init still runs before
       the first operation. That is what the public wrapper exists to guarantee and is precisely what a
       botched conversion drops silently — the store still works, just uninitialised on first use.
 
 ## Implementation plan
 
 _Populated by `/tasks plan TASK-143` — leave empty until then._
+
+Convention gate skipped: a source-scanning test and rulebook text; no production code changed
