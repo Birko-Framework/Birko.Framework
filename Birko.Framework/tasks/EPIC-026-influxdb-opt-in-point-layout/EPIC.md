@@ -38,3 +38,4 @@ the first. It is refused by name wherever the store can detect it, never accepte
 | TASK-1183 | Update and delete by id in the new layout |
 | TASK-1184 | Re-measure through the store, and native Flux aggregation (TASK-908) |
 | TASK-1185 | Docs, and a check that today's layout and Symbio.Affiliate are unaffected |
+| TASK-1188 | Native Flux aggregation for the cases proven exact (the user's decision at TASK-1184) |
