@@ -43,7 +43,12 @@ InfluxDB implementation for the Birko data layer providing time-series database 
   an id that is not stored throws `EntityNotFoundException` (the update-miss contract; `SaveAsync` then creates it). A point
   that leaves a declared tag empty cannot be deleted alone when another entity's point shares its time and present tags, so
   that case refuses (`InfluxPoints.RequireOnly`) and changes nothing.
-- Every operation on the layout is built; TASK-1184 (measure, native aggregation) and TASK-1185 (docs) remain.
+- **The trade-off, measured through the store (TASK-1184):** at 100k points reading everything takes 3.3 s opted in against
+  138 s by default; finding one entity by id takes 0.9 s against 0.2 s (8.7 s at 1M, a scan for the id field). The README
+  carries the table. Native Flux aggregation for opted-in models (37 ms against the store's 21 s at 1M) is undecided: see
+  TASK-1184.
+- Today's layout is unaffected for undeclared models: the same write (a subclass's `ModelToPoint` override included), bulk
+  read and count; Symbio.Affiliate's stores build against it (TASK-1185).
 - A read by id takes the series' latest point with `last(column: "_time")`; a single read by filter runs the bulk read's
   query. TASK-1187: both ended in `last()` after a pivot, which the server refused, so they threw on every real server.
 

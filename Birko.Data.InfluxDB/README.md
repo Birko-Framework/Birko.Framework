@@ -72,6 +72,48 @@ from(bucket: "metrics")
   |> aggregateWindow(every: 5m, fn: mean)
 ```
 
+## Point layout: one series per entity, or opt in
+
+By default a model is stored **one series per entity**: the id is a tag, every other property is a field, and the point's
+time is the write time. Finding one entity is fast; reading or aggregating everything is slow, because every entity is a
+series of its own.
+
+A time-series model can **opt in** to a layout of its own by marking its timestamp, and its tags:
+
+```csharp
+public class Reading : AbstractModel
+{
+    [InfluxTimestamp] public DateTime At { get; set; }   // the point's time (UTC or local; a DateTimeOffset works too)
+    [InfluxTag] public string? Sensor { get; set; }      // tags: string, enum, bool or Guid; few distinct values
+    [InfluxTag] public Level Level { get; set; }
+    public double Value { get; set; }                     // everything else, and the id, are fields
+}
+```
+
+Measured through the store (TASK-1184, milliseconds):
+
+| | 100k default | 100k opt-in | 1M opt-in |
+|---|---|---|---|
+| read everything | 137,572 | 3,285 | 24,789 |
+| sum grouped by a tag | 123,869 | 2,094 | 21,438 |
+| read / update / delete one entity by id | 200 / 9 / 976 | 899 / 803 / 840 | 8,665 / 7,834 / 7,850 |
+
+Choose the opt-in layout for readings you read and aggregate in bulk, and keep the default for entities you mostly look up
+by id.
+
+**Rules of the opt-in layout:**
+- **One point per tag set and instant.** Two entities with the same tag values and timestamp would be one point, and the
+  second would silently replace the first. A bulk create or update holding two such items is refused before anything is
+  written. A clash with a point already stored is **the caller's promise**: checking it would cost a query per write, and
+  InfluxDB has no conditional write.
+- **A `DateTime` of unspecified kind is refused**, because the instant it names is unknown.
+- **An update that moves an entity** (a new time or tag) writes the new point and deletes the old one, so the entity keeps
+  one point. An update of an id that is not stored throws `EntityNotFoundException`, as on every other backend.
+- **A point that leaves a tag empty** cannot be deleted alone when another entity's point shares its time and its other
+  tags, because a delete cannot say "tag absent". That delete is refused, and nothing changes.
+- Invalid declarations are refused by name: two timestamps, a nullable or non-date timestamp, tags without a timestamp, a
+  tag on the id, or a tag of another type.
+
 ## API Reference
 
 ### Stores
