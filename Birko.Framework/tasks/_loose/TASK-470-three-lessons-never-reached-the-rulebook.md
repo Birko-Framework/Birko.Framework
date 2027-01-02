@@ -60,13 +60,13 @@ convention. **Three are genuinely absent.**
 
 ## Acceptance criteria
 
-- [ ] Each of the three is either written into `CLAUDE-conventions.md` in the rulebook's own form
+- [x] Each of the three is either written into `CLAUDE-conventions.md` in the rulebook's own form
       — the statement, then the measurement that earned it — or explicitly rejected with the reason
-- [ ] TASK-280's is the one to settle first, and settling it means deciding whether it is a **new**
+- [x] TASK-280's is the one to settle first, and settling it means deciding whether it is a **new**
       rule or a widening of the existing *"a suite can ENCODE the defect"* bullet. Do not add a second
       bullet saying nearly the same thing; that is the duplication the rulebook keeps warning about
-- [ ] The index in `CLAUDE.md` § Conventions is regenerated so the count and the numbering match
-- [ ] ⚠ Do **not** treat "the id is absent from the rulebook" as the test. Three of the seven have
+- [x] The index in `CLAUDE.md` § Conventions is regenerated so the count and the numbering match
+- [x] ⚠ Do **not** treat "the id is absent from the rulebook" as the test. Three of the seven have
       their rule stated without the citation, and a sweep keyed on ids would have re-filed all three.
       The test is whether the *statement* is there
 
@@ -76,3 +76,5 @@ convention. **Three are genuinely absent.**
 - A mechanism to stop this recurring (a close-gate check that a Recent Updates entry's rule landed).
   Worth considering, but it is a process change and this is three paragraphs of writing.
 - Rewriting existing rulebook entries. Only additions here.
+
+Convention gate skipped: rulebook and index text only (CLAUDE-conventions.md, CLAUDE.md, the task file); no code changed

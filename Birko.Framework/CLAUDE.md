@@ -3,7 +3,7 @@
 Modular .NET framework with data access, communication, AI, and model infrastructure. General-purpose across enterprise back-office, e-commerce, presentation/CMS, desktop, IoT, and real-time domains.
 
 See also:
-- [CLAUDE-conventions.md](CLAUDE-conventions.md) — **the rulebook (67 rules with their measurements); § Conventions below indexes it and is not a substitute for it**
+- [CLAUDE-conventions.md](CLAUDE-conventions.md) — **the rulebook (69 rules with their measurements); § Conventions below indexes it and is not a substitute for it**
 - [CLAUDE-projects.md](CLAUDE-projects.md) — Full project catalog
 - [CLAUDE-maintenance.md](CLAUDE-maintenance.md) — Maintenance guidelines, new project checklist, solution registration
 - [CHANGELOG.md](CHANGELOG.md) — Historical architectural changes
@@ -121,7 +121,7 @@ Use `$(BirkoSrc)` (resolved from a root `Directory.Build.props`) for all `Import
 
 ## Conventions
 
-Day-to-day API conventions are below. **The rulebook proper — 67 rules, each with the measurement that
+Day-to-day API conventions are below. **The rulebook proper — 69 rules, each with the measurement that
 earned it — lives in [CLAUDE-conventions.md](CLAUDE-conventions.md).** The index after these bullets carries
 each rule's opening statement so you can tell whether one applies; open that file for the reasoning,
 the counter-examples and the measurements. They are not optional: every one exists because the defect
@@ -212,6 +212,8 @@ Search that file for the phrase to reach the full rule.
 65. A denied action answers 403 when the caller may read the resource and 404 when they may not — and "unauthenticated" is 401, decided before anything is looked up
 66. A retry re-runs a write only when the server says it applied nothing, or when nothing was sent
 67. In an ASP.NET host the client address is decided once, by `AddBirkoForwardedHeaders`, and nothing reads the forwarded headers a second time
+68. A table that holds several kinds of record, keyed by less than the record's identity, lets a write to one kind land on another — so the write checks the kind it found, at one producer, and refuses a mismatch
+69. An update that merges onto the stored row hands a mapping callback a POPULATED target, so the callback assigns the fields it owns and never accumulates into them — and that is a contract change, stated where the implementer meets it
 
 ## Task tracking — this directory is the monorepo's aggregator
 

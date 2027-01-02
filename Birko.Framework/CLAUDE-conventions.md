@@ -1,6 +1,6 @@
 # Birko Framework — Conventions
 
-The full rulebook: 67 rules, each carrying the measurement that earned it.
+The full rulebook: 69 rules, each carrying the measurement that earned it.
 
 Extracted from `CLAUDE.md` on 2026-09-19. That file is auto-loaded into every session and had reached
 4,359 lines, of which this section was 2,488 — so the reasoning moved here and the *statements* stayed
@@ -2435,6 +2435,12 @@ Rules are in their original order; `CLAUDE.md` indexes them 1—63.
     behaviour was an `[InlineData("")]` row asserting it meant all-of-history — a documented, asserted
     contract rather than an untested corner. When a defect survives a well-tested area, check whether a
     test is asserting it.
+    **This is general, not a property of this parameter: it happened in three consecutive tasks.** TASK-284
+    (this `[InlineData("")]`), TASK-279 (`CompressionPolicy_DefaultsOrderByTime_AndOmitsSegmentBy` asserted the
+    unusable `compress_orderby = 'time'` default, which is why it survived CR-H070's own remediation) and TASK-280
+    (`The_hypertable_probe_answers_for_a_qualified_table` created `reporting.QualMetrics` and then asked for the *bare*
+    name, with a comment calling the wrong answer "a documented limitation"). Each fix **inverted** the test rather
+    than deleting it, as rule 56 asks.
 
 - **A test teardown that reaches process-wide state damages a PARALLEL sibling, and the victim is never
   the file that caused it.** TASK-276. `SqliteConnection.ClearAllPools()` drops the pooled connections for
@@ -2660,3 +2666,31 @@ Rules are in their original order; `CLAUDE.md` indexes them 1—63.
     `X-Forwarded-*` value it left unread.
   - **One list, too.** A transport configuration's own `TrustedProxies` must be empty, or the same list, in such a
     host; otherwise it refuses. The list lives in exactly one place per host, as rule 16 asks of a name.
+
+- **A table that holds several kinds of record, keyed by less than the record's identity, lets a write to one kind land on
+  another — so the write checks the kind it found, at one producer, and refuses a mismatch.** TASK-315 (SH-H056,
+  SH-H057). Every `IWorkflowInstanceStore` backend keeps all workflows, and all payload types, in one table or collection,
+  keyed by `InstanceId` alone. `SaveAsync` found a record by that id and wrote the caller's `workflowName` over whatever
+  was stored, so a save aimed at another workflow's row relabelled it and overwrote its payload, state and history. It
+  did so with *defaulted* values, because `ToInstance<TData>()` turns a foreign payload into an all-default `TData`
+  instead of throwing, and nothing anywhere raised an error. Two parts generalise:
+  - **The read that hands out the foreign row is half of the defect.** `FindByStateAsync` / `FindByStatusAsync` filtered
+    on state alone, so they returned other workflows' instances in the first place. Scoping the read to the kind
+    (they now take `workflowName`) closes the door the write walked through. It is rule 39, *scope the read, not just
+    the write*, one level down from tenants.
+  - **One producer refuses, for every backend.** `WorkflowInstanceOwnership.RequireSameWorkflow` throws
+    `WorkflowInstanceOwnershipException` before any mutation, in all seven backends, and the dead assignment that
+    relabelled the row was deleted from each. A check copied into seven stores is seven chances to miss one.
+
+- **An update that merges onto the stored row hands a mapping callback a POPULATED target, so the callback assigns the
+  fields it owns and never accumulates into them — and that is a contract change, stated where the implementer meets
+  it.** TASK-316 (SH-H034). A ViewModel update used to map onto a fresh model and persist it whole, resetting every column
+  the ViewModel cannot express (`CreatedAt`, `UpdatedAt`, the wrapper's `TenantGuid`). The fix maps onto a detached copy of
+  the stored row, so `MapToModel` now receives that row's values. An implementation that appends to a list or adds to a
+  total would double them on every update. Written on `MapToModel` in both trees, and measured before shipping: **0 of
+  9** consumer overrides accumulated. Two lessons came from the measurement itself:
+  - **Grep for the override, not the base class name.** The inherited measurement said "0 consumer references to
+    `AbstractViewModelRepository`": true, and irrelevant, because consumers derive from the backend repositories. There
+    were 9 `override void MapToModel` in 2 repos, so the defect was live, not latent.
+  - **All nine derived from a BULK repository, the half the finding did not name.** Fixing the two single-item paths as
+    filed would have left every live consumer broken while closing the ticket.
