@@ -16,8 +16,12 @@ namespace Birko.BackgroundJobs.RavenDB.Tests;
 /// its change vector), not a query over a possibly stale index followed by an unconditional write. Gated on
 /// <c>BIRKO_RAVEN_URL</c>; failed under <c>BIRKO_REQUIRE_LIVE</c>.
 /// </summary>
-public class Task665RavenClaimLiveTests(ITestOutputHelper output)
+public class Task665RavenClaimLiveTests(ITestOutputHelper output) : IDisposable
 {
+    private readonly LiveDatabases _databases = new();   // TASK-1192: dropped when the class is disposed
+
+    public void Dispose() => _databases.Dispose();
+
     private RavenDBJobQueue? Queue()
     {
         var server = Environment.GetEnvironmentVariable("BIRKO_RAVEN_URL");
@@ -28,7 +32,7 @@ public class Task665RavenClaimLiveTests(ITestOutputHelper output)
             output.WriteLine("SKIPPED: BIRKO_RAVEN_URL not set.");
             return null;
         }
-        return new RavenDBJobQueue(new Birko.Data.RavenDB.Stores.Settings(server, "birko_jobs_" + Guid.NewGuid().ToString("N")));
+        return new RavenDBJobQueue(new Birko.Data.RavenDB.Stores.Settings(server, _databases.New()));
     }
 
     [Fact]

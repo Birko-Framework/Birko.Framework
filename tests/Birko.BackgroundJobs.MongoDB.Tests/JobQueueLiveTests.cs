@@ -14,8 +14,12 @@ namespace Birko.BackgroundJobs.MongoDB.Tests;
 /// guarded transitions (complete / fail only a claimed job, cancel only a pending one) against the real server's native
 /// filter update. Gated on <c>BIRKO_MONGO_HOST</c>; skipped without it, failed under <c>BIRKO_REQUIRE_LIVE</c>.
 /// </summary>
-public class JobQueueLiveTests(ITestOutputHelper output)
+public class JobQueueLiveTests(ITestOutputHelper output) : IDisposable
 {
+    private readonly LiveDatabases _databases = new();   // TASK-1192: dropped when the class is disposed
+
+    public void Dispose() => _databases.Dispose();
+
     private static readonly RetryPolicy Policy = new() { MaxRetries = 2, BaseDelay = TimeSpan.Zero, UseExponentialBackoff = false };
 
     private IJobQueue? Queue()
@@ -28,7 +32,7 @@ public class JobQueueLiveTests(ITestOutputHelper output)
             output.WriteLine("SKIPPED: BIRKO_MONGO_HOST not set.");
             return null;
         }
-        return new MongoDBJobQueue(new Birko.Data.MongoDB.Stores.Settings(server, "birko_jobs_" + Guid.NewGuid().ToString("N")), Policy);
+        return new MongoDBJobQueue(new Birko.Data.MongoDB.Stores.Settings(server, _databases.New()), Policy);
     }
 
     [Theory]
@@ -86,8 +90,8 @@ public class JobQueueLiveTests(ITestOutputHelper output)
 
     private static readonly TimeSpan Task664Timeout = TimeSpan.FromMilliseconds(300);
 
-    private static MongoDBJobQueue Task664Queue(RetryPolicy policy)
-        => new(new Birko.Data.MongoDB.Stores.Settings(Environment.GetEnvironmentVariable("BIRKO_MONGO_HOST")!, "birko_jobs_" + Guid.NewGuid().ToString("N")), policy, Task664Timeout);
+    private MongoDBJobQueue Task664Queue(RetryPolicy policy)
+        => new(new Birko.Data.MongoDB.Stores.Settings(Environment.GetEnvironmentVariable("BIRKO_MONGO_HOST")!, _databases.New()), policy, Task664Timeout);
 
     [Fact]
     public async Task TASK_664_an_abandoned_job_runs_again_after_the_claim_timeout()
@@ -156,7 +160,7 @@ public class JobQueueLiveTests(ITestOutputHelper output)
     {
         if (Queue() is null) return;
         var store = new SlowCandidateReadStore();
-        store.SetSettings(new Birko.Data.MongoDB.Stores.Settings(Environment.GetEnvironmentVariable("BIRKO_MONGO_HOST")!, "birko_jobs_" + Guid.NewGuid().ToString("N")));
+        store.SetSettings(new Birko.Data.MongoDB.Stores.Settings(Environment.GetEnvironmentVariable("BIRKO_MONGO_HOST")!, _databases.New()));
         var queue = new MongoDBJobQueue(store, new RetryPolicy { MaxRetries = 3, BaseDelay = TimeSpan.Zero, UseExponentialBackoff = false }, Task664Timeout);
         var id = await queue.EnqueueAsync(new JobDescriptor { JobType = "t" });
         var claimed = await queue.DequeueAsync();

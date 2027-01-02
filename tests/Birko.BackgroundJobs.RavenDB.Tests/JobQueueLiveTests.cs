@@ -14,8 +14,12 @@ namespace Birko.BackgroundJobs.RavenDB.Tests;
 /// guarded transitions (complete / fail only a claimed job, cancel only a pending one) against the real server's native
 /// filter update. Gated on <c>BIRKO_RAVEN_URL</c>; skipped without it, failed under <c>BIRKO_REQUIRE_LIVE</c>.
 /// </summary>
-public class JobQueueLiveTests(ITestOutputHelper output)
+public class JobQueueLiveTests(ITestOutputHelper output) : IDisposable
 {
+    private readonly LiveDatabases _databases = new();   // TASK-1192: dropped when the class is disposed
+
+    public void Dispose() => _databases.Dispose();
+
     private static readonly RetryPolicy Policy = new() { MaxRetries = 2, BaseDelay = TimeSpan.Zero, UseExponentialBackoff = false };
 
     private IJobQueue? Queue()
@@ -28,7 +32,7 @@ public class JobQueueLiveTests(ITestOutputHelper output)
             output.WriteLine("SKIPPED: BIRKO_RAVEN_URL not set.");
             return null;
         }
-        return new RavenDBJobQueue(new Birko.Data.RavenDB.Stores.Settings(server, "birko_jobs_" + Guid.NewGuid().ToString("N")), Policy);
+        return new RavenDBJobQueue(new Birko.Data.RavenDB.Stores.Settings(server, _databases.New()), Policy);
     }
 
     [Theory]
@@ -86,8 +90,8 @@ public class JobQueueLiveTests(ITestOutputHelper output)
 
     private static readonly TimeSpan Task664Timeout = TimeSpan.FromMilliseconds(300);
 
-    private static RavenDBJobQueue Task664Queue(RetryPolicy policy)
-        => new(new Birko.Data.RavenDB.Stores.Settings(Environment.GetEnvironmentVariable("BIRKO_RAVEN_URL")!, "birko_jobs_" + Guid.NewGuid().ToString("N")), policy, Task664Timeout);
+    private RavenDBJobQueue Task664Queue(RetryPolicy policy)
+        => new(new Birko.Data.RavenDB.Stores.Settings(Environment.GetEnvironmentVariable("BIRKO_RAVEN_URL")!, _databases.New()), policy, Task664Timeout);
 
     [Fact]
     public async Task TASK_664_an_abandoned_job_runs_again_after_the_claim_timeout()
