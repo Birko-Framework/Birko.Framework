@@ -97,11 +97,9 @@ namespace Birko.Data.InfluxDB.Stores
         }
 
         /// <inheritdoc />
-        public override async Task<T?> ReadAsync(Guid guid, CancellationToken ct = default)
+        protected override async Task<T?> ReadCoreAsync(Guid guid, CancellationToken ct)
         {
-            // TASK-720: this overrides the public wrapper, so it runs the lazy-init and cancellation gate itself; it skipped
-            // it (measured).
-            await EnsureInitializedAsync(ct);
+            // The public read by id ran the lazy-init gate (TASK-1190).
             if (Client == null || _settings == null)
             {
                 return null;

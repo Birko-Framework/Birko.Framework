@@ -106,9 +106,9 @@ namespace Birko.Data.InMemory.Stores
         /// <summary>
         /// Reads a single entity by GUID using an O(1) dictionary lookup.
         /// </summary>
-        public override T? Read(Guid guid)
+        protected override T? ReadCore(Guid guid)
         {
-            EnsureInitialized();
+            // The public read by id ran the lazy-init gate (TASK-1190).
             if (guid != Guid.Empty && _items.TryGetValue(guid, out var value))
             {
                 return Snapshot(value);

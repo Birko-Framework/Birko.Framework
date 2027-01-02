@@ -234,11 +234,9 @@ public class RavenDBStore<T>
     public T? ReadRealtime(Guid guid) => Read(guid);
 
     /// <inheritdoc />
-    public override T? Read(Guid guid)
+    protected override T? ReadCore(Guid guid)
     {
-        // Run the lazy-init gate the base public wrappers provide before the load-by-id fast path,
-        // so a Read as the first operation still creates the database (CR-H077).
-        EnsureInitialized();
+        // The public read by id ran the lazy-init gate (TASK-1190).
         if (_documentStore == null || guid == Guid.Empty) return null;
 
         if (Session != null)

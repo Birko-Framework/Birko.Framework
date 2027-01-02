@@ -110,9 +110,9 @@ namespace Birko.Data.InMemory.Stores
         /// <summary>
         /// Reads a single entity by GUID using an O(1) dictionary lookup.
         /// </summary>
-        public override async Task<T?> ReadAsync(Guid guid, CancellationToken ct = default)
+        protected override async Task<T?> ReadCoreAsync(Guid guid, CancellationToken ct)
         {
-            await EnsureInitializedAsync(ct).ConfigureAwait(false);
+            // The public read by id ran the lazy-init gate (TASK-1190).
             if (guid != Guid.Empty && _items.TryGetValue(guid, out var value))
             {
                 return Snapshot(value);

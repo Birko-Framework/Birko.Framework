@@ -1,6 +1,6 @@
 ---
 area: store-crud-contract
-generated-at: 6cd2c2fcf2c659c3e6e3895893a31e84b89ff753
+generated-at: 753ffb61e89e66fc7356fda2df7fb1a188afb952
 generated-on: 2026-12-29
 sources:
   - ../Birko.Data.Core/Exceptions/EntityNotFoundException.cs
@@ -369,7 +369,8 @@ The store delegate runs once on the upsert path. MongoDB, RavenDB and CosmosDB `
 
 #### Scenario: A provider SaveAsync override honours the store contract
 
-- **Given** `AsyncMongoDBStore` / `AsyncCosmosDBStore`, whose `SaveAsync` overrides the public wrapper
+- **Given** `AsyncMongoDBStore` / `AsyncCosmosDBStore`, whose native save overrides `SaveCoreAsync` (it overrode the
+  public wrapper until TASK-1189)
 - **When** `SaveAsync` updates an existing entity, or is the first call on a store
 - **Then** the delegate runs (MongoDB skipped it on the update branch) and the lazy initialization runs first
   (CosmosDB returned `Guid.Empty` and wrote nothing) — both found by the contract, fixed by TASK-555

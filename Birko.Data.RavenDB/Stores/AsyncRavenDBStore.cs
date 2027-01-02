@@ -243,12 +243,9 @@ public class AsyncRavenDBStore<T>
     public Task<T?> ReadRealtimeAsync(Guid guid, CancellationToken ct = default) => ReadAsync(guid, ct);
 
     /// <inheritdoc />
-    public override async Task<T?> ReadAsync(Guid guid, CancellationToken ct = default)
+    protected override async Task<T?> ReadCoreAsync(Guid guid, CancellationToken ct)
     {
-        // Run the lazy-init + cancellation gate the base public wrappers provide before the
-        // load-by-id fast path, so a Read as the first operation still creates the database and an
-        // already-cancelled token is observed (CR-H077).
-        await EnsureInitializedAsync(ct);
+        // The public read by id ran the lazy-init gate (TASK-1190).
         if (_documentStore == null || guid == Guid.Empty)
         {
             return null;

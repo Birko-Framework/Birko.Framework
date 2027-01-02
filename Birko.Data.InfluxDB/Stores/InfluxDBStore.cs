@@ -133,10 +133,9 @@ namespace Birko.Data.InfluxDB.Stores
         }
 
         /// <inheritdoc />
-        public override T? Read(Guid guid)
+        protected override T? ReadCore(Guid guid)
         {
-            // TASK-720: this overrides the public wrapper, so it runs the lazy-init gate itself; it skipped it (measured).
-            EnsureInitialized();
+            // The public read by id ran the lazy-init gate (TASK-1190).
             if (Client == null || _settings == null) return null;
 
             var flux = InfluxReadPlan.ReadById<T>(_settings.Bucket, MeasurementName, guid);   // TASK-1182

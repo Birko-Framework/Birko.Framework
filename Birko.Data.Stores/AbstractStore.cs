@@ -196,8 +196,18 @@ namespace Birko.Data.Stores
         /// <inheritdoc />
         public virtual T? Read(Guid guid)
         {
-            return Read((new Filters.ModelByGuid<T>(guid)).Filter());
+            // TASK-1190: the lazy-init gate runs here, once. Stores with a direct load by id overrode this method and each had
+            // to run the gate itself; TASK-720 and CR-H077 found ones that skipped it.
+            EnsureInitialized();
+            return ReadCore(guid);
         }
+
+        /// <summary>
+        /// TASK-1190: how this store reads the entity with <paramref name="guid"/>, after the gate. By default the filter read
+        /// (<see cref="Filters.ModelByGuid{T}"/>). A store with a direct load by id overrides this, never the public
+        /// <see cref="Read(Guid)"/>.
+        /// </summary>
+        protected virtual T? ReadCore(Guid guid) => ReadCore((new Filters.ModelByGuid<T>(guid)).Filter());
 
         /// <inheritdoc />
         public virtual void Update(T data, StoreDataDelegate<T>? storeDelegate = null)

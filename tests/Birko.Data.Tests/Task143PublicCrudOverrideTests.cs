@@ -18,17 +18,14 @@ namespace Birko.Data.Tests;
 public class Task143PublicCrudOverrideTests
 {
     private const string Save = "TASK-1189 (SaveCore)";
-    private const string ById = "TASK-1190 (ReadCore by id)";
     private const string Filter = "TASK-1191 (filter-write seams)";
     private const string NoJob = "allowed: the base does no shared job here to copy";
 
     /// <summary>Each public CRUD override that exists today, as "project/file: Member(parameter kind)", and why.</summary>
     private static readonly (string Key, string Why)[] Allowed =
     {
-        ("Birko.Data.CosmosDB/Stores/AsyncCosmosDBStore.cs: ReadAsync(id)", ById),
         ("Birko.Data.CosmosDB/Stores/AsyncCosmosDBStore.cs: UpdateAsync(filter)", Filter),
         ("Birko.Data.CosmosDB/Stores/AsyncCosmosDBStore.cs: DeleteAsync(filter)", Filter),
-        ("Birko.Data.CosmosDB/Stores/CosmosDBStore.cs: Read(id)", ById),
         ("Birko.Data.CosmosDB/Stores/CosmosDBStore.cs: Read(none)", NoJob),
         ("Birko.Data.CosmosDB/Stores/CosmosDBStore.cs: Update(filter)", Filter),
         ("Birko.Data.CosmosDB/Stores/CosmosDBStore.cs: Delete(filter)", Filter),
@@ -36,24 +33,17 @@ public class Task143PublicCrudOverrideTests
         ("Birko.Data.ElasticSearch/Stores/AsyncElasticSearchStore.cs: UpdateAsync(filter)", Filter),
         ("Birko.Data.ElasticSearch/Stores/ElasticSearchStore.cs: Delete(filter)", Filter),
         ("Birko.Data.ElasticSearch/Stores/ElasticSearchStore.cs: Update(filter)", Filter),
-        ("Birko.Data.InMemory/Stores/AbstractAsyncInMemoryStore.cs: ReadAsync(id)", ById),
-        ("Birko.Data.InMemory/Stores/AbstractInMemoryStore.cs: Read(id)", ById),
-        ("Birko.Data.InfluxDB/Stores/AsyncInfluxDBStore.cs: ReadAsync(id)", ById),
-        ("Birko.Data.InfluxDB/Stores/InfluxDBStore.cs: Read(id)", ById),
         ("Birko.Data.JSON/Stores/AbstractAsyncJsonStore.cs: ReadAsync(none)", NoJob),
         ("Birko.Data.JSON/Stores/AbstractAsyncJsonStore.cs: UpdateAsync(filter)", Filter),
         ("Birko.Data.JSON/Stores/AbstractAsyncJsonStore.cs: UpdateAllAsync(other)", NoJob),
-        ("Birko.Data.JSON/Stores/AbstractJsonStore.cs: Read(id)", ById),
         ("Birko.Data.JSON/Stores/AbstractJsonStore.cs: Update(filter)", Filter),
         ("Birko.Data.JSON/Stores/AbstractJsonStore.cs: UpdateAll(other)", NoJob),
         ("Birko.Data.MongoDB/Stores/AsyncMongoDBStore.cs: DeleteAsync(filter)", Filter),
         ("Birko.Data.MongoDB/Stores/AsyncMongoDBStore.cs: UpdateAsync(filter)", Filter),
         ("Birko.Data.MongoDB/Stores/MongoDBStore.cs: Delete(filter)", Filter),
         ("Birko.Data.MongoDB/Stores/MongoDBStore.cs: Update(filter)", Filter),
-        ("Birko.Data.RavenDB/Stores/AsyncRavenDBStore.cs: ReadAsync(id)", ById),
         ("Birko.Data.RavenDB/Stores/AsyncRavenDBStore.cs: UpdateAsync(filter)", Filter),
         ("Birko.Data.RavenDB/Stores/AsyncRavenDBStore.cs: UpdateAllAsync(other)", NoJob),
-        ("Birko.Data.RavenDB/Stores/RavenDBStore.cs: Read(id)", ById),
         ("Birko.Data.RavenDB/Stores/RavenDBStore.cs: Read(none)", NoJob),
         ("Birko.Data.RavenDB/Stores/RavenDBStore.cs: Update(filter)", Filter),
         ("Birko.Data.RavenDB/Stores/RavenDBStore.cs: UpdateAll(other)", NoJob),
@@ -63,7 +53,6 @@ public class Task143PublicCrudOverrideTests
         ("Birko.Data.XML/Stores/AbstractAsyncXmlStore.cs: ReadAsync(none)", NoJob),
         ("Birko.Data.XML/Stores/AbstractAsyncXmlStore.cs: UpdateAsync(filter)", Filter),
         ("Birko.Data.XML/Stores/AbstractAsyncXmlStore.cs: UpdateAllAsync(other)", NoJob),
-        ("Birko.Data.XML/Stores/AbstractXmlStore.cs: Read(id)", ById),
         ("Birko.Data.XML/Stores/AbstractXmlStore.cs: Update(filter)", Filter),
         ("Birko.Data.XML/Stores/AbstractXmlStore.cs: UpdateAll(other)", NoJob),
     };

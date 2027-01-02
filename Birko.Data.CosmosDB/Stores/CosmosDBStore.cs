@@ -190,12 +190,9 @@ public class CosmosDBStore<T>
     }
 
     /// <inheritdoc />
-    public override T? Read(Guid guid)
+    protected override T? ReadCore(Guid guid)
     {
-        // Overrides the public wrapper to keep Cosmos's point-read, so it must run the lazy-init
-        // gate itself (CR-H043: a connectionString-constructed store queried before InitCore had
-        // _container == null and returned null instead of auto-initializing).
-        EnsureInitialized();
+        // The public read by id ran the lazy-init gate (TASK-1190).
         if (_container == null || guid == Guid.Empty) return null;
 
         try

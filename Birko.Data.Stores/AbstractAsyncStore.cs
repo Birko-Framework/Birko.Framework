@@ -199,12 +199,21 @@ namespace Birko.Data.Stores
         protected abstract Task<Guid> CreateCoreAsync(T data, StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default);
 
         /// <inheritdoc />
-        public virtual Task<T?> ReadAsync(Guid guid, CancellationToken ct = default)
+        public virtual async Task<T?> ReadAsync(Guid guid, CancellationToken ct = default)
         {
-            // Use the shared ModelByGuid filter (mirroring the sync AbstractStore.Read(Guid)) so both
-            // paths stay identical if the filter ever encodes extra matching logic (CR-L205).
-            return ReadAsync((new Birko.Data.Filters.ModelByGuid<T>(guid)).Filter(), ct);
+            // TASK-1190: the lazy-init gate runs here, once. Stores with a direct load by id overrode this method and each had
+            // to run the gate itself; TASK-720 and CR-H077 found ones that skipped it.
+            await EnsureInitializedAsync(ct).ConfigureAwait(false);
+            return await ReadCoreAsync(guid, ct).ConfigureAwait(false);
         }
+
+        /// <summary>
+        /// TASK-1190: how this store reads the entity with <paramref name="guid"/>, after the gate. By default the filter read
+        /// over the shared <see cref="Birko.Data.Filters.ModelByGuid{T}"/> (CR-L205: the sync and async paths stay identical).
+        /// A store with a direct load by id overrides this, never the public <see cref="ReadAsync(Guid, CancellationToken)"/>.
+        /// </summary>
+        protected virtual Task<T?> ReadCoreAsync(Guid guid, CancellationToken ct)
+            => ReadCoreAsync((new Birko.Data.Filters.ModelByGuid<T>(guid)).Filter(), ct);
 
         /// <inheritdoc />
         public virtual async Task<T?> ReadAsync(Expression<Func<T, bool>>? filter = null, CancellationToken ct = default)

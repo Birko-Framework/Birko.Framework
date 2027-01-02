@@ -1,6 +1,6 @@
 ---
 area: backend-store-implementations
-generated-at: bb2cc4bcaf91c069a80bc3c31c4d79ef9edc7c97
+generated-at: 753ffb61e89e66fc7356fda2df7fb1a188afb952
 generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
@@ -395,18 +395,21 @@ walk, and a first call on a disabled database returned after 31 s); init still r
 - **When** `CountAsync()` is called
 - **Then** it returns a pending `Task` within 2 s, while init waits for the database without holding the caller's thread
 
-### Requirement: Read by identifier takes a backend fast path that may skip the lazy-initialization gate
+### Requirement: Read by identifier takes a backend fast path, after the gate the base runs
 
-The system SHALL implement `Read(Guid)` / `ReadAsync(Guid)` per backend as follows:
+The public `Read(Guid)` / `ReadAsync(Guid)` SHALL run the lazy-initialization gate once and then the protected
+`ReadCore(Guid)` / `ReadCoreAsync(Guid, ct)`, whose default is the filter read over `ModelByGuid` (TASK-1190: each fast
+path overrode the public method and had to run the gate itself; TASK-720, TASK-812 and CR-H077 found ones that skipped it).
+A backend's fast path SHALL override the seam, as follows:
 - Cosmos DB: a point read with the Guid as id and partition key, after `EnsureInitialized(Async)`; a 404 returns `null`.
 - RavenDB: a load by document id `{collection}/{guid}` (`RavenDocumentId.For`), after the gate, on the active session
   if there is one.
 - MongoDB, Elasticsearch and the SQL stores: no override; the base filter read.
-- InfluxDB: a public override that opens the initialization and cancellation gate and then runs a Flux query; a
+- InfluxDB: a Flux query; a
   failure other than a cancellation is wrapped in `InvalidOperationException` (TASK-720: it skipped the gate and wrapped
   a cancellation too, measured).
-- JSON and XML (sync): a public override answering from the in-memory dictionary, after the gate (TASK-812: it skipped
-  it, so an unconfigured store answered `null` and a configured one was read before its data loaded).
+- JSON and XML (sync), and InMemory: an answer from the in-memory dictionary (TASK-812: the JSON and XML overrides skipped
+  the gate, so an unconfigured store answered `null` and a configured one was read before its data loaded).
 
 #### Scenario: InfluxDB read as the first operation (TASK-720)
 
