@@ -4,7 +4,7 @@ parent: null
 feature: null
 # status: todo | in-progress | review (code done, sign-off pending) | blocked | done | cancelled
 status: todo
-blocked: on the owning session's work in project-lifecycle-skills (the tasks and roadmap skills) (handed off 2027-01-02)
+blocked: on the project-lifecycle-skills owner, being confirmed (the first hand-off went to a DraCode session)
 priority: P2
 assignee: human
 created: 2026-08-08
@@ -78,8 +78,11 @@ requiring a task once a story leaves `planned` (backfilling tasks onto finished 
 and over rendering a bare `—` (it cannot tell body-tracked work from an empty story, which is the whole defect).
 
 **Handed off 2027-01-02.** The change lives outside this repo, in project-lifecycle-skills (the tasks and roadmap skills), so it was sent to the owning session
-("EPIC-020 project lifecycle follow-ups") to file and build in its own process, with the decision and the rejected options. This task closes when that
-work lands, on a commit reference back.
+("EPIC-020 project lifecycle follow-ups"). **That was the wrong session:** it works on DraCode, filed nothing, and said so.
+The owner of `C:\Source\project-lifecycle-skills` is being confirmed before the request is resent. Its pointers, for whoever
+builds it: "tracked-in-body" appears nowhere under `skills/` yet; roadmap's DV12 already flags unticked checklist lines
+with no open task, but only under a `kind: review-intake` epic, so half 2 is close to DV12; `skills/fix-next/SKILL.md`
+(around lines 126-143) discusses the same 0/0 rendering. This task closes when that work lands, on a commit reference back.
 
 ## Acceptance criteria
 
