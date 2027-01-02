@@ -70,6 +70,12 @@ faithfully on the wrong condition is more dangerous than one nobody runs, becaus
 The third instance is recorded here as **evidence and a lesson, not as scope** — nothing about it is
 outstanding, and it must not be re-opened as a criterion below.
 
+**Decision (the user's, 2027-01-02): a flag the rollup honours.** A container carrying `tracked-in-body: true` renders
+"work tracked in its text" instead of `0/0`, and `/tasks audit` warns when such a container still holds unticked
+checklist lines with no task behind them (the STORY-046 bullet that sat unscheduled for three weeks). Chosen over
+requiring a task once a story leaves `planned` (backfilling tasks onto finished work writes a transcript, not a target)
+and over rendering a bare `—` (it cannot tell body-tracked work from an empty story, which is the whole defect).
+
 ## Acceptance criteria
 
 - [ ] **Decide** what a container tracking work in its own body must show. Options include: requiring at

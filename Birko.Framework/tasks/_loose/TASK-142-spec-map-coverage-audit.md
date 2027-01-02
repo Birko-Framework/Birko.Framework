@@ -75,6 +75,12 @@ spec layer describes the shared **engine** and none of the four **boundaries** t
 precisely the seam an auth defect hides in. That makes this task's subject a security-coverage gap rather
 than a tidiness one, and it is the reason its priority is worth re-reading.
 
+**Decision (the user's, 2027-01-02): a CI check.** A `helper-scripts` step fails when a source file inside a project the
+map already covers is matched by no area and no `ignore` entry. Deliberate exclusions stay in the map with their reasons.
+Chosen over a report at `/specs regen` only (it relies on someone reading it, and the three misses were read past) and
+over a periodic sweep (it finds a gap long after the push that caused it). The polyrepo obstacle this task named is
+gone: the monorepo lets one CI job see every project.
+
 ## Acceptance criteria
 
 - [ ] Establish why the two known gaps were not caught — not run, not surfaced, or not detected for a file

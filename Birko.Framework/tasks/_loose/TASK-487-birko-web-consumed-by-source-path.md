@@ -38,6 +38,12 @@ Two consequences, both measured while fixing TASK-486:
 MSBuild and esbuild — a path-resolution defect. This is the absence of any *version* pin to resolve
 *to*.
 
+**Decision (the user's, 2027-01-02): stamp, with an optional pin.** Each consumer's `build.js` writes the Birko.Web
+commit (and tag, when HEAD carries one) it built from into the bundle's banner, and refuses to build when `BIRKO_WEB_REF`
+is set and the checkout is at another commit. First in Symbio. Chosen over published packages (a publish pipeline and
+a release for every change) and a submodule per consumer (a submodule step in every checkout and update). It keeps
+today's source-path workflow and is reversible, since an unset `BIRKO_WEB_REF` changes nothing but the banner.
+
 ## Acceptance criteria
 
 - [ ] Decide the mechanism, and record the decision: published `@birko/web-*` packages with semver,
