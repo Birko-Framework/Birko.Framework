@@ -1,7 +1,7 @@
 ---
 id: TASK-1184
 parent: EPIC-026
-status: todo
+status: in-progress
 priority: P2
 assignee: ai
 created: 2027-01-01
@@ -22,6 +22,37 @@ native Flux aggregation, TASK-908's question, which with few series may now beat
 
 - [ ] The table recorded in this task, alongside TASK-910's
 - [ ] A decision on native Flux aggregation for opted-in models, from the numbers
+
+## Measurement (2027-01-02, through the store)
+
+`Task1184InfluxStoreMeasureTests`, gated on `BIRKO_INFLUX_MEASURE`; local InfluxDB 2 container, the async store, milliseconds.
+Ten `Kind` values; "declared" is the opt-in layout (`[InfluxTimestamp] At`, `[InfluxTag] Kind`), "current" today's.
+"Sum by Kind (store)" is `AggregateAsync`, which reads every row and aggregates in memory; "native" is the Flux
+`group(columns: ["Kind"]) |> sum()` over the same points, and its answer equalled the store's in every run.
+
+| points | layout | write | read all | read by id | sum by Kind (store) | native sum | update by id | delete by id |
+|---|---|---|---|---|---|---|---|---|
+| 10k | declared | 376 | 575 | 91 | 471 | 14 | 103 | 121 |
+| 10k | current | 477 | 5,007 | 13 | 5,165 | — | 24 | 62 |
+| 100k | declared | 2,191 | 3,285 | 899 | 2,094 | 27 | 803 | 840 |
+| 100k | current | 3,136 | 137,572 | 200 | 123,869 | — | 9 | 976 |
+| 1M | declared | 16,967 | 24,789 | 8,665 | 21,438 | 37 | 7,834 | 7,850 |
+
+Today's layout at 1M was not rerun: TASK-910 measured its read at 451 s through the raw client, and the store only adds
+mapping to that.
+
+**Read against TASK-910 (raw client):**
+- **The declared layout holds through the store.** Reading everything at 1M takes 24.8 s, where today's layout takes 7.5
+  min at 1M and 2.3 min at 100k.
+- **Finding one entity is its cost.** Read, update and delete by id scan the measurement for the id field: 8.7 / 7.8 / 7.9 s
+  at 1M, against tens of milliseconds in today's layout.
+- **The store's aggregate is reading everything plus a little:** 21.4 s at 1M.
+- **Native Flux is 37 ms at 1M**, about 580 times faster, and gave the same answer. TASK-906 removed native aggregation
+  because it answered wrongly in 24 of 27 shapes in today's layout, where an aggregate ran per series (one per entity) and
+  grouped by fields. In the declared layout a group-by member can be a tag and the series are few, which is exactly the shape
+  measured here.
+
+**Decision:** pending, the user's. See the report of 2027-01-02.
 
 ## Human test plan
 
