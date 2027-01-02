@@ -49,6 +49,11 @@ today's source-path workflow and is reversible, since an unset `BIRKO_WEB_REF` c
 ("Tasks/ and docs/features/ roadmap (Symbio)") to file and build in its own process, with the decision and the rejected options. This task closes when that
 work lands, on a commit reference back.
 
+**Accepted by Symbio (2027-01-02), with one refinement from its side.** The production image copies only the Birko.Web
+sources (`deploy/Dockerfile`), with no `.git`, so `git rev-parse` cannot answer there. CI and `tools/build-image.ps1` pass
+the revision as a build argument instead. With neither git nor the argument the banner says "unknown"; with
+`BIRKO_WEB_REF` set and the commit unknown the build refuses. Built on a Symbio branch, whose merge needs the user's word.
+
 ## Acceptance criteria
 
 - [ ] Decide the mechanism, and record the decision: published `@birko/web-*` packages with semver,
