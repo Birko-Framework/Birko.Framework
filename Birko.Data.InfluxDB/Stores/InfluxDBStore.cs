@@ -615,6 +615,16 @@ namespace Birko.Data.InfluxDB.Stores
         {
             EnsureInitialized();   // TASK-1003: the TASK-812 gate, as every read; this answered an empty list on an unconfigured store.
 
+            // TASK-1188: the opt-in layout's queries proven exact run as Flux; every other query aggregates in memory.
+            var plan = InfluxNativeAggregate.Plan(_settings!.Bucket, MeasurementName, query);
+            if (plan != null)
+            {
+                var answers = plan.Select(step => (step, (IReadOnlyList<global::InfluxDB.Client.Core.Flux.Domain.FluxRecord>)ExecuteWithRetry(
+                        () => Client!.GetQueryApi().QueryAsync(step.Flux, _settings.Organization).GetAwaiter().GetResult())
+                    .SelectMany(table => table.Records).ToList())).ToList();
+                return InfluxNativeAggregate.Assemble(query, answers);
+            }
+
             var data = Read(query.Filter, null, null, null);
             return Data.Stores.AggregateHelper.LinqAggregate(data, query);
         }

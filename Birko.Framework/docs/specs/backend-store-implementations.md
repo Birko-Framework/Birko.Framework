@@ -1,6 +1,6 @@
 ---
 area: backend-store-implementations
-generated-at: 3088546ecb33cdf9a0faf02d6938b9924b0c9334
+generated-at: e532378694f7e2858e6f5f09b0c110727912e731
 generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
@@ -34,6 +34,7 @@ sources:
   - ../Birko.Data.InfluxDB/Repositories/InfluxDBRepository.cs
   - ../Birko.Data.InfluxDB/Stores/AsyncInfluxDBStore.cs
   - ../Birko.Data.InfluxDB/Stores/InfluxDBStore.cs
+  - ../Birko.Data.InfluxDB/Stores/InfluxNativeAggregate.cs
   - ../Birko.Data.InfluxDB/Stores/InfluxPointLayout.cs
   - ../Birko.Data.InfluxDB/Stores/InfluxPoints.cs
   - ../Birko.Data.InfluxDB/Stores/InfluxReadPlan.cs
@@ -308,6 +309,13 @@ missing ones, and SHALL refuse two items that would be one point before writing;
 update reports the miss. A delete of a key that is not stored SHALL be a no-op. A delete or a replacing update whose point
 leaves a declared tag empty, where another entity's point shares its time and present tags, SHALL throw
 `InvalidOperationException` naming both and change nothing: the predicate cannot say "tag absent" and would remove both.
+
+An opted-in model's aggregate SHALL run as Flux (TASK-1188, the user's decision at TASK-1184) when the query has no filter,
+time bucket, ordering, limit or offset, every group-by member is a declared tag, and every aggregate is a Count, the Sum or
+Avg of an `int` or `long` field, or the Min or Max of an `int`, `long` or `double` field; its rows SHALL equal
+`AggregateHelper.LinqAggregate` over the same rows, values and their types included (the Avg of an integer is the native sum
+divided by the native count as a `double`; an ungrouped query over no rows answers one row). Every other aggregate, a
+`double` Sum or Avg included (its value differs natively in the last digits, measured), SHALL run in memory as before.
 
 #### Scenario: A declared reading is written (TASK-1181)
 

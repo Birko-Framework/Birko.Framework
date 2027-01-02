@@ -25,6 +25,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Stores\InfluxPointLayout.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Stores\InfluxPoints.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Stores\InfluxRecords.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Stores\InfluxNativeAggregate.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Attributes\InfluxLayoutAttributes.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Repositories\InfluxDBModelRepository.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Repositories\AsyncInfluxDBModelRepository.cs" />

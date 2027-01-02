@@ -1,7 +1,7 @@
 ---
 id: TASK-1184
 parent: EPIC-026
-status: in-progress
+status: done
 priority: P2
 assignee: ai
 created: 2027-01-01
@@ -20,8 +20,8 @@ native Flux aggregation, TASK-908's question, which with few series may now beat
 
 ## Acceptance criteria
 
-- [ ] The table recorded in this task, alongside TASK-910's
-- [ ] A decision on native Flux aggregation for opted-in models, from the numbers
+- [x] The table recorded in this task, alongside TASK-910's
+- [x] A decision on native Flux aggregation for opted-in models, from the numbers
 
 ## Measurement (2027-01-02, through the store)
 
@@ -52,8 +52,26 @@ mapping to that.
   grouped by fields. In the declared layout a group-by member can be a tag and the series are few, which is exactly the shape
   measured here.
 
-**Decision:** pending, the user's. See the report of 2027-01-02.
+**Decision (the user's, 2027-01-02):** build native Flux aggregation for opted-in models, limited to the cases a test proves
+answer exactly as the in-memory aggregate does; every other query keeps the in-memory path. Built in TASK-1188.
+
+**Measured before building (the same day), what "exactly" allows.** 20,000 points with random non-integer `double` values,
+grouped by a tag: native `sum()` and `mean()` differed from the in-memory Sum and Avg in the last one or two digits in every
+group (e.g. 845432.849352448 in memory against 845432.8493524505 natively), because floating-point addition depends on the
+order of the values. So a `double` Sum or Avg stays in memory. Count, the Sum of an `int` or `long` (exact integer
+arithmetic), the Avg of an `int` or `long` (a native sum and count, divided as the in-memory aggregate divides) and the Min
+or Max of an `int`, `long` or `double` (a value picked, not computed) can be native.
+
+## Outcome (2027-01-02)
+
+The table is recorded above, beside TASK-910's. The user decided on native Flux aggregation for opted-in models, limited
+to the cases a test proves exact. A measurement narrowed those cases: a `double` Sum or Avg differs natively in the last
+digits, so it stays in memory. The build is TASK-1188.
+
+Measurement only; `Task1184InfluxStoreMeasureTests` is gated on `BIRKO_INFLUX_MEASURE`.
 
 ## Human test plan
 
 N/A — a measurement.
+
+Convention gate skipped: a measurement and a decision recorded in the task file; no production code changed

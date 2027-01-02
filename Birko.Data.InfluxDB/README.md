@@ -98,6 +98,11 @@ Measured through the store (TASK-1184, milliseconds):
 | sum grouped by a tag | 123,869 | 2,094 | 21,438 |
 | read / update / delete one entity by id | 200 / 9 / 976 | 899 / 803 / 840 | 8,665 / 7,834 / 7,850 |
 
+An opted-in model's aggregate runs in InfluxDB itself (about 40 ms at 1M points) when it is a Count, the Sum or Avg of an
+`int` / `long` field, or the Min or Max of an `int` / `long` / `double` field, grouped by tags, with no filter, time bucket,
+ordering or paging. Everything else, a `double` Sum or Avg included, reads the rows and aggregates them in memory, so every
+answer is the same either way.
+
 Choose the opt-in layout for readings you read and aggregate in bulk, and keep the default for entities you mostly look up
 by id.
 

@@ -45,8 +45,12 @@ InfluxDB implementation for the Birko data layer providing time-series database 
   that case refuses (`InfluxPoints.RequireOnly`) and changes nothing.
 - **The trade-off, measured through the store (TASK-1184):** at 100k points reading everything takes 3.3 s opted in against
   138 s by default; finding one entity by id takes 0.9 s against 0.2 s (8.7 s at 1M, a scan for the id field). The README
-  carries the table. Native Flux aggregation for opted-in models (37 ms against the store's 21 s at 1M) is undecided: see
-  TASK-1184.
+  carries the table.
+- **Native aggregation (TASK-1188).** `InfluxNativeAggregate.Plan` sends an opted-in model's aggregate to Flux when it is
+  proven to answer as the in-memory one: no filter, time bucket, ordering or paging; group-by members that are declared tags;
+  Count, Sum or Avg of `int` / `long`, Min or Max of `int` / `long` / `double`. It answers `null` otherwise, and the store
+  aggregates in memory. A `double` Sum or Avg stays in memory: natively it differs in the last digits (addition order).
+  37 ms against 21 s at 1M points (TASK-1184).
 - Today's layout is unaffected for undeclared models: the same write (a subclass's `ModelToPoint` override included), bulk
   read and count; Symbio.Affiliate's stores build against it (TASK-1185).
 - A read by id takes the series' latest point with `last(column: "_time")`; a single read by filter runs the bulk read's

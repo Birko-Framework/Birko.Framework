@@ -303,6 +303,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### InfluxDB: native aggregation for the opt-in layout, where it answers the same (2027-01-02)
+[[TASK-1188]] (EPIC-026, the user's decision). Count, int/long Sum and Avg, and int/long/double Min and Max grouped by tags run
+as Flux (37 ms against 21 s at 1M); a double Sum or Avg, which differs natively in the last digits, stays in memory.
 ### InfluxDB: the opt-in layout is updated and deleted (2027-01-02)
 [[TASK-1183]] (EPIC-026). By id, through the stored point: a moved or re-tagged entity keeps one point; an unstored id is
 `EntityNotFoundException`; a delete that would also remove another entity's point refuses.
