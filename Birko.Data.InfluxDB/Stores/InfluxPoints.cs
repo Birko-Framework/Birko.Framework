@@ -74,16 +74,92 @@ namespace Birko.Data.InfluxDB.Stores
         }
 
         /// <summary>
-        /// The refusal of an operation the opt-in layout does not have yet (EPIC-026): a declared model is never read, updated
-        /// or deleted in the original layout as if its declaration were honoured (rule 55).
+        /// TASK-1183: refuses to remove the point of <paramref name="guid"/> by <paramref name="key"/> when the delete would also
+        /// remove another entity's point: a tag the point leaves empty cannot be named in a delete predicate, so any point at the
+        /// same time with the same present tags matches it. <paramref name="idsUnderKey"/> are the ids found under the key.
         /// </summary>
-        public static void RequireBuilt<T>(string operation)
+        public static void RequireOnly<T>(Key key, Guid guid, IEnumerable<string?>? idsUnderKey)
         {
-            if (InfluxPointLayout.For(typeof(T)).PerEntitySeries) return;
-            throw new NotSupportedException(
-                $"{typeof(T).Name} declares the opt-in InfluxDB layout ([InfluxTimestamp]); {operation} in that layout is not built "
-                + "yet (EPIC-026). Writes are.");
+            var others = (idsUnderKey ?? Enumerable.Empty<string?>())
+                .Where(id => id != null && id != guid.ToString()).Distinct().ToList();
+            if (others.Count == 0) return;
+            var tags = string.Join(", ", key.Tags.Select(t => $"{t.Key}={t.Value}"));
+            throw new InvalidOperationException(
+                $"The InfluxDB point of {typeof(T).Name} {guid} ({tags} at {key.Time:o}) cannot be removed alone: a tag it leaves "
+                + $"empty cannot be named in a delete, and {others.Count} other point(s) share its time and tags "
+                + $"({string.Join(", ", others)}). Nothing was changed.");
         }
+
+        /// <summary>
+        /// TASK-1183: what identifies a point of the opt-in layout, besides its measurement: its time and its tags. Only the
+        /// tags that are present are listed (a null or empty tag is left off the point).
+        /// </summary>
+        public sealed record Key(DateTime Time, IReadOnlyDictionary<string, string> Tags)
+        {
+            /// <summary>Whether the two keys name the same point.</summary>
+            public bool SameAs(Key other)
+                => Time == other.Time && Tags.Count == other.Tags.Count
+                   && Tags.All(t => other.Tags.TryGetValue(t.Key, out var v) && v == t.Value);
+
+            /// <summary>Whether a delete by this key (its time and present tags) would also remove a point with <paramref name="other"/>.</summary>
+            public bool Covers(Key other)
+                => Time == other.Time && Tags.All(t => other.Tags.TryGetValue(t.Key, out var v) && v == t.Value);
+        }
+
+        /// <summary>The key <paramref name="model"/> is written under.</summary>
+        public static Key KeyOf<T>(T model) where T : Birko.Data.Models.AbstractModel
+        {
+            var layout = InfluxPointLayout.For(typeof(T));
+            var tags = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var tag in layout.Tags)
+            {
+                var value = TagValue(tag, model);
+                if (value != null) tags[tag.Name] = value;
+            }
+            return new Key(TimeOf(layout, model), tags);
+        }
+
+        /// <summary>The key of a stored point, read from a record of the read by id.</summary>
+        public static Key KeyOf<T>(global::InfluxDB.Client.Core.Flux.Domain.FluxRecord record)
+        {
+            var layout = InfluxPointLayout.For(typeof(T));
+            var time = record.GetTimeInDateTime()
+                ?? throw new InvalidOperationException($"A stored point of {typeof(T).Name} has no _time.");
+            var tags = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var tag in layout.Tags)
+                if (record.Values.TryGetValue(tag.Name, out var value) && value is string text && text.Length > 0)
+                    tags[tag.Name] = text;
+            return new Key(DateTime.SpecifyKind(time, DateTimeKind.Utc), tags);
+        }
+
+        /// <summary>
+        /// Whether a delete by <paramref name="key"/> names exactly one series: every declared tag is present. With a tag
+        /// absent, the predicate (which cannot say "absent") also matches a point that has that tag, at the same time.
+        /// </summary>
+        public static bool IsExact<T>(Key key) => key.Tags.Count == InfluxPointLayout.For(typeof(T)).Tags.Count;
+
+        /// <summary>The delete predicate of the point <paramref name="key"/> names: measurement and present tags.</summary>
+        public static string DeletePredicate(string measurement, Key key)
+            => string.Join(" AND ", new[] { $"_measurement=\"{Escape(measurement)}\"" }
+                .Concat(key.Tags.OrderBy(t => t.Key, StringComparer.Ordinal).Select(t => $"{t.Key}=\"{Escape(t.Value)}\"")));
+
+        /// <summary>
+        /// The Flux that lists the ids (<c>Guid</c> fields) of every point a delete by <paramref name="key"/> would remove: its
+        /// instant, its measurement and its present tags.
+        /// </summary>
+        public static string IdsUnderKey(string bucket, string measurement, Key key)
+        {
+            var tags = string.Concat(key.Tags.OrderBy(t => t.Key, StringComparer.Ordinal)
+                .Select(t => $" and r.{t.Key} == \"{Escape(t.Value)}\""));
+            return $"from(bucket: \"{Escape(bucket)}\") "
+                   + $"|> range(start: {Rfc3339(key.Time)}, stop: {Rfc3339(key.Time.AddTicks(1))}) "
+                   + $"|> filter(fn: (r) => r._measurement == \"{Escape(measurement)}\"{tags} and r._field == \"Guid\") "
+                   + "|> group() |> keep(columns: [\"_value\"])";
+        }
+
+        private static string Rfc3339(DateTime utc) => utc.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", CultureInfo.InvariantCulture);
+
+        private static string Escape(string value) => value.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
         private static string PointKey<T>(InfluxPointLayout layout, T model)
         {

@@ -303,6 +303,9 @@ immediately).
   fail rather than skip) per `.github/workflows/live-tests.yml`.
 
 ## Recent Updates
+### InfluxDB: the opt-in layout is updated and deleted (2027-01-02)
+[[TASK-1183]] (EPIC-026). By id, through the stored point: a moved or re-tagged entity keeps one point; an unstored id is
+`EntityNotFoundException`; a delete that would also remove another entity's point refuses.
 ### RavenDB: a filtered write waits for the index before choosing its targets (2027-01-01)
 [[TASK-1167]]. A filtered or all-rows write missed documents its index had not caught up with and reported success (CI
 lost increments). Its targets are now read from a non-stale index (new protected `ReadWriteTargets` seam); reads unchanged.

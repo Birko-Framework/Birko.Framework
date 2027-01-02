@@ -11,7 +11,9 @@ namespace Birko.Data.Exceptions
     /// </summary>
     /// <remarks>
     /// <c>Save</c> / <c>SaveAsync</c> catch it for their own entity and create it under the caller's Guid instead — the
-    /// upsert (SH-M309). Each provider detects the miss from its native matched / affected count, never a pre-read.
+    /// upsert (SH-M309). Each provider detects the miss from its native matched / affected count, never a pre-read. The one
+    /// exception is InfluxDB's opt-in layout (TASK-1183), which reports no count and must read the stored point anyway: its
+    /// key (time and tags) is what a replacing update deletes by.
     /// </remarks>
     public class EntityNotFoundException : StoreException
     {

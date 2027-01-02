@@ -38,8 +38,12 @@ InfluxDB implementation for the Birko data layer providing time-series database 
   opted-in model is read over the whole storable range (`InfluxReadPlan.WholeRange`), so future and pre-1970 points are
   found; its id is filtered as a field after the pivot, and its timestamp comes from the point's time. The original layout's
   queries are unchanged. Enums read back by name in both layouts.
-- **Writing, reading, counting and aggregating are built; updating and deleting an opted-in model refuse**
-  (`NotSupportedException`, `InfluxPoints.RequireBuilt`) until TASK-1183 (rule 55).
+- Updates and deletes (TASK-1183) find the stored point by the id field, then overwrite it (same time and tags), replace
+  it (new point written, old one deleted by `InfluxPoints.DeletePredicate`, so one point remains) or delete it. An update of
+  an id that is not stored throws `EntityNotFoundException` (the update-miss contract; `SaveAsync` then creates it). A point
+  that leaves a declared tag empty cannot be deleted alone when another entity's point shares its time and present tags, so
+  that case refuses (`InfluxPoints.RequireOnly`) and changes nothing.
+- Every operation on the layout is built; TASK-1184 (measure, native aggregation) and TASK-1185 (docs) remain.
 - A read by id takes the series' latest point with `last(column: "_time")`; a single read by filter runs the bulk read's
   query. TASK-1187: both ended in `last()` after a pivot, which the server refused, so they threw on every real server.
 

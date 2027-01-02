@@ -1,6 +1,6 @@
 ---
 area: backend-store-implementations
-generated-at: 7e3949c0769e0626629db7ab3367e7e5521c34a8
+generated-at: 3088546ecb33cdf9a0faf02d6938b9924b0c9334
 generated-on: 2026-12-18
 sources:
   - ../Birko.Data.CosmosDB/Repositories/AsyncCosmosDBModelRepository.cs
@@ -297,9 +297,17 @@ original layout. The original layout's bulk read and count SHALL be unchanged; i
 `last(column: "_time")`, and a single read by filter SHALL run the bulk read's query and map every table it returns
 (TASK-1187: both ended in `last()` after a pivot, which the server refused, and the single read mapped only the first
 series). In both layouts an enum, written as its name,
-SHALL read back by name (it read back as its default, TASK-1182). Until EPIC-026 builds them, updating and deleting an
-opted-in model SHALL throw `NotSupportedException` naming EPIC-026, on both stores, rather than run in the original layout
-as if the declaration were honoured.
+SHALL read back by name (it read back as its default, TASK-1182).
+
+An opted-in model SHALL be updated and deleted by id through its stored point (TASK-1183), found by the `Guid` field, because
+a Flux delete predicate names only tags and time. An update that keeps the point's time and tags SHALL overwrite it; one that
+changes either SHALL write the new point and delete the old one by its time and tags (the old one first when that delete
+would also match the new point: same time, every old tag kept), so the entity has one point. An update of an id that is not
+stored SHALL throw `EntityNotFoundException` and write nothing; a bulk update SHALL update the stored entities, then name the
+missing ones, and SHALL refuse two items that would be one point before writing; `SaveAsync` SHALL create an entity whose
+update reports the miss. A delete of a key that is not stored SHALL be a no-op. A delete or a replacing update whose point
+leaves a declared tag empty, where another entity's point shares its time and present tags, SHALL throw
+`InvalidOperationException` naming both and change nothing: the predicate cannot say "tag absent" and would remove both.
 
 #### Scenario: A declared reading is written (TASK-1181)
 
@@ -325,11 +333,17 @@ as if the declaration were honoured.
 - **When** either store reads each by id, by `ReadFirst(filter)` or by the single `Read(filter)`
 - **Then** each returns that entity as its latest point, and a missing id or an unmatched filter returns `null`
 
-#### Scenario: A declared model is updated (TASK-1181)
+#### Scenario: A declared reading moves (TASK-1183)
 
-- **Given** an opted-in model
-- **When** either store updates or deletes it
-- **Then** `NotSupportedException` names EPIC-026
+- **Given** an opted-in reading stored at `T`
+- **When** it is updated with `At = T + 1h`, or with another tag value
+- **Then** the bucket holds one point for it, at the new time or with the new tag
+
+#### Scenario: A delete that would remove another entity (TASK-1183)
+
+- **Given** reading A with no `Sensor` and reading B with `Sensor = "s1"`, both `Level = Low` at `T`
+- **When** A is deleted, or updated to another time
+- **Then** `InvalidOperationException` names A and B, and both points remain
 
 ### Requirement: Elasticsearch and RavenDB stores starting together on a new index or database all start
 

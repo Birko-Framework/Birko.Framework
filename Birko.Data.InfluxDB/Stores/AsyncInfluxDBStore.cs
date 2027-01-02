@@ -2,6 +2,7 @@ using InfluxDB.Client.Api.Domain;
 using InfluxDB.Client.Writes;
 using System;
 using Birko.Data.Stores;
+using Birko.Data.Exceptions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
@@ -237,16 +238,23 @@ namespace Birko.Data.InfluxDB.Stores
         /// <c>EntityNotFoundException</c> — it writes the point. InfluxDB has no update: a point overwrites by series key
         /// and time, so a write reports no matched count, and detecting the miss would cost a query on every write (the
         /// contract forbids a pre-read). The write is applied, never lost, so <c>Save</c>'s upsert holds here too.
+        /// That is the original layout. The opt-in layout (TASK-1183) reads the stored point, which it needs to replace, so an
+        /// unstored Guid there throws <c>EntityNotFoundException</c> as on every other provider.
         /// </remarks>
         protected override async Task UpdateCoreAsync(T data, Data.Stores.StoreDataDelegate<T>? storeDelegate = null, CancellationToken ct = default)
         {
-            InfluxPoints.RequireBuilt<T>("updating"); // TASK-1181: the opt-in layout writes only, until EPIC-026 builds the rest
             if (Client == null || _settings == null || data == null || data.Guid == null || data.Guid == Guid.Empty)
             {
                 return;
             }
 
             data = StoreDelegates.Apply(storeDelegate, data);
+            if (Declared)   // TASK-1183: an id that is not stored is reported, as on every backend
+            {
+                var stored = await FindStoredAsync(data.Guid!.Value, ct) ?? throw new EntityNotFoundException(typeof(T), data.Guid);
+                await ReplacePointAsync(data, stored, ct);
+                return;
+            }
 
             try
             {
@@ -266,11 +274,11 @@ namespace Birko.Data.InfluxDB.Stores
         /// <inheritdoc />
         protected override async Task DeleteCoreAsync(T data, CancellationToken ct = default)
         {
-            InfluxPoints.RequireBuilt<T>("deleting"); // TASK-1181: the opt-in layout writes only, until EPIC-026 builds the rest
             if (Client == null || _settings == null || data == null || data.Guid == null || data.Guid == Guid.Empty)
             {
                 return;
             }
+            if (Declared) { await DeleteDeclaredAsync(data.Guid.Value, ct); return; }   // TASK-1183
 
             try
             {
@@ -311,7 +319,15 @@ namespace Birko.Data.InfluxDB.Stores
                 // update observes EnsureInitializedAsync + ExecuteWithRetryAsync. The old inline
                 // WritePointAsync skipped both — a Save-update on a not-yet-initialized store could
                 // target a missing bucket and lost the transient-failure retry every other path has.
-                await UpdateAsync(data, storeDelegate, ct);
+                try
+                {
+                    await UpdateAsync(data, storeDelegate, ct);
+                }
+                catch (Birko.Data.Exceptions.EntityNotFoundException)
+                {
+                    // TASK-1183: the opt-in layout reports an update miss; Save creates it under the caller's Guid (SH-M309).
+                    await CreateAsync(data, storeDelegate, ct);
+                }
             }
 
             return data.Guid ?? Guid.Empty;
@@ -320,8 +336,7 @@ namespace Birko.Data.InfluxDB.Stores
         /// <inheritdoc />
         protected override async Task InitCoreAsync(CancellationToken ct = default)
         {
-            // TASK-1180: an invalid layout declaration is refused here, by name. TASK-1181: the opt-in layout is written; the
-            // operations it does not have yet refuse a declared model on their own (InfluxPoints.RequireBuilt, rule 55).
+            // TASK-1180: an invalid layout declaration is refused here, by name (EPIC-026 builds every operation on the layout).
             InfluxPointLayout.For(typeof(T));
             // TASK-812: every public operation passes through Init first, so a store that was never configured refuses here (reads too: an empty answer from a store that cannot look is a false one), as the SQL stores do (TASK-170).
             if (Client == null || _settings == null)
@@ -479,7 +494,6 @@ namespace Birko.Data.InfluxDB.Stores
             Data.Stores.StoreDataDelegate<T>? storeDelegate = null,
             CancellationToken ct = default)
         {
-            InfluxPoints.RequireBuilt<T>("updating"); // TASK-1181: the opt-in layout writes only, until EPIC-026 builds the rest
             if (Client == null || _settings == null || data == null)
             {
                 return;
@@ -499,6 +513,19 @@ namespace Birko.Data.InfluxDB.Stores
                 itemsToUpdate[itemIndex] = item; // the list is what gets persisted
                 points.Add(ModelToPoint(item));
             }
+            if (Declared)   // TASK-1183: the stored entities are updated, then the missing ones are named
+            {
+                InfluxPoints.RequireDistinctPoints(itemsToUpdate);
+                var missing = new List<Guid>();
+                foreach (var item in itemsToUpdate)
+                {
+                    var stored = await FindStoredAsync(item.Guid!.Value, ct);
+                    if (stored == null) missing.Add(item.Guid.Value);
+                    else await ReplacePointAsync(item, stored, ct);
+                }
+                if (missing.Count > 0) throw new EntityNotFoundException(typeof(T), missing);
+                return;
+            }
 
             try
             {
@@ -517,7 +544,6 @@ namespace Birko.Data.InfluxDB.Stores
         /// <inheritdoc />
         protected override async Task DeleteCoreAsync(IEnumerable<T> data, CancellationToken ct = default)
         {
-            InfluxPoints.RequireBuilt<T>("deleting"); // TASK-1181: the opt-in layout writes only, until EPIC-026 builds the rest
             if (Client == null || _settings == null || data == null)
             {
                 return;
@@ -532,6 +558,7 @@ namespace Birko.Data.InfluxDB.Stores
             {
                 return;
             }
+            if (Declared) { foreach (var guid in guids) await DeleteDeclaredAsync(guid, ct); return; }   // TASK-1183
 
             try
             {
@@ -611,6 +638,54 @@ namespace Birko.Data.InfluxDB.Stores
         #endregion
 
         #region Helper Methods
+
+        // TASK-1183: the opt-in layout's update and delete. Its id is a field, and a Flux delete predicate names only tags and
+        // time, so the stored point is found by id first, then replaced or deleted by its key (time and present tags).
+        private bool Declared => !InfluxPointLayout.For(typeof(T)).PerEntitySeries;
+
+        private async Task<InfluxPoints.Key?> FindStoredAsync(Guid guid, CancellationToken ct)
+        {
+            var flux = InfluxReadPlan.ReadById<T>(_settings!.Bucket, MeasurementName, guid);
+            var tables = await ExecuteWithRetryAsync(() => Client!.GetQueryApi().QueryAsync(flux, _settings.Organization, ct), ct);
+            var record = tables?.SelectMany(table => table.Records).LastOrDefault();
+            return record == null ? null : InfluxPoints.KeyOf<T>(record);
+        }
+
+        private async Task RequireOnlyPointAsync(InfluxPoints.Key key, Guid guid, CancellationToken ct)
+        {
+            if (InfluxPoints.IsExact<T>(key)) return;
+            var flux = InfluxPoints.IdsUnderKey(_settings!.Bucket, MeasurementName, key);
+            var tables = await ExecuteWithRetryAsync(() => Client!.GetQueryApi().QueryAsync(flux, _settings.Organization, ct), ct);
+            InfluxPoints.RequireOnly<T>(key, guid, tables?.SelectMany(t => t.Records).Select(r => r.GetValue()?.ToString()));
+        }
+
+        private Task DeletePointAsync(InfluxPoints.Key key, CancellationToken ct)
+            => ExecuteWithRetryAsync(() => Client!.GetDeleteApi()
+                .Delete(key.Time, key.Time, InfluxPoints.DeletePredicate(MeasurementName, key), _settings!.Bucket, _settings.Organization, ct), ct);
+
+        private Task WriteOneAsync(PointData point, CancellationToken ct)
+            => ExecuteWithRetryAsync(() => Client!.GetWriteApiAsync().WritePointAsync(point, _settings!.Bucket, _settings.Organization, ct), ct);
+
+        private async Task ReplacePointAsync(T item, InfluxPoints.Key stored, CancellationToken ct)
+        {
+            var point = ModelToPoint(item);
+            var key = InfluxPoints.KeyOf(item);
+            if (key.SameAs(stored)) { await WriteOneAsync(point, ct); return; }
+            await RequireOnlyPointAsync(stored, item.Guid!.Value, ct);
+            // The old point goes after the new one is written, so a failure leaves the entity twice, never lost; unless the old
+            // key's delete would remove the new point too, which is only the case when the time and every old tag are kept.
+            if (stored.Covers(key)) { await DeletePointAsync(stored, ct); await WriteOneAsync(point, ct); }
+            else { await WriteOneAsync(point, ct); await DeletePointAsync(stored, ct); }
+        }
+
+        private async Task DeleteDeclaredAsync(Guid guid, CancellationToken ct)
+        {
+            var stored = await FindStoredAsync(guid, ct);
+            if (stored == null) return;   // a key that is not stored is a no-op, as on every backend
+            await RequireOnlyPointAsync(stored, guid, ct);
+            await DeletePointAsync(stored, ct);
+        }
+
 
         /// <summary>
         /// Converts a model to an InfluxDB point.

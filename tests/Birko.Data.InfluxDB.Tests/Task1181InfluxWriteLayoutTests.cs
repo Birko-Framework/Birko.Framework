@@ -222,30 +222,30 @@ public class Task1181InfluxWriteLayoutTests
         });
     }
 
+    /// <summary>
+    /// Inverted at TASK-1183, which builds updating and deleting: every operation on a declared model now runs. The cases
+    /// themselves are in Task1183InfluxUpdateDeleteLayoutTests.
+    /// </summary>
     [Fact]
-    public async Task Live_every_operation_the_new_layout_does_not_have_yet_refuses()
+    public async Task Live_every_operation_on_a_declared_model_runs_now_that_the_layout_is_built()
     {
-        await WithBucket(async (url, bucket, token, _) =>
+        await WithBucket(async (url, bucket, token, client) =>
         {
             using var sync = new InfluxDBStore<Reading>();
             sync.SetSettings(new Settings(url, bucket, token, Org));
             using var async = new AsyncInfluxDBStore<Reading>();
             async.SetSettings(new Settings(url, bucket, token, Org));
-            var stored = new Reading { At = T, Sensor = "s1", Value = 1 };
-            sync.Create(stored);
+            var one = new Reading { At = T, Sensor = "s1", Level = Level.High, Value = 1 };
+            var two = new Reading { At = T, Sensor = "s2", Level = Level.High, Value = 2 };
+            sync.Create(new[] { one, two });
 
-            var syncCalls = new Action[]
-            {
-                // TASK-1182 built reading and counting; updating and deleting wait for TASK-1183.
-                () => sync.Update(stored), () => sync.Update(new[] { stored }), () => sync.Delete(stored), () => sync.Delete(new[] { stored }),
-            };
-            foreach (var call in syncCalls) call.Should().Throw<NotSupportedException>().Which.Message.Should().Contain("EPIC-026");
+            one.Value = 10;
+            sync.Update(one);
+            await async.UpdateAsync(new[] { one });
+            sync.Delete(one);
+            await async.DeleteAsync(new[] { two });
 
-            var asyncCalls = new Func<Task>[]
-            {
-                () => async.UpdateAsync(stored), () => async.UpdateAsync(new[] { stored }), () => async.DeleteAsync(stored), () => async.DeleteAsync(new[] { stored }),
-            };
-            foreach (var call in asyncCalls) (await call.Should().ThrowAsync<NotSupportedException>()).Which.Message.Should().Contain("EPIC-026");
+            (await Rows(client, bucket)).Should().BeEmpty();
         });
     }
 
